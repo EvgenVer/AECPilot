@@ -264,22 +264,26 @@ def drop_index(vault: Path | str) -> None:
     rebuild. Called only on the person's explicit consent.
     """
     import shutil
-    import sqlite3
+
+    from aec_rag.db import open_index as open_db
+    from aec_rag.index_format import mark_current
+    from aec_rag.vectors import drop_vectors
 
     if index_dir(vault).exists():
         shutil.rmtree(index_dir(vault))
     index_db = Path(vault) / ".aecpilot" / "index.db"
     if index_db.is_file():
-        conn = sqlite3.connect(index_db)
+        conn = open_db(index_db)
         try:
             with conn:
-                has_table = conn.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'graph_documents'"
-                ).fetchone()
-                if has_table:
-                    conn.execute("DELETE FROM graph_documents")
+                conn.execute("DELETE FROM graph_documents")
+            # Task T93: the level-1 vectors are the other model's too.
+            drop_vectors(conn)
         finally:
             conn.close()
+    # Nothing of the previous format is left to carry over: the full ingest
+    # that follows writes the current one.
+    mark_current(Path(vault) / ".aecpilot" / "project.json")
 
 
 def write_fingerprint(vault: Path | str, settings: RagSettings) -> None:
@@ -429,6 +433,30 @@ def _default_llm_func(settings: RagSettings):
         )
 
     return complete
+
+
+async def open_embedder(
+    vault: Path | str,
+    settings: RagSettings,
+    *,
+    embedding_func: Any | None = None,
+):
+    """The embedding function of the vault's index, without opening LightRAG (T93).
+
+    Level 1 — ingest and search — needs nothing else: its vectors live in
+    ``index.db``. The guards are the ones :func:`open_index` applies: the model
+    must be the one that built the index, and its width is known, never guessed.
+    """
+    check_compatible(vault, settings)
+    if settings.embedding_dim is None:
+        dim = (
+            embedding_func.embedding_dim
+            if embedding_func is not None
+            else await measure_embedding_dim(settings.embedding_model)
+        )
+        settings = replace(settings, embedding_dim=dim)
+    write_fingerprint(vault, settings)
+    return embedding_func or _default_embedding_func(settings)
 
 
 async def open_index(

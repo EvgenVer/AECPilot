@@ -32,6 +32,10 @@ dependencies = [
     # arrive with Docling's `accelerate`; the root pyproject now leaves that stack out
     # (task T43.1), so it is declared here to keep the same behaviour.
     "psutil>=7,<8",
+    # Level-1 vectors live in index.db and are read from disk per query (decision 0026,
+    # task T93): a SQLite extension, one native file per platform. Pre-1.0, so the
+    # range stays inside the minor version the format was built and measured with.
+    "sqlite-vec>=0.1.9,<0.2",
 ]
 
 [project.scripts]

@@ -123,7 +123,6 @@ def test_the_inventory_lists_marked_project_files(tmp_path, capsys):
 
 def test_search_marks_project_files_and_only_them(tmp_path):
     import asyncio
-    from types import SimpleNamespace
 
     from aec_rag.chunk import Chunk
     from aec_rag.db import open_index
@@ -134,11 +133,11 @@ def test_search_marks_project_files_and_only_them(tmp_path):
     store_chunks(conn, PROJECT_SOURCE_ID, "wiki/КР.md", "a", [Chunk(text="Сваи С-1", locator={})])
     store_chunks(conn, "tasks", "задание.pdf", "b", [Chunk(text="Сваи С-2", locator={"page": 3})])
 
-    async def no_vectors(_query, top_k):
-        return []
+    async def no_vectors(texts, **_):
+        # No vector is stored, so only the full-text half can find anything.
+        return [[1.0, 0.0, 0.0, 0.0] for _ in texts]
 
-    rag = SimpleNamespace(chunks_vdb=SimpleNamespace(query=no_vectors))
-    hits = asyncio.run(search_chunks(conn, rag, "Сваи"))
+    hits = asyncio.run(search_chunks(conn, no_vectors, "Сваи"))
     conn.close()
 
     marks = {hit["rel_path"]: hit.get("project_file") for hit in hits}

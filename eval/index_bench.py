@@ -7,7 +7,8 @@
   уровня 1. Векторы — заглушечные хеш-эмбеддинги 1024 измерений (ширина bge-m3):
   памяти и времени всё равно, что в векторе, а модель на 50 000 фрагментов — час работы;
 - **память и время** — `measure` открывает проект в свежем процессе, как его
-  открывает сервер `aec-rag` (`rag_index.open_index` + `db.open_index`), и делает
+  открывает сервер `aec-rag` (в T92 — `rag_index.open_index` + `db.open_index`, с T93 —
+  `rag_index.open_embedder` + `db.open_index` + проверка формата), и делает
   запросы через `server.search_chunks`. Каждый повтор — отдельный процесс, чтобы
   прошлый замер не оставлял память; повторов по умолчанию три;
 - **качество** — `retrieval` индексирует документы `eval/samples/project` и фикстуру
@@ -136,10 +137,6 @@ def cached_embedding_func(cache: VectorCache):
     return EmbeddingFunc(embedding_dim=DIM, max_token_size=8192, model_name=LOCAL_MODEL, func=embed)
 
 
-async def no_llm(*_: Any, **__: Any) -> str:
-    raise RuntimeError("замер индекса не вызывает модель")
-
-
 def free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -222,15 +219,16 @@ async def ingest_vault(vault: Path, embedding_func, recognizer=None) -> dict[str
     from aec_rag.db import open_index as open_db
     from aec_rag.ingest import ingest
     from aec_rag.project_config import parse_project_config
-    from aec_rag.rag_index import load_settings, open_index
+    from aec_rag.rag_index import load_settings, open_embedder
 
     project_json = vault / ".aecpilot" / "project.json"
     run_scan(project_json)
     roots = {root.id: root.root_path for root in parse_project_config(project_json)}
     conn = open_db(project_json.parent / "index.db")
     try:
-        rag = await open_index(
-            vault, load_settings(project_json), embedding_func=embedding_func, llm_func=no_llm
+        # Since T93 level 1 needs only the embedding function (no LightRAG).
+        embed = await open_embedder(
+            vault, load_settings(project_json), embedding_func=embedding_func
         )
         last = {"at": time.perf_counter()}
         per_file: list[float] = []
@@ -248,10 +246,9 @@ async def ingest_vault(vault: Path, embedding_func, recognizer=None) -> dict[str
 
         started = time.perf_counter()
         report = await ingest(
-            conn, rag, roots, mode="full", on_progress=note, recognizer=recognizer
+            conn, embed, roots, mode="full", on_progress=note, recognizer=recognizer
         )
         seconds = time.perf_counter() - started
-        await rag.finalize_storages()
     finally:
         conn.close()
     result = report.as_dict()
@@ -357,7 +354,8 @@ async def measure_once(vault: Path, queries: list[str], top_k: int) -> dict[str,
     # Библиотеки грузятся до точки отсчёта: мерим индекс, а не import.
     import lightrag  # noqa: F401
     from aec_rag.db import open_index as open_db
-    from aec_rag.rag_index import load_settings, open_index
+    from aec_rag.index_format import upgrade
+    from aec_rag.rag_index import load_settings, open_embedder
     from aec_rag.server import search_chunks
 
     project_json = vault / ".aecpilot" / "project.json"
@@ -369,8 +367,11 @@ async def measure_once(vault: Path, queries: list[str], top_k: int) -> dict[str,
         embedding_func = cached_embedding_func(VectorCache(CACHE, None))
     before = resident_mb()
     started = time.perf_counter()
-    rag = await open_index(vault, settings, embedding_func=embedding_func, llm_func=no_llm)
+    # What the server does on its first search since T93 (`RagServer.embedder`):
+    # the embedding function, index.db and the format check — no LightRAG.
+    embed = await open_embedder(vault, settings, embedding_func=embedding_func)
     conn = open_db(project_json.parent / "index.db")
+    await upgrade(conn, vault, embed, embed_missing=False)
     open_seconds = time.perf_counter() - started
     opened = resident_mb()
 
@@ -378,12 +379,11 @@ async def measure_once(vault: Path, queries: list[str], top_k: int) -> dict[str,
     try:
         for query in queries:
             started = time.perf_counter()
-            await search_chunks(conn, rag, query, top_k=top_k)
+            await search_chunks(conn, embed, query, top_k=top_k)
             latencies.append(time.perf_counter() - started)
     finally:
         conn.close()
     queried = resident_mb()
-    await rag.finalize_storages()
     return {
         "open_s": open_seconds,
         "rss_before_mb": before,
@@ -480,24 +480,24 @@ def is_hit(found: dict[str, Any], targets: list[tuple[str, int | None]]) -> bool
 
 async def ask_questions(vault: Path, qs: list[dict], cache: VectorCache) -> dict[str, Any]:
     from aec_rag.db import open_index as open_db
-    from aec_rag.lightrag_bridge import split_chunk_key
-    from aec_rag.rag_index import load_settings, open_index
+    from aec_rag.rag_index import load_settings, open_embedder
     from aec_rag.server import search_chunks
+    from aec_rag.vectors import nearest
 
     project_json = vault / ".aecpilot" / "project.json"
-    embedding_func = cached_embedding_func(cache)
-    rag = await open_index(
-        vault, load_settings(project_json), embedding_func=embedding_func, llm_func=no_llm
+    embed = await open_embedder(
+        vault, load_settings(project_json), embedding_func=cached_embedding_func(cache)
     )
     conn = open_db(project_json.parent / "index.db")
+    chunk_id_of = dict(conn.execute("SELECT id, chunk_id FROM chunks").fetchall())
     per_question = []
     try:
         for q in qs:
-            found = await search_chunks(conn, rag, q["question"], top_k=10)
+            found = await search_chunks(conn, embed, q["question"], top_k=10)
+            # The vector half alone, for a direct comparison with T92's NanoVectorDB.
             vector = [
-                split[1]
-                for hit in await rag.chunks_vdb.query(q["question"], top_k=10)
-                if (split := split_chunk_key(str(hit.get("id", "")))) is not None
+                chunk_id_of[rowid]
+                for rowid, _ in nearest(conn, (await embed([q["question"]]))[0], 10)
             ]
             ranks = [i for i, item in enumerate(found) if is_hit(item, q["targets"])]
             per_question.append(
@@ -519,7 +519,6 @@ async def ask_questions(vault: Path, qs: list[dict], cache: VectorCache) -> dict
             )
     finally:
         conn.close()
-        await rag.finalize_storages()
 
     n = len(per_question)
     firsts = [item["first_hit"] for item in per_question]

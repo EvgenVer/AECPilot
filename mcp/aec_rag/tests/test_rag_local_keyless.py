@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import numpy as np
 import pytest
 from aec_rag import rag_index
-from aec_rag.rag_index import RagSettings, open_index
+from aec_rag.rag_index import RagSettings, open_embedder, open_index
 from mcp_harness import connected_session
 from rag_stubs import DIM, _vector, add_scanned, call, forbidden_llm, make_project
 
@@ -97,6 +97,8 @@ async def test_index_builds_on_a_local_address_without_a_key(tmp_path, monkeypat
     server.rag_state._index = await open_index(
         project_json.parent.parent, settings, llm_func=forbidden_llm
     )
+    # Level 1 embeds without LightRAG since T93 — through the same shipped function.
+    server.rag_state._embedder = await open_embedder(project_json.parent.parent, settings)
     monkeypatch.setattr(ingest_module, "parse_file", fake_parser)
     monkeypatch.setattr(server_module, "ingest", _ingest_with_stub_parser(ingest_module.ingest))
 

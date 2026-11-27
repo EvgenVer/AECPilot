@@ -224,10 +224,11 @@ async def test_the_forecast_shown_before_the_run_is_what_the_run_does(project, m
     add_scanned(project_json, source, "ЭОМ/задание.pdf", "Мощность 250 кВт.\nЩит ЩС-1.")
     add_scanned(project_json, source, "ОВ/задание.pdf", "Тепловая нагрузка 40 кВт.")
     server = await graph_server(project_json, monkeypatch, calls)
-    before = project_json.read_bytes()
 
     async with connected_session(server) as client:
         await ingest_and_wait(client, server)
+        # Taken after the ingest: its first run writes the index format (T93).
+        before = project_json.read_bytes()
 
         preview = preview_add(server.rag_state.db(), project_json, ["tasks/ЭОМ"], {})
         assert project_json.read_bytes() == before, "предпросмотр не пишет выбор"

@@ -1,5 +1,10 @@
 """Level-1 ingest: parse → chunk → `index.db` + vectors (task 2.10).
 
+Since task T93 (decision 0026) the vectors live in `index.db` too
+(:mod:`aec_rag.vectors`), and level 1 no longer writes to LightRAG. LightRAG
+holds only the documents a person put in the knowledge graph; a run opens it
+(through ``graph``) only to take out a graph document whose file changed.
+
 SPECIFICATION UR24 splits indexing in two. This is the first level and the one
 that is always on: everything that got into the project is read, chunked and
 made searchable, **without a single LLM call**. That is what makes indexing
@@ -29,14 +34,14 @@ index — and the failure is in the report, not in a log nobody reads.
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from aec_rag.chunk import chunk_document
 from aec_rag.errors import OCR_FAILED, SOURCE_DETACHED, UNSUPPORTED, classify
-from aec_rag.lightrag_bridge import IndexedChunk, delete_document, document_id, insert_document
+from aec_rag.lightrag_bridge import delete_document, document_id
 from aec_rag.parse import (
     SUPPORTED_SUFFIXES,
     ParsedDocument,
@@ -54,7 +59,6 @@ from aec_rag.store import (
     pending_files,
     pending_ocr,
     prune_removed,
-    recognized_page_numbers,
     recognized_pages,
     record_file_error,
     set_pending_pages,
@@ -62,6 +66,7 @@ from aec_rag.store import (
     store_page_chunks,
     unmark_ingested,
 )
+from aec_rag.vectors import embed_chunks, file_vectors
 
 if TYPE_CHECKING:
     from lightrag import LightRAG
@@ -146,6 +151,11 @@ Parser = Callable[[Path], ParsedDocument]
 Recognizer = Callable[[Path, Sequence[int]], Iterable[tuple[int, "str | ParseError"]]]
 
 
+# Opens the project's LightRAG (the knowledge graph) when a run needs it — only
+# to take out a graph document whose file changed. ``None`` leaves the graph alone.
+GraphOpener = Callable[[], Awaitable["LightRAG"]]
+
+
 def _noop(_: Progress) -> None:
     return None
 
@@ -162,7 +172,7 @@ def resolve_path(roots: dict[str, str], file: PendingFile) -> Path | None:
 
 async def ingest(
     conn: sqlite3.Connection,
-    rag: LightRAG,
+    embed: Any,
     roots: dict[str, str],
     *,
     mode: str = "incremental",
@@ -173,6 +183,7 @@ async def ingest(
     recognizer: Recognizer | None = None,
     max_chars: int | None = None,
     should_stop: Callable[[], bool] = _never,
+    graph: GraphOpener | None = None,
 ) -> IngestReport:
     """Run a level-1 ingest over ``conn``'s scanned files.
 
@@ -181,6 +192,9 @@ async def ingest(
     ``source_ids``/``rel_paths`` narrow the run further — that is how «index
     this folder» is expressed without inventing a second code path. The
     narrowing applies to both passes.
+
+    ``embed`` is the embedding function (``rag_index.open_embedder``): texts in,
+    one vector per text out.
 
     ``parser`` and ``recognizer`` are injectable so tests do not have to load
     Docling's or RapidOCR's models to check the bookkeeping around them.
@@ -256,7 +270,7 @@ async def ingest(
         )
         try:
             count, waiting = await ingest_one(
-                conn, rag, file, path, parse=parse, max_chars=max_chars
+                conn, embed, file, path, parse=parse, max_chars=max_chars, graph=graph
             )
         # Any failure of ONE file — a provider refusal included (3J.7): before,
         # an `openai` error was none of the four types caught here and took the
@@ -289,7 +303,7 @@ async def ingest(
     work = [item for item in pending_ocr(conn) if wanted(item.source_id, item.rel_path)]
     if work and not report.stopped:
         await _recognize(
-            conn, rag, roots, work, report, on_progress, recognizer, max_chars, should_stop
+            conn, embed, roots, work, report, on_progress, recognizer, max_chars, should_stop
         )
 
     on_progress(
@@ -310,21 +324,9 @@ def _under(rel_path: str, path: str) -> bool:
     return not folder or rel_path == folder or rel_path.startswith(f"{folder}/")
 
 
-def _page_doc_rel_path(rel_path: str, page: int) -> str:
-    """The name a recognised page is filed under in the vector store.
-
-    A page is its own vector document: the file's document is already there
-    after the first pass, and replacing it for every recognised page would pay
-    for the embeddings of the whole file once per page. The file's chunks in
-    ``index.db`` still carry the real ``rel_path`` — this name only keys the
-    vectors.
-    """
-    return f"{rel_path}#p{page}"
-
-
 async def _recognize(
     conn: sqlite3.Connection,
-    rag: LightRAG,
+    embed: Any,
     roots: dict[str, str],
     work: list[OcrWork],
     report: IngestReport,
@@ -375,17 +377,9 @@ async def _recognize(
                 else chunk_document(parsed, max_chars=max_chars)
             )
             ids = store_page_chunks(conn, item.source_id, item.rel_path, page, chunks)
-            if chunks:
-                await insert_document(
-                    rag,
-                    source_id=item.source_id,
-                    rel_path=_page_doc_rel_path(item.rel_path, page),
-                    chunks=[
-                        IndexedChunk(chunk_id=identifier, text=chunk.text)
-                        for identifier, chunk in zip(ids, chunks, strict=True)
-                    ],
-                    build_graph=False,
-                )
+            # A page's vectors join the file's: recognising one page never pays
+            # for the embeddings of the rest of the file.
+            await embed_chunks(conn, embed, ids)
             finish_page(conn, item.source_id, item.rel_path, item.sha256, page, text=result)
             report.pages_recognized += 1
             report.chunks += len(chunks)
@@ -397,12 +391,13 @@ async def _recognize(
 
 async def ingest_one(
     conn: sqlite3.Connection,
-    rag: LightRAG,
+    embed: Any,
     file: PendingFile,
     path: Path,
     *,
     parse: Parser = parse_file,
     max_chars: int | None = None,
+    graph: GraphOpener | None = None,
 ) -> tuple[int, int]:
     """Parse, chunk and index one file — the first pass.
 
@@ -412,9 +407,17 @@ async def ingest_one(
     another embedding model costs embeddings, not another recognition.
 
     ``index.db`` is written first — it holds the locators, without which a
-    vector is unciteable — and the vector store second. A failure in between
+    vector is unciteable — and the vectors second. A failure in between
     un-marks the file, so an incremental run picks it up again instead of
-    treating «rows present, vectors missing» as done forever.
+    treating «rows present, vectors missing» as done forever. A chunk the file
+    had before, unchanged, keeps its vector: a full re-ingest of an unchanged
+    file must not pay for its embeddings twice.
+
+    A file in the knowledge graph whose content changed leaves the graph here
+    (through ``graph``), as it did when level 1 still wrote to LightRAG: the
+    graph must not keep answering from the old edition. Its row in
+    ``graph_documents`` stays at the old content, which is how the graph scope
+    offers it again (``graph_scope.pending_for_scope``).
     """
     parsed = parse(path)
     waiting: list[int] = []
@@ -433,17 +436,13 @@ async def ingest_one(
                 ),
                 pending_pages=tuple(waiting),
             )
-        # Every recognised page had a vector document of its own. From here
-        # its text is part of the file's document (same content) or obsolete
-        # (changed content) — either way that page document goes.
-        for page in recognized_page_numbers(conn, file.source_id, file.rel_path):
-            await delete_document(
-                rag, document_id(file.source_id, _page_doc_rel_path(file.rel_path, page))
-            )
     chunks = (
         chunk_document(parsed) if max_chars is None else chunk_document(parsed, max_chars=max_chars)
     )
-    doc_id = document_id(file.source_id, file.rel_path)
+    await _leave_graph(conn, graph, file)
+    # Read before `store_chunks` replaces the rows: the trigger takes a chunk's
+    # vector with it (aec_rag.vectors).
+    reuse = file_vectors(conn, file.source_id, file.rel_path)
 
     if not chunks:
         # A document with no extractable text still counts as consumed: without
@@ -451,27 +450,32 @@ async def ingest_one(
         store_chunks(conn, file.source_id, file.rel_path, file.sha256, [])
         if parsed.doctype == "pdf":
             set_pending_pages(conn, file.source_id, file.rel_path, file.sha256, waiting)
-        await delete_document(rag, doc_id)
         return 0, len(waiting)
 
     ids = store_chunks(conn, file.source_id, file.rel_path, file.sha256, chunks)
     if parsed.doctype == "pdf":
         set_pending_pages(conn, file.source_id, file.rel_path, file.sha256, waiting)
     try:
-        await insert_document(
-            rag,
-            source_id=file.source_id,
-            rel_path=file.rel_path,
-            chunks=[
-                IndexedChunk(chunk_id=identifier, text=chunk.text)
-                for identifier, chunk in zip(ids, chunks, strict=True)
-            ],
-            build_graph=False,
-        )
+        await embed_chunks(conn, embed, ids, reuse)
     except Exception:
         unmark_ingested(conn, file.source_id, file.rel_path)
         raise
     return len(chunks), len(waiting)
+
+
+async def _leave_graph(
+    conn: sqlite3.Connection, graph: GraphOpener | None, file: PendingFile
+) -> None:
+    """Take ``file`` out of the knowledge graph if it is there at other content."""
+    if graph is None:
+        return
+    row = conn.execute(
+        "SELECT sha256 FROM graph_documents WHERE source_id = ? AND rel_path = ?",
+        (file.source_id, file.rel_path),
+    ).fetchone()
+    if row is None or row[0] == file.sha256:
+        return
+    await delete_document(await graph(), document_id(file.source_id, file.rel_path))
 
 
 def _fail(

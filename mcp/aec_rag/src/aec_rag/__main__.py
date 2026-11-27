@@ -195,8 +195,9 @@ def run_ingest(project_arg: Path, *, mode: str, paths: list[str] | None = None) 
     """
     import asyncio
 
-    from aec_rag.ingest import ingest
-    from aec_rag.rag_index import load_settings
+    from aec_rag.index_format import upgrade
+    from aec_rag.ingest import IngestReport, Progress, ingest
+    from aec_rag.rag_index import load_settings, open_embedder
     from aec_rag.rag_index import open_index as open_rag_index
 
     project_path = _resolve_project_json(project_arg)
@@ -211,18 +212,39 @@ def run_ingest(project_arg: Path, *, mode: str, paths: list[str] | None = None) 
 
     async def run() -> dict:
         conn = open_index(project_path.parent / "index.db")
+        graph: list = []
+
+        async def open_graph():
+            # LightRAG holds only the knowledge graph since T93: opened only when
+            # a changed graph document has to leave it.
+            if not graph:
+                graph.append(await open_rag_index(vault, settings))
+            return graph[0]
+
         try:
-            rag = await open_rag_index(vault, settings)
+            embed = await open_embedder(vault, settings)
+            moved = await upgrade(
+                conn,
+                vault,
+                embed,
+                on_progress=lambda done, total: emit(
+                    Progress(stage="vectors", done=done, total=total, phase="rebuild")
+                ),
+                should_stop=should_stop,
+            )
+            if moved.get("stopped"):
+                return IngestReport(stopped=True).as_dict()
             source_ids, rel_paths = (None, None) if not paths else _narrow(roots, paths)
             report = await ingest(
                 conn,
-                rag,
+                embed,
                 roots,
                 mode=mode,
                 source_ids=source_ids,
                 rel_paths=rel_paths,
                 on_progress=emit,
                 should_stop=should_stop,
+                graph=open_graph,
             )
             return report.as_dict()
         finally:
@@ -467,9 +489,9 @@ def run_project_exclude(project_arg: Path, paths: list[str]) -> dict:
     from aec_rag.lightrag_bridge import delete_document
     from aec_rag.project_scope import (
         forget_files,
+        graph_document_ids,
         marked_under,
         remove_from_project_index,
-        vector_documents,
     )
     from aec_rag.rag_index import index_dir, load_settings
     from aec_rag.rag_index import open_index as open_rag_index
@@ -481,7 +503,7 @@ def run_project_exclude(project_arg: Path, paths: list[str]) -> dict:
     if targets and index_db_path.is_file():
         conn = open_index(index_db_path)
         try:
-            doc_ids = vector_documents(conn, targets)
+            doc_ids = graph_document_ids(conn, targets)
             if doc_ids and index_dir(vault).is_dir():
 
                 async def drop() -> None:
@@ -510,7 +532,7 @@ def run_index_exclude(project_arg: Path, places: list[str]) -> dict:
 
     from aec_rag.index_exclude import add_index_exclude, indexed_under, split_place
     from aec_rag.lightrag_bridge import delete_document
-    from aec_rag.project_scope import forget_files, vector_documents
+    from aec_rag.project_scope import forget_files, graph_document_ids
     from aec_rag.rag_index import index_dir, load_settings
     from aec_rag.rag_index import open_index as open_rag_index
 
@@ -526,7 +548,7 @@ def run_index_exclude(project_arg: Path, places: list[str]) -> dict:
         try:
             for source_id, path in targets:
                 rels = indexed_under(conn, source_id, path)
-                doc_ids = vector_documents(conn, rels, source_id)
+                doc_ids = graph_document_ids(conn, rels, source_id)
                 if doc_ids and index_dir(vault).is_dir():
 
                     async def drop(ids: list[str] = doc_ids) -> None:

@@ -324,7 +324,7 @@ async def run_scenario(conn, rag, scenario: Scenario, rules: str, top_k: int) ->
 async def _search(conn, rag, query: str, top_k: int):
     from aec_rag.server import search_chunks
 
-    return await search_chunks(conn, rag, query, top_k=top_k)
+    return await search_chunks(conn, rag.embedding_func, query, top_k=top_k)
 
 
 def render_report(outcomes: list[Outcome], started: str) -> str:

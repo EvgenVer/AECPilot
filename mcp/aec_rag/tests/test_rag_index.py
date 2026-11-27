@@ -342,7 +342,11 @@ async def test_drop_index_lets_another_model_build_it_and_keeps_the_persons_choi
     conn = open_store(vault / ".aecpilot" / "index.db")
     assert documents_in_graph(conn) == []
     conn.close()
-    assert (vault / ".aecpilot" / "project.json").read_text(encoding="utf-8") == project_before
+    # The person's choice is kept; the only change is the index format number
+    # (task T93): the rebuilt index is of the current format.
+    after = json.loads((vault / ".aecpilot" / "project.json").read_text(encoding="utf-8"))
+    assert after.pop("index_format") == 2
+    assert after == json.loads(project_before)
 
 
 def test_drop_index_on_a_vault_without_an_index_is_a_no_op(tmp_path):

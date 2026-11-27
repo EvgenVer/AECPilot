@@ -68,10 +68,10 @@ def ensure_vault() -> Path:
 async def run(args) -> dict:
     from aec_rag.__main__ import run_scan, run_status
     from aec_rag.db import open_index
+    from aec_rag.index_format import upgrade
     from aec_rag.ingest import ingest
     from aec_rag.project_config import parse_project_config
-    from aec_rag.rag_index import load_settings
-    from aec_rag.rag_index import open_index as open_rag_index
+    from aec_rag.rag_index import load_settings, open_embedder
 
     project_json = ensure_vault()
     if args.status:
@@ -91,7 +91,8 @@ async def run(args) -> dict:
     settings = load_settings(project_json)
     conn = open_index(project_json.parent / "index.db")
     try:
-        rag = await open_rag_index(VAULT, settings)
+        embed = await open_embedder(VAULT, settings)
+        await upgrade(conn, VAULT, embed)
 
         def note(progress) -> None:
             if progress.stage in ("file", "failed", "skipped"):
@@ -104,7 +105,7 @@ async def run(args) -> dict:
         ingest_started = time.monotonic()
         report = await ingest(
             conn,
-            rag,
+            embed,
             roots,
             mode="full" if args.full else "incremental",
             source_ids=args.source or None,

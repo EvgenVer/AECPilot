@@ -227,16 +227,6 @@ def recognized_pages(
     return {page: text or "" for page, text in rows}
 
 
-def recognized_page_numbers(conn: sqlite3.Connection, source_id: str, rel_path: str) -> list[int]:
-    """Every page of the file with a recognition result, whatever its content —
-    each one has a vector document of its own that the first pass retires."""
-    rows = conn.execute(
-        "SELECT page FROM pdf_pages WHERE source_id = ? AND rel_path = ? AND state = 'done'",
-        (source_id, rel_path),
-    ).fetchall()
-    return [page for (page,) in rows]
-
-
 def set_pending_pages(
     conn: sqlite3.Connection,
     source_id: str,

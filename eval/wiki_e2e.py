@@ -99,7 +99,10 @@ async def dispatch(conn, rag, name: str, payload: dict) -> dict:
 
     if name == "rag_query":
         chunks = await search_chunks(
-            conn, rag, payload.get("query", ""), top_k=int(payload.get("top_k") or 6)
+            conn,
+            rag.embedding_func,
+            payload.get("query", ""),
+            top_k=int(payload.get("top_k") or 6),
         )
         return {
             "chunks": [

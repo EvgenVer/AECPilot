@@ -104,7 +104,7 @@ async def run_one(vault_root: Path, gleaning: int) -> dict:
     roots = {root.id: root.root_path for root in parse_project_config(project_json)}
     conn = open_index(project_json.parent / "index.db")
     try:
-        report = await ingest(conn, rag, roots, mode="full")
+        report = await ingest(conn, rag.embedding_func, roots, mode="full")
         # Граф — второй уровень и он opt-in: `ingest` кладёт документы с
         # `build_graph=False`, а строит граф отдельный путь. Мерить надо именно
         # его, иначе замер не касается предмета.

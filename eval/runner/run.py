@@ -226,7 +226,8 @@ async def gather_context(conn, rag, question: Question, top_k: int) -> dict[str,
 
     if question.type == "overview":
         return await overview(conn, rag, question.question, top_k=top_k)
-    return {"chunks": await search_chunks(conn, rag, question.question, top_k=top_k)}
+    # Level 1 searches index.db since T93; LightRAG lends only its embedding function.
+    return {"chunks": await search_chunks(conn, rag.embedding_func, question.question, top_k=top_k)}
 
 
 def render_context(material: dict[str, Any]) -> str:

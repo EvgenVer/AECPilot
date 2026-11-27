@@ -52,10 +52,10 @@ def ensure_vault() -> Path:
 async def run(full: bool) -> dict:
     from aec_rag.__main__ import run_scan
     from aec_rag.db import open_index
+    from aec_rag.index_format import upgrade
     from aec_rag.ingest import ingest
     from aec_rag.project_config import parse_project_config
-    from aec_rag.rag_index import load_settings
-    from aec_rag.rag_index import open_index as open_rag_index
+    from aec_rag.rag_index import load_settings, open_embedder
 
     # Документы собираются из исходников здесь же: в git лежат только `src/*.md`,
     # а индексатор берёт `.pdf/.docx/.xlsx/.csv`. Один шаг вместо двух и
@@ -74,8 +74,9 @@ async def run(full: bool) -> dict:
     roots = {root.id: root.root_path for root in parse_project_config(project_json)}
     conn = open_index(project_json.parent / "index.db")
     try:
-        rag = await open_rag_index(VAULT, load_settings(project_json))
-        report = await ingest(conn, rag, roots, mode="full" if full else "incremental")
+        embed = await open_embedder(VAULT, load_settings(project_json))
+        await upgrade(conn, VAULT, embed)
+        report = await ingest(conn, embed, roots, mode="full" if full else "incremental")
     finally:
         conn.close()
     return report.as_dict()

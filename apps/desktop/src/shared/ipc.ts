@@ -513,7 +513,9 @@ export interface RagStatus {
 
 /** One step of an ingest run, as the CLI reports it (task 2.15). `phase` names
  * the pass (task 3H.15): `text` — the text layer and every other format, `ocr` —
- * recognition of scanned pages; in it `page` of `pages` are the file's pages. */
+ * recognition of scanned pages; in it `page` of `pages` are the file's pages;
+ * `rebuild` (task T93) — the one-time move of an index of the previous format, where
+ * `done` of `total` count fragments whose vectors had to be computed again. */
 export interface IngestProgressEvent {
   /** Task 3M.4: stage `extracting` of a graph run — the chunk of the current
    *  document just extracted; `chunks` is how many it has. */

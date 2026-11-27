@@ -171,34 +171,26 @@ def remove_from_project_index(project_json: Path | str, paths: list[str]) -> lis
     return [entry.path for entry in current if entry.path in removed]
 
 
-def vector_documents(
+def graph_document_ids(
     conn: sqlite3.Connection, rels: list[str], source_id: str = PROJECT_SOURCE_ID
 ) -> list[str]:
-    """Vector-store document ids these files may have (task 3K.3): the file's
-    own, which also carries its graph, and one per recognised PDF page. A
-    source file taken out of the index (task 3L.3) is asked about the same way.
+    """LightRAG document ids of those of these files the knowledge graph holds
+    (task 3K.3; since T93 only the graph lives in LightRAG — a file's level-1
+    vectors are rows of ``index.db`` and go with its chunks). A source file taken
+    out of the index (task 3L.3) is asked about the same way.
 
-    Only files the index ever consumed or the graph holds are asked about — a
-    file that was merely scanned has nothing there, and opening the vector store
-    for it would need a provider for nothing."""
-    from aec_rag.ingest import _page_doc_rel_path
+    A file outside the graph has nothing there, and opening LightRAG for it
+    would need a provider for nothing."""
     from aec_rag.lightrag_bridge import document_id
-    from aec_rag.store import recognized_page_numbers
 
     ids: list[str] = []
     for rel in rels:
         held = conn.execute(
-            "SELECT 1 FROM ingested_files WHERE source_id = ? AND rel_path = ? "
-            "UNION SELECT 1 FROM graph_documents WHERE source_id = ? AND rel_path = ?",
-            (source_id, rel, source_id, rel),
+            "SELECT 1 FROM graph_documents WHERE source_id = ? AND rel_path = ?",
+            (source_id, rel),
         ).fetchone()
-        if held is None:
-            continue
-        ids.append(document_id(source_id, rel))
-        ids.extend(
-            document_id(source_id, _page_doc_rel_path(rel, page))
-            for page in recognized_page_numbers(conn, source_id, rel)
-        )
+        if held is not None:
+            ids.append(document_id(source_id, rel))
     return ids
 
 

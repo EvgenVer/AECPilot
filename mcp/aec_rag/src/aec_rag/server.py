@@ -38,7 +38,7 @@ from aec_rag.db import open_index as open_db
 from aec_rag.evidence import EvidenceUnavailable, check_quote, chunk_text
 from aec_rag.ingest import Progress, ingest
 from aec_rag.project_config import ProjectConfigError
-from aec_rag.rag_index import RagIndexError, load_settings, open_index
+from aec_rag.rag_index import RagIndexError, load_settings, open_embedder, open_index
 from aec_rag.store import index_stats
 
 if TYPE_CHECKING:
@@ -104,6 +104,7 @@ class RagServer:
         self.vault = self.project_json.parent.parent
         self._conn: sqlite3.Connection | None = None
         self._index: LightRAG | None = None
+        self._embedder: Any | None = None
         self.jobs: dict[str, Job] = {}
 
     @property
@@ -122,6 +123,26 @@ class RagServer:
             self._conn = open_db(self.project_json.parent / "index.db")
             self._conn.execute("PRAGMA busy_timeout = 5000")
         return self._conn
+
+    async def embedder(self) -> Any:
+        """The embedding function of level 1 (task T93) — search and ingest need
+        nothing more; LightRAG is opened only for the graph (:meth:`index`).
+
+        The first time, an index of the previous format gets its vectors carried
+        over into ``index.db`` (``index_format.upgrade``, without embedding: a
+        search must not wait on a provider — the next ingest finishes the rest).
+        """
+        if self._embedder is None:
+            from aec_rag.index_format import upgrade
+
+            embed = await open_embedder(self.vault, load_settings(self.project_json))
+            await upgrade(self.db(), self.vault, embed, embed_missing=False)
+            self._embedder = embed
+        return self._embedder
+
+    async def graph(self) -> LightRAG:
+        """LightRAG — the knowledge graph — opened when a run first needs it."""
+        return await self.index()
 
     async def index(self) -> LightRAG:
         if self._index is None:
@@ -196,7 +217,7 @@ def build_server(project_json: Path) -> MCPServer:
         job = state.claim_mutation("ingest")
         try:
             conn = state.db()
-            rag = await _index(state)
+            embed = await _embedder(state)
             roots = _roots(state)
         except Exception as exc:
             # Подготовка не удалась — место надо освободить здесь: до `run()`
@@ -208,14 +229,28 @@ def build_server(project_json: Path) -> MCPServer:
 
         async def run() -> None:
             try:
+                from aec_rag.index_format import upgrade
+
+                # The move to the current format is finished first, with its own
+                # progress (task T93): a search answered meanwhile is short of
+                # the vectors that could not be carried over.
+                await upgrade(
+                    conn,
+                    state.vault,
+                    embed,
+                    on_progress=lambda done, total: state.record(
+                        job, Progress(stage="vectors", done=done, total=total, phase="rebuild")
+                    ),
+                )
                 report = await ingest(
                     conn,
-                    rag,
+                    embed,
                     roots,
                     mode=mode,
                     source_ids=source_ids,
                     rel_paths=paths,
                     on_progress=lambda progress: state.record(job, progress),
+                    graph=state.graph,
                 )
                 job.report = report.as_dict()
                 job.status = "done"
@@ -277,8 +312,8 @@ def build_server(project_json: Path) -> MCPServer:
     ) -> dict[str, Any]:
         if not query.strip():
             return _refused("пустой запрос: передай вопрос словами")
-        rag = await _index(state)
-        chunks = await search_chunks(state.db(), rag, query, top_k=top_k, filters=filters)
+        embed = await _embedder(state)
+        chunks = await search_chunks(state.db(), embed, query, top_k=top_k, filters=filters)
         return {"chunks": chunks}
 
     # --8<-- [end:rag_query]
@@ -581,6 +616,13 @@ def _roots(state: RagServer) -> dict[str, str]:
         raise ToolError(str(exc)) from exc
 
 
+async def _embedder(state: RagServer) -> Any:
+    try:
+        return await state.embedder()
+    except (RagIndexError, ProjectConfigError) as exc:
+        raise ToolError(str(exc)) from exc
+
+
 async def _index(state: RagServer) -> LightRAG:
     try:
         return await state.index()
@@ -627,7 +669,7 @@ def _fuse(ranked: list[list[str]]) -> list[str]:
 # --8<-- [end:rank_fusion]
 async def search_chunks(
     conn: sqlite3.Connection,
-    rag: LightRAG,
+    embed: Any,
     query: str,
     *,
     top_k: int = 10,
@@ -652,21 +694,31 @@ async def search_chunks(
     full-text search found: there is no similarity to report for it without
     paying for another embedding call, and inventing one would break the only
     signal the agent has for «nothing here is close».
+
+    The vector half reads ``index.db`` (task T93, :mod:`aec_rag.vectors`);
+    ``embed`` turns the query into its vector, as it did the chunks.
     """
-    from aec_rag.lightrag_bridge import split_chunk_key
     from aec_rag.store import get_chunks, search_text
+    from aec_rag.vectors import nearest
 
     wanted = max(1, int(top_k))
     fetch = wanted * FILTER_OVERFETCH if filters else wanted * 2
 
     vector_ids: list[str] = []
     scores: dict[str, float] = {}
-    for hit in await rag.chunks_vdb.query(query, top_k=fetch):
-        split = split_chunk_key(str(hit.get("id", "")))
-        if split is None:
-            continue
-        vector_ids.append(split[1])
-        scores[split[1]] = float(hit.get("distance", 0.0))
+    hits = nearest(conn, (await embed([query]))[0], fetch)
+    if hits:
+        placeholders = ",".join("?" for _ in hits)
+        ids_of = dict(
+            conn.execute(
+                f"SELECT id, chunk_id FROM chunks WHERE id IN ({placeholders})",
+                [rowid for rowid, _ in hits],
+            ).fetchall()
+        )
+        for rowid, similarity in hits:
+            if rowid in ids_of:
+                vector_ids.append(ids_of[rowid])
+                scores[ids_of[rowid]] = similarity
 
     text_ids: list[str] = []
     expression = fts_query(query)

@@ -155,7 +155,7 @@ async def measure(args) -> dict[str, Any]:
     try:
         for query in QUERIES:
             started = time.monotonic()
-            found = await search_chunks(conn, rag, query, top_k=10)
+            found = await search_chunks(conn, rag.embedding_func, query, top_k=10)
             latencies.append(time.monotonic() - started)
             hits.append(len(found))
     finally:

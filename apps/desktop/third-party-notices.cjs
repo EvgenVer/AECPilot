@@ -104,9 +104,15 @@ const BSD3_TEXT = [
 
 /** Python packages whose declared license is not one SPDX id, settled by hand:
  *  ANTLR's runtimes are BSD-3-Clause; pypdfium2 is Apache-2.0 OR BSD-3-Clause and bundles
- *  PDFium, a part of the Chromium project. */
+ *  PDFium, a part of the Chromium project. sqlite-vec (task T93) is MIT OR Apache-2.0, ships
+ *  no license file and leaves its METADATA author as a placeholder. */
 const PYTHON_LICENSE_OVERRIDES = {
   'antlr4-python3-runtime': { license: 'BSD-3-Clause' },
+  'sqlite-vec': {
+    license: 'MIT',
+    author: 'Alex Garcia',
+    note: 'Двойная лицензия MIT OR Apache-2.0, в поставке — по MIT / dual-licensed MIT OR Apache-2.0, distributed under MIT.'
+  },
   pypdfium2: {
     license: 'Apache-2.0',
     note: 'Встроенная библиотека PDFium / the bundled PDFium library — BSD-3-Clause, The PDFium Authors (часть Chromium; её компоненты — LICENSES.chromium.html).'
@@ -258,6 +264,7 @@ function pythonPackages(sitePackages, root) {
       license: override?.license ?? pythonLicense(fields),
       note: override?.note ?? null,
       author:
+        override?.author ||
         fields.get('Author')?.[0] ||
         fields.get('Author-email')?.[0] ||
         fields.get('Maintainer')?.[0] ||

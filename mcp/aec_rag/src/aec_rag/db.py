@@ -119,6 +119,12 @@ def open_index(path: Path | str) -> sqlite3.Connection:
     # writes stay serialized by the single-threaded loop; the sync bodies only
     # read. On mcp 1.x every body ran on the loop and this never came up.
     conn = sqlite3.connect(str(path), check_same_thread=False)
+    # Task T93: the level-1 vectors are a sqlite-vec table, and a trigger on
+    # `chunks` deletes a chunk's vector with it — so every connection that can
+    # delete a chunk needs the extension, not only the ones that search.
+    from aec_rag.vectors import load_extension
+
+    load_extension(conn)
     conn.executescript(_SCHEMA)
     conn.commit()
     return conn

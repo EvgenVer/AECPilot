@@ -109,9 +109,9 @@ def fake_parser(path):
 async def test_a_scanned_file_becomes_chunks_with_their_page(project):
     vault, source, conn = project
     add_scanned(conn, source, "ЭОМ/задание.pdf", "Мощность 250 кВт.\nКатегория вторая.")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
 
-    report = await ingest(conn, rag, {"tasks": str(source)}, parser=fake_parser)
+    report = await ingest(conn, embed, {"tasks": str(source)}, parser=fake_parser)
 
     assert report.files_ingested == 1
     assert report.chunks == 2
@@ -123,10 +123,10 @@ async def test_a_scanned_file_becomes_chunks_with_their_page(project):
 async def test_a_second_run_has_nothing_to_do(project):
     vault, source, conn = project
     add_scanned(conn, source, "задание.pdf")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
 
-    first = await ingest(conn, rag, {"tasks": str(source)}, parser=fake_parser)
-    second = await ingest(conn, rag, {"tasks": str(source)}, parser=fake_parser)
+    first = await ingest(conn, embed, {"tasks": str(source)}, parser=fake_parser)
+    second = await ingest(conn, embed, {"tasks": str(source)}, parser=fake_parser)
 
     assert first.files_ingested == 1
     assert second.files_total == 0
@@ -137,11 +137,11 @@ async def test_a_second_run_has_nothing_to_do(project):
 async def test_a_changed_file_is_re_read_and_the_old_text_is_gone(project):
     vault, source, conn = project
     add_scanned(conn, source, "задание.pdf", "Мощность 250 кВт.")
-    rag = await open_stub_index(vault)
-    await ingest(conn, rag, {"tasks": str(source)}, parser=fake_parser)
+    embed = word_embedding()
+    await ingest(conn, embed, {"tasks": str(source)}, parser=fake_parser)
 
     add_scanned(conn, source, "задание.pdf", "Мощность 320 кВт.")
-    report = await ingest(conn, rag, {"tasks": str(source)}, parser=fake_parser)
+    report = await ingest(conn, embed, {"tasks": str(source)}, parser=fake_parser)
 
     texts = [row[0] for row in conn.execute("SELECT text FROM chunks")]
     assert report.files_ingested == 1
@@ -152,10 +152,10 @@ async def test_a_changed_file_is_re_read_and_the_old_text_is_gone(project):
 async def test_full_mode_re_reads_files_that_did_not_change(project):
     vault, source, conn = project
     add_scanned(conn, source, "задание.pdf")
-    rag = await open_stub_index(vault)
-    await ingest(conn, rag, {"tasks": str(source)}, parser=fake_parser)
+    embed = word_embedding()
+    await ingest(conn, embed, {"tasks": str(source)}, parser=fake_parser)
 
-    report = await ingest(conn, rag, {"tasks": str(source)}, mode="full", parser=fake_parser)
+    report = await ingest(conn, embed, {"tasks": str(source)}, mode="full", parser=fake_parser)
 
     assert report.files_ingested == 1
 
@@ -168,14 +168,14 @@ async def test_one_broken_file_does_not_cost_the_others_their_index(project):
     vault, source, conn = project
     add_scanned(conn, source, "хорошее.pdf")
     add_scanned(conn, source, "битое.pdf")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
 
     def parser(path):
         if path.name == "битое.pdf":
             raise ParseError("не удалось разобрать")
         return fake_parser(path)
 
-    report = await ingest(conn, rag, {"tasks": str(source)}, parser=parser)
+    report = await ingest(conn, embed, {"tasks": str(source)}, parser=parser)
 
     assert report.files_ingested == 1
     assert report.files_failed == 1
@@ -186,9 +186,9 @@ async def test_one_broken_file_does_not_cost_the_others_their_index(project):
 async def test_a_file_of_an_unindexable_format_is_skipped_not_failed(project):
     vault, source, conn = project
     add_scanned(conn, source, "план.dwg")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
 
-    report = await ingest(conn, rag, {"tasks": str(source)}, parser=fake_parser)
+    report = await ingest(conn, embed, {"tasks": str(source)}, parser=fake_parser)
 
     assert report.files_skipped == 1
     assert report.files_failed == 0
@@ -201,12 +201,12 @@ async def test_a_deleted_file_loses_its_chunks(project):
     """
     vault, source, conn = project
     add_scanned(conn, source, "задание.pdf")
-    rag = await open_stub_index(vault)
-    await ingest(conn, rag, {"tasks": str(source)}, parser=fake_parser)
+    embed = word_embedding()
+    await ingest(conn, embed, {"tasks": str(source)}, parser=fake_parser)
 
     conn.execute("UPDATE files SET status = 'deleted' WHERE rel_path = 'задание.pdf'")
     conn.commit()
-    report = await ingest(conn, rag, {"tasks": str(source)}, parser=fake_parser)
+    report = await ingest(conn, embed, {"tasks": str(source)}, parser=fake_parser)
 
     assert report.removed_chunks == 1
     assert conn.execute("SELECT count(*) FROM chunks").fetchone()[0] == 0
@@ -217,10 +217,10 @@ async def test_progress_reports_every_file_and_finishes(project):
     vault, source, conn = project
     add_scanned(conn, source, "первое.pdf")
     add_scanned(conn, source, "второе.pdf")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
     seen: list[Progress] = []
 
-    await ingest(conn, rag, {"tasks": str(source)}, parser=fake_parser, on_progress=seen.append)
+    await ingest(conn, embed, {"tasks": str(source)}, parser=fake_parser, on_progress=seen.append)
 
     stages = [event.stage for event in seen]
     assert stages[0] == "started"
@@ -236,9 +236,11 @@ async def test_narrowing_by_path_indexes_only_that_folder(project):
     vault, source, conn = project
     add_scanned(conn, source, "ЭОМ/задание.pdf")
     add_scanned(conn, source, "ОВ/задание.pdf")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
 
-    report = await ingest(conn, rag, {"tasks": str(source)}, rel_paths=["ЭОМ/"], parser=fake_parser)
+    report = await ingest(
+        conn, embed, {"tasks": str(source)}, rel_paths=["ЭОМ/"], parser=fake_parser
+    )
 
     assert report.files_ingested == 1
     assert [row[0] for row in conn.execute("SELECT DISTINCT rel_path FROM chunks")] == [
@@ -250,11 +252,11 @@ async def test_narrowing_by_path_indexes_only_that_folder(project):
 async def test_a_document_with_no_text_is_consumed_rather_than_retried_forever(project):
     vault, source, conn = project
     add_scanned(conn, source, "пустое.pdf", "")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
 
     report = await ingest(
         conn,
-        rag,
+        embed,
         {"tasks": str(source)},
         parser=lambda path: ParsedDocument(doctype="pdf", markdown="", segments=()),
     )
@@ -271,15 +273,15 @@ async def test_a_failure_after_the_rows_leaves_the_file_pending(project, monkeyp
     """
     vault, source, conn = project
     add_scanned(conn, source, "задание.pdf")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
 
     import aec_rag.ingest as ingest_module
 
-    async def failing_insert(*args, **kwargs):
+    async def failing_embed(*args, **kwargs):
         raise RuntimeError("векторное хранилище недоступно")
 
-    monkeypatch.setattr(ingest_module, "insert_document", failing_insert)
-    report = await ingest(conn, rag, {"tasks": str(source)}, parser=fake_parser)
+    monkeypatch.setattr(ingest_module, "embed_chunks", failing_embed)
+    report = await ingest(conn, embed, {"tasks": str(source)}, parser=fake_parser)
 
     assert report.files_failed == 1
     assert [file.rel_path for file in pending_files(conn)] == ["задание.pdf"]
@@ -337,7 +339,7 @@ def page_texts(conn):
 async def test_the_text_layer_is_searchable_before_any_page_is_recognised(project):
     vault, source, conn = project
     add_scanned(conn, source, "ИГИ.pdf", f"Отчёт об изысканиях.\n{SCAN}\n{SCAN}")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
     seen: list[Progress] = []
 
     def stop_before_recognition(progress):
@@ -348,7 +350,7 @@ async def test_the_text_layer_is_searchable_before_any_page_is_recognised(projec
     with pytest.raises(KeyboardInterrupt):
         await ingest(
             conn,
-            rag,
+            embed,
             {"tasks": str(source)},
             parser=layer_parser,
             recognizer=Recognizer(),
@@ -367,12 +369,12 @@ async def test_the_text_layer_is_searchable_before_any_page_is_recognised(projec
 async def test_recognised_pages_join_the_same_file_under_their_own_page(project):
     vault, source, conn = project
     add_scanned(conn, source, "ИГИ.pdf", f"Отчёт об изысканиях.\n{SCAN}\n{SCAN}")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
     seen: list[Progress] = []
 
     report = await ingest(
         conn,
-        rag,
+        embed,
         {"tasks": str(source)},
         parser=layer_parser,
         recognizer=Recognizer(),
@@ -396,19 +398,21 @@ async def test_recognised_pages_join_the_same_file_under_their_own_page(project)
 async def test_a_stopped_run_resumes_from_the_first_page_not_done(project):
     vault, source, conn = project
     add_scanned(conn, source, "ИГИ.pdf", f"Отчёт.\n{SCAN}\n{SCAN}\n{SCAN}")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
 
     with pytest.raises(KeyboardInterrupt):
         await ingest(
             conn,
-            rag,
+            embed,
             {"tasks": str(source)},
             parser=layer_parser,
             recognizer=Recognizer(stop_after=1),
         )
 
     again = Recognizer()
-    report = await ingest(conn, rag, {"tasks": str(source)}, parser=layer_parser, recognizer=again)
+    report = await ingest(
+        conn, embed, {"tasks": str(source)}, parser=layer_parser, recognizer=again
+    )
 
     assert report.files_total == 0
     assert again.asked == [3, 4]
@@ -421,12 +425,12 @@ async def test_a_full_re_index_does_not_recognise_a_page_twice(project):
     it must not pay for recognition again while the file is unchanged."""
     vault, source, conn = project
     add_scanned(conn, source, "ИГИ.pdf", f"Отчёт.\n{SCAN}")
-    rag = await open_stub_index(vault)
-    await ingest(conn, rag, {"tasks": str(source)}, parser=layer_parser, recognizer=Recognizer())
+    embed = word_embedding()
+    await ingest(conn, embed, {"tasks": str(source)}, parser=layer_parser, recognizer=Recognizer())
 
     again = Recognizer()
     report = await ingest(
-        conn, rag, {"tasks": str(source)}, mode="full", parser=layer_parser, recognizer=again
+        conn, embed, {"tasks": str(source)}, mode="full", parser=layer_parser, recognizer=again
     )
 
     assert report.files_ingested == 1
@@ -438,12 +442,12 @@ async def test_a_full_re_index_does_not_recognise_a_page_twice(project):
 async def test_a_changed_file_is_recognised_again(project):
     vault, source, conn = project
     add_scanned(conn, source, "ИГИ.pdf", f"Отчёт.\n{SCAN}")
-    rag = await open_stub_index(vault)
-    await ingest(conn, rag, {"tasks": str(source)}, parser=layer_parser, recognizer=Recognizer())
+    embed = word_embedding()
+    await ingest(conn, embed, {"tasks": str(source)}, parser=layer_parser, recognizer=Recognizer())
 
     add_scanned(conn, source, "ИГИ.pdf", f"Отчёт, редакция 2.\n{SCAN}")
     again = Recognizer()
-    await ingest(conn, rag, {"tasks": str(source)}, parser=layer_parser, recognizer=again)
+    await ingest(conn, embed, {"tasks": str(source)}, parser=layer_parser, recognizer=again)
 
     assert again.asked == [2]
     assert [text for _, text in page_texts(conn)][0] == "Отчёт, редакция 2."
@@ -453,7 +457,7 @@ async def test_a_changed_file_is_recognised_again(project):
 async def test_a_page_that_fails_is_reported_and_the_rest_go_on(project):
     vault, source, conn = project
     add_scanned(conn, source, "ИГИ.pdf", f"Отчёт.\n{SCAN}\n{SCAN}")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
 
     def recognizer(path, pages):
         for page in pages:
@@ -463,7 +467,7 @@ async def test_a_page_that_fails_is_reported_and_the_rest_go_on(project):
                 yield page, f"Страница {page} распознана."
 
     report = await ingest(
-        conn, rag, {"tasks": str(source)}, parser=layer_parser, recognizer=recognizer
+        conn, embed, {"tasks": str(source)}, parser=layer_parser, recognizer=recognizer
     )
 
     assert report.pages_failed == 1
@@ -477,12 +481,12 @@ async def test_a_narrowed_run_recognises_only_its_own_files(project):
     vault, source, conn = project
     add_scanned(conn, source, "ИГИ/1.pdf", f"Отчёт 1.\n{SCAN}")
     add_scanned(conn, source, "КР/2.pdf", f"Отчёт 2.\n{SCAN}")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
     recognizer = Recognizer()
 
     await ingest(
         conn,
-        rag,
+        embed,
         {"tasks": str(source)},
         rel_paths=["ИГИ/"],
         parser=layer_parser,
@@ -502,11 +506,11 @@ async def test_a_run_on_one_file_finishes_its_waiting_scans(project):
     vault, source, conn = project
     add_scanned(conn, source, "ИГИ.pdf", f"Отчёт.\n{SCAN}\n{SCAN}\n{SCAN}")
     add_scanned(conn, source, "КР.pdf", f"Расчёт.\n{SCAN}")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
     with pytest.raises(KeyboardInterrupt):
         await ingest(
             conn,
-            rag,
+            embed,
             {"tasks": str(source)},
             parser=layer_parser,
             recognizer=Recognizer(stop_after=1),
@@ -515,7 +519,7 @@ async def test_a_run_on_one_file_finishes_its_waiting_scans(project):
     again = Recognizer()
     report = await ingest(
         conn,
-        rag,
+        embed,
         {"tasks": str(source)},
         rel_paths=["ИГИ.pdf"],
         parser=layer_parser,
@@ -531,13 +535,13 @@ async def test_a_run_on_one_file_finishes_its_waiting_scans(project):
 async def test_a_stop_request_ends_the_run_between_pages_and_keeps_what_is_done(project):
     vault, source, conn = project
     add_scanned(conn, source, "ИГИ.pdf", f"Отчёт.\n{SCAN}\n{SCAN}\n{SCAN}")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
     recognizer = Recognizer()
     seen: list[Progress] = []
 
     report = await ingest(
         conn,
-        rag,
+        embed,
         {"tasks": str(source)},
         parser=layer_parser,
         recognizer=recognizer,
@@ -556,12 +560,12 @@ async def test_a_stop_request_before_a_file_leaves_it_for_the_next_run(project):
     vault, source, conn = project
     add_scanned(conn, source, "1.pdf")
     add_scanned(conn, source, "2.pdf")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
     seen: list[Progress] = []
 
     report = await ingest(
         conn,
-        rag,
+        embed,
         {"tasks": str(source)},
         parser=fake_parser,
         on_progress=seen.append,
@@ -578,9 +582,11 @@ async def test_a_narrowed_folder_does_not_pull_in_its_namesake(project):
     vault, source, conn = project
     add_scanned(conn, source, "ЭОМ/задание.pdf")
     add_scanned(conn, source, "ЭОМ-2/задание.pdf")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
 
-    report = await ingest(conn, rag, {"tasks": str(source)}, rel_paths=["ЭОМ"], parser=fake_parser)
+    report = await ingest(
+        conn, embed, {"tasks": str(source)}, rel_paths=["ЭОМ"], parser=fake_parser
+    )
 
     assert report.files_total == 1
     assert [file.rel_path for file in pending_files(conn)] == ["ЭОМ-2/задание.pdf"]
@@ -609,17 +615,17 @@ class _ProviderRefusal(Exception):
 async def test_a_failed_file_leaves_its_reason_as_a_code_and_success_clears_it(project):
     vault, source, conn = project
     add_scanned(conn, source, "битое.pdf")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
 
     def broken(path):
         raise ParseError("не удалось разобрать")
 
-    report = await ingest(conn, rag, {"tasks": str(source)}, parser=broken)
+    report = await ingest(conn, embed, {"tasks": str(source)}, parser=broken)
 
     assert report.errors[0]["code"] == "parse_failed"
     assert file_errors(conn) == [("битое.pdf", "index", "parse_failed", "не удалось разобрать")]
 
-    await ingest(conn, rag, {"tasks": str(source)}, parser=fake_parser)
+    await ingest(conn, embed, {"tasks": str(source)}, parser=fake_parser)
     assert file_errors(conn) == []
 
 
@@ -630,19 +636,20 @@ async def test_a_provider_refusal_costs_one_file_not_the_run(project, monkeypatc
     vault, source, conn = project
     add_scanned(conn, source, "а.pdf")
     add_scanned(conn, source, "б.pdf", "Категория вторая.")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
 
     import aec_rag.ingest as ingest_module
 
-    real_insert = ingest_module.insert_document
+    real_embed = ingest_module.embed_chunks
 
-    async def refusing_insert(rag, *, rel_path, **kwargs):
-        if rel_path == "а.pdf":
+    async def refusing_embed(conn, embed, chunk_ids, reuse=None):
+        files = {row[0] for row in conn.execute("SELECT rel_path FROM chunks")}
+        if "а.pdf" in files and "б.pdf" not in files:
             raise _ProviderRefusal("API key not valid. Please pass a valid API key.")
-        return await real_insert(rag, rel_path=rel_path, **kwargs)
+        return await real_embed(conn, embed, chunk_ids, reuse)
 
-    monkeypatch.setattr(ingest_module, "insert_document", refusing_insert)
-    report = await ingest(conn, rag, {"tasks": str(source)}, parser=fake_parser)
+    monkeypatch.setattr(ingest_module, "embed_chunks", refusing_embed)
+    report = await ingest(conn, embed, {"tasks": str(source)}, parser=fake_parser)
 
     assert report.files_ingested == 1
     assert report.files_failed == 1
@@ -654,11 +661,11 @@ async def test_skipped_files_say_why_as_a_code(project):
     vault, source, conn = project
     add_scanned(conn, source, "план.dwg")
     add_scanned(conn, source, "задание.pdf")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
     seen: list[Progress] = []
 
-    await ingest(conn, rag, {}, parser=fake_parser, on_progress=seen.append)
-    await ingest(conn, rag, {"tasks": str(source)}, parser=fake_parser, on_progress=seen.append)
+    await ingest(conn, embed, {}, parser=fake_parser, on_progress=seen.append)
+    await ingest(conn, embed, {"tasks": str(source)}, parser=fake_parser, on_progress=seen.append)
 
     codes = {(p.rel_path, p.stage, p.code) for p in seen if p.stage == "skipped"}
     assert ("задание.pdf", "skipped", "source_detached") in codes
@@ -671,8 +678,9 @@ async def test_a_graph_failure_is_recorded_under_the_graph_stage(project, monkey
 
     vault, source, conn = project
     sha = add_scanned(conn, source, "задание.pdf")
+    embed = word_embedding()
     rag = await open_stub_index(vault)
-    await ingest(conn, rag, {"tasks": str(source)}, parser=fake_parser)
+    await ingest(conn, embed, {"tasks": str(source)}, parser=fake_parser)
 
     import aec_rag.lightrag_bridge as bridge
 
@@ -698,10 +706,10 @@ async def test_every_file_announces_its_start_before_its_end(project):
     vault, source, conn = project
     add_scanned(conn, source, "а.pdf")
     add_scanned(conn, source, "б.pdf", "Категория вторая.")
-    rag = await open_stub_index(vault)
+    embed = word_embedding()
     seen: list[Progress] = []
 
-    await ingest(conn, rag, {"tasks": str(source)}, parser=fake_parser, on_progress=seen.append)
+    await ingest(conn, embed, {"tasks": str(source)}, parser=fake_parser, on_progress=seen.append)
 
     stages = [(p.stage, p.rel_path, p.done) for p in seen if p.rel_path]
     assert stages == [
@@ -724,8 +732,9 @@ async def test_the_graph_reports_each_chunk_of_a_document(project, monkeypatch, 
 
     vault, source, conn = project
     sha = add_scanned(conn, source, "задание.pdf")
+    embed = word_embedding()
     rag = await open_stub_index(vault)
-    await ingest(conn, rag, {"tasks": str(source)}, parser=fake_parser)
+    await ingest(conn, embed, {"tasks": str(source)}, parser=fake_parser)
     caplog.set_level(logging.INFO, logger="lightrag")
     lightrag_log = logging.getLogger("lightrag")
 

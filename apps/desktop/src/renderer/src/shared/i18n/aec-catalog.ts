@@ -236,6 +236,8 @@ export const aecLocales: PluginLocaleBundles = {
         `${documents} new document(s) in a marked folder are not in the graph — about ${chunks} fragments of work. They are already searchable.`,
       graphRunning: (done: number, total: number) => `building the graph: ${done} of ${total}`,
       runningText: (done: number, total: number) => `Reading text: file ${done} of ${total}`,
+      runningRebuild: (done: number, total: number) =>
+        `Moving the index to the new format: fragment ${done} of ${total}`,
       runningOcr: (done: number, total: number, page: number, pages: number) =>
         `Recognising scans: file ${done} of ${total}, page ${page} of ${pages}`,
       stop: 'Stop',
@@ -1164,6 +1166,8 @@ export const aecLocales: PluginLocaleBundles = {
         `${documents} новых документ(ов) в отмеченной папке не в графе — работы примерно на ${chunks} фрагментов. Поиском они уже находятся.`,
       graphRunning: (done: number, total: number) => `строю граф: ${done} из ${total}`,
       runningText: (done: number, total: number) => `Читаю текст: файл ${done} из ${total}`,
+      runningRebuild: (done: number, total: number) =>
+        `Перевожу индекс в новый формат: фрагмент ${done} из ${total}`,
       runningOcr: (done: number, total: number, page: number, pages: number) =>
         `Распознаю сканы: файл ${done} из ${total}, страница ${page} из ${pages}`,
       stop: 'Остановить',
