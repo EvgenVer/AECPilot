@@ -176,7 +176,10 @@ test('58.4 микрофон отпущен: без нового нажатия �
   // нажатием, поэтому страница ждёт, пока оно истечёт.
   const asked = await page.evaluate(async () => {
     await new Promise((resolve) => setTimeout(resolve, 7000))
-    return { active: navigator.userActivation.isActive, granted: await window.aecpilot.requestMicrophone() }
+    return {
+      active: navigator.userActivation.isActive,
+      granted: await window.aecpilot.requestMicrophone()
+    }
   })
   expect(asked).toEqual({ active: false, granted: false })
 })
