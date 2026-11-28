@@ -1,6 +1,14 @@
 // The task service on a temporary folder (task T98): one writer, nothing lost.
 
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -197,6 +205,25 @@ describe('TaskService', () => {
     // The newest request still undoes.
     expect((await reopened.planUndo(`r-${JOURNAL_KEEP_REQUESTS + 2}`)).changes).toBe(1)
     await reopened.close()
+  })
+
+  it('follows a task file renamed outside, whichever event comes first (review T107)', async () => {
+    for (const order of ['new-first', 'old-first'] as const) {
+      const service = await open()
+      const task = await service.create({ title: `Узел ${order}` }, HUMAN)
+      const old = service.get(task.id)!.filePath
+      const renamed = `tasks/переименовано-${order}.md`
+      renameSync(path.join(vault, ...old.split('/')), path.join(vault, ...renamed.split('/')))
+      const events = order === 'new-first' ? [renamed, old] : [old, renamed]
+      for (const rel of events) await service.handleExternal([rel])
+      expect(service.get(task.id)?.filePath).toBe(renamed)
+      expect(service.list().filter((one) => one.id === task.id)).toHaveLength(1)
+      // A change lands in the renamed file, no second file appears.
+      await service.update(task.id, { progress: 40 }, HUMAN)
+      expect(readFileSync(path.join(vault, ...renamed.split('/')), 'utf8')).toContain('40')
+      expect(existsSync(path.join(vault, ...old.split('/')))).toBe(false)
+      await service.close()
+    }
   })
 
   it('journals who changed what, with the agent request', async () => {

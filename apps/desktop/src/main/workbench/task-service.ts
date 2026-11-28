@@ -830,6 +830,10 @@ export class TaskService {
     const holder = [...this.tasks.values()].find((entry) => entry.file === rel)
     if (content === null) {
       if (!holder) return []
+      // Renamed outside, not deleted: the same task under another name in `tasks/`
+      // (review T107) — follow it instead of dropping the task from the board.
+      const moved = await this.otherFileOf(holder.task.id, rel)
+      if (moved) return this.adopt(holder, moved, journal)
       this.tasks.delete(holder.task.id)
       this.known.delete(rel)
       if (journal)
@@ -842,7 +846,12 @@ export class TaskService {
     // keeps its last good state rather than vanishing from the board.
     if (!parsed) return []
     const clash = this.tasks.get(parsed.task.id)
-    if (clash && clash.file !== rel) return [] // a copy of another task's file
+    if (clash && clash.file !== rel) {
+      // The old file still there: a copy of another task's file, left alone. Gone: the
+      // task was renamed outside, and its new name is followed (review T107).
+      if ((await this.read(clash.file)) !== null) return []
+      return this.adopt(clash, rel, journal)
+    }
     this.known.set(rel, content)
     if (holder && holder.task.id !== parsed.task.id) this.tasks.delete(holder.task.id)
     this.tasks.set(parsed.task.id, { task: parsed.task, foreign: parsed.foreign, file: rel })
@@ -860,11 +869,44 @@ export class TaskService {
       : [parsed.task.id]
   }
 
+  /** Another file of `tasks/` that holds task `id`, other than `except`. */
+  private async otherFileOf(id: string, except: string): Promise<string | null> {
+    const taken = new Set([...this.tasks.values()].map((entry) => entry.file))
+    for (const rel of await this.listTaskFiles()) {
+      if (rel === except || taken.has(rel) || !this.isTaskFile(rel)) continue
+      const content = await this.read(rel)
+      if (content === null) continue
+      const parsed = parseTaskFile(content, rel, this.options.labels.untitled)
+      if (parsed?.task.id === id) return rel
+    }
+    return null
+  }
+
+  /** The task `entry` now lives in `rel` (renamed outside): read it from there. */
+  private async adopt(entry: Entry, rel: string, journal: boolean): Promise<string[]> {
+    const content = await this.read(rel)
+    const parsed =
+      content === null ? null : parseTaskFile(content, rel, this.options.labels.untitled)
+    if (!content || !parsed || parsed.task.id !== entry.task.id) return []
+    this.known.delete(entry.file)
+    this.known.set(rel, content)
+    this.tasks.set(parsed.task.id, { task: parsed.task, foreign: parsed.foreign, file: rel })
+    if (journal) {
+      await this.journal({ kind: 'external' }, 'task', parsed.task.id, entry.task, parsed.task)
+    }
+    return [parsed.task.id]
+  }
+
   /** After a full re-read: tasks whose files are gone. */
   private async dropMissing(): Promise<string[]> {
     const gone: string[] = []
     for (const entry of [...this.tasks.values()]) {
       if ((await this.read(entry.file)) === null) {
+        const moved = await this.otherFileOf(entry.task.id, entry.file)
+        if (moved) {
+          gone.push(...(await this.adopt(entry, moved, true)))
+          continue
+        }
         this.tasks.delete(entry.task.id)
         this.known.delete(entry.file)
         await this.journal({ kind: 'external' }, 'task', entry.task.id, entry.task, null)
