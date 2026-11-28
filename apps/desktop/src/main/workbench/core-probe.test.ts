@@ -47,7 +47,12 @@ describe.runIf(enabled)('the core sees aec-workbench (probe)', () => {
     mcp = await startWorkbenchMcp({
       service: () => service,
       request: () => ({ id: 'probe', text: 'проба ядра' }),
-      confirm: async () => false
+      confirm: async () => false,
+      canvas: {
+        vaultPath: () => vault,
+        helper: () => Promise.reject(new Error('no canvas window in the probe')),
+        changed: () => undefined
+      }
     })
   }, 60_000)
 

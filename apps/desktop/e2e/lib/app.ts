@@ -270,11 +270,14 @@ export async function launchStand(options: LaunchOptions): Promise<Stand> {
     mock = await spawnMock(projectDir)
     env.AEC_GATEWAY_URL = `ws://127.0.0.1:${mock.port}/api/ws`
     env.AEC_GATEWAY_REST_URL = `http://127.0.0.1:${mock.restPort}`
+    // Task T106: the agent's tools, called by the tests from the main process.
+    env.AEC_E2E_HOOKS = '1'
   } else {
     servePort = await getFreePort()
     env.AEC_SERVE_PORT = String(servePort)
     delete env.AEC_GATEWAY_URL
     delete env.AEC_GATEWAY_REST_URL
+    delete env.AEC_E2E_HOOKS
   }
 
   if (process.env.AEC_KEEP_PROFILE && profileDir) {

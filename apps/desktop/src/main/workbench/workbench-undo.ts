@@ -31,7 +31,9 @@ export interface AgentRequestSummary {
 }
 
 function keyOf(entry: Pick<JournalEntry, 'kind' | 'id'>): string {
-  return entry.kind === 'task' ? `task:${entry.id ?? ''}` : entry.kind
+  return entry.kind === 'task' || entry.kind === 'canvas'
+    ? `${entry.kind}:${entry.id ?? ''}`
+    : entry.kind
 }
 
 /** The object a step puts back: what the person agrees to overwrite is named by it. */
@@ -39,9 +41,17 @@ export function stepKey(step: Pick<UndoStep, 'kind' | 'id'>): string {
   return keyOf(step)
 }
 
-function labelOf(entry: JournalEntry, labels: { people: string; board: string }): string {
+export interface UndoLabels {
+  people: string
+  board: string
+  /** Task T106: how a canvas is named, e.g. «Холст «%s»». */
+  canvas?: string
+}
+
+function labelOf(entry: JournalEntry, labels: UndoLabels): string {
   if (entry.kind === 'people') return labels.people
   if (entry.kind === 'board') return labels.board
+  if (entry.kind === 'canvas') return (labels.canvas ?? '%s').replace('%s', entry.id ?? '')
   const title = (state: unknown): string =>
     state && typeof state === 'object' ? String((state as { title?: unknown }).title ?? '') : ''
   return title(entry.after) || title(entry.before) || entry.id || ''
@@ -59,7 +69,7 @@ function undoing(entry: JournalEntry, request: string): boolean {
 export function planUndo(
   entries: readonly JournalEntry[],
   request: string,
-  labels: { people: string; board: string }
+  labels: UndoLabels
 ): UndoStep[] {
   const steps = new Map<string, UndoStep & { last: number }>()
   entries.forEach((entry, index) => {
@@ -99,7 +109,7 @@ export function planUndo(
 export function summarizeRequests(
   entries: readonly JournalEntry[],
   limit: number,
-  labels: { people: string; board: string }
+  labels: UndoLabels
 ): AgentRequestSummary[] {
   const byRequest = new Map<string, AgentRequestSummary>()
   for (const entry of entries) {

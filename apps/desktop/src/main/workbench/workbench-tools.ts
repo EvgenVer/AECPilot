@@ -14,6 +14,14 @@ import { mainT } from '../i18n'
 
 import type { PlanDraft } from '../../shared/workbench'
 
+import { CanvasError } from './canvas-store'
+import {
+  callCanvasTool,
+  CANVAS_TOOL_NAMES,
+  CANVAS_TOOLS,
+  type CanvasToolHost,
+  type ToolContent
+} from './canvas-tools'
 import type { Board, Person } from './people-board'
 import { PlanRequestError, type PlanRequest } from './plan-draft'
 import type { ProjectTask } from './task-file'
@@ -37,11 +45,13 @@ export interface ToolContext {
   confirm: (question: { message: string; detail: string }) => Promise<boolean>
   /** Task T102: counts a plan and puts it on the Gantt chart as the draft. */
   plan?: (request: PlanRequest) => Promise<PlanDraft>
+  /** Task T106: the project's canvases and the hidden window that draws them. */
+  canvas?: CanvasToolHost
 }
 
 export interface ToolResult {
   [key: string]: unknown
-  content: { type: 'text'; text: string }[]
+  content: ToolContent[]
   isError?: boolean
 }
 
@@ -79,161 +89,196 @@ const TASK_FIELDS: Record<string, unknown> = {
 
 const PATCH_KEYS = Object.keys(TASK_FIELDS)
 
-export const WORKBENCH_TOOLS: ToolDefinition[] = [
-  {
-    name: 'tasks_list',
-    description:
-      "List the project's tasks (the person's task manager, not the agents' board). " +
-      'Filters are optional and combine.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        status: { type: 'string' },
-        assignee: { type: 'string' },
-        query: { type: 'string', description: 'Words in the title or description' }
-      }
-    }
-  },
-  {
-    name: 'task_get',
-    description: 'One task with its description, attachments and comments.',
-    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] }
-  },
-  {
-    name: 'task_create',
-    description: 'Create a task of the project.',
-    inputSchema: { type: 'object', properties: TASK_FIELDS, required: ['title'] }
-  },
-  {
-    name: 'task_update',
-    description: 'Change fields of one task. Only the fields given change.',
-    inputSchema: {
-      type: 'object',
-      properties: { id: { type: 'string' }, ...TASK_FIELDS },
-      required: ['id']
-    }
-  },
-  {
-    name: 'tasks_update_many',
-    description:
-      `Apply the same change to several tasks. More than ${BULK_CONFIRM_LIMIT} tasks ` +
-      'ask the person in a dialog first.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        ids: STRING_LIST,
-        patch: { type: 'object', properties: TASK_FIELDS }
-      },
-      required: ['ids', 'patch']
-    }
-  },
-  {
-    name: 'task_delete',
-    description:
-      'Delete a task. Always asks the person in a dialog first; its subtasks stay as ' +
-      'top-level tasks.',
-    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] }
-  },
-  {
-    name: 'task_comment',
-    description: 'Add a comment to a task (for example the result of work on it).',
-    inputSchema: {
-      type: 'object',
-      properties: { id: { type: 'string' }, text: { type: 'string' } },
-      required: ['id', 'text']
-    }
-  },
-  {
-    name: 'people_list',
-    description: "The project's people: id, name, roles, colour.",
-    inputSchema: { type: 'object', properties: {} }
-  },
-  {
-    name: 'people_set',
-    description: "Replace the project's people list (send the whole list).",
-    inputSchema: {
-      type: 'object',
-      properties: {
-        people: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              id: { type: 'string' },
-              name: { type: 'string' },
-              roles: STRING_LIST,
-              color: { type: 'string' },
-              away: {
-                type: 'array',
-                description: 'Days off, inclusive; the planner skips them',
-                items: {
-                  type: 'object',
-                  properties: { from: DATE, to: DATE },
-                  required: ['from']
-                }
-              }
-            },
-            required: ['name']
-          }
+export const WORKBENCH_TOOLS: ToolDefinition[] = (
+  [
+    {
+      name: 'tasks_list',
+      description:
+        "List the project's tasks (the person's task manager, not the agents' board). " +
+        'Filters are optional and combine.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          status: { type: 'string' },
+          assignee: { type: 'string' },
+          query: { type: 'string', description: 'Words in the title or description' }
         }
-      },
-      required: ['people']
-    }
-  },
-  {
-    name: 'plan_schedule',
-    description:
-      'Lay the tasks out across people: the program counts exact dates from each ' +
-      "task's effort (timeEstimate, hours), dependencies and priority — no person gets " +
-      'two tasks on a day, weekends and days away are skipped. You decide who fits ' +
-      'what: pass the role each task needs and pin tasks to people. The result is a ' +
-      'DRAFT on the Gantt chart; the person applies or rejects it there — explain it ' +
-      'to them in words. Set timeEstimate on tasks first if it is missing (a task ' +
-      'without it counts as one day).',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        task_ids: { ...STRING_LIST, description: 'Tasks to plan; omit for every open task' },
-        people_ids: { ...STRING_LIST, description: 'People to plan on; omit for everyone' },
-        roles: {
-          type: 'object',
-          description: 'Task id → the role it needs (a role from people_list)',
-          additionalProperties: { type: 'string' }
+      }
+    },
+    {
+      name: 'task_get',
+      description: 'One task with its description, attachments and comments.',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] }
+    },
+    {
+      name: 'task_create',
+      description: 'Create a task of the project.',
+      inputSchema: { type: 'object', properties: TASK_FIELDS, required: ['title'] }
+    },
+    {
+      name: 'task_update',
+      description: 'Change fields of one task. Only the fields given change.',
+      inputSchema: {
+        type: 'object',
+        properties: { id: { type: 'string' }, ...TASK_FIELDS },
+        required: ['id']
+      }
+    },
+    {
+      name: 'tasks_update_many',
+      description:
+        `Apply the same change to several tasks. More than ${BULK_CONFIRM_LIMIT} tasks ` +
+        'ask the person in a dialog first.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          ids: STRING_LIST,
+          patch: { type: 'object', properties: TASK_FIELDS }
         },
-        pins: {
-          type: 'object',
-          description: 'Task id → the person id it must go to',
-          additionalProperties: { type: 'string' }
+        required: ['ids', 'patch']
+      }
+    },
+    {
+      name: 'task_delete',
+      description:
+        'Delete a task. Always asks the person in a dialog first; its subtasks stay as ' +
+        'top-level tasks.',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] }
+    },
+    {
+      name: 'task_comment',
+      description: 'Add a comment to a task (for example the result of work on it).',
+      inputSchema: {
+        type: 'object',
+        properties: { id: { type: 'string' }, text: { type: 'string' } },
+        required: ['id', 'text']
+      }
+    },
+    {
+      name: 'people_list',
+      description: "The project's people: id, name, roles, colour.",
+      inputSchema: { type: 'object', properties: {} }
+    },
+    {
+      name: 'people_set',
+      description: "Replace the project's people list (send the whole list).",
+      inputSchema: {
+        type: 'object',
+        properties: {
+          people: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'string' },
+                name: { type: 'string' },
+                roles: STRING_LIST,
+                color: { type: 'string' },
+                away: {
+                  type: 'array',
+                  description: 'Days off, inclusive; the planner skips them',
+                  items: {
+                    type: 'object',
+                    properties: { from: DATE, to: DATE },
+                    required: ['from']
+                  }
+                }
+              },
+              required: ['name']
+            }
+          }
         },
-        start: { type: 'string', description: 'First working day, YYYY-MM-DD; omit for today' },
-        holidays: { ...STRING_LIST, description: 'Days off for everyone, YYYY-MM-DD' }
+        required: ['people']
+      }
+    },
+    {
+      name: 'plan_schedule',
+      description:
+        'Lay the tasks out across people: the program counts exact dates from each ' +
+        "task's effort (timeEstimate, hours), dependencies and priority — no person gets " +
+        'two tasks on a day, weekends and days away are skipped. You decide who fits ' +
+        'what: pass the role each task needs and pin tasks to people. The result is a ' +
+        'DRAFT on the Gantt chart; the person applies or rejects it there — explain it ' +
+        'to them in words. Set timeEstimate on tasks first if it is missing (a task ' +
+        'without it counts as one day).',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          task_ids: { ...STRING_LIST, description: 'Tasks to plan; omit for every open task' },
+          people_ids: { ...STRING_LIST, description: 'People to plan on; omit for everyone' },
+          roles: {
+            type: 'object',
+            description: 'Task id → the role it needs (a role from people_list)',
+            additionalProperties: { type: 'string' }
+          },
+          pins: {
+            type: 'object',
+            description: 'Task id → the person id it must go to',
+            additionalProperties: { type: 'string' }
+          },
+          start: { type: 'string', description: 'First working day, YYYY-MM-DD; omit for today' },
+          holidays: { ...STRING_LIST, description: 'Days off for everyone, YYYY-MM-DD' }
+        }
+      }
+    },
+    {
+      name: 'board_get',
+      description: 'The columns of the task board (status ids, labels, which mean done).',
+      inputSchema: { type: 'object', properties: {} }
+    },
+    {
+      name: 'agent_requests',
+      description:
+        'Recent requests in which the agent changed tasks, newest first, with what each ' +
+        'changed — to find the request to undo.',
+      inputSchema: { type: 'object', properties: { limit: { type: 'number' } } }
+    },
+    {
+      name: 'agent_request_undo',
+      description:
+        'Undo every task change the agent made in one request. A task the person changed ' +
+        'after the agent is a conflict: the person is asked in a dialog whether to overwrite it.',
+      inputSchema: {
+        type: 'object',
+        properties: { request_id: { type: 'string' } },
+        required: ['request_id']
       }
     }
-  },
-  {
-    name: 'board_get',
-    description: 'The columns of the task board (status ids, labels, which mean done).',
-    inputSchema: { type: 'object', properties: {} }
-  },
-  {
-    name: 'agent_requests',
-    description:
-      'Recent requests in which the agent changed tasks, newest first, with what each ' +
-      'changed — to find the request to undo.',
-    inputSchema: { type: 'object', properties: { limit: { type: 'number' } } }
-  },
-  {
-    name: 'agent_request_undo',
-    description:
-      'Undo every task change the agent made in one request. A task the person changed ' +
-      'after the agent is a conflict: the person is asked in a dialog whether to overwrite it.',
-    inputSchema: {
-      type: 'object',
-      properties: { request_id: { type: 'string' } },
-      required: ['request_id']
-    }
+  ] as ToolDefinition[]
+).concat(CANVAS_TOOLS)
+
+export type UndoOutcome =
+  { kind: 'done'; restored: string[]; kept: string[] } | { kind: 'nothing' } | { kind: 'declined' }
+
+/** «Отменить правки агента за этот запрос», for the agent's tool and the person's
+ *  button alike (UR62): an undo that deletes what the request created, or puts back
+ *  more than five tasks, asks first; objects changed after the agent are overwritten
+ *  only on a second yes. */
+export async function undoRequestAsking(
+  service: TaskService,
+  request: string,
+  actor: Actor,
+  confirm: ToolContext['confirm']
+): Promise<UndoOutcome> {
+  const plan = await service.planUndo(request)
+  if (plan.changes === 0) return { kind: 'nothing' }
+  if (plan.deletes.length > 0 || plan.tasks > BULK_CONFIRM_LIMIT) {
+    const yes = await confirm({
+      message: mainT('tasks.agent.confirmUndo', plan.tasks, plan.deletes.length),
+      detail: plan.deletes.map((title) => `• ${title}`).join('\n')
+    })
+    if (!yes) return { kind: 'declined' }
   }
-]
+  let overwrite: string[] = []
+  if (plan.conflicts.length) {
+    const yes = await confirm({
+      message: mainT('tasks.agent.confirmUndoConflict', plan.conflicts.length),
+      detail: plan.conflicts.map((conflict) => `• ${conflict.label}`).join('\n')
+    })
+    if (yes) overwrite = plan.conflicts.map((conflict) => conflict.key)
+  }
+  return { kind: 'done', ...(await service.undoAgentRequest(request, actor, { overwrite })) }
+}
 
 function ok(value: unknown): ToolResult {
   return { content: [{ type: 'text', text: JSON.stringify(value, null, 1) }] }
@@ -427,33 +472,28 @@ export async function callWorkbenchTool(
         return ok(await service.agentRequests(limit))
       }
       case 'agent_request_undo': {
-        const request = str(args.request_id)
-        const plan = await service.planUndo(request)
-        if (plan.changes === 0) return fail(mainT('tasks.agent.nothingToUndo'))
-        // The same rules as a delete and a bulk change (UR62): an undo that deletes the
-        // tasks a request created, or puts back more than five, asks first.
-        if (plan.deletes.length > 0 || plan.tasks > BULK_CONFIRM_LIMIT) {
-          const yes = await ctx.confirm({
-            message: mainT('tasks.agent.confirmUndo', plan.tasks, plan.deletes.length),
-            detail: plan.deletes.map((title) => `• ${title}`).join('\n')
-          })
-          if (!yes) return fail(mainT('tasks.agent.declined'))
-        }
-        let overwrite: string[] = []
-        if (plan.conflicts.length) {
-          const yes = await ctx.confirm({
-            message: mainT('tasks.agent.confirmUndoConflict', plan.conflicts.length),
-            detail: plan.conflicts.map((conflict) => `• ${conflict.label}`).join('\n')
-          })
-          if (yes) overwrite = plan.conflicts.map((conflict) => conflict.key)
-        }
-        return ok(await service.undoAgentRequest(request, actor, { overwrite }))
+        const outcome = await undoRequestAsking(service, str(args.request_id), actor, ctx.confirm)
+        if (outcome.kind === 'nothing') return fail(mainT('tasks.agent.nothingToUndo'))
+        if (outcome.kind === 'declined') return fail(mainT('tasks.agent.declined'))
+        return ok({ restored: outcome.restored, kept: outcome.kept })
       }
       default:
+        if (CANVAS_TOOL_NAMES.has(name) && ctx.canvas) {
+          return await callCanvasTool(name, args, {
+            service,
+            host: ctx.canvas,
+            actor,
+            confirm: ctx.confirm
+          })
+        }
         return fail(`unknown tool ${name}`)
     }
   } catch (error) {
-    if (error instanceof TaskServiceError || error instanceof PlanRequestError) {
+    if (
+      error instanceof TaskServiceError ||
+      error instanceof PlanRequestError ||
+      error instanceof CanvasError
+    ) {
       return fail(error.message)
     }
     throw error

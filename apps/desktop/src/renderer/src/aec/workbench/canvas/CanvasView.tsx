@@ -29,6 +29,7 @@ import type {
   ProjectTask,
   WorkbenchSnapshot
 } from '../../../../../shared/workbench'
+import { AgentEdits } from '../AgentEdits'
 import { dueState, localToday } from '../use-workbench'
 import type { WorkbenchT } from '../i18n'
 
@@ -58,6 +59,25 @@ function touched<T extends { version: number }>(element: T, patch: Partial<T>): 
     versionNonce: Math.floor(Math.random() * 2 ** 31),
     updated: Date.now()
   }
+}
+
+/** Task T106: a save refused because the file changed (the agent drew, another window
+ *  saved). The file's elements and this window's are merged by Excalidraw's rule —
+ *  the higher version of each element wins — so neither side's work is lost. */
+export function mergeScenes(
+  disk: readonly AnyElement[],
+  mine: readonly AnyElement[]
+): AnyElement[] {
+  const ours = new Map(mine.map((element) => [element.id, element]))
+  const out: AnyElement[] = []
+  const seen = new Set<string>()
+  for (const element of disk) {
+    seen.add(element.id)
+    const local = ours.get(element.id)
+    out.push(local && Number(local.version) > Number(element.version) ? local : element)
+  }
+  for (const element of mine) if (!seen.has(element.id)) out.push(element)
+  return out
 }
 
 function nowIso(): string {
@@ -102,6 +122,8 @@ export function CanvasView({
   const [page, setPage] = useState(1)
   const [selection, setSelection] = useState<string[]>([])
   const [comment, setComment] = useState('')
+  const [asking, setAsking] = useState(false)
+  const [question, setQuestion] = useState('')
   const focused = useRef(false)
   const version = useRef<string | null>(null)
   const savedVersion = useRef<number>(-1)
@@ -177,6 +199,25 @@ export function CanvasView({
       appState: { viewBackgroundColor: appState.viewBackgroundColor, gridSize: appState.gridSize }
     }
     const reply = await window.aecpilot.canvasSave(name, scene, fresh, version.current)
+    if (!reply.ok && reply.error.startsWith('conflict')) {
+      // Someone else wrote the canvas meanwhile: take theirs, put ours on top, save again.
+      const disk = await window.aecpilot.canvasRead(name)
+      if (!disk.ok) {
+        setError(disk.error)
+        return
+      }
+      version.current = disk.value.version
+      api.addFiles(disk.value.files.map(stamp) as never)
+      for (const file of disk.value.files) savedFiles.current.add(file.id)
+      const merged = mergeScenes(
+        disk.value.scene.elements as unknown as AnyElement[],
+        api.getSceneElements() as unknown as AnyElement[]
+      )
+      // The merged scene differs from the saved one: `onChange` schedules the next save.
+      savedVersion.current = -1
+      api.updateScene({ elements: merged as never })
+      return
+    }
     if (!reply.ok) {
       setError(reply.error)
       return
@@ -266,6 +307,18 @@ export function CanvasView({
   }, [api, focus, show])
 
   useEffect(() => window.aecpilot.onCanvasFocus((request) => void show(request.element)), [show])
+
+  const sendSelection = async (): Promise<void> => {
+    const reply = await window.aecpilot.canvasSendSelection(name, selection, question)
+    if (!reply.ok) {
+      setError(reply.error)
+      return
+    }
+    setError(null)
+    setNotice(t('canvas.sent', selection.length))
+    setQuestion('')
+    setAsking(false)
+  }
 
   const patchSelected = (patch: (element: AnyElement) => Partial<AnyElement>): void => {
     if (!api) return
@@ -486,6 +539,16 @@ export function CanvasView({
           </span>
         ) : null}
         <div className="ml-auto flex items-center gap-2 text-xs">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={selection.length === 0}
+            onClick={() => setAsking((value) => !value)}
+            data-testid="canvas-send"
+          >
+            {t('canvas.send')}
+          </Button>
+          <AgentEdits t={t} />
           <select
             className="border-input bg-background h-7 max-w-40 rounded-md border px-1"
             value=""
@@ -537,6 +600,29 @@ export function CanvasView({
           </Button>
         </div>
       </header>
+      {asking && selection.length > 0 ? (
+        <div
+          className="border-border bg-background flex items-center gap-2 border-b px-3 py-1.5 text-xs"
+          data-testid="canvas-send-panel"
+        >
+          <span className="text-muted-foreground shrink-0">
+            {t('canvas.sendCount', selection.length)}
+          </span>
+          <input
+            className="border-input bg-background h-7 min-w-0 flex-1 rounded-md border px-2"
+            placeholder={t('canvas.sendPlaceholder')}
+            value={question}
+            data-testid="canvas-send-question"
+            onChange={(event) => setQuestion(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') void sendSelection()
+            }}
+          />
+          <Button size="sm" onClick={() => void sendSelection()} data-testid="canvas-send-go">
+            {t('canvas.sendGo')}
+          </Button>
+        </div>
+      ) : null}
       <div className="relative min-h-0 flex-1">
         <Excalidraw
           excalidrawAPI={setApi}

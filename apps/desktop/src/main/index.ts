@@ -110,6 +110,7 @@ import { isNetworkPath, locateDocument } from './document-locate-pure'
 import { startVaultWatch, type VaultWatch } from './vault-watch'
 import {
   openWorkbench,
+  exposeAgentToolsForE2e,
   readyWorkbenchAgentEnv,
   type AgentServerStore,
   registerWorkbenchIpc,
@@ -119,6 +120,9 @@ import {
 } from './workbench/workbench-host'
 import { currentAgentRequest, noteAgentTurn } from './workbench/agent-request'
 import { canvasFilesChanged, registerCanvasIpc } from './workbench/canvas-host'
+import { registerCanvasHelper } from './workbench/canvas-helper'
+import { describeElements, readCanvasElements } from './workbench/canvas-tools'
+import { isCanvasName } from './workbench/canvas-store'
 import { closeWorkbenchWindows, registerWorkbenchWindowIpc } from './workbench/workbench-windows'
 import {
   attachToTask,
@@ -2270,7 +2274,7 @@ function createWindow(plan: WindowPlan = planAppWindow()): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
     height: 840,
-    show: process.env.AEC_SMOKE !== '1',
+    show: process.env.AEC_SMOKE !== '1' && !plan.hidden,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -2799,6 +2803,35 @@ ipcMain.handle('preview:resolve-target', (_event, payload: unknown) => {
 // "New session" is the ordinary create-then-submit, so a prompt captured from
 // another app lands exactly where the same words typed in the app would.
 
+/** A prompt into the project's chat — the current session, or a new one — through the
+ *  same `prompt.submit` the composer uses (quick entry, T106 «Отправить выделенное агенту»). */
+async function submitToProjectChat(text: string, fresh: boolean): Promise<void> {
+  if (!gateway) throw new Error(mainT('common.noGatewayLc'))
+  if (fresh) await newSession()
+  const activeSessionId = await ensureSession()
+  noteAgentTurn('prompt.submit', { session_id: activeSessionId, text })
+  await ensureSecretFilter('prompt.submit', { session_id: activeSessionId })
+  // The single gateway admits a turn only into a session THIS socket attached, and only
+  // identified input (`session_controls.submission`: permission_denied, 4001 invalid_params).
+  // Main's cached session may predate a reconnect, so it attaches first — cheaply, without
+  // the transcript. The legacy contract refuses both, so they ride only on the canonical wire
+  // (found by the canonical e2e mock, 2026-11-20).
+  const canonical = windowWire() === 'canonical'
+  if (canonical) {
+    await gateway.request('session.resume', {
+      session_id: activeSessionId,
+      defer_history: true,
+      omit_messages: true,
+      ...(sessionProfile ? { profile: sessionProfile } : {})
+    })
+  }
+  await gateway.request('prompt.submit', {
+    session_id: activeSessionId,
+    text,
+    ...(canonical ? { submission_id: randomUUID() } : {})
+  })
+}
+
 ipcMain.handle('quick:submit', async (_event, payload: unknown) => {
   const { text, target } =
     typeof payload === 'object' && payload !== null
@@ -2812,33 +2845,13 @@ ipcMain.handle('quick:submit', async (_event, payload: unknown) => {
   if (!currentProject) return { ok: false, error: mainT('chat.projectNotOpen') }
 
   try {
-    if (target === 'new') await newSession()
-    const activeSessionId = await ensureSession()
-    noteAgentTurn('prompt.submit', { session_id: activeSessionId, text })
-    await ensureSecretFilter('prompt.submit', { session_id: activeSessionId })
-    // The single gateway admits a turn only into a session THIS socket attached, and only
-    // identified input (`session_controls.submission`: permission_denied, 4001 invalid_params).
-    // Main's cached session may predate a reconnect, so it attaches first — cheaply, without
-    // the transcript. The legacy contract refuses both, so they ride only on the canonical wire
-    // (found by the canonical e2e mock, 2026-11-20).
-    const canonical = windowWire() === 'canonical'
-    if (canonical) {
-      await gateway.request('session.resume', {
-        session_id: activeSessionId,
-        defer_history: true,
-        omit_messages: true,
-        ...(sessionProfile ? { profile: sessionProfile } : {})
-      })
-    }
-    await gateway.request('prompt.submit', {
-      session_id: activeSessionId,
-      text,
-      ...(canonical ? { submission_id: randomUUID() } : {})
-    })
+    await submitToProjectChat(text, target === 'new')
     // The answer arrives in the main window, so bring it forward — otherwise a
     // prompt fired from another app looks like it went nowhere.
     for (const win of BrowserWindow.getAllWindows()) {
-      if (win.webContents.getURL().includes('quick-entry')) continue
+      const url = win.webContents.getURL()
+      // Task T106: the hidden canvas helper stays hidden.
+      if (url.includes('quick-entry') || url.includes('win=helper')) continue
       win.show()
     }
 
@@ -6290,6 +6303,44 @@ registerCanvasIpc({
   vaultPath: () => (currentProject && !filesAreRemote() ? currentProject.vaultPath : null),
   sources: (vaultPath) => listProjectSources(vaultPath)
 })
+// Task T106: the hidden window that draws for the agent's canvas tools.
+registerCanvasHelper(createWindow)
+exposeAgentToolsForE2e((text) =>
+  noteAgentTurn('prompt.submit', { session_id: `e2e-${randomUUID()}`, text })
+)
+// Task T106 (UR62): «Отправить выделенное агенту» — the picked objects, as the agent's
+// `canvas_read` lists them, go into the project's current chat with the person's words.
+ipcMain.handle(
+  'canvas:send-selection',
+  async (_event, name: unknown, ids: unknown, ask: unknown) => {
+    const vaultPath = currentProject && !filesAreRemote() ? currentProject.vaultPath : null
+    if (!vaultPath) return { ok: false, error: mainT('workbench.window.unavailable') }
+    if (typeof name !== 'string' || !isCanvasName(name)) {
+      return { ok: false, error: mainT('canvas.badName') }
+    }
+    const picked = new Set(Array.isArray(ids) ? ids.map(String) : [])
+    try {
+      const elements = (await readCanvasElements(vaultPath, name)) ?? []
+      const objects = describeElements(elements, picked)
+      if (objects.length === 0) return { ok: false, error: mainT('canvas.send.nothing') }
+      const question = typeof ask === 'string' ? ask.trim() : ''
+      await submitToProjectChat(
+        mainT('canvas.send.prompt', name, question, JSON.stringify(objects, null, 1)),
+        false
+      )
+      const main = BrowserWindow.getAllWindows().find(
+        (win) =>
+          !win.isDestroyed() &&
+          !/quick-entry|server-keys|workbench\.html/.test(win.webContents.getURL())
+      )
+      main?.show()
+      main?.focus()
+      return { ok: true, value: undefined }
+    } catch (error: unknown) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  }
+)
 // Task T101: a file attached to a task is picked in the system dialog and kept as a
 // path inside the project or one of its sources; the file itself is never touched.
 ipcMain.handle('tasks:attach', async (event, id: unknown) => {

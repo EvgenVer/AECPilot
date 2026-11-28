@@ -31,6 +31,19 @@ def main() -> int:
         entry = get(create) if get else registry._tools[create]
         created = str(entry.handler({"title": "Проба ядра", "due": "2026-12-01"}))
     checks["call_creates_task"] = "Проба ядра" in created
+    # Task T106: the canvas tools are on the same server and answer.
+    checks["sees_canvas_tools"] = all(
+        any(n.endswith(tool) for n in names)
+        for tool in ("canvases_list", "canvas_read", "canvas_draw", "canvas_annotate")
+    )
+    listed = ""
+    canvases = next((n for n in names if n.endswith("canvases_list")), None)
+    if canvases:
+        get = getattr(registry, "get_entry", None)
+        entry = get(canvases) if get else registry._tools[canvases]
+        listed = str(entry.handler({}))
+    checks["canvas_call_answers"] = "[]" in listed
+    result["canvases"] = listed[:300]
     result["created"] = created[:300]
     result["ok"] = all(checks.values())
     print(json.dumps(result, ensure_ascii=False, indent=2))

@@ -70,7 +70,7 @@ export const BOARD_FILE = `${TASKS_DIR}/board.yaml`
 export const JOURNAL_FILE = '.aecpilot/workbench-journal.jsonl'
 
 export type Actor =
-  | { kind: 'human' }
+  | { kind: 'human'; undoOf?: string }
   | { kind: 'agent'; request: string; text?: string; undoOf?: string }
   | { kind: 'external' }
 
@@ -82,7 +82,7 @@ export interface JournalEntry {
   requestText?: string
   /** A line written by undoing that request. */
   undoOf?: string
-  kind: 'task' | 'people' | 'board'
+  kind: 'task' | 'people' | 'board' | 'canvas'
   id?: string
   before: unknown
   after: unknown
@@ -94,8 +94,21 @@ export interface TaskServiceOptions {
     untitled: string
     newTask: string
     statuses: Record<string, string>
-    /** How the undo dialog names the people list and the board. */
-    undo?: { people: string; board: string }
+    /** How the undo dialog names the people list, the board and a canvas. */
+    undo?: { people: string; board: string; canvas?: string }
+  }
+  /** Task T106: canvases in the journal — the agent's canvas changes are undone with
+   *  the rest of its request. Elements are Excalidraw's; null — the canvas did not exist. */
+  canvases?: {
+    read: (name: string) => Promise<unknown[] | null>
+    /** Puts back what one step changed: `before` and `after` are the step's states. */
+    restore: (name: string, before: unknown[] | null, after: unknown[] | null) => Promise<void>
+    /** Whether `current` differs from `last` in what the step changed. */
+    changed: (
+      step: { before: unknown[] | null; after: unknown[] | null },
+      last: unknown[] | null,
+      current: unknown[] | null
+    ) => boolean
   }
   today: () => string
   now?: () => string
@@ -105,6 +118,11 @@ export interface TaskServiceOptions {
 type Entry = { task: ProjectTask; foreign: Record<string, unknown>; file: string }
 
 export class TaskServiceError extends Error {}
+
+/** A canvas state in the journal: its elements, or null when the canvas was not there. */
+function elementsOf(value: unknown): unknown[] | null {
+  return Array.isArray(value) ? value : null
+}
 
 function clone<T>(value: T): T {
   return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T)
@@ -263,6 +281,17 @@ export class TaskService {
   // ---- the agent's requests (T99) ----------------------------------------------
 
   /** The agent's requests that changed something, newest first. */
+  /** Task T106: a canvas change by the agent, journaled for its request's undo. The
+   *  canvas file is already written; this only records it. */
+  journalCanvas(
+    name: string,
+    before: unknown[] | null,
+    after: unknown[] | null,
+    actor: Actor
+  ): Promise<void> {
+    return this.run(() => this.journal(actor, 'canvas', name, before, after))
+  }
+
   agentRequests(limit: number): Promise<AgentRequestSummary[]> {
     return this.run(async () =>
       summarizeRequests(await this.readJournal(), limit, this.undoLabels())
@@ -289,7 +318,12 @@ export class TaskService {
   ): Promise<{ restored: string[]; kept: string[] }> {
     return this.run(async () => {
       const steps = await this.freshPlan(request)
-      const undoActor: Actor = actor.kind === 'agent' ? { ...actor, undoOf: request } : actor
+      const undoActor: Actor =
+        actor.kind === 'agent'
+          ? { ...actor, undoOf: request }
+          : actor.kind === 'human'
+            ? { kind: 'human', undoOf: request }
+            : actor
       const allowed = new Set(options.overwrite)
       const restored: string[] = []
       const kept: string[] = []
@@ -315,6 +349,15 @@ export class TaskService {
           const fallback = defaultBoard(this.options.labels.statuses)
           await this.setBoardNow((step.before as Board | null) ?? fallback, actor)
           board = true
+        } else if (step.kind === 'canvas' && step.id && this.options.canvases) {
+          const current = await this.options.canvases.read(step.id)
+          await this.options.canvases.restore(
+            step.id,
+            elementsOf(step.before),
+            elementsOf(step.after)
+          )
+          const now = await this.options.canvases.read(step.id)
+          await this.journal(actor, 'canvas', step.id, current, now)
         } else if (step.id) {
           const before = step.before as ProjectTask | null
           if (before?.parentId) parents.set(step.id, before.parentId)
@@ -445,6 +488,7 @@ export class TaskService {
     for (const step of first) {
       if (step.kind === 'people') await this.reloadPeopleJournaled()
       else if (step.kind === 'board') await this.reloadBoardJournaled()
+      else if (step.kind === 'canvas') await this.canvasJournaled(step)
       else if (step.id && this.tasks.has(step.id)) await this.fresh(this.tasks.get(step.id)!)
     }
     return planUndo(await this.readJournal(), request, this.undoLabels())
@@ -455,13 +499,37 @@ export class TaskService {
     return {
       changes: steps.length,
       tasks: tasks.length,
-      deletes: tasks
-        .filter((step) => step.before === null && step.id && this.tasks.has(step.id))
-        .map((step) => step.label),
+      deletes: [
+        ...tasks
+          .filter((step) => step.before === null && step.id && this.tasks.has(step.id))
+          .map((step) => step.label),
+        // Task T106: a canvas the request created goes away with its undo.
+        ...steps
+          .filter((step) => step.kind === 'canvas' && step.before === null)
+          .map((step) => step.label)
+      ],
       conflicts: steps
         .filter((step) => step.conflict)
         .map((step) => ({ key: stepKey(step), label: step.label }))
     }
+  }
+
+  /** A canvas the person (or anyone) changed after the agent's last change of it: the
+   *  change is journaled as an outside one, so the undo sees a conflict. Canvas saves of
+   *  a window are not journaled one by one; this compares the file with the agent's
+   *  last state instead. */
+  private async canvasJournaled(step: UndoStep): Promise<void> {
+    const canvases = this.options.canvases
+    if (!canvases || !step.id) return
+    const current = await canvases.read(step.id)
+    // The state the journal knows last, so one outside change is journaled once.
+    const last = (await this.readJournal())
+      .filter((entry) => entry.kind === 'canvas' && entry.id === step.id)
+      .at(-1)
+    const known = last ? elementsOf(last.after) : elementsOf(step.after)
+    const pair = { before: elementsOf(step.before), after: elementsOf(step.after) }
+    if (!canvases.changed(pair, known, current)) return
+    await this.journal({ kind: 'external' }, 'canvas', step.id, known, current)
   }
 
   private async reloadPeopleJournaled(): Promise<void> {
@@ -478,8 +546,8 @@ export class TaskService {
     }
   }
 
-  private undoLabels(): { people: string; board: string } {
-    return this.options.labels.undo ?? { people: 'people', board: 'board' }
+  private undoLabels(): { people: string; board: string; canvas?: string } {
+    return this.options.labels.undo ?? { people: 'people', board: 'board', canvas: 'canvas %s' }
   }
 
   private async readJournal(): Promise<JournalEntry[]> {
@@ -612,7 +680,9 @@ export class TaskService {
             ...(actor.text ? { requestText: actor.text } : {}),
             ...(actor.undoOf ? { undoOf: actor.undoOf } : {})
           }
-        : {}),
+        : actor.kind === 'human' && actor.undoOf
+          ? { undoOf: actor.undoOf }
+          : {}),
       kind,
       ...(id ? { id } : {}),
       before: before ?? null,

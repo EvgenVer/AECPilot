@@ -32,6 +32,8 @@ export interface WindowPlan {
   /** The renderer's HTML entry; `index.html` when absent. Task T100: the project's
    *  board, Gantt and canvas windows load `workbench.html`. */
   page?: string
+  /** Task T106: a window that is never shown (the canvas helper). */
+  hidden?: boolean
 }
 
 export type WindowPlanResult = { ok: true; plan: WindowPlan } | { ok: false; error: string }

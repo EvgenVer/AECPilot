@@ -204,6 +204,18 @@ const api: AecpilotApi = {
   canvasReadLinked: (source, rel) => ipcRenderer.invoke('canvas:read-linked', source, rel),
   canvasPickFile: (name) => ipcRenderer.invoke('canvas:pick-file', name),
   canvasLinksForTask: (taskId) => ipcRenderer.invoke('canvas:links-for-task', taskId),
+  onCanvasHelperJob: (cb) => {
+    const listener = (_event: unknown, token: string, job: unknown): void => cb(token, job)
+    ipcRenderer.on('canvas-helper:job', listener)
+    return () => ipcRenderer.removeListener('canvas-helper:job', listener)
+  },
+  canvasHelperReady: () => ipcRenderer.send('canvas-helper:ready'),
+  canvasHelperDone: (token, result, error) =>
+    ipcRenderer.send('canvas-helper:done', token, result, error),
+  canvasSendSelection: (name, ids, ask) =>
+    ipcRenderer.invoke('canvas:send-selection', name, ids, ask),
+  tasksAgentRequests: () => ipcRenderer.invoke('tasks:agent-requests'),
+  tasksAgentUndo: (request) => ipcRenderer.invoke('tasks:agent-undo', request),
   tasksCommentResolve: (id, author, at, resolved) =>
     ipcRenderer.invoke('tasks:comment-resolve', id, author, at, resolved),
   onCanvasFocus: (cb) => {

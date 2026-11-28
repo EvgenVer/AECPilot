@@ -1707,6 +1707,18 @@ export interface AecpilotApi {
   ): Promise<WorkbenchReply<ProjectTask>>
   /** Task T105: the canvas window is asked to show one of its objects. */
   onCanvasFocus(cb: (focus: { element: string }) => void): () => void
+  /** Task T106: the hidden canvas helper's side — jobs in, results out. */
+  onCanvasHelperJob(cb: (token: string, job: unknown) => void): () => void
+  canvasHelperReady(): void
+  canvasHelperDone(token: string, result: unknown, error: string | null): void
+  /** Task T106: «Отправить выделенное агенту» — the objects go to the project's chat. */
+  canvasSendSelection(name: string, ids: string[], ask: string): Promise<WorkbenchReply<void>>
+  /** Task T106: the agent's requests that changed tasks or canvases, newest first. */
+  tasksAgentRequests(): Promise<
+    WorkbenchReply<{ request: string; text: string; at: string; changes: { label: string }[] }[]>
+  >
+  /** «Отменить правки агента за этот запрос», asked by the person. */
+  tasksAgentUndo(request: string): Promise<WorkbenchReply<{ restored: string[]; kept: string[] }>>
   /** Task T101: picks files in the system dialog and attaches them to the task as paths
    *  inside the project or its sources; `value: null` when the dialog was closed. */
   tasksAttach(id: string): Promise<WorkbenchReply<ProjectTask | null>>

@@ -156,7 +156,7 @@ describe('the plan draft', () => {
       ctx
     )
     expect(result.isError).toBeFalsy()
-    const value = JSON.parse(result.content[0].text) as {
+    const value = JSON.parse((result.content[0] as { text: string }).text) as {
       tasks: { id: string; person: string }[]
       note: string
     }

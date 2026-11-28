@@ -23,6 +23,7 @@ import {
   monthSpans,
   type GanttRow
 } from './gantt-pure'
+import { AgentEdits } from '../AgentEdits'
 
 const DAY = 28
 const ROW = 34
@@ -97,6 +98,7 @@ export function GanttView({
       <header className="border-border flex items-center gap-2 border-b px-4 py-2">
         <h1 className="text-sm font-semibold">{t('windowGantt')}</h1>
         <div className="ml-auto flex items-center gap-2">
+          <AgentEdits t={t} />
           <Button size="sm" variant="outline" onClick={() => setPeopleOpen((open) => !open)}>
             {t('people')}
           </Button>

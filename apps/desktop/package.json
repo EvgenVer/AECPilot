@@ -43,6 +43,7 @@
     "@dnd-kit/sortable": "10.0.0",
     "@dnd-kit/utilities": "3.2.2",
     "@excalidraw/excalidraw": "0.18.1",
+    "@excalidraw/mermaid-to-excalidraw": "2.2.2",
     "@icons-pack/react-simple-icons": "13.15.1",
     "@lezer/highlight": "1.2.5",
     "@milkdown/kit": "7.22.1",

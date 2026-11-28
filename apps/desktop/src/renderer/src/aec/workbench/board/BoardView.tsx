@@ -16,6 +16,7 @@ import { PeoplePanel } from '../PeoplePanel'
 import { CardPanel } from './CardPanel'
 import { ColumnsPanel } from './ColumnsPanel'
 import { initials, layoutBoard } from './board-pure'
+import { AgentEdits } from '../AgentEdits'
 
 const DRAG_TYPE = 'application/x-aecpilot-task'
 
@@ -69,6 +70,7 @@ export function BoardView({
           {snapshot.tasks.length}
         </span>
         <div className="ml-auto flex items-center gap-2">
+          <AgentEdits t={t} />
           <Button size="sm" variant="outline" onClick={() => setPeopleOpen((value) => !value)}>
             {t('people')}
           </Button>

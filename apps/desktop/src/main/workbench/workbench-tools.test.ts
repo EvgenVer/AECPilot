@@ -30,7 +30,8 @@ const ctx: ToolContext = {
 
 async function call(name: string, args: unknown): Promise<{ ok: boolean; value: unknown }> {
   const result = await callWorkbenchTool(name, args, ctx)
-  const text = result.content[0]?.text ?? ''
+  const first = result.content[0]
+  const text = first?.type === 'text' ? first.text : ''
   return { ok: !result.isError, value: result.isError ? text : JSON.parse(text) }
 }
 

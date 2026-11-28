@@ -29,6 +29,20 @@ const ru = {
   // Задача T104: холсты.
   'canvas.badName':
     'Имя холста: буквы, цифры, пробел и знаки _ . ( ) -, до 120 знаков, без косой черты',
+  // Задача T106: инструменты агента для холстов.
+  'canvas.agent.noCanvas': (name: string) => `Нет холста «${name}»`,
+  'canvas.agent.noShapes': 'Нечего рисовать: дайте фигуры (shapes) или Mermaid (mermaid)',
+  'canvas.agent.tooMany': (max: number) => `Слишком много фигур за раз: не больше ${max}`,
+  'canvas.agent.badShape': (index: number, type: string) =>
+    `Фигура ${index}: тип «${type}» не поддерживается (rectangle, ellipse, diamond, arrow, line, text)`,
+  'canvas.agent.noObjects': 'На холсте нет таких объектов',
+  'canvas.agent.confirmCards': (count: number, name: string) =>
+    `Агент хочет убрать с холста «${name}» карточки задач (${count}). Принять?`,
+  'canvas.send.prompt': (name: string, question: string, objects: string) =>
+    `${question || 'Посмотри на эти объекты холста.'}\n\n` +
+    `Выделенное на холсте «${name}» (объекты с id; холст доступен тебе инструментами canvas_read и canvas_draw):\n${objects}`,
+  'canvas.send.nothing': 'Ничего не выделено',
+  'tasks.undo.canvas': 'Холст «%s»',
   // Задача T103: исполнитель «агент».
   'tasks.agentRun.prompt': (title: string, id: string, due: string, body: string, files: string) =>
     `Тебе назначена задача проекта «${title}» (id ${id}${due ? `, срок ${due}` : ''}).\n\n` +
@@ -65,7 +79,7 @@ const ru = {
     'Файл задачи будет удалён, подзадачи станут задачами верхнего уровня. Удаление можно вернуть отменой правок агента за этот запрос.',
   'tasks.agent.confirmUndoConflict': (count: number) =>
     `После агента эти задачи меняли (${count}). Отменить правки агента и в них, затерев более поздние изменения?`,
-  'tasks.agent.nothingToUndo': 'В этом запросе агент ничего не менял в задачах',
+  'tasks.agent.nothingToUndo': 'В этом запросе агент ничего не менял в задачах и холстах',
   'tasks.agent.author': 'Агент',
   'tasks.agent.dialogTitle': 'Задачи проекта',
   'tasks.agent.allow': 'Принять',
@@ -542,6 +556,19 @@ const en: Catalog = {
   'tasks.agentRun.noFiles': 'none',
   'canvas.badName':
     'A canvas name: letters, digits, spaces and _ . ( ) -, up to 120 characters, no slashes',
+  'canvas.agent.noCanvas': (name: string) => `No canvas «${name}»`,
+  'canvas.agent.noShapes': 'Nothing to draw: give shapes or a Mermaid definition (mermaid)',
+  'canvas.agent.tooMany': (max: number) => `Too many shapes at once: at most ${max}`,
+  'canvas.agent.badShape': (index: number, type: string) =>
+    `Shape ${index}: the type «${type}» is not supported (rectangle, ellipse, diamond, arrow, line, text)`,
+  'canvas.agent.noObjects': 'There are no such objects on the canvas',
+  'canvas.agent.confirmCards': (count: number, name: string) =>
+    `The agent wants to remove task cards (${count}) from the canvas «${name}». Accept?`,
+  'canvas.send.prompt': (name: string, question: string, objects: string) =>
+    `${question || 'Look at these canvas objects.'}\n\n` +
+    `Selected on the canvas «${name}» (objects with ids; the canvas is open to you through canvas_read and canvas_draw):\n${objects}`,
+  'canvas.send.nothing': 'Nothing is selected',
+  'tasks.undo.canvas': 'Canvas «%s»',
   'tasks.agentRun.failed': (status: string, text: string) =>
     `The agent did not finish the task (${status === 'interrupted' ? 'the turn was stopped' : 'an error'})${text ? `: ${text}` : ''}`,
   'tasks.agentRun.notStarted': (error: string) =>
@@ -570,7 +597,7 @@ const en: Catalog = {
     "The task's file will be deleted; its subtasks become top-level tasks. Undoing the agent's changes of this request brings it back.",
   'tasks.agent.confirmUndoConflict': (count: number) =>
     `These tasks were changed after the agent (${count}). Undo the agent's changes in them too, overwriting the later changes?`,
-  'tasks.agent.nothingToUndo': 'The agent changed no tasks in this request',
+  'tasks.agent.nothingToUndo': 'The agent changed no tasks or canvases in this request',
   'tasks.agent.author': 'Agent',
   'tasks.agent.dialogTitle': 'Project tasks',
   'tasks.agent.allow': 'Accept',

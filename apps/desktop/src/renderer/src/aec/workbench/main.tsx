@@ -24,12 +24,21 @@ followMainWindowTheme()
 
 const params = new URLSearchParams(window.location.search)
 
-createRoot(document.getElementById('root') as HTMLElement).render(
-  <StrictMode>
-    <WorkbenchWindow
-      view={params.get('win') ?? 'board'}
-      id={params.get('id') ?? ''}
-      focus={params.get('el') ?? ''}
-    />
-  </StrictMode>
-)
+if (params.get('win') === 'helper') {
+  // Task T106: the hidden window that draws for the agent's canvas tools; no React root.
+  void import('./canvas/helper').then((module) => module.startCanvasHelper())
+} else {
+  mount()
+}
+
+function mount(): void {
+  createRoot(document.getElementById('root') as HTMLElement).render(
+    <StrictMode>
+      <WorkbenchWindow
+        view={params.get('win') ?? 'board'}
+        id={params.get('id') ?? ''}
+        focus={params.get('el') ?? ''}
+      />
+    </StrictMode>
+  )
+}

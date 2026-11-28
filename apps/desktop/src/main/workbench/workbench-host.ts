@@ -28,6 +28,9 @@ import {
   mergeAttachments,
   type SourceRoot
 } from './attachments-pure'
+import { helperJob } from './canvas-helper'
+import { broadcastCanvasChange } from './canvas-host'
+import { canvasChanged, readCanvasElements, restoreCanvas } from './canvas-tools'
 import { startWorkbenchMcp, type WorkbenchMcp } from './mcp-server'
 import {
   applyPlan,
@@ -40,10 +43,13 @@ import { isPlanDate } from './plan-pure'
 import type { Board, Person } from './people-board'
 import type { ProjectTask, TaskAttachment } from './task-file'
 import { TaskService, type Actor, type TaskPatch, type WorkbenchChange } from './task-service'
+import { callWorkbenchTool, undoRequestAsking, type ToolContext } from './workbench-tools'
 
 let service: TaskService | null = null
 let agentServer: Promise<WorkbenchMcp | null> | null = null
 let opening: Promise<TaskService | null> = Promise.resolve(null)
+/** The folder of the project the service was opened for (T106: its canvases). */
+let openVault: string | null = null
 
 function localToday(): string {
   const now = new Date()
@@ -61,6 +67,7 @@ function broadcast(change: WorkbenchChange): void {
 export function openWorkbench(vaultPath: string | null): Promise<TaskService | null> {
   const previous = service
   service = null
+  openVault = vaultPath
   plan = null
   opening = (async () => {
     await previous?.close()
@@ -71,7 +78,11 @@ export function openWorkbench(vaultPath: string | null): Promise<TaskService | n
         labels: {
           untitled: mainT('tasks.untitled'),
           newTask: mainT('tasks.newTask'),
-          undo: { people: mainT('tasks.undo.people'), board: mainT('tasks.undo.board') },
+          undo: {
+            people: mainT('tasks.undo.people'),
+            board: mainT('tasks.undo.board'),
+            canvas: mainT('tasks.undo.canvas')
+          },
           statuses: {
             todo: mainT('tasks.status.todo'),
             'in-progress': mainT('tasks.status.inProgress'),
@@ -82,7 +93,27 @@ export function openWorkbench(vaultPath: string | null): Promise<TaskService | n
           }
         },
         today: localToday,
-        onChange: broadcast
+        onChange: broadcast,
+        // Task T106: the agent's canvas changes are undone with the rest of its request.
+        canvases: {
+          read: (name) => readCanvasElements(vaultPath, name),
+          restore: async (name, before, after) => {
+            await restoreCanvas(
+              vaultPath,
+              name,
+              before as Parameters<typeof restoreCanvas>[2],
+              after as Parameters<typeof restoreCanvas>[3]
+            )
+            broadcastCanvasChange({ name })
+            if (before === null) broadcastCanvasChange({ name: null })
+          },
+          changed: (step, last, current) =>
+            canvasChanged(
+              step as Parameters<typeof canvasChanged>[0],
+              last as Parameters<typeof canvasChanged>[1],
+              current as Parameters<typeof canvasChanged>[2]
+            )
+        }
       })
       // Windows that opened the board before the project finished loading.
       broadcast({ kind: 'tasks', ids: [] })
@@ -164,6 +195,41 @@ export function workbenchAgentEnv(): Record<string, string> {
   return agentEnv
 }
 
+/** What the agent's tools reach: the open project's service, the request now running,
+ *  the person's dialog, the Gantt draft and the canvases. */
+function agentToolContext(): ToolContext {
+  return {
+    service: () => service,
+    request: () => currentAgentRequest(),
+    confirm: askPerson,
+    plan: (request: PlanRequest) => {
+      const { id, text: words } = currentAgentRequest()
+      return makePlan(request, 'agent', words || id)
+    },
+    // Task T106: the canvases of the project the service is open for.
+    canvas: {
+      vaultPath: () => (service ? openVault : null),
+      helper: helperJob,
+      changed: (name: string | null) => broadcastCanvasChange({ name })
+    }
+  }
+}
+
+/** Task T106, e2e only: the mock gateway starts no MCP client, so the acceptance tests
+ *  call the agent's tools here — from the main process (`app.evaluate`), never from a
+ *  window. Set only when `AEC_E2E_HOOKS=1` is in the program's environment. */
+export function exposeAgentToolsForE2e(note: (text: string) => void): void {
+  if (process.env.AEC_E2E_HOOKS !== '1') return
+  ;(globalThis as Record<string, unknown>).__aecAgentTool = async (
+    name: string,
+    args: unknown,
+    words: string
+  ) => {
+    note(words)
+    return callWorkbenchTool(name, args, agentToolContext())
+  }
+}
+
 /**
  * Task T99: starts the `aec-workbench` MCP server once per run; its `env` (port and
  * token) goes to the core gateway at its start.
@@ -182,15 +248,7 @@ export async function readyWorkbenchAgentEnv(
   store: AgentServerStore
 ): Promise<{ env: Record<string, string>; portLost: boolean }> {
   if (agentServer) return { env: agentEnv, portLost: false }
-  const ctx = {
-    service: () => service,
-    request: () => currentAgentRequest(),
-    confirm: askPerson,
-    plan: (request: PlanRequest) => {
-      const { id, text: words } = currentAgentRequest()
-      return makePlan(request, 'agent', words || id)
-    }
-  }
+  const ctx = agentToolContext()
   let portLost = false
   const saved = store.load()
   let server: WorkbenchMcp | null = null
@@ -289,6 +347,16 @@ export function registerWorkbenchIpc(): void {
           HUMAN
         )
       )
+  )
+  // Task T106: the person's «Правки агента» — the agent's requests and their undo.
+  ipcMain.handle('tasks:agent-requests', () => withService((svc) => svc.agentRequests(10)))
+  ipcMain.handle('tasks:agent-undo', (_event, request: unknown) =>
+    withService(async (svc) => {
+      const outcome = await undoRequestAsking(svc, text(request), HUMAN, askPerson)
+      if (outcome.kind === 'nothing') throw new Error(mainT('tasks.agent.nothingToUndo'))
+      if (outcome.kind === 'declined') return { restored: [], kept: [] }
+      return { restored: outcome.restored, kept: outcome.kept }
+    })
   )
   ipcMain.handle('tasks:set-people', (_event, people: unknown) =>
     withService((svc) => svc.setPeople(Array.isArray(people) ? (people as Person[]) : [], HUMAN))
