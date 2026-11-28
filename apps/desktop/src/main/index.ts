@@ -2197,9 +2197,18 @@ function applyDisabledToolsets(homeDir: string): void {
  * enough to be handed to `startServe`'s child_process spawn — never logged,
  * never returned from here to anything but that call. */
 function buildExtraEnv(): Record<string, string> {
-  // Task T99: the `aec-workbench` port and token ride with the provider keys — under the
-  // profile multiplexer the core renders `${VAR}` only from a profile's secrets, which
-  // our secret source fills from this list of names.
+  return {
+    ...ragEnvFromProfile(knownHermesHome),
+    ...withProviderKeyNames(buildProviderKeyEnv())
+  }
+}
+
+/** `buildExtraEnv` plus the `aec-workbench` port and token (task T99), for the processes
+ *  that run the agent — the gateway and `serve` — and no others (review T99): indexing
+ *  and exclusions have no use for them. They ride with the provider keys because under
+ *  the profile multiplexer the core renders `${VAR}` only from a profile's secrets, which
+ *  our secret source fills from this list of names. */
+function buildAgentEnv(): Record<string, string> {
   return {
     ...ragEnvFromProfile(knownHermesHome),
     ...withProviderKeyNames({ ...buildProviderKeyEnv(), ...workbenchAgentEnv() })
@@ -4505,7 +4514,7 @@ async function restartBackendNow(
       if (configOverride) applyModelConfigOverride(HERMES_HOME_DIR, configOverride)
       // Task T99: also when this run started in another mode and the server never came up.
       await prepareWorkbenchAgentServer(HERMES_HOME_DIR)
-      await startLocalGateway({ ensureGateway, stopGateway, ticketRuntime }, () => buildExtraEnv())
+      await startLocalGateway({ ensureGateway, stopGateway, ticketRuntime }, () => buildAgentEnv())
       sessionId = undefined
       sessionEpoch += 1
       ensureSessionPromise = undefined
@@ -5290,7 +5299,7 @@ async function connectWhenGatewayReady(): Promise<void> {
  *  (обзор T53.4). */
 async function startServerGateway(mod: GatewayModule): Promise<void> {
   try {
-    await startLocalGateway(mod, () => buildExtraEnv())
+    await startLocalGateway(mod, () => buildAgentEnv())
     console.log('aecpilot: server core gateway ready')
   } catch (error: unknown) {
     if (!quitting) {
@@ -5332,7 +5341,7 @@ async function startServeUnlessQuitting(
   stop: ServeModule['stopServe']
 ): Promise<ServeHandle> {
   if (quitting) throw new Error(QUITTING)
-  const handle = await start({ extraEnv: buildExtraEnv(), token: serveToken() })
+  const handle = await start({ extraEnv: buildAgentEnv(), token: serveToken() })
   if (quitting) {
     await stop(handle).catch(() => undefined)
     throw new Error(QUITTING)
@@ -7427,7 +7436,7 @@ app
             // сам ведёт расписания, поэтому наш планировщик (решение 0011) не нужен.
             try {
               await startLocalGateway({ ensureGateway, stopGateway, ticketRuntime }, () =>
-                buildExtraEnv()
+                buildAgentEnv()
               )
               await connectGateway({ dial: gatewayDial })
             } catch (error: unknown) {
