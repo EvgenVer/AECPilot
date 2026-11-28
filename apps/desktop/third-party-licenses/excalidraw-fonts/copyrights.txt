@@ -1,0 +1,6 @@
+Virgil: Copyright (c) 2011 by Your Own Font Foundry. All rights reserved.
+Excalifont: Copyright (c) 2024 by Excalidraw. All rights reserved. Based on Virgil (Your Own Font Foundry).
+Nunito: Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
+Lilita One: Copyright (c) 2011 Juan Montoreano (juan@remolacha.biz), with Reserved Font Names "Lilita One"
+Assistant: Copyright 2020 The Assistant Project Authors (https://github.com/hafontia/Assistant). Copyright 2010 The Source Sans Pro Authors (https://github.com/adobe-fonts/source-sans-pro), with Reserved Font Name 'Source'. Source is a trademark of Adobe Systems Incorporated in the United States and/or other countries.
+Cascadia Code: © 2020 Microsoft Corporation. All Rights Reserved. (https://github.com/microsoft/cascadia-code)

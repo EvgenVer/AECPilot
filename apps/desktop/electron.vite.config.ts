@@ -98,11 +98,13 @@ export const donorAliases = {
 // them from a CDN, which the windows' CSP refuses (and the program works offline). The
 // canvas page points `window.EXCALIDRAW_ASSET_PATH` at `excalidraw-assets/`. Xiaolai
 // (13 MB of Chinese and Japanese glyphs) is left out: its letters fall back to the
-// system font.
+// system font. Liberation Sans is left out too (review T107): Excalidraw ships version
+// 1.05, and the 1.x line's license is not the OFL of 2.x and could not be confirmed;
+// it only draws the old «Helvetica» family, which falls back to the system's Arial.
 // The package exports no `package.json`, so its folder comes from the project's own
 // node_modules (pnpm links it there).
 const excalidrawFonts = path.join(here, 'node_modules/@excalidraw/excalidraw/dist/prod/fonts')
-const SKIPPED_FONTS = new Set(['Xiaolai'])
+const SKIPPED_FONTS = new Set(['Xiaolai', 'Liberation'])
 
 function fontFiles(dir: string, prefix = ''): string[] {
   return readdirSync(dir).flatMap((name) => {

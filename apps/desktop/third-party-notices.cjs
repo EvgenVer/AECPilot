@@ -640,6 +640,24 @@ function renderThirdPartyNotices({ appOutDir, desktopDir, owner }) {
     )
   }
 
+  // Review T107: the fonts of the canvas (Excalidraw) ship as files next to the page;
+  // their package carries no license texts, so they come from the fonts' own metadata
+  // (third-party-licenses/excalidraw-fonts). Xiaolai and Liberation are not shipped.
+  const canvasFonts = path.join(desktopDir, 'node_modules', '@excalidraw', 'excalidraw')
+  if (fs.existsSync(canvasFonts))
+    out.push(
+      section('Шрифты холста (Excalidraw) / canvas fonts — SIL OFL 1.1, MIT'),
+      licenseText(desktopDir, 'excalidraw-fonts', 'copyrights'),
+      '',
+      'Virgil, Excalifont, Nunito, Lilita One, Assistant, Cascadia Code — SIL Open Font License 1.1:',
+      '',
+      licenseText(desktopDir, 'excalidraw-fonts', 'OFL-1.1'),
+      '',
+      'Comic Shanns — MIT:',
+      '',
+      licenseText(desktopDir, 'excalidraw-fonts', 'ComicShanns-MIT')
+    )
+
   out.push(
     section('Иконки Codicons / Codicons icons — CC BY 4.0'),
     'Codicons © Microsoft Corporation, https://github.com/microsoft/vscode-codicons,',
