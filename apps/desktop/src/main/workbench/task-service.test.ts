@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import {
   JOURNAL_FILE,
+  JOURNAL_KEEP_REQUESTS,
   TaskService,
   TaskServiceError,
   type JournalEntry,
@@ -171,6 +172,31 @@ describe('TaskService', () => {
     const b = await service.create({ title: 'Б', parentId: a.id }, HUMAN)
     await expect(service.update(a.id, { parentId: b.id }, HUMAN)).rejects.toThrow('own subtask')
     await service.close()
+  })
+
+  it(`keeps the agent's last ${JOURNAL_KEEP_REQUESTS} requests in the journal (review T107)`, async () => {
+    const service = await open()
+    const task = await service.create({ title: 'Узел' }, HUMAN)
+    for (let i = 0; i < JOURNAL_KEEP_REQUESTS + 3; i++) {
+      await service.update(
+        task.id,
+        { progress: i },
+        { kind: 'agent', request: `r-${i}`, text: 'x' }
+      )
+    }
+    await service.close()
+    const reopened = await open()
+    const requests = new Set(
+      journal()
+        .map((entry) => entry.request)
+        .filter(Boolean)
+    )
+    expect(requests.size).toBe(JOURNAL_KEEP_REQUESTS)
+    expect(requests.has('r-0')).toBe(false)
+    expect(requests.has(`r-${JOURNAL_KEEP_REQUESTS + 2}`)).toBe(true)
+    // The newest request still undoes.
+    expect((await reopened.planUndo(`r-${JOURNAL_KEEP_REQUESTS + 2}`)).changes).toBe(1)
+    await reopened.close()
   })
 
   it('journals who changed what, with the agent request', async () => {

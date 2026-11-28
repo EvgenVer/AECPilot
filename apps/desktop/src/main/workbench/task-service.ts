@@ -44,6 +44,7 @@ import {
   type TaskComment
 } from './task-file'
 import {
+  journalKeepFrom,
   planUndo,
   stepKey,
   summarizeRequests,
@@ -68,6 +69,8 @@ export const TASKS_DIR = 'tasks'
 export const PEOPLE_FILE = `${TASKS_DIR}/people.yaml`
 export const BOARD_FILE = `${TASKS_DIR}/board.yaml`
 export const JOURNAL_FILE = '.aecpilot/workbench-journal.jsonl'
+/** How many of the agent's requests the journal keeps (and can undo). */
+export const JOURNAL_KEEP_REQUESTS = 50
 
 export type Actor =
   | { kind: 'human'; undoOf?: string }
@@ -714,6 +717,17 @@ export class TaskService {
     this.tasks.set(entry.task.id, entry)
   }
 
+  /** The journal keeps the agent's last requests only (review T107): it lives in the
+   *  project folder, holds whole tasks and canvases and the start of each prompt, and is
+   *  read whole for every undo. Run when the project opens. */
+  private async compactJournal(): Promise<void> {
+    const entries = await this.readJournal()
+    const from = journalKeepFrom(entries, JOURNAL_KEEP_REQUESTS)
+    if (from === 0) return
+    const rest = entries.slice(from).map((entry) => `${JSON.stringify(entry)}\n`)
+    await this.writeFile(JOURNAL_FILE, rest.join(''))
+  }
+
   private async journal(
     actor: Actor,
     kind: JournalEntry['kind'],
@@ -768,6 +782,7 @@ export class TaskService {
     if (journal && !journal.endsWith('\n')) {
       await fs.appendFile(this.abs(JOURNAL_FILE), '\n', 'utf8')
     }
+    await this.compactJournal()
     await this.reloadBoard()
     await this.reloadPeople()
     for (const rel of await this.listTaskFiles()) {

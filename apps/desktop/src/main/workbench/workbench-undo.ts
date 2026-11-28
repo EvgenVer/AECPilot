@@ -132,3 +132,19 @@ export function summarizeRequests(
   }
   return [...byRequest.values()].sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit)
 }
+
+/** Review T107: the journal keeps the agent's last `keep` requests and everything after
+ *  the first line of the oldest of them — what «Правки агента» lists and what an undo of
+ *  any of them reads for conflicts. Older lines are dropped. Returns the first index to
+ *  keep (0 when nothing is dropped). */
+export function journalKeepFrom(entries: readonly JournalEntry[], keep: number): number {
+  const first = new Map<string, number>()
+  entries.forEach((entry, index) => {
+    if (entry.actor === 'agent' && entry.request && !entry.undoOf && !first.has(entry.request)) {
+      first.set(entry.request, index)
+    }
+  })
+  if (first.size <= keep) return 0
+  const starts = [...first.values()].sort((a, b) => a - b)
+  return starts[starts.length - keep]
+}
