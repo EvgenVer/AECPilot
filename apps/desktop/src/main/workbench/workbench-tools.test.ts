@@ -265,6 +265,15 @@ describe('aec-workbench tools', () => {
     expect(service.getPeople().map((person) => person.name)).toEqual(['Иван'])
   })
 
+  it('changing the id of a person asks like removing them (review T107)', async () => {
+    await service.setPeople([{ id: 'ivan', name: 'Иван', roles: ['КЖ'], color: '#c00' }], HUMAN)
+    answers = [false]
+    expect(
+      (await call('people_set', { people: [{ id: 'ivan2', name: 'Иван', roles: ['КЖ'] }] })).ok
+    ).toBe(false)
+    expect(service.getPeople().map((person) => person.id)).toEqual(['ivan'])
+  })
+
   it('a journal line cut by a crash does not swallow the next one', async () => {
     await call('task_create', { title: 'Первая' })
     await service.close()

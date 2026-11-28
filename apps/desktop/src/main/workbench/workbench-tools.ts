@@ -458,9 +458,12 @@ export async function callWorkbenchTool(
       case 'people_set': {
         const next = people(args.people)
         const names = new Set(next.map((person) => person.name.trim().toLowerCase()))
+        const ids = new Set(next.map((person) => person.id))
+        // Gone by name, or by id (review T107): a changed id leaves the person's tasks
+        // assigned to no one, the same as removing them.
         const dropped = service
           .getPeople()
-          .filter((person) => !names.has(person.name.trim().toLowerCase()))
+          .filter((person) => !names.has(person.name.trim().toLowerCase()) || !ids.has(person.id))
         if (dropped.length) {
           const yes = await ctx.confirm({
             message: mainT('tasks.agent.confirmPeople', dropped.length),

@@ -667,7 +667,9 @@ export class TaskService {
       delete clean[key]
     }
     if (typeof clean.title === 'string') {
-      clean.title = clean.title.replace(/\s+/g, ' ').trim() || this.options.labels.untitled
+      // Control characters too (review T107): one in a title broke the file's name and YAML.
+      clean.title =
+        clean.title.replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim() || this.options.labels.untitled
     }
     if (typeof clean.progress === 'number') {
       clean.progress = Math.min(100, Math.max(0, Math.round(clean.progress)))

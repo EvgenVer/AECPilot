@@ -72,6 +72,16 @@ describe('TaskService', () => {
     await again.close()
   })
 
+  it('a title with control characters still makes a readable file (review T107)', async () => {
+    const service = await open()
+    const task = await service.create({ title: 'Узел\u0001\nвторая строка\u007f' }, HUMAN)
+    expect(task.title).toBe('Узел вторая строка')
+    const again = await open()
+    expect(again.get(task.id)?.title).toBe('Узел вторая строка')
+    await service.close()
+    await again.close()
+  })
+
   it('keeps both of two edits made at the same time', async () => {
     const service = await open()
     const task = await service.create({ title: 'Узел' }, HUMAN)
