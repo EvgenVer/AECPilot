@@ -117,9 +117,15 @@ import {
   workbenchAgentEnv,
   workbenchFilesChanged
 } from './workbench/workbench-host'
-import { noteAgentTurn } from './workbench/agent-request'
+import { currentAgentRequest, noteAgentTurn } from './workbench/agent-request'
 import { closeWorkbenchWindows, registerWorkbenchWindowIpc } from './workbench/workbench-windows'
-import { attachToTask, missingAttachments, workbenchReady } from './workbench/workbench-host'
+import {
+  attachToTask,
+  missingAttachments,
+  setAgentAssignee,
+  workbenchReady
+} from './workbench/workbench-host'
+import type { AgentSessionRunner } from './workbench/agent-assignee'
 import { attachmentPath } from './workbench/attachments-pure'
 import { decideReveal, revealAllowed, revealOutsideError } from './reveal-path-pure'
 import {
@@ -6195,6 +6201,82 @@ ipcMain.handle('index:inventory', async () => {
 
 // Task T98: the project's tasks — reading and changes from the windows.
 registerWorkbenchIpc()
+// Task T103 (UR58): a task given to «AECPilot» starts a new chat of the project. It is a
+// chat of its own — the person's current one is not switched — created, attached and
+// submitted the way quick entry does it; its turn's end comes back from the event stream.
+setAgentAssignee(
+  () => (gateway && currentProject && !filesAreRemote() ? agentSessionRunner : null),
+  (task) => {
+    const vaultPath = currentProject?.vaultPath
+    if (!vaultPath) return []
+    const sources = listProjectSources(vaultPath)
+    return task.attachments.map((item) =>
+      item.source === 'project'
+        ? item.path
+        : (attachmentPath(item, vaultPath, sources) ?? `${item.source}: ${item.path}`)
+    )
+  }
+)
+const agentSessionRunner: AgentSessionRunner = {
+  async start(text, onEnd) {
+    const client = gateway
+    const project = currentProject
+    if (!client || !project) throw new Error(mainT('common.noGatewayLc'))
+    const created = await client.request('session.create', {
+      source: sessionSource(),
+      cwd: project.vaultPath,
+      ...(sessionProfile ? { profile: sessionProfile } : {})
+    })
+    if (created.stored_session_id) tagSessionProject(created.stored_session_id, project.vaultPath)
+    const live = created.session_id
+    let done = false
+    const stop = client.onEvent((event: GatewayEvent) => {
+      if (done || event.session_id !== live) return
+      if (event.type === 'message.complete') {
+        done = true
+        stop()
+        const payload = (event as { payload?: { text?: unknown; status?: unknown } }).payload
+        const status = payload?.status
+        onEnd({
+          status: status === 'error' || status === 'interrupted' ? status : 'complete',
+          text: typeof payload?.text === 'string' ? payload.text : ''
+        })
+      } else if (event.type === 'error') {
+        done = true
+        stop()
+        const payload = (event as { payload?: { message?: unknown } }).payload
+        onEnd({
+          status: 'error',
+          text: typeof payload?.message === 'string' ? payload.message : ''
+        })
+      }
+    })
+    try {
+      noteAgentTurn('prompt.submit', { session_id: live, text })
+      const request = currentAgentRequest()
+      await ensureSecretFilter('prompt.submit', { session_id: live })
+      const canonical = windowWire() === 'canonical'
+      if (canonical) {
+        await client.request('session.resume', {
+          session_id: live,
+          defer_history: true,
+          omit_messages: true,
+          ...(sessionProfile ? { profile: sessionProfile } : {})
+        })
+      }
+      await client.request('prompt.submit', {
+        session_id: live,
+        text,
+        ...(canonical ? { submission_id: randomUUID() } : {})
+      })
+      return { sessionId: live, request }
+    } catch (error) {
+      done = true
+      stop()
+      throw error
+    }
+  }
+}
 // Task T100: the board, Gantt and canvas windows of the open project.
 registerWorkbenchWindowIpc(
   () => (currentProject && !filesAreRemote() ? currentProject.vaultPath : null),

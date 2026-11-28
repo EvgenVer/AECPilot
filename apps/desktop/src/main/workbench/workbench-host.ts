@@ -19,6 +19,7 @@ import { mainT } from '../i18n'
 import type { PlanDraft } from '../../shared/workbench'
 import { computeSchedule } from '../../shared/vendor/dotpm/scheduler'
 
+import { handedToAgent, handOverToAgent, type AgentSessionRunner } from './agent-assignee'
 import { currentAgentRequest } from './agent-request'
 import {
   attachmentFor,
@@ -255,10 +256,19 @@ export function registerWorkbenchIpc(): void {
     }))
   )
   ipcMain.handle('tasks:create', (_event, input: unknown) =>
-    withService((svc) => svc.create(patchOf(input), HUMAN))
+    withService(async (svc) => {
+      const task = await svc.create(patchOf(input), HUMAN)
+      agentTakes(svc, null, task)
+      return task
+    })
   )
   ipcMain.handle('tasks:update', (_event, id: unknown, patch: unknown) =>
-    withService((svc) => svc.update(text(id), patchOf(patch), HUMAN))
+    withService(async (svc) => {
+      const before = svc.get(text(id))
+      const task = await svc.update(text(id), patchOf(patch), HUMAN)
+      agentTakes(svc, before, task)
+      return task
+    })
   )
   ipcMain.handle('tasks:remove', (_event, id: unknown) =>
     withService((svc) => svc.remove(text(id), HUMAN))
@@ -301,6 +311,34 @@ export function registerWorkbenchIpc(): void {
   ipcMain.handle('tasks:move', (_event, id: unknown, start: unknown, due: unknown) =>
     withService((svc) => moveTask(svc, text(id), text(start), text(due)))
   )
+}
+
+// ---- the assignee «агент» (task T103, UR58) -----------------------------------------
+
+let agentRunner: (() => AgentSessionRunner | null) | null = null
+let agentFiles: (task: ProjectTask) => string[] = () => []
+
+/** The main process hands in how to start a chat of the open project and where a task's
+ *  attachments are on disk. */
+export function setAgentAssignee(
+  runner: () => AgentSessionRunner | null,
+  files: (task: ProjectTask) => string[]
+): void {
+  agentRunner = runner
+  agentFiles = files
+}
+
+/** The person's change gave the task to the agent: it starts at once (UR58). Only the
+ *  windows' handlers call this — the agent's own tools never start a chat. */
+function agentTakes(svc: TaskService, before: ProjectTask | null, after: ProjectTask): void {
+  if (!handedToAgent(before, after)) return
+  void handOverToAgent(svc, after, agentFiles(after), agentRunner?.() ?? null, {
+    prompt: (input) =>
+      mainT('tasks.agentRun.prompt', input.title, input.id, input.due, input.body, input.files),
+    noFiles: mainT('tasks.agentRun.noFiles'),
+    failed: (status, words) => mainT('tasks.agentRun.failed', status, words),
+    notStarted: (error) => mainT('tasks.agentRun.notStarted', error)
+  })
 }
 
 // ---- the plan (task T102, UR59) -----------------------------------------------------

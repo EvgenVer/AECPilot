@@ -26,6 +26,18 @@ const ru = {
   'tasks.status.done': 'Готово',
   'tasks.status.cancelled': 'Отменено',
   'tasks.notReady': 'Задачи проекта ещё не загружены',
+  // Задача T103: исполнитель «агент».
+  'tasks.agentRun.prompt': (title: string, id: string, due: string, body: string, files: string) =>
+    `Тебе назначена задача проекта «${title}» (id ${id}${due ? `, срок ${due}` : ''}).\n\n` +
+    `${body || '(описания нет)'}\n\nВложения задачи:\n${files}\n\n` +
+    'Сделай задачу. Задачи проекта доступны тебе инструментами aec-workbench (task_get и другие). ' +
+    'Последним сообщением дай итог для человека: что сделано и что проверить. ' +
+    'Программа запишет его комментарием в карточку и поставит задачу «На проверку».',
+  'tasks.agentRun.noFiles': 'нет',
+  'tasks.agentRun.failed': (status: string, text: string) =>
+    `Агент не закончил задачу (${status === 'interrupted' ? 'ход остановлен' : 'ошибка'})${text ? `: ${text}` : ''}`,
+  'tasks.agentRun.notStarted': (error: string) =>
+    `Агент не смог взяться за задачу: ${error === 'no gateway' ? 'нет связи с ядром' : error}`,
   // Задача T102: раскладка плана.
   'tasks.plan.error.unknownTasks': (ids: string) => `Таких задач нет: ${ids}`,
   'tasks.plan.error.noTasks': 'Раскладывать нечего: открытых задач нет',
@@ -518,6 +530,17 @@ const en: Catalog = {
   'tasks.status.done': 'Done',
   'tasks.status.cancelled': 'Cancelled',
   'tasks.notReady': 'The project tasks are not loaded yet',
+  'tasks.agentRun.prompt': (title: string, id: string, due: string, body: string, files: string) =>
+    `You are assigned the project task «${title}» (id ${id}${due ? `, due ${due}` : ''}).\n\n` +
+    `${body || '(no description)'}\n\nThe task's attachments:\n${files}\n\n` +
+    'Do the task. The project tasks are open to you through the aec-workbench tools (task_get and others). ' +
+    'End with a summary for the person: what was done and what to check. ' +
+    'The program writes it into the card as a comment and moves the task to review.',
+  'tasks.agentRun.noFiles': 'none',
+  'tasks.agentRun.failed': (status: string, text: string) =>
+    `The agent did not finish the task (${status === 'interrupted' ? 'the turn was stopped' : 'an error'})${text ? `: ${text}` : ''}`,
+  'tasks.agentRun.notStarted': (error: string) =>
+    `The agent could not take the task: ${error === 'no gateway' ? 'no connection to the core' : error}`,
   'tasks.plan.error.unknownTasks': (ids: string) => `No such tasks: ${ids}`,
   'tasks.plan.error.noTasks': 'Nothing to plan: there are no open tasks',
   'tasks.plan.error.unknownPerson': (id: string) => `No such person in the project: ${id}`,
