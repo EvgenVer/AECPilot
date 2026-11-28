@@ -10,7 +10,8 @@
 // `pnpm dev`, `pnpm app` and the e2e scripts run this first. It fingerprints the sources
 // of our three packages and compares the fingerprint with the one stamped when the copy
 // was last brought up to date (`runtime/mcp.sources.json`, not shipped). When they
-// differ it reinstalls only our packages into the copy (no dependency changes), bakes
+// differ it installs what the lock adds (a new dependency of ours, T93), reinstalls our
+// packages into the copy, checks that an index opens, bakes
 // their bytecode the way staging does, re-records the payload hashes and stamps.
 // Without a staged copy (no payload) it does nothing: the app runs `.venv`.
 //
@@ -32,6 +33,9 @@ const REPO_ROOT = path.resolve(RUNTIME_DIR, '..')
 /** Same list as `stage-mcp.mjs` (kept here so this file needs nothing else from it). */
 export const MCP_PACKAGES = ['mcp/aec_sources', 'mcp/aec_rag', 'mcp/aec_roster']
 export const STAMP_NAME = 'mcp.sources.json'
+/** Opens an index in memory: loads sqlite-vec the way every `aec-rag` command does. */
+export const INDEX_SMOKE =
+  "from aec_rag.db import open_index; open_index(':memory:').close(); print('index ok')"
 
 function* sourceFiles(dir, base) {
   if (!fs.existsSync(dir)) return
@@ -44,9 +48,16 @@ function* sourceFiles(dir, base) {
   }
 }
 
-/** SHA-256 over what an install of our packages takes: each `pyproject.toml` and `src/`. */
+/** SHA-256 over what an install of our packages takes: each `pyproject.toml` and `src/`,
+ *  and the lock their third-party dependencies come from. */
 export function sourcesFingerprint(repo = REPO_ROOT, packages = MCP_PACKAGES) {
   const hash = createHash('sha256')
+  const lock = path.join(repo, 'uv.lock')
+  if (fs.existsSync(lock)) {
+    hash.update('uv.lock\0')
+    hash.update(fs.readFileSync(lock))
+    hash.update('\0')
+  }
   for (const pkg of packages) {
     const root = path.join(repo, pkg)
     const rels = ['pyproject.toml', ...sourceFiles(path.join(root, 'src'), root)]
@@ -130,6 +141,26 @@ export async function ensureFresh({
   if (readStamp(runtimeDir) === fingerprint) return 'fresh'
 
   console.log('runtime/mcp: our MCP packages changed since the copy was made, refreshing it')
+  // Task T93: a package of ours may gain a dependency (sqlite-vec). Our packages are
+  // reinstalled without their dependencies, so the third-party ones come from the lock
+  // first, exactly as staging installs them — already present ones are left as they are.
+  const requirements = path.join(os.tmpdir(), `aecpilot-mcp-fresh-${process.pid}.txt`)
+  try {
+    run(uv(), [
+      'export',
+      '--frozen',
+      '--all-packages',
+      '--no-dev',
+      '--no-emit-workspace',
+      '--format',
+      'requirements-txt',
+      '--output-file',
+      requirements
+    ])
+    run(uv(), ['pip', 'install', '--python', python, '--require-hashes', '-r', requirements])
+  } finally {
+    fs.rmSync(requirements, { force: true })
+  }
   run(uv(), ['pip', 'install', '--python', python, '--no-deps', '--reinstall', ...MCP_PACKAGES])
   // Console-script exes carry this machine's path; staging prunes them (stage-mcp.mjs).
   if (process.platform === 'win32') {
@@ -151,6 +182,8 @@ export async function ensureFresh({
     ...modules.map((mod) => path.join(site, mod))
   ])
   for (const mod of modules) run(python, ['-I', '-c', `import ${mod}.server; print('${mod} ok')`])
+  // The import above does not load the index's SQLite extension; opening an index does.
+  run(python, ['-I', '-c', INDEX_SMOKE])
   await record('mcp')
   writeStamp(fingerprint, runtimeDir)
   return 'refreshed'

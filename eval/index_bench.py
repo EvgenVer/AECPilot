@@ -371,7 +371,7 @@ async def measure_once(vault: Path, queries: list[str], top_k: int) -> dict[str,
     # the embedding function, index.db and the format check — no LightRAG.
     embed = await open_embedder(vault, settings, embedding_func=embedding_func)
     conn = open_db(project_json.parent / "index.db")
-    await upgrade(conn, vault, embed, embed_missing=False)
+    upgrade(conn, vault, embed.embedding_dim)
     open_seconds = time.perf_counter() - started
     opened = resident_mb()
 

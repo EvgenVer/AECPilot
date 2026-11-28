@@ -32,7 +32,13 @@ TABLE = "chunk_vectors"
 # search the agent gets the same.
 MIN_SIMILARITY = 0.2
 
-_META = "CREATE TABLE IF NOT EXISTS index_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+# sqlite-vec refuses a k-nearest query above this (measured: «k value in knn
+# query too large, provided 4097 and the limit is 4096»).
+MAX_K = 4096
+
+
+class VectorWidthError(ValueError):
+    """The query vector is not as wide as the index's: another model built it."""
 
 
 def load_extension(conn: sqlite3.Connection) -> None:
@@ -47,7 +53,7 @@ def load_extension(conn: sqlite3.Connection) -> None:
 
 
 def vector_dim(conn: sqlite3.Connection) -> int | None:
-    conn.execute(_META)
+    # `index_meta` is part of the schema (`db._SCHEMA`): reading it never writes.
     row = conn.execute("SELECT value FROM index_meta WHERE key = 'vector_dim'").fetchone()
     return int(row[0]) if row else None
 
@@ -57,7 +63,7 @@ def ensure_table(conn: sqlite3.Connection, dim: int) -> None:
     known = vector_dim(conn)
     if known is not None:
         if known != dim:
-            raise ValueError(
+            raise VectorWidthError(
                 f"векторы индекса шириной {known}, а модель даёт {dim}: нужен новый индекс"
             )
         return
@@ -80,7 +86,6 @@ def drop_vectors(conn: sqlite3.Connection) -> None:
     with conn:
         conn.execute("DROP TRIGGER IF EXISTS chunks_drop_vector")
         conn.execute(f"DROP TABLE IF EXISTS {TABLE}")
-        conn.execute(_META)
         conn.execute("DELETE FROM index_meta WHERE key = 'vector_dim'")
 
 
@@ -105,28 +110,26 @@ def store_vectors(conn: sqlite3.Connection, rowids: Sequence[int], vectors: Any)
         )
 
 
-def vectors_of(conn: sqlite3.Connection, rowids: Sequence[int]) -> dict[int, bytes]:
-    """The stored vectors of ``rowids`` that have one, as raw float32 bytes."""
-    if not rowids or vector_dim(conn) is None:
-        return {}
-    placeholders = ",".join("?" for _ in rowids)
-    return {
-        int(rowid): bytes(blob)
-        for rowid, blob in conn.execute(
-            f"SELECT rowid, embedding FROM {TABLE} WHERE rowid IN ({placeholders})",
-            list(rowids),
-        )
-    }
-
-
 def missing(conn: sqlite3.Connection) -> list[tuple[int, str]]:
-    """Chunks without a vector: ``(rowid, text)``, in rowid order."""
-    if vector_dim(conn) is None:
-        return [tuple(row) for row in conn.execute("SELECT id, text FROM chunks ORDER BY id")]
+    """Chunks of ingested files without a vector: ``(rowid, text)``, in rowid order.
+
+    Only files the index counts as consumed (``ingested_files``): a file that
+    failed or is waiting is re-read by the next run anyway, and its chunks would
+    be replaced, so embedding them now would pay for nothing. Such a gap appears
+    when a process ended between a file's rows and its vectors, or a rebuild for
+    another model was stopped — ``ingest`` fills it at the start of every run.
+    """
+    absent = "" if vector_dim(conn) is None else f" AND c.id NOT IN (SELECT rowid FROM {TABLE})"
+    # Consumed at the content that is on disk now: a file that changed since is
+    # re-read by the run, and its chunks replaced.
     return [
-        tuple(row)
-        for row in conn.execute(
-            f"SELECT id, text FROM chunks WHERE id NOT IN (SELECT rowid FROM {TABLE}) ORDER BY id"
+        (int(rowid), text)
+        for rowid, text in conn.execute(
+            "SELECT c.id, c.text FROM chunks AS c "
+            "JOIN ingested_files AS i ON i.source_id = c.source_id AND i.rel_path = c.rel_path "
+            "JOIN files AS f ON f.source_id = c.source_id AND f.rel_path = c.rel_path "
+            "AND f.sha256 = i.sha256 AND f.status NOT IN ('deleted', 'detached')"
+            f" WHERE 1 = 1{absent} ORDER BY c.id"
         )
     ]
 
@@ -143,11 +146,20 @@ def nearest(conn: sqlite3.Connection, vector: Any, k: int) -> list[tuple[int, fl
     Exact search (a full scan of the table on disk). Ceiling, from decision 0026:
     about 0.15 s at 50 000 chunks, linear beyond.
     """
-    if k <= 0 or vector_dim(conn) is None:
+    dim = vector_dim(conn)
+    if k <= 0 or dim is None:
         return []
+    blob = _blob(vector)
+    if len(blob) != dim * 4:
+        # A server that kept the previous model across a rebuild for another
+        # one: comparing vectors of two models would answer with noise.
+        raise VectorWidthError(
+            f"вопрос переведён в вектор шириной {len(blob) // 4}, а индекс построен векторами "
+            f"шириной {dim}: модель эмбеддингов сменилась — перезапустите сеанс"
+        )
     rows = conn.execute(
         f"SELECT rowid, distance FROM {TABLE} WHERE embedding MATCH ? AND k = ? ORDER BY distance",
-        (_blob(vector), int(k)),
+        (blob, min(int(k), MAX_K)),
     ).fetchall()
     hits = [(int(rowid), 1.0 - float(distance)) for rowid, distance in rows]
     return [(rowid, similarity) for rowid, similarity in hits if similarity >= MIN_SIMILARITY]

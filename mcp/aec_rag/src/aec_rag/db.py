@@ -89,6 +89,12 @@ CREATE TABLE IF NOT EXISTS pdf_pages (
 -- after the run that produced it is long gone. A success at the same stage
 -- removes the row. `code` is from the closed list in aec_rag.errors; `detail`
 -- is the library's own words. Recognition failures stay per page in pdf_pages.
+-- Values of the index itself (task T93): `vector_dim`, the width of the level-1
+-- vectors, written when the first one is stored (aec_rag.vectors). The vector
+-- table `chunk_vectors` and its trigger are created at that moment too: their
+-- declaration needs the width.
+CREATE TABLE IF NOT EXISTS index_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
 CREATE TABLE IF NOT EXISTS file_errors (
     source_id TEXT NOT NULL,
     rel_path TEXT NOT NULL,

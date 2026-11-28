@@ -196,7 +196,7 @@ def run_ingest(project_arg: Path, *, mode: str, paths: list[str] | None = None) 
     import asyncio
 
     from aec_rag.index_format import upgrade
-    from aec_rag.ingest import IngestReport, Progress, ingest
+    from aec_rag.ingest import ingest
     from aec_rag.rag_index import load_settings, open_embedder
     from aec_rag.rag_index import open_index as open_rag_index
 
@@ -223,17 +223,10 @@ def run_ingest(project_arg: Path, *, mode: str, paths: list[str] | None = None) 
 
         try:
             embed = await open_embedder(vault, settings)
-            moved = await upgrade(
-                conn,
-                vault,
-                embed,
-                on_progress=lambda done, total: emit(
-                    Progress(stage="vectors", done=done, total=total, phase="rebuild")
-                ),
-                should_stop=should_stop,
-            )
-            if moved.get("stopped"):
-                return IngestReport(stopped=True).as_dict()
+            # T93: a 0.1 index carries its vectors over first (no model call);
+            # `ingest` computes what could not be carried, and the format is
+            # marked once nothing is missing.
+            upgrade(conn, vault, embed.embedding_dim)
             source_ids, rel_paths = (None, None) if not paths else _narrow(roots, paths)
             report = await ingest(
                 conn,
@@ -246,6 +239,7 @@ def run_ingest(project_arg: Path, *, mode: str, paths: list[str] | None = None) 
                 should_stop=should_stop,
                 graph=open_graph,
             )
+            upgrade(conn, vault, embed.embedding_dim)
             return report.as_dict()
         finally:
             conn.close()

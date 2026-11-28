@@ -66,7 +66,7 @@ from aec_rag.store import (
     store_page_chunks,
     unmark_ingested,
 )
-from aec_rag.vectors import embed_chunks, file_vectors
+from aec_rag.vectors import embed_chunks, embed_rows, file_vectors, missing
 
 if TYPE_CHECKING:
     from lightrag import LightRAG
@@ -223,6 +223,8 @@ async def ingest(
     report.files_total = len(candidates)
     on_progress(Progress(stage="started", done=0, total=report.files_total))
     # --8<-- [end:ingest_candidates]
+
+    await _fill_missing_vectors(conn, embed, report, on_progress, should_stop)
 
     parse = parser or parse_file
     for done, file in enumerate(candidates, start=1):
@@ -463,6 +465,41 @@ async def ingest_one(
     return len(chunks), len(waiting)
 
 
+async def _fill_missing_vectors(
+    conn: sqlite3.Connection,
+    embed: Any,
+    report: IngestReport,
+    on_progress: ProgressCallback,
+    should_stop: Callable[[], bool],
+) -> None:
+    """Give a vector to every chunk of a consumed file that has none (T93 review).
+
+    A file is marked consumed together with its rows, and its vectors follow; a
+    process ended in between (the app closed, the agent session ended, power
+    lost) or a stopped rebuild for another model leaves a file findable only by
+    exact words — and since its content did not change, no later run would read
+    it again. So every run starts by closing such gaps, and the one-time move of
+    a 0.1 index finishes here what it could not carry over. Progress is in
+    chunks (phase ``vectors``). A failure is recorded and the run goes on: the
+    files waiting for this run must not wait on a gap in others.
+    """
+    gap = missing(conn)
+    if not gap or should_stop():
+        return
+
+    def note(done: int, total: int) -> None:
+        on_progress(Progress(stage="vectors", done=done, total=total, phase="vectors"))
+
+    try:
+        finished = await embed_rows(conn, embed, gap, on_batch=note, should_stop=should_stop)
+    except Exception as exc:  # noqa: BLE001 — a provider refusal must not end the run
+        code, detail = classify(exc)
+        report.errors.append({"source_id": "", "rel_path": "", "error": detail, "code": code})
+        return
+    if not finished:
+        report.stopped = True
+
+
 async def _leave_graph(
     conn: sqlite3.Connection, graph: GraphOpener | None, file: PendingFile
 ) -> None:
@@ -475,7 +512,14 @@ async def _leave_graph(
     ).fetchone()
     if row is None or row[0] == file.sha256:
         return
-    await delete_document(await graph(), document_id(file.source_id, file.rel_path))
+    # Level 1 does not depend on the graph: a graph that cannot be opened, or a
+    # delete it refuses, is recorded under the graph stage and the file is still
+    # indexed for search.
+    try:
+        await delete_document(await graph(), document_id(file.source_id, file.rel_path))
+    except Exception as exc:  # noqa: BLE001
+        code, detail = classify(exc)
+        record_file_error(conn, file.source_id, file.rel_path, file.sha256, "graph", code, detail)
 
 
 def _fail(

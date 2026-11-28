@@ -344,7 +344,7 @@ function RunFailures({
 
 /** Где сейчас прогон (задача 3H.15): первый проход считает файлы, второй —
  *  ещё и страницы файла, потому что распознавание идёт секундами на страницу.
- *  Разовый перевод индекса прежнего формата (T93) считает фрагменты. */
+ *  Досчёт векторов (T93: перевод индекса 0.1, прерванный прогон) считает фрагменты. */
 function RunStage({ progress }: { progress: IngestState['progress'] }): React.JSX.Element {
   const t = useAecT()
   const done = progress?.done ?? 0
@@ -354,8 +354,8 @@ function RunStage({ progress }: { progress: IngestState['progress'] }): React.JS
     <div className="text-muted-foreground" role="status">
       {progress?.phase === 'ocr'
         ? t('index.runningOcr', done, total, progress.page ?? 0, progress.pages ?? 0)
-        : progress?.phase === 'rebuild'
-          ? t('index.runningRebuild', done, total)
+        : progress?.phase === 'vectors'
+          ? t('index.runningVectors', done, total)
           : t('index.runningText', done, total)}
     </div>
   )

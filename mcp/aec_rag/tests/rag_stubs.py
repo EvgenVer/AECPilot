@@ -146,6 +146,7 @@ async def stub_server(project_json, monkeypatch, llm_func=forbidden_llm):
     )
     # Level 1 (task T93) embeds through this, without LightRAG.
     server.rag_state._embedder = word_embedding()
+    server.rag_state._embedder_model = settings.embedding_model
     monkeypatch.setattr(ingest_module, "parse_file", fake_parser)
     monkeypatch.setattr(server_module, "ingest", _ingest_with_stub_parser(ingest_module.ingest))
     return server

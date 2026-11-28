@@ -8,6 +8,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import {
+  INDEX_SMOKE,
   MCP_PACKAGES,
   ensureFresh,
   readStamp,
@@ -88,6 +89,13 @@ describe('sourcesFingerprint', () => {
     write('mcp/aec_sources/src/aec_sources/guard.py', '')
     expect(sourcesFingerprint(repo)).not.toBe(before)
   })
+
+  it('changes when the lock changes (a new dependency, T93)', () => {
+    write('uv.lock', 'version = 1\n')
+    const before = sourcesFingerprint(repo)
+    write('uv.lock', 'version = 1\n[[package]]\nname = "sqlite-vec"\n')
+    expect(sourcesFingerprint(repo)).not.toBe(before)
+  })
 })
 
 describe('ensureFresh', () => {
@@ -107,7 +115,18 @@ describe('ensureFresh', () => {
 
     expect(await ensureFresh(r.opts)).toBe('refreshed')
 
-    expect(r.calls[0]).toEqual([
+    // T93: third-party dependencies from the lock first (a new one of ours, sqlite-vec,
+    // never reached the copy through the `--no-deps` reinstall), then our packages.
+    expect(r.calls[0].slice(0, 3)).toEqual(['uv', 'export', '--frozen'])
+    expect(r.calls[1].slice(0, 6)).toEqual([
+      'uv',
+      'pip',
+      'install',
+      '--python',
+      python,
+      '--require-hashes'
+    ])
+    expect(r.calls[2]).toEqual([
       'uv',
       'pip',
       'install',
@@ -117,6 +136,7 @@ describe('ensureFresh', () => {
       '--reinstall',
       ...MCP_PACKAGES
     ])
+    expect(r.calls).toContainEqual([python, '-I', '-c', INDEX_SMOKE])
     expect(
       r.calls.some((call) => call[0] === python && call.join(' ').includes('UNCHECKED_HASH'))
     ).toBe(true)

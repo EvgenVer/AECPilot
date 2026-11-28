@@ -322,7 +322,7 @@ describe('IndexStatus', () => {
     expect(window.location.hash).toBe('#/aec-index')
   })
 
-  it('разовый перевод индекса в новый формат считает фрагменты (T93)', async () => {
+  it('досчёт векторов считает фрагменты (T93)', async () => {
     await renderPage()
 
     await act(async () => {
@@ -332,7 +332,7 @@ describe('IndexStatus', () => {
           chunks: 0,
           done: 40,
           error: '',
-          phase: 'rebuild',
+          phase: 'vectors',
           rel_path: '',
           source_id: '',
           stage: 'vectors',
@@ -342,9 +342,7 @@ describe('IndexStatus', () => {
       })
     })
 
-    expect(screen.getByRole('status').textContent).toBe(
-      'Перевожу индекс в новый формат: фрагмент 40 из 1385'
-    )
+    expect(screen.getByRole('status').textContent).toBe('Досчитываю векторы: фрагмент 40 из 1385')
   })
 
   it('второй проход называет файл и страницу, «Остановить» уходит в главный процесс (3H.15, 3H.16)', async () => {

@@ -223,9 +223,10 @@ async def insert_document(
 ) -> list[str]:
     """Put one document's chunks into the index; return their LightRAG keys.
 
-    ``build_graph=False`` is level 1 of SPECIFICATION UR24: vectors and nothing
-    else, not a single LLM call, which is what makes indexing everything
-    affordable. ``True`` is level 2 and costs an extraction call per chunk.
+    Since T93 (decision 0026) level 1 does not come here: its vectors live in
+    ``index.db`` (``vectors.py``). ``build_graph=True`` is level 2 and costs an
+    extraction call per chunk; ``False`` is kept for tests that build an index
+    of version 0.1, whose level 1 lived in LightRAG.
 
     An index that already holds exactly these chunks in exactly this mode is
     left alone — a full re-ingest of an unchanged file must not pay for its

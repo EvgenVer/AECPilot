@@ -5,30 +5,32 @@ version 0.1, whose level-1 vectors live in LightRAG's NanoVectorDB file
 (``vdb_chunks.json``), read whole into memory on every open. Format 2 keeps them
 in ``index.db`` (:mod:`aec_rag.vectors`), decision 0026.
 
-The move costs nothing in the usual case. The 0.1 vector file holds every
-chunk's vector at full precision, keyed by our own chunk ids, so the vectors are
-carried over one for one — no OCR, no embedding call. Only a chunk the file does
-not hold (the file is gone, or was built for another width) is embedded again,
-from the text ``index.db`` already has. Then the level-1 copies are taken out of
-LightRAG when nothing else lives there — a project with no knowledge graph; a
-graph's documents stay where they are until LightRAG's own storage moves (T94).
+The move never calls a model. The 0.1 vector file holds every chunk's vector at
+full precision, keyed by our own chunk ids, so the vectors are carried over one
+for one — no OCR, no embedding. A chunk the file does not hold (the file is
+unreadable, or was built for another width) is left without a vector, and the
+next ingest computes it from the text ``index.db`` already has
+(``ingest`` fills every gap at its start, with progress). Then the level-1 copies
+are taken out of LightRAG when nothing else lives there — a project with no
+knowledge graph; a graph's documents stay where they are until LightRAG's own
+storage moves (T94).
 
-The number is written only when every chunk has its vector: a move that was
-stopped, or could not embed, is simply resumed by the next run.
+The number is written only when every chunk of an ingested file has its vector:
+until then the move is simply tried again by the next search or run.
 """
 
 from __future__ import annotations
 
 import base64
 import json
+import logging
 import sqlite3
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from aec_rag.vectors import count, embed_rows, missing, store_vectors
+from aec_rag.vectors import missing, store_vectors
 
 INDEX_FORMAT = 2
 _KEY = "index_format"
@@ -36,6 +38,8 @@ _CARRY_BATCH = 1000
 # The files LightRAG 1.5.7 keeps in its workspace folder with the default
 # storages (JSON KV, NanoVectorDB, NetworkX).
 _LIGHTRAG_FILES = ("kv_store_*.json", "vdb_*.json", "graph_chunk_entity_relation.graphml")
+
+_log = logging.getLogger(__name__)
 
 
 def read_format(project_json: Path | str) -> int:
@@ -72,33 +76,55 @@ def _old_vector_files(vault: Path) -> list[Path]:
     return ([own] if own.is_file() else []) + others
 
 
-def carry_over(conn: sqlite3.Connection, vault: Path, dim: int) -> int:
-    """Copy the 0.1 vectors of chunks ``index.db`` holds into it. Returns how many."""
+def _carry_file(conn: sqlite3.Connection, path: Path, wanted: dict[str, int], dim: int) -> int:
+    """Copy from one 0.1 vector file the vectors of the chunks in ``wanted``
+    (chunk id → rowid; carried ones are removed from it). Returns how many."""
     from aec_rag.lightrag_bridge import split_chunk_key
 
-    rowids = {
-        chunk_id: rowid for rowid, chunk_id in conn.execute("SELECT id, chunk_id FROM chunks")
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    if int(stored.get("embedding_dim") or 0) != dim or not stored.get("matrix"):
+        return 0
+    records = stored.get("data") or []
+    matrix = np.frombuffer(base64.b64decode(stored.pop("matrix")), dtype=np.float32)
+    if matrix.size != len(records) * dim:
+        return 0
+    matrix = matrix.reshape(len(records), dim)
+    pairs = []
+    for position, record in enumerate(records):
+        split = split_chunk_key(str(record.get("__id__", "")))
+        if split is not None and split[1] in wanted:
+            pairs.append((wanted.pop(split[1]), position))
+    del stored, records
+    for start in range(0, len(pairs), _CARRY_BATCH):
+        batch = pairs[start : start + _CARRY_BATCH]
+        store_vectors(conn, [rowid for rowid, _ in batch], matrix[[p for _, p in batch]])
+    return len(pairs)
+
+
+def carry_over(conn: sqlite3.Connection, vault: Path, dim: int) -> int:
+    """Copy the 0.1 vectors of the chunks that still lack one. Returns how many.
+
+    Asked only for the chunks still missing, so an interrupted move resumes
+    where it stopped. A file that cannot be read (half-written by a 0.1 run that
+    was killed) is skipped: its chunks are embedded by the next ingest instead.
+    """
+    rows = {rowid for rowid, _ in missing(conn)}
+    if not rows:
+        return 0
+    wanted = {
+        chunk_id: rowid
+        for rowid, chunk_id in conn.execute("SELECT id, chunk_id FROM chunks")
+        if rowid in rows
     }
     carried = 0
     for path in _old_vector_files(vault):
-        stored = json.loads(path.read_text(encoding="utf-8"))
-        if int(stored.get("embedding_dim") or 0) != dim or not stored.get("matrix"):
-            continue
-        matrix = np.frombuffer(base64.b64decode(stored["matrix"]), dtype=np.float32)
-        records = stored.get("data") or []
-        if matrix.size != len(records) * dim:
-            continue
-        matrix = matrix.reshape(len(records), dim)
-        pairs = []
-        for position, record in enumerate(records):
-            split = split_chunk_key(str(record.get("__id__", "")))
-            if split is not None and split[1] in rowids:
-                pairs.append((rowids.pop(split[1]), position))
-        for start in range(0, len(pairs), _CARRY_BATCH):
-            batch = pairs[start : start + _CARRY_BATCH]
-            store_vectors(conn, [rowid for rowid, _ in batch], matrix[[p for _, p in batch]])
-        carried += len(pairs)
-        del stored, matrix
+        if not wanted:
+            break
+        try:
+            carried += _carry_file(conn, path, wanted, dim)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            # json.JSONDecodeError and binascii.Error are ValueErrors.
+            _log.warning("aec-rag: 0.1 vector file %s not carried over: %s", path, exc)
     return carried
 
 
@@ -117,38 +143,22 @@ def _retire_lightrag_level1(conn: sqlite3.Connection, vault: Path) -> bool:
     return True
 
 
-async def upgrade(
-    conn: sqlite3.Connection,
-    vault: Path | str,
-    embed: Any,
-    *,
-    embed_missing: bool = True,
-    on_progress: Callable[[int, int], None] | None = None,
-    should_stop: Callable[[], bool] | None = None,
-) -> dict[str, Any]:
+def upgrade(conn: sqlite3.Connection, vault: Path | str, dim: int) -> dict[str, Any]:
     """Bring the vault's index to the current format; a no-op once it is.
 
-    ``on_progress(done, total)`` follows the chunks that had to be embedded
-    again. ``embed_missing=False`` only carries over (a search must not wait for
-    a provider); the move is then finished by the next ingest.
+    Synchronous and model-free on purpose: the server runs it in a worker
+    thread on its first search, the CLI before an ingest. ``dim`` is the width
+    of the project's embedding model (``open_embedder(...).embedding_dim``).
     """
     vault = Path(vault)
     project_json = vault / ".aecpilot" / "project.json"
     if read_format(project_json) >= INDEX_FORMAT:
         return {"upgraded": False}
 
-    carried = carry_over(conn, vault, int(embed.embedding_dim)) if count(conn) == 0 else 0
-    left = missing(conn)
-    embedded = 0
+    carried = carry_over(conn, vault, int(dim))
+    left = len(missing(conn))
     if left:
-        if not embed_missing:
-            return {"upgraded": False, "carried": carried, "missing": len(left)}
-        finished = await embed_rows(
-            conn, embed, left, on_batch=on_progress, should_stop=should_stop
-        )
-        if not finished:
-            return {"upgraded": False, "carried": carried, "stopped": True}
-        embedded = len(left)
+        return {"upgraded": False, "carried": carried, "missing": left}
     retired = _retire_lightrag_level1(conn, vault)
     mark_current(project_json)
-    return {"upgraded": True, "carried": carried, "embedded": embedded, "lightrag_retired": retired}
+    return {"upgraded": True, "carried": carried, "lightrag_retired": retired}

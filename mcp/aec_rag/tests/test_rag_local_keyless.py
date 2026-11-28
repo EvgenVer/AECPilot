@@ -99,6 +99,7 @@ async def test_index_builds_on_a_local_address_without_a_key(tmp_path, monkeypat
     )
     # Level 1 embeds without LightRAG since T93 — through the same shipped function.
     server.rag_state._embedder = await open_embedder(project_json.parent.parent, settings)
+    server.rag_state._embedder_model = settings.embedding_model
     monkeypatch.setattr(ingest_module, "parse_file", fake_parser)
     monkeypatch.setattr(server_module, "ingest", _ingest_with_stub_parser(ingest_module.ingest))
 

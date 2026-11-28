@@ -105,9 +105,9 @@ async def run_one(vault_root: Path, gleaning: int) -> dict:
     conn = open_index(project_json.parent / "index.db")
     try:
         report = await ingest(conn, rag.embedding_func, roots, mode="full")
-        # Граф — второй уровень и он opt-in: `ingest` кладёт документы с
-        # `build_graph=False`, а строит граф отдельный путь. Мерить надо именно
-        # его, иначе замер не касается предмета.
+        # Граф — второй уровень и он opt-in: `ingest` в LightRAG не пишет вовсе
+        # (с T93 векторы в index.db), граф строит отдельный путь. Мерить надо
+        # именно его, иначе замер не касается предмета.
         # Путь в области графа — это `<source_id>/<rel>`, а не путь на диске:
         # `covers` сравнивает сегменты. Один id источника накрывает весь корпус.
         entries = add_to_scope(project_json, [SOURCE_ID], {SOURCE_ID: "folder"})

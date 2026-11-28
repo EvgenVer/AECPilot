@@ -1,5 +1,9 @@
 """What the index costs to hold and to query (task 2.18).
 
+Superseded for level 1 by `eval/index_bench.py` (T92/T95): since T93 the
+vectors live in index.db and LightRAG holds only the graph, so the LightRAG
+stores measured below are the graph's cost, not the search's.
+
 docs/plan-details.md §Architecture chose NanoVectorDB with a review point attached: embedded
 stores have limits (R3), and the decision to stay or to move to our own
 sqlite-vec layer is to be made on numbers, not on preference. This produces the
@@ -136,6 +140,7 @@ def index_contents() -> dict[str, int]:
 
 async def measure(args) -> dict[str, Any]:
     from aec_rag.db import open_index as open_db
+    from aec_rag.index_format import upgrade
     from aec_rag.rag_index import load_settings, open_index
     from aec_rag.server import search_chunks
 
@@ -147,6 +152,7 @@ async def measure(args) -> dict[str, Any]:
     settings = load_settings(VAULT / ".aecpilot" / "project.json")
     rag = await open_index(VAULT, settings)
     conn = open_db(VAULT / ".aecpilot" / "index.db")
+    upgrade(conn, VAULT, rag.embedding_func.embedding_dim)  # T93: a 0.1 vault
     open_seconds = time.monotonic() - opened_at
     loaded_mb = resident_mb()
 

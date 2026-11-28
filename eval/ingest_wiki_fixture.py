@@ -75,7 +75,7 @@ async def run(full: bool) -> dict:
     conn = open_index(project_json.parent / "index.db")
     try:
         embed = await open_embedder(VAULT, load_settings(project_json))
-        await upgrade(conn, VAULT, embed)
+        upgrade(conn, VAULT, embed.embedding_dim)
         report = await ingest(conn, embed, roots, mode="full" if full else "incremental")
     finally:
         conn.close()

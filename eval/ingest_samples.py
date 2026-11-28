@@ -92,7 +92,7 @@ async def run(args) -> dict:
     conn = open_index(project_json.parent / "index.db")
     try:
         embed = await open_embedder(VAULT, settings)
-        await upgrade(conn, VAULT, embed)
+        upgrade(conn, VAULT, embed.embedding_dim)
 
         def note(progress) -> None:
             if progress.stage in ("file", "failed", "skipped"):

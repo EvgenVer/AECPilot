@@ -210,6 +210,7 @@ def skill_rules(path: Path | None = None) -> str:
 
 async def open_index_and_db():
     from aec_rag.db import open_index as open_db
+    from aec_rag.index_format import upgrade
     from aec_rag.rag_index import load_settings, open_index
 
     project_json = VAULT / ".aecpilot" / "project.json"
@@ -217,7 +218,11 @@ async def open_index_and_db():
         raise SystemExit(f"нет индекса в {VAULT} — сначала `uv run python eval/ingest_samples.py`")
     settings = load_settings(project_json)
     rag = await open_index(VAULT, settings)
-    return open_db(project_json.parent / "index.db"), rag
+    conn = open_db(project_json.parent / "index.db")
+    # T93: a vault indexed by 0.1 carries its vectors into index.db first (no
+    # model call) — without it the search would quietly be full-text only.
+    upgrade(conn, VAULT, rag.embedding_func.embedding_dim)
+    return conn, rag
 
 
 async def gather_context(conn, rag, question: Question, top_k: int) -> dict[str, Any]:

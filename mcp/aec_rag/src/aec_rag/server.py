@@ -105,6 +105,7 @@ class RagServer:
         self._conn: sqlite3.Connection | None = None
         self._index: LightRAG | None = None
         self._embedder: Any | None = None
+        self._embedder_model = ""
         self.jobs: dict[str, Job] = {}
 
     @property
@@ -129,15 +130,24 @@ class RagServer:
         nothing more; LightRAG is opened only for the graph (:meth:`index`).
 
         The first time, an index of the previous format gets its vectors carried
-        over into ``index.db`` (``index_format.upgrade``, without embedding: a
-        search must not wait on a provider — the next ingest finishes the rest).
+        over into ``index.db`` (``index_format.upgrade``: no model call, in a
+        worker thread so the server's other tools keep answering; what cannot
+        be carried over is computed by the next ingest).
+
+        Opened again when the project's model is no longer the one it was
+        opened for (a rebuild for another model while this server runs).
         """
-        if self._embedder is None:
+        from aec_rag.rag_index import read_fingerprint
+
+        built_with = (read_fingerprint(self.vault) or {}).get("embedding_model")
+        if self._embedder is None or (built_with and built_with != self._embedder_model):
             from aec_rag.index_format import upgrade
 
-            embed = await open_embedder(self.vault, load_settings(self.project_json))
-            await upgrade(self.db(), self.vault, embed, embed_missing=False)
+            settings = load_settings(self.project_json)
+            embed = await open_embedder(self.vault, settings)
+            await asyncio.to_thread(upgrade, self.db(), self.vault, embed.embedding_dim)
             self._embedder = embed
+            self._embedder_model = settings.embedding_model
         return self._embedder
 
     async def graph(self) -> LightRAG:
@@ -231,17 +241,8 @@ def build_server(project_json: Path) -> MCPServer:
             try:
                 from aec_rag.index_format import upgrade
 
-                # The move to the current format is finished first, with its own
-                # progress (task T93): a search answered meanwhile is short of
-                # the vectors that could not be carried over.
-                await upgrade(
-                    conn,
-                    state.vault,
-                    embed,
-                    on_progress=lambda done, total: state.record(
-                        job, Progress(stage="vectors", done=done, total=total, phase="rebuild")
-                    ),
-                )
+                # T93: `ingest` computes the vectors the move could not carry
+                # over; the format is marked once none is missing.
                 report = await ingest(
                     conn,
                     embed,
@@ -252,6 +253,7 @@ def build_server(project_json: Path) -> MCPServer:
                     on_progress=lambda progress: state.record(job, progress),
                     graph=state.graph,
                 )
+                await asyncio.to_thread(upgrade, conn, state.vault, embed.embedding_dim)
                 job.report = report.as_dict()
                 job.status = "done"
             except Exception as exc:  # noqa: BLE001 — a job reports its own failure
@@ -312,8 +314,13 @@ def build_server(project_json: Path) -> MCPServer:
     ) -> dict[str, Any]:
         if not query.strip():
             return _refused("пустой запрос: передай вопрос словами")
+        from aec_rag.vectors import VectorWidthError
+
         embed = await _embedder(state)
-        chunks = await search_chunks(state.db(), embed, query, top_k=top_k, filters=filters)
+        try:
+            chunks = await search_chunks(state.db(), embed, query, top_k=top_k, filters=filters)
+        except VectorWidthError as exc:
+            raise ToolError(str(exc)) from exc
         return {"chunks": chunks}
 
     # --8<-- [end:rag_query]
@@ -619,7 +626,9 @@ def _roots(state: RagServer) -> dict[str, str]:
 async def _embedder(state: RagServer) -> Any:
     try:
         return await state.embedder()
-    except (RagIndexError, ProjectConfigError) as exc:
+    except ToolError:
+        raise
+    except Exception as exc:  # noqa: BLE001 — the agent gets the reason, not a traceback
         raise ToolError(str(exc)) from exc
 
 
