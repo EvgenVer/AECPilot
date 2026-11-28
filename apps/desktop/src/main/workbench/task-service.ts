@@ -189,27 +189,64 @@ export class TaskService {
   }
 
   update(id: string, patch: TaskPatch, actor: Actor): Promise<ProjectTask> {
+    return this.updateMany([id], patch, actor).then(([task]) => task)
+  }
+
+  /** One patch on several tasks: every task is checked first (it exists, its file reads,
+   *  the parent is no own subtask), then all are written — a refusal changes none. */
+  updateMany(ids: readonly string[], patch: TaskPatch, actor: Actor): Promise<ProjectTask[]> {
     return this.run(async () => {
-      const entry = await this.fresh(this.requireTask(id))
-      const before = clone(entry.task)
       const clean = this.sanitize(patch)
-      if (clean.parentId) {
-        if (clean.parentId === id) throw new TaskServiceError('task cannot be its own parent')
-        this.requireTask(clean.parentId)
-        // A parent may not be one of the task's own descendants (A → B → A).
-        const seen = new Set<string>([id])
-        for (let up: string | null = clean.parentId; up;) {
-          if (seen.has(up)) throw new TaskServiceError('task cannot be under its own subtask')
-          seen.add(up)
-          up = this.tasks.get(up)?.task.parentId ?? null
+      const planned: { entry: Entry; before: ProjectTask; task: ProjectTask }[] = []
+      for (const id of ids) {
+        const entry = await this.fresh(this.requireTask(id))
+        this.checkParent(id, clean.parentId)
+        const before = clone(entry.task)
+        const task: ProjectTask = { ...entry.task, ...clean, updatedAt: this.now() }
+        this.stampCompleted(task, before)
+        planned.push({ entry, before, task })
+      }
+      for (const { entry, before, task } of planned) {
+        await this.writeTask({ ...entry, task })
+        await this.journal(actor, 'task', task.id, before, task)
+      }
+      this.emit({ kind: 'tasks', ids: planned.map(({ task }) => task.id) })
+      return planned.map(({ task }) => clone(task))
+    })
+  }
+
+  private checkParent(id: string, parentId: string | null | undefined): void {
+    if (!parentId) return
+    if (parentId === id) throw new TaskServiceError('task cannot be its own parent')
+    this.requireTask(parentId)
+    // A parent may not be one of the task's own descendants (A → B → A).
+    const seen = new Set<string>([id])
+    for (let up: string | null = parentId; up;) {
+      if (seen.has(up)) throw new TaskServiceError('task cannot be under its own subtask')
+      seen.add(up)
+      up = this.tasks.get(up)?.task.parentId ?? null
+    }
+  }
+
+  /** The tasks whose start or due date the agent's `request` has moved so far (UR62:
+   *  «перенос сроков больше чем у пяти задач» counts the whole request, not one call). */
+  datesMovedIn(request: string): Promise<Set<string>> {
+    return this.run(async () => {
+      const moved = new Set<string>()
+      for (const entry of await this.readJournal()) {
+        if (entry.kind !== 'task' || !entry.id || entry.actor !== 'agent') continue
+        if (entry.request !== request || entry.undoOf) continue
+        const before = (entry.before ?? {}) as Partial<ProjectTask>
+        const after = (entry.after ?? {}) as Partial<ProjectTask>
+        if (
+          entry.before &&
+          entry.after &&
+          (before.start !== after.start || before.due !== after.due)
+        ) {
+          moved.add(entry.id)
         }
       }
-      const task: ProjectTask = { ...entry.task, ...clean, updatedAt: this.now() }
-      this.stampCompleted(task, before)
-      await this.writeTask({ ...entry, task })
-      await this.journal(actor, 'task', id, before, task)
-      this.emit({ kind: 'tasks', ids: [id] })
-      return clone(task)
+      return moved
     })
   }
 

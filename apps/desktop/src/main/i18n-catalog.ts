@@ -80,6 +80,8 @@ const ru = {
   'tasks.agent.confirmMany': (count: number) =>
     `Агент хочет изменить сразу несколько задач (${count}). Принять?`,
   'tasks.agent.confirmDelete': (title: string) => `Агент хочет удалить задачу «${title}». Принять?`,
+  'tasks.agent.confirmDates': (count: number) =>
+    `Агент в этом запросе переносит сроки у нескольких задач (${count}). Принять?`,
   'tasks.agent.confirmDeleteDetail':
     'Файл задачи будет удалён, подзадачи станут задачами верхнего уровня. Удаление можно вернуть отменой правок агента за этот запрос.',
   'tasks.agent.confirmUndoConflict': (count: number) =>
@@ -599,6 +601,8 @@ const en: Catalog = {
     'No project is open, its tasks are not available here (the «server + laptop» mode), or the request was started in another project',
   'tasks.agent.noTask': (id: string) => `No task ${id}`,
   'tasks.agent.declined': 'The person declined — nothing was changed',
+  'tasks.agent.confirmDates': (count: number) =>
+    `In this request the agent moves the dates of several tasks (${count}). Accept?`,
   'tasks.agent.confirmMany': (count: number) =>
     `The agent wants to change several tasks at once (${count}). Accept?`,
   'tasks.agent.confirmDelete': (title: string) =>

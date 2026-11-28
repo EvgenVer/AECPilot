@@ -280,6 +280,43 @@ export async function undoRequestAsking(
   return { kind: 'done', ...(await service.undoAgentRequest(request, actor, { overwrite })) }
 }
 
+/** Requests whose date moves the person already accepted past the limit. */
+const datesAgreed = new Set<string>()
+
+function movesDates(patch: TaskPatch): boolean {
+  return 'start' in patch || 'due' in patch
+}
+
+/** UR62: moving the dates of more than five tasks asks first — counted over the whole
+ *  request (review T107), so a chain of single updates asks too. Asked once per request. */
+async function datesAllowed(
+  service: TaskService,
+  request: string,
+  ids: readonly string[],
+  patch: TaskPatch,
+  ctx: ToolContext
+): Promise<boolean> {
+  if (!movesDates(patch) || datesAgreed.has(request)) return true
+  const changing = ids.filter((id) => {
+    const task = service.get(id)
+    return (
+      !!task &&
+      (('start' in patch && patch.start !== task.start) ||
+        ('due' in patch && patch.due !== task.due))
+    )
+  })
+  if (changing.length === 0) return true
+  const moved = await service.datesMovedIn(request)
+  const all = new Set([...moved, ...changing])
+  if (all.size <= BULK_CONFIRM_LIMIT || changing.every((id) => moved.has(id))) return true
+  const yes = await ctx.confirm({
+    message: mainT('tasks.agent.confirmDates', all.size),
+    detail: [...all].map((id) => `• ${service.get(id)?.title ?? id}`).join('\n')
+  })
+  if (yes) datesAgreed.add(request)
+  return yes
+}
+
 function ok(value: unknown): ToolResult {
   return { content: [{ type: 'text', text: JSON.stringify(value, null, 1) }] }
 }
@@ -373,8 +410,13 @@ export async function callWorkbenchTool(
       }
       case 'task_create':
         return ok(await service.create(patchFrom(args), actor))
-      case 'task_update':
-        return ok(await service.update(str(args.id), patchFrom(args), actor))
+      case 'task_update': {
+        const patch = patchFrom(args)
+        if (!(await datesAllowed(service, requestId, [str(args.id)], patch, ctx))) {
+          return fail(mainT('tasks.agent.declined'))
+        }
+        return ok(await service.update(str(args.id), patch, actor))
+      }
       case 'tasks_update_many': {
         const ids = Array.isArray(args.ids) ? [...new Set(args.ids.map(String))] : []
         const missing = ids.filter((id) => !service.get(id))
@@ -386,10 +428,11 @@ export async function callWorkbenchTool(
             detail: ids.map((id) => `• ${service.get(id)?.title ?? id}`).join('\n')
           })
           if (!yes) return fail(mainT('tasks.agent.declined'))
+          if (movesDates(patch)) datesAgreed.add(requestId)
+        } else if (!(await datesAllowed(service, requestId, ids, patch, ctx))) {
+          return fail(mainT('tasks.agent.declined'))
         }
-        const changed: ProjectTask[] = []
-        for (const id of ids) changed.push(await service.update(id, patch, actor))
-        return ok(changed.map(brief))
+        return ok((await service.updateMany(ids, patch, actor)).map(brief))
       }
       case 'task_delete': {
         const task = service.get(str(args.id))

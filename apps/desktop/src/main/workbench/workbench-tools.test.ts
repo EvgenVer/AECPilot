@@ -176,7 +176,10 @@ describe('aec-workbench tools', () => {
     for (let i = 0; i < BULK_CONFIRM_LIMIT + 1; i++) {
       ids.push((await service.create({ title: `Лист ${i}`, due: '2026-12-01' }, HUMAN)).id)
     }
+    // The sixth date move of the request asks (the rule counts the whole request).
+    answers = [true]
     for (const id of ids) await call('task_update', { id, due: '2026-12-31' })
+    expect(asked).toHaveLength(1)
     request = { id: 'req-2', text: 'отмени' }
     answers = [false]
     expect((await call('agent_request_undo', { request_id: 'req-1' })).ok).toBe(false)
@@ -184,6 +187,41 @@ describe('aec-workbench tools', () => {
     answers = [true]
     expect((await call('agent_request_undo', { request_id: 'req-1' })).ok).toBe(true)
     expect(service.list().every((task) => task.due === '2026-12-01')).toBe(true)
+  })
+
+  it(`moving the dates of more than ${BULK_CONFIRM_LIMIT} tasks one by one asks once per request (review T107)`, async () => {
+    request = { id: 'req-dates', text: 'перенеси сроки' }
+    const ids: string[] = []
+    for (let i = 0; i < BULK_CONFIRM_LIMIT + 2; i++) {
+      ids.push((await service.create({ title: `Лист ${i}`, due: '2026-12-01' }, HUMAN)).id)
+    }
+    for (const id of ids.slice(0, BULK_CONFIRM_LIMIT)) {
+      expect((await call('task_update', { id, due: '2026-12-20' })).ok).toBe(true)
+    }
+    // Moving one of the same five again, or changing a title, does not ask.
+    expect((await call('task_update', { id: ids[0], due: '2026-12-21' })).ok).toBe(true)
+    expect((await call('task_update', { id: ids[5], title: 'Лист 5 (новое имя)' })).ok).toBe(true)
+    expect(asked).toHaveLength(0)
+    answers = [false]
+    expect((await call('task_update', { id: ids[5], due: '2026-12-20' })).ok).toBe(false)
+    expect(service.get(ids[5])?.due).toBe('2026-12-01')
+    expect(asked[0]).toContain('(6)')
+    answers = [true]
+    expect((await call('task_update', { id: ids[5], due: '2026-12-20' })).ok).toBe(true)
+    expect((await call('task_update', { id: ids[6], due: '2026-12-20' })).ok).toBe(true)
+    expect(asked).toHaveLength(2)
+    // Another request counts from zero.
+    request = { id: 'req-9', text: 'другой' }
+    expect((await call('task_update', { id: ids[6], due: '2026-12-22' })).ok).toBe(true)
+    expect(asked).toHaveLength(2)
+  })
+
+  it('a bulk change that fails on one task changes none (review T107)', async () => {
+    const a = await service.create({ title: 'А' }, HUMAN)
+    const b = await service.create({ title: 'Б', parentId: a.id }, HUMAN)
+    const result = await call('tasks_update_many', { ids: [b.id, a.id], patch: { parentId: b.id } })
+    expect(result.ok).toBe(false)
+    expect(service.get(a.id)?.parentId).toBeNull()
   })
 
   it('an outside edit the watcher has not reported yet is a conflict, not overwritten', async () => {
