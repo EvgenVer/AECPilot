@@ -58,6 +58,16 @@ overrides:
   # fixed in 4.6.6. fast-uri on ajv under electron-builder (build-time only, asks
   # ^3.0.1): four spoofing/normalization advisories, fixed in 3.1.9.
   zod@4: '^4.6.6'
+  # Review of stage 5, T107 (2026-11-28): Excalidraw's Mermaid converter
+  # (@excalidraw/mermaid-to-excalidraw 2.2.2, shipped since T106) brings nanoid 4.0.2
+  # (three DoS advisories and a predictability one, no fixed 4.x release) and, through
+  # @mermaid-js/parser > langium, lodash-es 4.17.21 (code injection via _.template,
+  # prototype pollution; fixed 4.17.24+). lodash-es is a patch bump in its major.
+  # nanoid has to cross to 5: the converter calls only `nanoid()` from the named
+  # export, which is the same in 5 (5 drops CommonJS and old Node only). Checked by
+  # e2e AC18.4 (a Mermaid diagram drawn through the converter).
+  nanoid@4: '^5.1.16'
+  lodash-es@4: '^4.18.1'
   fast-uri@3: '^3.1.9'
   # Task T37, owner decision 2026-10-19: buffers@0.1.1 has no license anywhere (see
   # below), reached only as exceljs > unzipper@0.10 > binary > buffers. unzipper
