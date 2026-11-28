@@ -656,6 +656,24 @@ def run_inventory(project_arg: Path) -> dict:
         conn.close()
 
 
+def run_duplicates(project_arg: Path) -> dict:
+    """Одинаковые и почти одинаковые документы по текстам индекса (T97, UR66).
+
+    Только читает: список показывается человеку, а решать, что с ним делать,
+    ему же — программа ничего не удаляет и не исключает."""
+    from aec_rag.duplicates import find_duplicates
+
+    project_path = _resolve_project_json(project_arg)
+    index_db_path = project_path.parent / "index.db"
+    if not index_db_path.is_file():
+        return {"files_checked": 0, "groups": []}
+    conn = open_index(index_db_path)
+    try:
+        return find_duplicates(conn)
+    finally:
+        conn.close()
+
+
 def run_graph_export(
     project_arg: Path,
     limit: int,
@@ -808,6 +826,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     inventory_parser.add_argument("--project", required=True, type=Path)
 
+    duplicates_parser = subparsers.add_parser(
+        "duplicates", help="Print identical and near-identical documents of the index"
+    )
+    duplicates_parser.add_argument("--project", required=True, type=Path)
+
     from aec_rag.graph_export import DEFAULT_LIMIT, parse_document
 
     export_parser = subparsers.add_parser(
@@ -910,6 +933,8 @@ def main(argv: list[str] | None = None) -> int:
             report = run_status(args.project)
         elif args.command == "inventory":
             report = run_inventory(args.project)
+        elif args.command == "duplicates":
+            report = run_duplicates(args.project)
         elif args.command == "graph-export":
             report = run_graph_export(args.project, args.limit, args.document, args.view)
         elif args.command == "graph-preview":

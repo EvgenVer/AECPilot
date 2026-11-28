@@ -694,6 +694,25 @@ export interface IndexInventory {
   }
 }
 
+/** Task T97 (UR66): one file of a duplicate group. `similarity` is the share
+ *  of five-word runs it shares with the group's first file (1 — the same text). */
+export interface DuplicateFile {
+  rel_path: string
+  similarity: number
+  source_id: string
+}
+
+/** `same` — every file holds the same text; `similar` — revisions and near copies. */
+export interface DuplicateGroup {
+  files: DuplicateFile[]
+  kind: 'same' | 'similar'
+}
+
+export interface DuplicatesReport {
+  files_checked: number
+  groups: DuplicateGroup[]
+}
+
 export interface IngestState {
   error: null | string
   /** Task 3J.11: the same failure as `error`, as a code. */
@@ -1708,6 +1727,9 @@ export interface AecpilotApi {
   getIndexInventory(): Promise<
     { inventory: IndexInventory; ok: true } | { error: string; ok: false }
   >
+  /** Task T97 (UR66): identical and near-identical documents of the index.
+   *  Only reads — nothing is deleted or excluded. */
+  findDuplicates(): Promise<{ ok: true; report: DuplicatesReport } | { error: string; ok: false }>
   /** Starts a tier-1 ingest of everything scanned but not indexed. Returns
    * immediately — progress arrives through `onIngestState`. `full` re-reads
    * every file rather than only the changed ones. */

@@ -6087,6 +6087,17 @@ ipcMain.handle('index:inventory', async () => {
   }
 })
 
+// Task T97 (UR66): the Index page's «Дубли» tab. Only reads the index.
+ipcMain.handle('index:duplicates', async () => {
+  if (!currentProject) return { ok: false, error: mainT('common.noProject') }
+  try {
+    const { runDuplicates } = await import('./ingest-runner')
+    return { ok: true, report: await runDuplicates(currentProject.vaultPath) }
+  } catch (error: unknown) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
+})
+
 ipcMain.handle('quotes:check', async (_event, answer: unknown) => {
   // Несостоявшаяся проверка возвращается значением, а не исключением: рендерер
   // обязан отличать «выдержка не найдена» от «проверить не удалось», и второе

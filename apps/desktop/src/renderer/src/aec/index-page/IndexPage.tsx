@@ -11,7 +11,9 @@ import { useAecT } from '../../shared/i18n'
 import { IndexGraph } from '../index-graph/IndexGraph'
 import { IndexDetails } from '../index-status/IndexStatus'
 
-type Tab = 'graph' | 'overview'
+import { DuplicatesList } from './DuplicatesList'
+
+type Tab = 'duplicates' | 'graph' | 'overview'
 
 export default function IndexPage(): React.JSX.Element {
   const t = useAecT()
@@ -27,7 +29,7 @@ export default function IndexPage(): React.JSX.Element {
         <h1 className="text-base font-semibold text-(--ui-text-primary)">{t('index.title')}</h1>
         <p className="text-xs text-(--ui-text-secondary)">{t('index.pageHint')}</p>
         <div className="mt-2 flex gap-1" role="tablist">
-          {(['overview', 'graph'] as const).map((name) => (
+          {(['overview', 'graph', 'duplicates'] as const).map((name) => (
             <button
               aria-selected={tab === name}
               className={`rounded px-2 py-0.5 text-xs ${
@@ -50,8 +52,10 @@ export default function IndexPage(): React.JSX.Element {
           <div className="max-w-2xl">
             <IndexDetails />
           </div>
-        ) : (
+        ) : tab === 'graph' ? (
           <IndexGraph />
+        ) : (
+          <DuplicatesList />
         )}
       </div>
     </section>

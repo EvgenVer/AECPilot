@@ -1047,3 +1047,45 @@ test('50.7.1 F12 назначается командой в «Горячих к�
   await expect(rebind).not.toContainText('F12')
   await closeSettings(page)
 })
+
+test('T97 вкладка «Дубли» страницы «Индекс» показывает группы, кнопок удаления нет', async () => {
+  const page = await ui()
+  // Сравнение текстов — `aec-rag duplicates` (pytest); здесь — что окно делает с отчётом.
+  await stand.get().app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('index:duplicates')
+    ipcMain.handle('index:duplicates', () => ({
+      ok: true,
+      report: {
+        files_checked: 4,
+        groups: [
+          {
+            kind: 'same',
+            files: [
+              { source_id: 'project', rel_path: 'КЖ/ПЗ.docx', similarity: 1 },
+              { source_id: 'project', rel_path: 'КЖ/ПЗ (копия).pdf', similarity: 1 }
+            ]
+          },
+          {
+            kind: 'similar',
+            files: [
+              { source_id: 'project', rel_path: 'АР/Записка.docx', similarity: 1 },
+              { source_id: 'project', rel_path: 'АР/Записка ред.2.docx', similarity: 0.82 }
+            ]
+          }
+        ]
+      }
+    }))
+  })
+  await navRow(page, 'Индекс').click()
+  const indexPage = page.getByRole('region', { name: 'Индекс', exact: true })
+  await expect(indexPage).toBeVisible()
+  await indexPage.getByRole('tab', { name: 'Дубли' }).click()
+  const list = indexPage.getByTestId('aec-duplicates')
+  await list.getByRole('button', { name: 'Найти дубли' }).click()
+  await expect(list.getByTestId('aec-duplicate-group')).toHaveCount(2, { timeout: 30000 })
+  await expect(list).toContainText('Одинаковый текст')
+  await expect(list).toContainText('КЖ/ПЗ (копия).pdf')
+  await expect(list).toContainText('Почти одинаковые')
+  await expect(list).toContainText('общего 82 %')
+  await expect(list.getByRole('button', { name: /Удалить|Убрать/ })).toHaveCount(0)
+})

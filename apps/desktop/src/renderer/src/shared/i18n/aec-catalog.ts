@@ -157,7 +157,18 @@ export const aecLocales: PluginLocaleBundles = {
       title: 'Index',
       pageCommand: 'Open the index',
       pageHint: 'What the document search holds, indexing, the knowledge graph',
-      tabs: { overview: 'Overview', graph: 'Graph' },
+      tabs: { overview: 'Overview', graph: 'Graph', duplicates: 'Duplicates' },
+      duplicates: {
+        hint: 'Identical and near-identical documents by the texts of the index: copies under another name, revisions, a PDF copy of a Word file. Nothing is deleted or excluded — the list only shows.',
+        find: 'Find duplicates',
+        again: 'Search again',
+        searching: 'Comparing documents…',
+        failed: (error: string) => `Could not compare the documents: ${error}`,
+        none: (files: number) => `No duplicates among ${files} documents.`,
+        same: 'Same text',
+        similar: 'Nearly the same',
+        share: (value: string) => `${value} in common`
+      },
       graph: {
         loading: 'Reading the graph…',
         loadFailed: (error: string) => `Could not read the graph: ${error}`,
@@ -1091,7 +1102,18 @@ export const aecLocales: PluginLocaleBundles = {
       title: 'Индекс',
       pageCommand: 'Открыть индекс',
       pageHint: 'Что есть в поиске по документам, индексация, граф знаний',
-      tabs: { overview: 'Обзор', graph: 'Граф' },
+      tabs: { overview: 'Обзор', graph: 'Граф', duplicates: 'Дубли' },
+      duplicates: {
+        hint: 'Одинаковые и почти одинаковые документы по текстам индекса: копии под другим именем, редакции, PDF-копия документа Word. Ничего не удаляется и не исключается — список только показывает.',
+        find: 'Найти дубли',
+        again: 'Искать заново',
+        searching: 'Сравниваю документы…',
+        failed: (error: string) => `Не удалось сравнить документы: ${error}`,
+        none: (files: number) => `Дублей среди документов (${files}) нет.`,
+        same: 'Одинаковый текст',
+        similar: 'Почти одинаковые',
+        share: (value: string) => `общего ${value}`
+      },
       graph: {
         loading: 'Читаю граф…',
         loadFailed: (error: string) => `Не удалось прочитать граф: ${error}`,

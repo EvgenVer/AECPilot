@@ -261,6 +261,7 @@ const api: AecpilotApi = {
   writeVaultFile: (rel, text) => ipcRenderer.invoke('vault:write-file', { rel, text }),
   getIndexStatus: () => ipcRenderer.invoke('index:status'),
   getIndexInventory: () => ipcRenderer.invoke('index:inventory'),
+  findDuplicates: () => ipcRenderer.invoke('index:duplicates'),
   exportGraph: (document) => ipcRenderer.invoke('graph:export', document ?? null),
   exportDocumentMap: () => ipcRenderer.invoke('graph:export', { view: 'documents' }),
   stopGraphRun: () => ipcRenderer.invoke('graph:stop'),

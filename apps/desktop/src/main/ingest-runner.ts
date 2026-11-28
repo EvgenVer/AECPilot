@@ -19,7 +19,7 @@ import {
   RunFailedError,
   watchSilence
 } from './ingest-progress-pure'
-import type { IndexInventory, RagStatus } from '../shared/ipc'
+import type { DuplicatesReport, IndexInventory, RagStatus } from '../shared/ipc'
 import { aecRagArgs, aecRagCommand } from './aec-rag-command'
 import { mainT } from './i18n'
 
@@ -42,6 +42,8 @@ export // A folder of a few hundred files is hashed in seconds; removing a file'
 // vectors opens the store once. Minutes mean something hung.
 const DEFAULT_PROJECT_FILES_TIMEOUT_MS = 5 * 60_000
 const DEFAULT_STATUS_TIMEOUT_MS = 30 * 1000
+// Task T97: reads every chunk of the project once; 50 000 chunks take tens of seconds.
+const DUPLICATES_TIMEOUT_MS = 5 * 60 * 1000
 
 /** The run was stopped on request and ended before it could report — what it
  *  finished is stored all the same. Not a failure, and not shown as one. */
@@ -207,6 +209,15 @@ export function runIndexInventory(
   timeoutMs = DEFAULT_STATUS_TIMEOUT_MS
 ): Promise<IndexInventory> {
   return runOneShot<IndexInventory>('inventory', vaultPath, timeoutMs)
+}
+
+/** Task T97 (UR66): `aec-rag duplicates` — identical and near-identical
+ *  documents by the texts of the index. Read-only, one pass over `chunks`. */
+export function runDuplicates(
+  vaultPath: string,
+  timeoutMs = DUPLICATES_TIMEOUT_MS
+): Promise<DuplicatesReport> {
+  return runOneShot<DuplicatesReport>('duplicates', vaultPath, timeoutMs)
 }
 
 /** Task 3K.4: what `project-include` answers. `selected` — every file the path
