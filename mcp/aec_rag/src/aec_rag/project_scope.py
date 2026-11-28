@@ -28,6 +28,12 @@ if TYPE_CHECKING:
 PROJECT_SOURCE_ID = "project"
 #: Never indexed, whatever is marked: the index, memory and config live here.
 SERVICE_DIR = ".aecpilot"
+#: Task T98 (decision 0025): project tasks and canvases are not documents. The
+#: agent reads them through its task tools, and an answer about the documents
+#: must not cite a task card.
+WORKBENCH_DIRS = ("tasks", "canvases")
+#: Top-level folders of the vault that are never indexed.
+NOT_INDEXED = (SERVICE_DIR, *WORKBENCH_DIRS)
 
 
 class ProjectPathError(ValueError):
@@ -61,6 +67,8 @@ def clean_rel(path: str) -> str:
         raise ProjectPathError(f"путь вне проекта: {path}")
     if parts[0].lower() == SERVICE_DIR:
         raise ProjectPathError(f"служебная папка не индексируется: {path}")
+    if parts[0].lower() in WORKBENCH_DIRS:
+        raise ProjectPathError(f"задачи и холсты не индексируются: {path}")
     return "/".join(parts)
 
 
@@ -115,7 +123,7 @@ def expand(vault: Path, rel: str) -> list[str]:
             if child.is_symlink():
                 continue
             child_rel = child.relative_to(vault).as_posix()
-            if child_rel.split("/")[0].lower() == SERVICE_DIR:
+            if child_rel.split("/")[0].lower() in NOT_INDEXED:
                 continue
             if child.is_dir():
                 stack.append(child)

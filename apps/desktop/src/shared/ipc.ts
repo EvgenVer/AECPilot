@@ -3,6 +3,15 @@
 // these methods, contextBridge-exposed as `window.aecpilot`.
 
 import type {
+  Board,
+  Person,
+  ProjectTask,
+  TaskPatch,
+  WorkbenchChange,
+  WorkbenchReply,
+  WorkbenchSnapshot
+} from './workbench'
+import type {
   CommandDispatchResult,
   CommandsCatalogResult,
   ConfigSetResult,
@@ -1639,6 +1648,17 @@ export interface AecpilotApi {
    *  created, written, renamed or removed by the agent or anyone else. `.` means
    *  "something in the vault changed". `.aecpilot/` is never reported. */
   onVaultChanged(cb: (paths: string[]) => void): () => void
+  /** Task T98 (decision 0025): the project's tasks, people and board columns. The
+   *  main process is their only writer; every change it makes or sees outside
+   *  comes back as `onTasksChanged`. */
+  tasksSnapshot(): Promise<WorkbenchReply<WorkbenchSnapshot>>
+  tasksCreate(input: TaskPatch & { title?: string }): Promise<WorkbenchReply<ProjectTask>>
+  tasksUpdate(id: string, patch: TaskPatch): Promise<WorkbenchReply<ProjectTask>>
+  tasksRemove(id: string): Promise<WorkbenchReply<void>>
+  tasksComment(id: string, author: string, text: string): Promise<WorkbenchReply<ProjectTask>>
+  tasksSetPeople(people: Person[]): Promise<WorkbenchReply<Person[]>>
+  tasksSetBoard(board: Board): Promise<WorkbenchReply<Board>>
+  onTasksChanged(cb: (change: WorkbenchChange) => void): () => void
   onExternalOpenFailed(cb: (payload: { url: string; message?: string }) => void): () => void
   /** Slash-command completions for what is being typed (task 1.6.8). Never
    * rejects: a disconnected gateway or a failed call comes back as an empty

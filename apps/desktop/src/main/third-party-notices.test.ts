@@ -57,6 +57,7 @@ beforeEach(() => {
     JSON.stringify({ name: 'beta', version: '2.0.0', license: 'ISC', author: 'Beta Author' })
   )
   put(join(desktop, 'src', 'renderer', 'src', 'donor', 'LICENSE.donor'), 'DONOR MIT TEXT')
+  put(join(desktop, 'src', 'shared', 'vendor', 'dotpm', 'LICENSE'), 'DOTPM MIT TEXT')
   const tools = join(app, 'runtime', 'core', 'tools')
   put(join(tools, 'git-2.53.0+3-win32-x64', 'LICENSE.txt'), 'GPLv2')
   mkdirSync(join(tools, 'uv-0.12.3-win32-x64'), { recursive: true })
@@ -146,6 +147,7 @@ describe('renderThirdPartyNotices', () => {
     expect(text).toContain('Copyright (c) Beta Author. ISC')
     expect(text).toContain('ISC License')
     expect(text).toContain('DONOR MIT TEXT')
+    expect(text).toContain('DOTPM MIT TEXT')
   })
 
   it('lists Python packages with the path of their text, a standard text otherwise, and not ours', () => {

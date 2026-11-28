@@ -118,3 +118,19 @@ def test_the_service_folder_is_never_expanded_into(vault):
     assert "workspace/.aecpilot/x.md" in add_to_project_index(project_json, ["workspace"])
     with pytest.raises(ProjectPathError):
         add_to_project_index(project_json, [".aecpilot"])
+
+
+@pytest.mark.parametrize("folder", ["tasks", "canvases", "Tasks"])
+def test_tasks_and_canvases_are_never_indexed(vault, folder):
+    """Task T98 (decision 0025): a task card or a canvas is not a document."""
+    root, project_json = vault
+    (root / folder).mkdir()
+    (root / folder / "1-узел.md").write_text("---\ntitle: узел\n---", encoding="utf-8")
+    (root / "workspace" / folder).mkdir()
+    (root / "workspace" / folder / "свой.md").write_text("свой", encoding="utf-8")
+
+    with pytest.raises(ProjectPathError, match="задачи и холсты"):
+        add_to_project_index(project_json, [f"{folder}/1-узел.md"])
+    # A same-named folder deeper is the person's own, as with the service folder.
+    assert f"workspace/{folder}/свой.md" in add_to_project_index(project_json, ["workspace"])
+    assert not [path for path in paths(project_json) if path.startswith(f"{folder}/")]

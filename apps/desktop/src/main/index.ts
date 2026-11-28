@@ -107,6 +107,11 @@ import {
 import { projectFenceRoots } from './project-fence'
 import { isNetworkPath, locateDocument } from './document-locate-pure'
 import { startVaultWatch, type VaultWatch } from './vault-watch'
+import {
+  openWorkbench,
+  registerWorkbenchIpc,
+  workbenchFilesChanged
+} from './workbench/workbench-host'
 import { decideReveal, revealAllowed, revealOutsideError } from './reveal-path-pure'
 import {
   discardBackups,
@@ -1311,6 +1316,7 @@ async function openRemoteProject(
   currentProject = project
   // The files live on the core's machine: a local watcher would watch nothing.
   watchProjectFolder(null)
+  void openWorkbench(null)
   saveRemoteProject(project)
   resetActiveSessionForProjectSwitch()
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send('project:opened', project)
@@ -5670,6 +5676,7 @@ ipcMain.handle('project:create', async (_event, payload: unknown) => {
 
   currentProject = result.project
   watchProjectFolder(result.project.vaultPath)
+  void openWorkbench(result.project.vaultPath)
   // Задача 3.8а (UR29): в конфиге ядра стоят каталоги скилов РОВНО текущего
   // проекта — и только если он доверен и не менялся. Отсюда и «скилы одного
   // проекта не видны в другом», и «отзыв доверия отключает их немедленно».
@@ -5756,6 +5763,8 @@ function watchProjectFolder(vaultPath: string | null): void {
   if (!vaultPath) return
   vaultWatch = startVaultWatch(vaultPath, (paths) => {
     for (const win of BrowserWindow.getAllWindows()) win.webContents.send('vault:changed', paths)
+    // Task T98: a task file changed outside the program reaches the task service.
+    workbenchFilesChanged(paths)
   })
 }
 
@@ -5765,6 +5774,8 @@ function watchProjectFolder(vaultPath: string | null): void {
 async function activateOpenedProject(project: OpenProject): Promise<void> {
   currentProject = project
   watchProjectFolder(filesAreRemote() ? null : project.vaultPath)
+  // Task T98 (decision 0025): the project's tasks — not in the «server + laptop» mode.
+  void openWorkbench(filesAreRemote() ? null : project.vaultPath)
   // Задача 3.8а (UR29): в конфиге ядра стоят каталоги скилов РОВНО текущего
   // проекта — и только если он доверен и не менялся. Отсюда и «скилы одного
   // проекта не видны в другом», и «отзыв доверия отключает их немедленно».
@@ -6086,6 +6097,9 @@ ipcMain.handle('index:inventory', async () => {
     return { ok: false, error: error instanceof Error ? error.message : String(error) }
   }
 })
+
+// Task T98: the project's tasks — reading and changes from the windows.
+registerWorkbenchIpc()
 
 // Task T97 (UR66): the Index page's «Дубли» tab. Only reads the index.
 ipcMain.handle('index:duplicates', async () => {

@@ -631,6 +631,14 @@ function renderThirdPartyNotices({ appOutDir, desktopDir, owner }) {
   if (fs.existsSync(bots)) {
     out.push(section('Hermes Desktop — hermes-bots plugin'), fs.readFileSync(bots, 'utf-8').trim())
   }
+  // Task T98 (decision 0025): the copied dotpm code for tasks and the Gantt chart.
+  const dotpm = path.join(desktopDir, 'src', 'shared', 'vendor', 'dotpm', 'LICENSE')
+  if (fs.existsSync(dotpm)) {
+    out.push(
+      section('dotpm (задачи и диаграмма Ганта / tasks and the Gantt chart) — MIT'),
+      fs.readFileSync(dotpm, 'utf-8').trim()
+    )
+  }
 
   out.push(
     section('Иконки Codicons / Codicons icons — CC BY 4.0'),

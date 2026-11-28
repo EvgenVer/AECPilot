@@ -44,6 +44,8 @@ flowchart LR
 | `.aecpilot/index.db` | индекс первого уровня (SQLite): фрагменты, полнотекстовый индекс, векторы (sqlite-vec) |
 | `.aecpilot/lightrag/` | хранилища LightRAG — только документы графа знаний: `lightrag.db` (SQLite: ключ-значение, векторы sqlite-vec, граф, реестр документов; `aec_rag/lightrag_storage.py`); `aec-index.json` — модель эмбеддингов и язык графа. До версии 0.2 здесь лежали JSON-файлы, NanoVectorDB и graphml LightRAG (индекс 0.1 держал в них и векторы первого уровня); они переносятся в `lightrag.db` один раз и удаляются |
 | `.aecpilot/logs/` | журналы проекта, в том числе `sources-rejected.jsonl` |
+| `tasks/` | задачи проекта: `<id>-<название>.md` на задачу, `people.yaml`, `board.yaml` ([задачи](components/workbench.md)); в индекс не попадает |
+| `.aecpilot/workbench-journal.jsonl` | журнал правок задач: кто, запрос агента, до и после |
 | `.aecpilot/wiki-state.json` | отпечатки страниц вики для поиска правок человека |
 | `.aecpilot/server-state.json`, `server-request.json` | обмен клиента и сервера ([сценарий](flows/server-client.md)) |
 

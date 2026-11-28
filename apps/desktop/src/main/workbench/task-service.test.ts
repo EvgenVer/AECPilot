@@ -1,0 +1,209 @@
+// The task service on a temporary folder (task T98): one writer, nothing lost.
+
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import {
+  JOURNAL_FILE,
+  TaskService,
+  TaskServiceError,
+  type JournalEntry,
+  type WorkbenchChange
+} from './task-service'
+
+const HUMAN = { kind: 'human' } as const
+const AGENT = { kind: 'agent', request: 'req-1' } as const
+
+let vault: string
+let changes: WorkbenchChange[]
+
+function open(): Promise<TaskService> {
+  return TaskService.open({
+    vaultPath: vault,
+    labels: { untitled: 'Без названия', newTask: 'Новая задача', statuses: { todo: 'К работе' } },
+    today: () => '2026-11-27',
+    onChange: (change) => changes.push(change)
+  })
+}
+
+function journal(): JournalEntry[] {
+  return readFileSync(path.join(vault, JOURNAL_FILE), 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line) as JournalEntry)
+}
+
+function taskFiles(): string[] {
+  return readdirSync(path.join(vault, 'tasks')).filter((name) => name.endsWith('.md'))
+}
+
+beforeEach(() => {
+  vault = mkdtempSync(path.join(tmpdir(), 'aec-tasks-'))
+  changes = []
+})
+
+afterEach(() => {
+  rmSync(vault, { recursive: true, force: true })
+})
+
+describe('TaskService', () => {
+  it('creates a task as a file of its own and tells the windows', async () => {
+    const service = await open()
+    const task = await service.create({ title: 'Расчёт узла У-5', due: '2026-12-05' }, HUMAN)
+
+    expect(taskFiles()).toEqual([`${task.id}-расчёт-узла-у-5.md`])
+    expect(changes).toEqual([{ kind: 'tasks', ids: [task.id] }])
+    // A second service on the same folder reads the same task back.
+    const again = await open()
+    expect(again.get(task.id)).toMatchObject({ title: 'Расчёт узла У-5', due: '2026-12-05' })
+    await service.close()
+    await again.close()
+  })
+
+  it('keeps both of two edits made at the same time', async () => {
+    const service = await open()
+    const task = await service.create({ title: 'Узел' }, HUMAN)
+
+    // The board moves the card while the agent shifts its date — not awaited one by one.
+    await Promise.all([
+      service.update(task.id, { status: 'in-progress' }, HUMAN),
+      service.update(task.id, { due: '2026-12-10' }, AGENT),
+      service.addComment(task.id, { author: 'Иван', text: 'Сдвинул' }, HUMAN)
+    ])
+
+    const reread = await open()
+    expect(reread.get(task.id)).toMatchObject({
+      status: 'in-progress',
+      due: '2026-12-10',
+      comments: [expect.objectContaining({ author: 'Иван', text: 'Сдвинул' })]
+    })
+    await service.close()
+    await reread.close()
+  })
+
+  it('picks up a file changed outside and ignores its own writes', async () => {
+    const service = await open()
+    const task = await service.create({ title: 'Узел' }, HUMAN)
+    changes = []
+
+    // Its own write coming back through the watcher changes nothing.
+    await service.handleExternal([`tasks/${taskFiles()[0]}`])
+    expect(changes).toEqual([])
+
+    const file = path.join(vault, 'tasks', taskFiles()[0])
+    writeFileSync(file, readFileSync(file, 'utf8').replace('title: "Узел"', 'title: "Узел У-7"'))
+    await service.handleExternal([`tasks/${taskFiles()[0]}`])
+
+    expect(service.get(task.id)?.title).toBe('Узел У-7')
+    expect(changes).toEqual([{ kind: 'tasks', ids: [task.id] }])
+    expect(journal().at(-1)).toMatchObject({ actor: 'external', id: task.id })
+    await service.close()
+  })
+
+  it('applies a patch on top of an outside edit the watcher has not reported yet', async () => {
+    const service = await open()
+    const task = await service.create({ title: 'Узел' }, HUMAN)
+    const file = path.join(vault, 'tasks', taskFiles()[0])
+    writeFileSync(file, readFileSync(file, 'utf8').replace('Узел', 'Узел из редактора'))
+
+    await service.update(task.id, { priority: 'high' }, HUMAN)
+
+    const content = readFileSync(file, 'utf8')
+    expect(content).toContain('Узел из редактора')
+    expect(content).toContain('priority: "high"')
+    await service.close()
+  })
+
+  it('picks up a task file added outside and forgets a deleted one', async () => {
+    const service = await open()
+    const task = await service.create({ title: 'Первая' }, HUMAN)
+    writeFileSync(
+      path.join(vault, 'tasks', 'zz-вторая.md'),
+      '---\npm-task: true\nid: zz\ntitle: Вторая\n---\n'
+    )
+    await service.handleExternal(['tasks/zz-вторая.md'])
+    expect(
+      service
+        .list()
+        .map((item) => item.title)
+        .sort()
+    ).toEqual(['Вторая', 'Первая'])
+
+    rmSync(
+      path.join(
+        vault,
+        'tasks',
+        taskFiles().find((name) => name.startsWith(task.id))!
+      )
+    )
+    await service.handleExternal(['tasks'])
+    expect(service.list().map((item) => item.id)).toEqual(['zz'])
+    await service.close()
+  })
+
+  it('leaves an unreadable file alone and keeps the task it held', async () => {
+    const service = await open()
+    const task = await service.create({ title: 'Узел' }, HUMAN)
+    const file = path.join(vault, 'tasks', taskFiles()[0])
+    writeFileSync(file, '---\npm-task: [сломано\n---\n')
+
+    await service.handleExternal([`tasks/${taskFiles()[0]}`])
+
+    expect(service.get(task.id)?.title).toBe('Узел')
+    expect(readFileSync(file, 'utf8')).toContain('сломано')
+    await service.close()
+  })
+
+  it('journals who changed what, with the agent request', async () => {
+    const service = await open()
+    const task = await service.create({ title: 'Узел' }, HUMAN)
+    await service.update(task.id, { status: 'done' }, AGENT)
+
+    const [created, done] = journal()
+    expect(created).toMatchObject({ actor: 'human', kind: 'task', id: task.id, before: null })
+    expect(done).toMatchObject({ actor: 'agent', request: 'req-1', id: task.id })
+    expect((done.before as { status: string }).status).toBe('todo')
+    expect((done.after as { status: string; completed: string }).completed).toBe('2026-11-27')
+    await service.close()
+  })
+
+  it('deletes a task and keeps its subtasks as top-level tasks', async () => {
+    const service = await open()
+    const parent = await service.create({ title: 'Раздел' }, HUMAN)
+    const child = await service.create({ title: 'Лист', parentId: parent.id }, HUMAN)
+    await service.remove(parent.id, HUMAN)
+
+    expect(service.get(parent.id)).toBeNull()
+    expect(service.get(child.id)?.parentId).toBeNull()
+    expect(taskFiles()).toHaveLength(1)
+    await expect(service.update('нет', { title: 'x' }, HUMAN)).rejects.toBeInstanceOf(
+      TaskServiceError
+    )
+    await service.close()
+  })
+
+  it('writes people and the board as YAML files', async () => {
+    const service = await open()
+    await service.setPeople([{ id: 'ivan', name: 'Иван', roles: ['КЖ'], color: '#112233' }], HUMAN)
+    const board = service.getBoard()
+    board.columns[0].hidden = true
+    await service.setBoard(board, HUMAN)
+
+    const again = await open()
+    expect(again.getPeople()).toEqual([
+      { id: 'ivan', name: 'Иван', roles: ['КЖ'], color: '#112233' }
+    ])
+    expect(again.getBoard().columns[0]).toMatchObject({
+      id: 'todo',
+      label: 'К работе',
+      hidden: true
+    })
+    expect(changes).toContainEqual({ kind: 'people' })
+    expect(changes).toContainEqual({ kind: 'board' })
+    await service.close()
+    await again.close()
+  })
+})

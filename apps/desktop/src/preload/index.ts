@@ -183,6 +183,19 @@ const api: AecpilotApi = {
     ipcRenderer.on('vault:changed', listener)
     return () => ipcRenderer.removeListener('vault:changed', listener)
   },
+  // Task T98: the project's tasks through the main process's task service.
+  tasksSnapshot: () => ipcRenderer.invoke('tasks:snapshot'),
+  tasksCreate: (input) => ipcRenderer.invoke('tasks:create', input),
+  tasksUpdate: (id, patch) => ipcRenderer.invoke('tasks:update', id, patch),
+  tasksRemove: (id) => ipcRenderer.invoke('tasks:remove', id),
+  tasksComment: (id, author, text) => ipcRenderer.invoke('tasks:comment', id, author, text),
+  tasksSetPeople: (people) => ipcRenderer.invoke('tasks:set-people', people),
+  tasksSetBoard: (board) => ipcRenderer.invoke('tasks:set-board', board),
+  onTasksChanged: (cb) => {
+    const listener = (_event: unknown, change: Parameters<typeof cb>[0]): void => cb(change)
+    ipcRenderer.on('tasks:changed', listener)
+    return () => ipcRenderer.removeListener('tasks:changed', listener)
+  },
   onExternalOpenFailed: (cb) => {
     const listener = (_event: unknown, payload: { url: string; message?: string }): void =>
       cb(payload)
