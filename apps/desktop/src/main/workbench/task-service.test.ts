@@ -154,6 +154,22 @@ describe('TaskService', () => {
 
     expect(service.get(task.id)?.title).toBe('Узел')
     expect(readFileSync(file, 'utf8')).toContain('сломано')
+    // A later change does not write over the person's broken edit (review T107).
+    await expect(service.update(task.id, { status: 'done' }, AGENT)).rejects.toThrow(
+      'cannot be read'
+    )
+    await expect(
+      service.addComment(task.id, { author: 'Иван', text: 'текст' } as never, HUMAN)
+    ).rejects.toThrow()
+    expect(readFileSync(file, 'utf8')).toContain('сломано')
+    await service.close()
+  })
+
+  it("refuses a parent that is the task's own subtask", async () => {
+    const service = await open()
+    const a = await service.create({ title: 'А' }, HUMAN)
+    const b = await service.create({ title: 'Б', parentId: a.id }, HUMAN)
+    await expect(service.update(a.id, { parentId: b.id }, HUMAN)).rejects.toThrow('own subtask')
     await service.close()
   })
 

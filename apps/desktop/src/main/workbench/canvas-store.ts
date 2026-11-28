@@ -9,7 +9,7 @@
 // `customData.aecSource` (where the file is, which page, the file's size and time), so
 // the window can say «файл обновлён» when the sheet was replaced.
 
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -42,6 +42,27 @@ const FILE_ID = /^[A-Za-z0-9_-]{1,100}$/
 
 export class CanvasError extends Error {}
 
+/** Every write of a canvas — a window's save, the agent's change, an undo — runs here
+ *  one after another, so a read for a write and the write itself see no other writer
+ *  in between (review T107: an agent draw lost a person's save in that gap). */
+const locks = new Map<string, Promise<unknown>>()
+
+export function withCanvasLock<T>(
+  vaultPath: string,
+  name: string,
+  job: () => Promise<T>
+): Promise<T> {
+  const key = `${vaultPath}\u0000${name}`
+  const previous = locks.get(key) ?? Promise.resolve()
+  const next = previous.then(job, job)
+  const tail = next.catch(() => undefined)
+  locks.set(key, tail)
+  void tail.then(() => {
+    if (locks.get(key) === tail) locks.delete(key)
+  })
+  return next
+}
+
 export function isCanvasName(name: string): boolean {
   return NAME.test(name) && !name.endsWith('.') && !/\.(excalidraw|files)$/i.test(name)
 }
@@ -64,7 +85,7 @@ export function canvasOfPath(rel: string): string | null {
 
 async function atomicWrite(file: string, data: string | Buffer): Promise<void> {
   await mkdir(path.dirname(file), { recursive: true })
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
+  const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`
   await writeFile(tmp, data)
   try {
     await rename(tmp, file)

@@ -31,7 +31,8 @@ import {
   saveCanvas,
   sourceLink,
   TASK_LINK,
-  taskOfElement
+  taskOfElement,
+  withCanvasLock
 } from './canvas-store'
 import type { Actor, TaskService } from './task-service'
 import type { ToolDefinition } from './workbench-tools'
@@ -59,6 +60,8 @@ const IDS = {
 /** More shapes than this in one call is not a drawing but a dump. */
 const MAX_SHAPES = 400
 const SHAPE_TYPES = new Set(['rectangle', 'ellipse', 'diamond', 'arrow', 'line', 'text'])
+/** A Mermaid definition longer than this would hold the hidden window for long. */
+const MAX_MERMAID = 20_000
 /** The gap between what is on a canvas and a new drawing next to it. */
 const GAP = 120
 
@@ -265,22 +268,24 @@ function shapesOf(value: unknown): Record<string, unknown>[] {
     delete shape.customData
     delete shape.link
     delete shape.fileId
+    if (shape.label && typeof shape.label === 'object') {
+      const { text, fontSize, strokeColor } = shape.label as Record<string, unknown>
+      shape.label = {
+        text: str(text),
+        ...(fontSize ? { fontSize } : {}),
+        ...(strokeColor ? { strokeColor } : {})
+      }
+    }
     return shape
   })
 }
 
-/** What every canvas change does after writing: journal it with the request, tell the
- *  windows. */
-async function written(
-  service: TaskService,
-  host: CanvasToolHost,
-  name: string,
-  before: Element[] | null,
-  after: Element[] | null,
-  actor: Actor
-): Promise<void> {
-  await service.journalCanvas(name, before, after, actor)
-  host.changed(name)
+/** An element of the agent's drawing as drawing only: no link to open (a Mermaid
+ *  `click`, a label's link), no task or sheet claimed through Excalidraw's own fields. */
+function drawingOnly(element: Element): Element {
+  const rest: Element = { ...element, link: null }
+  delete rest.customData
+  return rest
 }
 
 async function save(
@@ -326,9 +331,31 @@ export async function callCanvasTool(
 
   const name = canvasName(args.name)
 
+  /** One change of the canvas: read, edit and write under the canvas's lock, so no
+   *  window save slips in between; journaled with the request, then the windows hear. */
+  const change = async (
+    edit: (before: Element[]) => Element[],
+    files: CanvasFile[] = []
+  ): Promise<{ before: Element[]; after: Element[] }> => {
+    const done = await withCanvasLock(vaultPath, name, async () => {
+      const scene = await sceneOf(vaultPath, name)
+      const before = scene.elements as Element[]
+      const after = edit(before)
+      await save(vaultPath, name, scene, after, files)
+      await service.journalCanvas(name, before, after, actor)
+      return { before, after }
+    })
+    host.changed(name)
+    return done
+  }
+
   if (tool === 'canvas_create') {
-    const created = await createCanvas(vaultPath, name)
-    await written(service, host, name, null, [], actor)
+    const created = await withCanvasLock(vaultPath, name, async () => {
+      const made = await createCanvas(vaultPath, name)
+      await service.journalCanvas(name, null, [], actor)
+      return made
+    })
+    host.changed(name)
     host.changed(null)
     return text(created)
   }
@@ -357,9 +384,12 @@ export async function callCanvasTool(
   }
 
   if (tool === 'canvas_draw') {
-    const scene = await sceneOf(vaultPath, name)
-    const before = scene.elements as Element[]
+    await sceneOf(vaultPath, name)
     const definition = str(args.mermaid).trim()
+    if (definition.length > MAX_MERMAID) {
+      throw new CanvasError(mainT('canvas.agent.tooLong', MAX_MERMAID))
+    }
+    // The drawing is made first, outside the lock: Mermaid can take seconds.
     const made = definition
       ? await host.helper<{ elements: Element[]; files: CanvasFile[] }>({
           kind: 'mermaid',
@@ -372,24 +402,40 @@ export async function callCanvasTool(
           }),
           files: []
         }
-    const drawing = placeNextTo(before, made.elements)
-    const after = [...before, ...drawing]
-    await save(vaultPath, name, scene, after, made.files)
-    await written(service, host, name, before, after, actor)
-    return text({ added: drawing.map((element) => element.id) })
+    const clean = made.elements.map(drawingOnly)
+    let added: string[] = []
+    await change((before) => {
+      const taken = new Set(before.map((element) => element.id))
+      if (clean.some((element) => taken.has(element.id))) {
+        throw new CanvasError(mainT('canvas.agent.idTaken'))
+      }
+      const drawing = placeNextTo(before, clean)
+      added = drawing.map((element) => element.id)
+      return [...before, ...drawing]
+    }, made.files)
+    return text({ added })
   }
 
   if (tool === 'canvas_remove') {
-    const scene = await sceneOf(vaultPath, name)
-    const before = scene.elements as Element[]
-    const ids = new Set(Array.isArray(args.ids) ? args.ids.map(String) : [])
-    // A shape's label goes with it.
-    for (const element of alive(before)) {
-      if (ids.has(String(element.containerId ?? ''))) ids.add(element.id)
+    const asked = new Set(Array.isArray(args.ids) ? args.ids.map(String) : [])
+    /** The objects to remove; a shape's label goes with it. */
+    const pick = (elements: readonly Element[]): Set<string> => {
+      const ids = new Set(asked)
+      for (const element of alive(elements)) {
+        if (ids.has(String(element.containerId ?? ''))) ids.add(element.id)
+      }
+      return new Set(
+        alive(elements)
+          .filter((element) => ids.has(element.id))
+          .map((e) => e.id)
+      )
     }
-    const picked = alive(before).filter((element) => ids.has(element.id))
-    if (picked.length === 0) throw new CanvasError(mainT('canvas.agent.noObjects'))
-    const cards = picked.filter((element) => str(element.link).startsWith(TASK_LINK))
+    const now = (await sceneOf(vaultPath, name)).elements as Element[]
+    const picked = pick(now)
+    if (picked.size === 0) throw new CanvasError(mainT('canvas.agent.noObjects'))
+    const cards = alive(now).filter(
+      (element) => picked.has(element.id) && str(element.link).startsWith(TASK_LINK)
+    )
     if (cards.length > 0) {
       const titles = cards.map((card) => {
         const id = str(card.link).slice(TASK_LINK.length)
@@ -402,42 +448,49 @@ export async function callCanvasTool(
       if (!yes)
         return { content: [{ type: 'text', text: mainT('tasks.agent.declined') }], isError: true }
     }
-    const after = before.map((element) =>
-      ids.has(element.id) && !element.isDeleted ? bump(element, { isDeleted: true }) : element
-    )
-    await save(vaultPath, name, scene, after)
-    await written(service, host, name, before, after, actor)
-    return text({ removed: picked.map((element) => element.id) })
+    let removed: string[] = []
+    await change((before) => {
+      // Only what the person agreed to: a card added since the question stays.
+      const ids = pick(before)
+      for (const id of ids) {
+        const element = before.find((one) => one.id === id)
+        if (str(element?.link).startsWith(TASK_LINK) && !cards.some((card) => card.id === id)) {
+          ids.delete(id)
+        }
+      }
+      removed = [...ids]
+      return before.map((element) =>
+        ids.has(element.id) && !element.isDeleted ? bump(element, { isDeleted: true }) : element
+      )
+    })
+    return text({ removed })
   }
 
   if (tool === 'canvas_annotate') {
-    const scene = await sceneOf(vaultPath, name)
-    const before = scene.elements as Element[]
     const id = str(args.id)
-    const target = alive(before).find((element) => element.id === id)
-    if (!target) throw new CanvasError(mainT('canvas.agent.noObjects'))
-    const custom = { ...((target.customData as Record<string, unknown> | undefined) ?? {}) }
     const comment = str(args.comment).trim()
-    if (comment) {
-      const list = Array.isArray(custom.aecComments) ? custom.aecComments : []
-      custom.aecComments = [
-        ...list,
-        { author: mainT('tasks.agent.author'), at: new Date().toISOString(), text: comment }
-      ]
+    const taskId = typeof args.task_id === 'string' ? args.task_id.trim() : null
+    if (taskId && !service.list().some((task) => task.id === taskId)) {
+      throw new CanvasError(mainT('tasks.agent.noTask', taskId))
     }
-    if (typeof args.task_id === 'string') {
-      const taskId = args.task_id.trim()
-      if (taskId && !service.list().some((task) => task.id === taskId)) {
-        throw new CanvasError(mainT('tasks.agent.noTask', taskId))
+    let custom: Record<string, unknown> = {}
+    await change((before) => {
+      const target = alive(before).find((element) => element.id === id)
+      if (!target) throw new CanvasError(mainT('canvas.agent.noObjects'))
+      custom = { ...((target.customData as Record<string, unknown> | undefined) ?? {}) }
+      if (comment) {
+        const list = Array.isArray(custom.aecComments) ? custom.aecComments : []
+        custom.aecComments = [
+          ...list,
+          { author: mainT('tasks.agent.author'), at: new Date().toISOString(), text: comment }
+        ]
       }
       if (taskId) custom.aecTask = taskId
-      else delete custom.aecTask
-    }
-    const after = before.map((element) =>
-      element.id === id ? bump(element, { customData: custom }) : element
-    )
-    await save(vaultPath, name, scene, after)
-    await written(service, host, name, before, after, actor)
+      else if (taskId === '') delete custom.aecTask
+      return before.map((element) =>
+        element.id === id ? bump(element, { customData: custom }) : element
+      )
+    })
     return text({ id, customData: custom })
   }
 
@@ -487,6 +540,15 @@ export function canvasChanged(
  *  others stay as they are now, so a person's later work elsewhere on the canvas is
  *  kept. A canvas the step created (`before` null) is deleted with its images. */
 export async function restoreCanvas(
+  vaultPath: string,
+  name: string,
+  before: readonly Element[] | null,
+  after: readonly Element[] | null
+): Promise<void> {
+  return withCanvasLock(vaultPath, name, () => restoreNow(vaultPath, name, before, after))
+}
+
+async function restoreNow(
   vaultPath: string,
   name: string,
   before: readonly Element[] | null,

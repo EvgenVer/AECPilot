@@ -86,3 +86,43 @@ export function copyTarget(taskId: string, file: string, taken: (rel: string) =>
     if (!taken(rel)) return rel
   }
 }
+
+/** File types Windows runs rather than shows (review T107): an attachment the agent
+ *  set could point at a script, and «open» would run it. These are shown in their
+ *  folder instead. */
+const RUNS = new Set([
+  'exe',
+  'com',
+  'bat',
+  'cmd',
+  'ps1',
+  'psm1',
+  'vbs',
+  'vbe',
+  'js',
+  'jse',
+  'wsf',
+  'wsh',
+  'msi',
+  'msp',
+  'scr',
+  'pif',
+  'lnk',
+  'url',
+  'hta',
+  'cpl',
+  'reg',
+  'jar',
+  'appref-ms',
+  'application',
+  'msc',
+  'gadget',
+  'inf',
+  'scf',
+  'settingcontent-ms'
+])
+
+export function runsWhenOpened(file: string): boolean {
+  const dot = file.lastIndexOf('.')
+  return dot >= 0 && RUNS.has(file.slice(dot + 1).toLowerCase())
+}

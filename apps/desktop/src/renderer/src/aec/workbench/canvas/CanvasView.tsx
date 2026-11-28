@@ -211,7 +211,7 @@ export function CanvasView({
       for (const file of disk.value.files) savedFiles.current.add(file.id)
       const merged = mergeScenes(
         disk.value.scene.elements as unknown as AnyElement[],
-        api.getSceneElements() as unknown as AnyElement[]
+        api.getSceneElementsIncludingDeleted() as unknown as AnyElement[]
       )
       // The merged scene differs from the saved one: `onChange` schedules the next save.
       savedVersion.current = -1
@@ -228,6 +228,24 @@ export function CanvasView({
     void checkStale(scene)
   }, [api, name, checkStale])
 
+  // The last stroke before the window closes is saved, not dropped with the timer
+  // (review T107): closing it, or a switch of project that closes it.
+  useEffect(() => {
+    const flush = (): void => {
+      if (!timer.current) return
+      clearTimeout(timer.current)
+      timer.current = null
+      void save()
+    }
+    window.addEventListener('pagehide', flush)
+    window.addEventListener('beforeunload', flush)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      window.removeEventListener('beforeunload', flush)
+      flush()
+    }
+  }, [save])
+
   // Changes made outside this window (another window, the agent, a file copied in).
   useEffect(() => {
     if (!api) return
@@ -238,8 +256,15 @@ export function CanvasView({
         version.current = reply.value.version
         api.addFiles(reply.value.files.map(stamp) as never)
         for (const file of reply.value.files) savedFiles.current.add(file.id)
-        api.updateScene({ elements: reply.value.scene.elements as never })
+        // Merged, not replaced: what this window drew and has not saved yet stays
+        // (the newer version of each element wins), and is saved on the next change.
         savedVersion.current = getSceneVersion(reply.value.scene.elements as never)
+        api.updateScene({
+          elements: mergeScenes(
+            reply.value.scene.elements as unknown as AnyElement[],
+            api.getSceneElementsIncludingDeleted() as unknown as AnyElement[]
+          ) as never
+        })
         void checkStale(reply.value.scene)
       })
     })

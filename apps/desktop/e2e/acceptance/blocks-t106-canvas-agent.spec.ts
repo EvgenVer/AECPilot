@@ -74,6 +74,18 @@ test('AC18.4 просьба нарисовать схему нагрузок д�
   expect(result.isError, result.content[0]?.text).toBeFalsy()
   expect(texts()).toEqual(expect.arrayContaining(['q = 5 кН/м', 'Балка Б-1', 'Опора А', 'Опора Б']))
   const drawn = alive().length
+  // The hidden helper that drew it has only its own three calls (review T107).
+  const helperApi = await stand.get().app.evaluate(async ({ BrowserWindow }) => {
+    const helper = BrowserWindow.getAllWindows().find((win) =>
+      win.webContents.getURL().includes('win=helper')
+    )
+    return helper
+      ? ((await helper.webContents.executeJavaScript(
+          'Object.keys(window.aecpilot ?? {}).sort().join(",")'
+        )) as string)
+      : null
+  })
+  expect(helperApi).toBe('canvasHelperDone,canvasHelperReady,onCanvasHelperJob')
   expect(drawn).toBeGreaterThan(8)
 
   // The open window has the drawing without a reload: everything selected is more than

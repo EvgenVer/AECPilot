@@ -4,7 +4,13 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { attachmentFor, attachmentPath, copyTarget, mergeAttachments } from './attachments-pure'
+import {
+  attachmentFor,
+  attachmentPath,
+  copyTarget,
+  mergeAttachments,
+  runsWhenOpened
+} from './attachments-pure'
 
 const VAULT = path.resolve('/work/Проект')
 const SOURCE = { id: 'src-1', root_path: path.resolve('/archive/КЖ') }
@@ -53,5 +59,15 @@ describe('a file from outside the project', () => {
   it('a task id cannot lead the copy out of the folder', () => {
     expect(copyTarget('../../x', 'a.txt', () => false)).toBe('attachments/.._.._x/a.txt')
     expect(copyTarget('..', 'a.txt', () => false)).toBe('attachments/task/a.txt')
+  })
+})
+
+describe('runsWhenOpened (review T107)', () => {
+  it('names programs and scripts, not documents', () => {
+    expect(runsWhenOpened('D:/p/setup.EXE')).toBe(true)
+    expect(runsWhenOpened('D:/p/run.bat')).toBe(true)
+    expect(runsWhenOpened('D:/p/link.lnk')).toBe(true)
+    expect(runsWhenOpened('D:/p/КЖ/лист 3.pdf')).toBe(false)
+    expect(runsWhenOpened('D:/p/README')).toBe(false)
   })
 })

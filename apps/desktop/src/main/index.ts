@@ -131,7 +131,7 @@ import {
   workbenchReady
 } from './workbench/workbench-host'
 import type { AgentSessionRunner } from './workbench/agent-assignee'
-import { attachmentPath } from './workbench/attachments-pure'
+import { attachmentPath, runsWhenOpened } from './workbench/attachments-pure'
 import { decideReveal, revealAllowed, revealOutsideError } from './reveal-path-pure'
 import {
   discardBackups,
@@ -6393,6 +6393,11 @@ ipcMain.handle('tasks:open-attachment', async (_event, source: unknown, rel: unk
     listProjectSources(vaultPath)
   )
   if (!file || !existsSync(file)) return { ok: false, error: mainT('common.fileNotFound') }
+  // A program or script is shown in its folder, never started from a card (review T107).
+  if (runsWhenOpened(file)) {
+    shell.showItemInFolder(file)
+    return { ok: true, value: undefined }
+  }
   const failure = await shell.openPath(file)
   return failure === '' ? { ok: true, value: undefined } : { ok: false, error: failure }
 })

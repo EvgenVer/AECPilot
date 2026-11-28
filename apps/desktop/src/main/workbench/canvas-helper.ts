@@ -61,9 +61,17 @@ function helperWindow(): Promise<BrowserWindow> {
   if (helper && !helper.isDestroyed() && ready) return ready
   if (!create) return Promise.reject(new Error('the canvas helper is not registered'))
   const win = create({ query: { win: 'helper' }, hash: '', page: WORKBENCH_PAGE, hidden: true })
+  // It stays on its own page: the preload gives the full API to any other address.
+  win.webContents.on('will-navigate', (event) => event.preventDefault())
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   helper = win
   ready = new Promise<BrowserWindow>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('the canvas helper did not start')), 30_000)
+    const timer = setTimeout(() => {
+      reject(new Error('the canvas helper did not start'))
+      // A slow start is not a broken helper for the rest of the run: the next job
+      // makes a new window (review T107).
+      if (helper === win) closeCanvasHelper()
+    }, 30_000)
     markReady = () => {
       clearTimeout(timer)
       resolve(win)

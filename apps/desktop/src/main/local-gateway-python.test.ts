@@ -64,13 +64,15 @@ beforeAll(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aec-ticket-helper-'))
   const script = path.join(dir, 'fake_helper.py')
   fs.writeFileSync(script, FAKE, 'utf8')
-  runtime = { command: PYTHON, args: [script], cwd: dir, env: { ...process.env } }
+  // Not `cwd: dir`: on Windows a folder that is a live process's working folder cannot be
+  // removed, and a killed helper lets go of it only some time later (EBUSY in afterAll).
+  runtime = { command: PYTHON, args: [script], cwd: os.tmpdir(), env: { ...process.env } }
 })
 
 afterEach(() => closeGatewayTicketBridges())
 
-// The helper's Python may still hold a file here for a moment after it exits (Windows
-// EBUSY, seen in the full run 2026-11-28): retry the removal instead of failing the file.
+// The helper's Python may still hold the script for a moment after it is killed (Windows
+// EBUSY, seen in the full runs 2026-11-28): the removal retries.
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }))
 
 describe.skipIf(!hasPython)('ticket helper (T53.2)', () => {

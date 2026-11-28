@@ -196,6 +196,13 @@ export class TaskService {
       if (clean.parentId) {
         if (clean.parentId === id) throw new TaskServiceError('task cannot be its own parent')
         this.requireTask(clean.parentId)
+        // A parent may not be one of the task's own descendants (A → B → A).
+        const seen = new Set<string>([id])
+        for (let up: string | null = clean.parentId; up;) {
+          if (seen.has(up)) throw new TaskServiceError('task cannot be under its own subtask')
+          seen.add(up)
+          up = this.tasks.get(up)?.task.parentId ?? null
+        }
       }
       const task: ProjectTask = { ...entry.task, ...clean, updatedAt: this.now() }
       this.stampCompleted(task, before)
@@ -637,7 +644,13 @@ export class TaskService {
     }
     if (content === this.known.get(entry.file)) return entry
     const parsed = parseTaskFile(content, entry.file, this.options.labels.untitled)
-    if (!parsed || parsed.task.id !== entry.task.id) return entry
+    // The person's edit that does not read (a YAML slip, another id) is theirs to fix:
+    // writing our version over it would lose their whole edit (review T107).
+    if (!parsed || parsed.task.id !== entry.task.id) {
+      throw new TaskServiceError(
+        `the file ${entry.file} was changed outside and cannot be read; fix it first`
+      )
+    }
     const next = { task: parsed.task, foreign: parsed.foreign, file: entry.file }
     this.known.set(entry.file, content)
     await this.journal({ kind: 'external' }, 'task', entry.task.id, entry.task, parsed.task)

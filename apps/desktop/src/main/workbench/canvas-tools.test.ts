@@ -316,6 +316,41 @@ describe('the agent on canvases', () => {
     expect((await elements())[0].customData).not.toHaveProperty('aecTask')
   })
 
+  it("a person's save while the helper draws is kept; the agent's link fields are dropped (review T107)", async () => {
+    await call('canvas_create', { name: 'Узел' })
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const slow: ToolContext = {
+      ...ctx,
+      canvas: {
+        ...host,
+        helper: async <T>(job: HelperJob): Promise<T> => {
+          await gate
+          return host.helper<T>(job)
+        }
+      }
+    }
+    const drawing = callWorkbenchTool(
+      'canvas_draw',
+      {
+        name: 'Узел',
+        shapes: [{ type: 'rectangle', x: 0, y: 0, label: { text: 'q', link: 'https://x' } }]
+      },
+      slow
+    )
+    // The person's stroke saved while the drawing is being made.
+    await personSaves('Узел', (list) => [
+      ...list,
+      { id: 'stroke', type: 'freedraw', x: 0, y: 0, width: 5, height: 5, version: 1 }
+    ])
+    release()
+    expect((await drawing).isError).toBeFalsy()
+    const ids = (await elements()).map((one) => one.id)
+    expect(ids).toContain('stroke')
+    expect(ids.length).toBe(3)
+    expect((await elements()).every((one) => !one.link)).toBe(true)
+  })
+
   it('refuses bad names and bad shapes in words', async () => {
     expect((await call('canvas_read', { name: '../x' })).text).toContain('Имя холста')
     expect((await call('canvas_read', { name: 'Нет' })).text).toContain('Нет холста')

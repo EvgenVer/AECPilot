@@ -20,8 +20,10 @@ import {
   readCanvas,
   readLinked,
   saveCanvas,
-  staleLinks
+  staleLinks,
+  withCanvasLock
 } from './canvas-store'
+import { vaultOfWindow } from './workbench-windows'
 
 type Reply<T> = { ok: true; value: T } | { ok: false; error: string }
 
@@ -86,12 +88,19 @@ export function registerCanvasIpc(ctx: CanvasHostContext): void {
     'canvas:save',
     (event, raw: unknown, scene: unknown, files: unknown, base: unknown) =>
       reply(async () => {
-        const saved = await saveCanvas(
-          vault(),
-          name(raw),
-          sceneOf(scene),
-          filesOf(files),
-          typeof base === 'string' ? base : null
+        // A canvas window saves into the project it was opened for — also the last save
+        // it sends while closing on a switch of project, which must not land in the
+        // newly opened one (review T107). Other windows save into the open project.
+        const root = vaultOfWindow(event.sender) ?? vault()
+        const canvas = name(raw)
+        const saved = await withCanvasLock(root, canvas, () =>
+          saveCanvas(
+            root,
+            canvas,
+            sceneOf(scene),
+            filesOf(files),
+            typeof base === 'string' ? base : null
+          )
         )
         // Other windows of this canvas reload; the one that saved knows the version.
         for (const win of BrowserWindow.getAllWindows()) {

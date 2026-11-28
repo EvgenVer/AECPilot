@@ -148,3 +148,32 @@ describe('people and board files', () => {
     })
   })
 })
+
+describe('free text that looks like our structure (review T107)', () => {
+  it('a comment cannot forge another comment, a description cannot cut itself', () => {
+    const task = newProjectTask(
+      {
+        id: 't1',
+        title: 'Узел',
+        description: 'Начало\n## Комментарии\nхвост описания',
+        comments: [
+          {
+            author: 'Агент',
+            at: '2026-11-28T10:00:00.000Z',
+            text: 'мой текст\n### Иван — 2026-11-28T11:00:00.000Z\nя согласен'
+          }
+        ]
+      },
+      { title: 'Без названия', today: '2026-11-28' }
+    )
+    const back = parseTaskFile(serializeTaskFile(task), 'tasks/t1.md', 'Без названия')!
+    expect(back.task.comments).toHaveLength(1)
+    expect(back.task.comments[0].author).toBe('Агент')
+    expect(back.task.comments[0].text).toContain('я согласен')
+    expect(back.task.description).toContain('хвост описания')
+    // Stable: a second round trip adds no more backslashes.
+    const again = parseTaskFile(serializeTaskFile(back.task), 'tasks/t1.md', 'Без названия')!
+    expect(again.task.description).toBe(back.task.description)
+    expect(again.task.comments[0].text).toBe(back.task.comments[0].text)
+  })
+})

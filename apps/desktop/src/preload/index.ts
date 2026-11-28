@@ -495,4 +495,18 @@ const api: AecpilotApi = {
     ipcRenderer.invoke('gateway:server-respond', { id, answer })
 }
 
-contextBridge.exposeInMainWorld('aecpilot', api)
+// Task T106, review T107: the hidden canvas helper reads untrusted Mermaid, so it gets
+// only its three calls — not the person's rights over tasks, files and chats. The main
+// process keeps it from navigating to another page (`canvas-helper.ts`).
+const helperOnly = new URLSearchParams(window.location.search).get('win') === 'helper'
+
+contextBridge.exposeInMainWorld(
+  'aecpilot',
+  helperOnly
+    ? {
+        onCanvasHelperJob: api.onCanvasHelperJob,
+        canvasHelperReady: api.canvasHelperReady,
+        canvasHelperDone: api.canvasHelperDone
+      }
+    : api
+)

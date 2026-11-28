@@ -109,6 +109,18 @@ export function parseTaskFile(
   }
 }
 
+/** Lines of free text that would read back as our structure — the comments heading in
+ *  a description, a comment's own head line inside a comment — get a backslash, which
+ *  Markdown shows as the same text (review T107: a comment could forge another
+ *  person's comment). Only these lines; a person's other headings stay as written. */
+function escapeLines(text: string, pattern: RegExp): string {
+  const head = new RegExp(pattern.source)
+  return text
+    .split('\n')
+    .map((line) => (head.test(line) ? `\\${line}` : line))
+    .join('\n')
+}
+
 /** The task → file content. `serializeTaskFile(parseTaskFile(x))` keeps every field. */
 export function serializeTaskFile(
   task: ProjectTask,
@@ -118,13 +130,17 @@ export function serializeTaskFile(
   const extra: Record<string, unknown> = attachments.length
     ? { [ATTACHMENTS_KEY]: attachments.map(({ source, path }) => ({ source, path })) }
     : {}
-  const head = serializeTask({ ...dotpm, subtasks: [] }, parentId, { ...extra, ...foreign })
+  const description = escapeLines(dotpm.description ?? '', COMMENTS_HEADINGS)
+  const head = serializeTask({ ...dotpm, description, subtasks: [] }, parentId, {
+    ...extra,
+    ...foreign
+  })
   if (comments.length === 0) return head
   const lines = [head.trimEnd(), '', COMMENTS_HEADING]
   for (const comment of comments) {
     const mark = comment.resolved ? ' ✓' : ''
     lines.push('', `### ${comment.author.replace(/\s+/g, ' ').trim()} — ${comment.at}${mark}`, '')
-    lines.push(comment.text.trim())
+    lines.push(escapeLines(comment.text.trim(), COMMENT_HEAD))
   }
   lines.push('')
   return lines.join('\n')

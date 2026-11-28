@@ -31,6 +31,14 @@ export const WORKBENCH_PAGE = 'workbench.html'
 type CreateWindow = (plan: WindowPlan) => BrowserWindow
 
 const open = new Map<string, BrowserWindow>()
+/** The project folder each workbench window was opened for (review T107): a save a
+ *  window sends while it closes on a switch of project must not land in the new one. */
+const windowVaults = new WeakMap<Electron.WebContents, string>()
+
+/** The project a workbench window belongs to; undefined for any other window. */
+export function vaultOfWindow(sender: Electron.WebContents): string | undefined {
+  return windowVaults.get(sender)
+}
 let lastTheme: WorkbenchTheme | null = null
 
 /** A theme from a renderer, cut to strings of a sane size. */
@@ -111,6 +119,7 @@ export function openWorkbenchWindow(
   if (place.x === undefined) win.center()
   win.setTitle(title(request))
   open.set(key, win)
+  windowVaults.set(win.webContents, vaultPath)
   let timer: NodeJS.Timeout | undefined
   const later = (): void => {
     clearTimeout(timer)

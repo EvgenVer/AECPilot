@@ -21,6 +21,16 @@ export interface AgentRequest {
   id: string
   /** The start of the person's prompt, for the list of requests to undo. */
   text: string
+  /** The project open when the turn started (review T107): the request's tool calls
+   *  change that project only, even if the person opens another one meanwhile. */
+  vault?: string | null
+}
+
+let projectNow: () => string | null = () => null
+
+/** Where the main process says which project is open. */
+export function trackAgentRequestProject(current: () => string | null): void {
+  projectNow = current
 }
 
 const TEXT_LIMIT = 200
@@ -36,12 +46,12 @@ function promptText(params: unknown): string {
 /** Called for every RPC the window sends to the core; a turn start opens a request. */
 export function noteAgentTurn(method: string, params: unknown): void {
   if (!startsTurn(method, params)) return
-  current = { id: randomUUID(), text: promptText(params) }
+  current = { id: randomUUID(), text: promptText(params), vault: projectNow() }
 }
 
 /** The request a tool call belongs to. */
 export function currentAgentRequest(): AgentRequest {
-  current ??= { id: randomUUID(), text: '' }
+  current ??= { id: randomUUID(), text: '', vault: projectNow() }
   return current
 }
 

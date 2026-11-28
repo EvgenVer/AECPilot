@@ -36,6 +36,9 @@ const ru = {
   'canvas.agent.badShape': (index: number, type: string) =>
     `Фигура ${index}: тип «${type}» не поддерживается (rectangle, ellipse, diamond, arrow, line, text)`,
   'canvas.agent.noObjects': 'На холсте нет таких объектов',
+  'canvas.agent.tooLong': (max: number) => `Схема Mermaid слишком длинная: не больше ${max} знаков`,
+  'canvas.agent.idTaken':
+    'id фигуры уже занят объектом холста: дайте другие id или не задавайте их',
   'canvas.agent.confirmCards': (count: number, name: string) =>
     `Агент хочет убрать с холста «${name}» карточки задач (${count}). Принять?`,
   'canvas.send.prompt': (name: string, question: string, objects: string) =>
@@ -71,7 +74,7 @@ const ru = {
     'Это черновик на диаграмме Ганта; даты карточек не изменены. Человек применяет его кнопкой «Применить» в окне Ганта или отклоняет.',
   // Задача T99: инструменты агента для задач и вопросы человеку.
   'tasks.agent.noProject':
-    'Проект не открыт, или его задачи здесь недоступны (режим «сервер + ноутбук»)',
+    'Проект не открыт, его задачи здесь недоступны (режим «сервер + ноутбук») или запрос начат в другом проекте',
   'tasks.agent.noTask': (id: string) => `Нет задачи ${id}`,
   'tasks.agent.declined': 'Человек отказал — ничего не изменено',
   'tasks.agent.confirmMany': (count: number) =>
@@ -564,6 +567,9 @@ const en: Catalog = {
   'canvas.agent.badShape': (index: number, type: string) =>
     `Shape ${index}: the type «${type}» is not supported (rectangle, ellipse, diamond, arrow, line, text)`,
   'canvas.agent.noObjects': 'There are no such objects on the canvas',
+  'canvas.agent.tooLong': (max: number) =>
+    `The Mermaid diagram is too long: at most ${max} characters`,
+  'canvas.agent.idTaken': 'A shape id is already used on the canvas: give other ids or none',
   'canvas.agent.confirmCards': (count: number, name: string) =>
     `The agent wants to remove task cards (${count}) from the canvas «${name}». Accept?`,
   'canvas.send.prompt': (name: string, question: string, objects: string) =>
@@ -590,7 +596,7 @@ const en: Catalog = {
   'tasks.plan.agentNote':
     'This is a draft on the Gantt chart; the cards have not changed. The person applies it with «Apply» in the Gantt window or rejects it.',
   'tasks.agent.noProject':
-    'No project is open, or its tasks are not available here (the «server + laptop» mode)',
+    'No project is open, its tasks are not available here (the «server + laptop» mode), or the request was started in another project',
   'tasks.agent.noTask': (id: string) => `No task ${id}`,
   'tasks.agent.declined': 'The person declined — nothing was changed',
   'tasks.agent.confirmMany': (count: number) =>

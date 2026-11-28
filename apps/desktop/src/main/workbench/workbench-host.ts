@@ -20,7 +20,7 @@ import type { PlanDraft } from '../../shared/workbench'
 import { computeSchedule } from '../../shared/vendor/dotpm/scheduler'
 
 import { handedToAgent, handOverToAgent, type AgentSessionRunner } from './agent-assignee'
-import { currentAgentRequest } from './agent-request'
+import { currentAgentRequest, trackAgentRequestProject } from './agent-request'
 import {
   attachmentFor,
   attachmentPath,
@@ -126,6 +126,8 @@ export function openWorkbench(vaultPath: string | null): Promise<TaskService | n
   return opening
 }
 
+trackAgentRequestProject(() => openVault)
+
 export function currentWorkbench(): TaskService | null {
   return service
 }
@@ -199,7 +201,12 @@ export function workbenchAgentEnv(): Record<string, string> {
  *  the person's dialog, the Gantt draft and the canvases. */
 function agentToolContext(): ToolContext {
   return {
-    service: () => service,
+    // The request's own project only: a turn started in project A that is still running
+    // after the person opened B gets no tools, rather than changing B (review T107).
+    service: () => {
+      const started = currentAgentRequest().vault
+      return started && started !== openVault ? null : service
+    },
     request: () => currentAgentRequest(),
     confirm: askPerson,
     plan: (request: PlanRequest) => {
