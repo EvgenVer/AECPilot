@@ -14,8 +14,8 @@ import type { WindowPlan } from '../windows-pure'
 import { WORKBENCH_PAGE } from './workbench-windows'
 
 export type HelperJob =
-  | { kind: 'convert'; skeletons: unknown[] }
-  | { kind: 'mermaid'; definition: string }
+  | { kind: 'convert'; skeletons: unknown[]; anchor?: unknown }
+  | { kind: 'mermaid'; definition: string; anchor?: unknown }
   | { kind: 'render'; elements: unknown[]; files: unknown[] }
 
 /** A job longer than this has hung (a Mermaid parse that never ends, a dead window). */

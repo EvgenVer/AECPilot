@@ -282,6 +282,16 @@ function shapesOf(value: unknown): Record<string, unknown>[] {
 
 /** An element of the agent's drawing as drawing only: no link to open (a Mermaid
  *  `click`, a label's link), no task or sheet claimed through Excalidraw's own fields. */
+/** The element whose order key (`index`) sorts last, or undefined. */
+export function lastInOrder(elements: readonly Element[]): Element | undefined {
+  let last: Element | undefined
+  for (const element of elements) {
+    const key = typeof element.index === 'string' ? element.index : ''
+    if (key && (!last || key > String(last.index))) last = element
+  }
+  return last
+}
+
 function drawingOnly(element: Element): Element {
   const rest: Element = { ...element, link: null }
   delete rest.customData
@@ -384,7 +394,8 @@ export async function callCanvasTool(
   }
 
   if (tool === 'canvas_draw') {
-    await sceneOf(vaultPath, name)
+    // The element last in the canvas's order: the drawing's order keys go after it.
+    const anchor = lastInOrder((await sceneOf(vaultPath, name)).elements as Element[])
     const definition = str(args.mermaid).trim()
     if (definition.length > MAX_MERMAID) {
       throw new CanvasError(mainT('canvas.agent.tooLong', MAX_MERMAID))
@@ -393,12 +404,14 @@ export async function callCanvasTool(
     const made = definition
       ? await host.helper<{ elements: Element[]; files: CanvasFile[] }>({
           kind: 'mermaid',
-          definition
+          definition,
+          anchor
         })
       : {
           elements: await host.helper<Element[]>({
             kind: 'convert',
-            skeletons: shapesOf(args.shapes)
+            skeletons: shapesOf(args.shapes),
+            anchor
           }),
           files: []
         }

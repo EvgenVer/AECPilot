@@ -211,7 +211,7 @@ describe('TaskService', () => {
     for (const order of ['new-first', 'old-first'] as const) {
       const service = await open()
       const task = await service.create({ title: `Узел ${order}` }, HUMAN)
-      const old = service.get(task.id)!.filePath
+      const old = service.get(task.id)?.filePath ?? ''
       const renamed = `tasks/переименовано-${order}.md`
       renameSync(path.join(vault, ...old.split('/')), path.join(vault, ...renamed.split('/')))
       const events = order === 'new-first' ? [renamed, old] : [old, renamed]

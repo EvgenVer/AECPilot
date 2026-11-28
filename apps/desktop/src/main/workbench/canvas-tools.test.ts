@@ -14,6 +14,7 @@ import { canvasPaths, saveCanvas } from './canvas-store'
 import {
   canvasChanged,
   describeElements,
+  lastInOrder,
   readCanvasElements,
   restoreCanvas,
   type CanvasToolHost
@@ -359,5 +360,18 @@ describe('the agent on canvases', () => {
       (await call('canvas_draw', { name: 'Узел', shapes: [{ type: 'image' }] })).text
     ).toContain('не поддерживается')
     expect((await call('canvas_draw', { name: 'Узел' })).ok).toBe(false)
+  })
+})
+
+describe('lastInOrder (review T107)', () => {
+  it('takes the element whose order key sorts last, deleted ones too', () => {
+    const list = [
+      { id: 'a', index: 'a0' },
+      { id: 'b', index: 'a2', isDeleted: true },
+      { id: 'c', index: 'a1' },
+      { id: 'd' }
+    ]
+    expect(lastInOrder(list)?.id).toBe('b')
+    expect(lastInOrder([{ id: 'x' }])).toBeUndefined()
   })
 })

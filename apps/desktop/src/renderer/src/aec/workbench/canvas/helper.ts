@@ -3,7 +3,7 @@
 // into elements, a Mermaid diagram into a drawing, a canvas into a PNG — and gets the
 // result back. It keeps no state between jobs and shows nothing.
 
-import { convertToExcalidrawElements, exportToBlob } from '@excalidraw/excalidraw'
+import { convertToExcalidrawElements, exportToBlob, restoreElements } from '@excalidraw/excalidraw'
 import { parseMermaidToExcalidraw } from '@excalidraw/mermaid-to-excalidraw'
 
 import type { CanvasFile } from '../../../../../shared/workbench'
@@ -12,8 +12,8 @@ import type { CanvasFile } from '../../../../../shared/workbench'
 const MAX_SIDE = 2000
 
 type Job =
-  | { kind: 'convert'; skeletons: unknown[] }
-  | { kind: 'mermaid'; definition: string }
+  | { kind: 'convert'; skeletons: unknown[]; anchor?: unknown }
+  | { kind: 'mermaid'; definition: string; anchor?: unknown }
   | { kind: 'render'; elements: unknown[]; files: CanvasFile[] }
 
 async function blobBase64(blob: Blob): Promise<string> {
@@ -25,9 +25,24 @@ async function blobBase64(blob: Blob): Promise<string> {
   return btoa(binary)
 }
 
+/** The drawing as a canvas window would keep it: order keys (`index`) after the canvas's
+ *  last element (`anchor`) and bindings repaired. Without this the new elements reuse
+ *  keys the canvas already has, the canvas window repairs them, bumps their versions and
+ *  saves — and the undo of the agent's request then sees a person's change (T107). */
+function ordered(elements: unknown[], anchor: unknown): unknown[] {
+  const fresh = elements.map((element) => ({ ...(element as object), index: null }))
+  const all = restoreElements((anchor ? [anchor, ...fresh] : fresh) as never, null, {
+    repairBindings: true
+  })
+  return anchor ? all.slice(1) : all
+}
+
 async function run(job: Job): Promise<unknown> {
   if (job.kind === 'convert') {
-    return convertToExcalidrawElements(job.skeletons as never, { regenerateIds: true })
+    return ordered(
+      convertToExcalidrawElements(job.skeletons as never, { regenerateIds: true }),
+      job.anchor
+    )
   }
   if (job.kind === 'mermaid') {
     const parsed = await parseMermaidToExcalidraw(job.definition)
@@ -39,7 +54,7 @@ async function run(job: Job): Promise<unknown> {
       mimeType: String(file.mimeType),
       dataURL: String(file.dataURL)
     }))
-    return { elements, files }
+    return { elements: ordered(elements, job.anchor), files }
   }
   const files = Object.fromEntries(
     job.files.map((file) => [file.id, { ...file, created: Date.now() }])
