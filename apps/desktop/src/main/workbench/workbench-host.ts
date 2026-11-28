@@ -10,11 +10,34 @@
 
 import { BrowserWindow, dialog, ipcMain } from 'electron'
 
+import { constants as fsConstants, existsSync } from 'node:fs'
+import { copyFile, mkdir, stat } from 'node:fs/promises'
+import path from 'node:path'
+
 import { mainT } from '../i18n'
 
+import type { PlanDraft } from '../../shared/workbench'
+import { computeSchedule } from '../../shared/vendor/dotpm/scheduler'
+
 import { currentAgentRequest } from './agent-request'
+import {
+  attachmentFor,
+  attachmentPath,
+  copyTarget,
+  mergeAttachments,
+  type SourceRoot
+} from './attachments-pure'
 import { startWorkbenchMcp, type WorkbenchMcp } from './mcp-server'
+import {
+  applyPlan,
+  buildPlanInput,
+  draftFrom,
+  PlanRequestError,
+  type PlanRequest
+} from './plan-draft'
+import { isPlanDate } from './plan-pure'
 import type { Board, Person } from './people-board'
+import type { ProjectTask, TaskAttachment } from './task-file'
 import { TaskService, type Actor, type TaskPatch, type WorkbenchChange } from './task-service'
 
 let service: TaskService | null = null
@@ -37,6 +60,7 @@ function broadcast(change: WorkbenchChange): void {
 export function openWorkbench(vaultPath: string | null): Promise<TaskService | null> {
   const previous = service
   service = null
+  plan = null
   opening = (async () => {
     await previous?.close()
     if (!vaultPath) return null
@@ -160,7 +184,11 @@ export async function readyWorkbenchAgentEnv(
   const ctx = {
     service: () => service,
     request: () => currentAgentRequest(),
-    confirm: askPerson
+    confirm: askPerson,
+    plan: (request: PlanRequest) => {
+      const { id, text: words } = currentAgentRequest()
+      return makePlan(request, 'agent', words || id)
+    }
   }
   let portLost = false
   const saved = store.load()
@@ -219,7 +247,12 @@ const HUMAN: Actor = { kind: 'human' }
 
 export function registerWorkbenchIpc(): void {
   ipcMain.handle('tasks:snapshot', () =>
-    withService((svc) => ({ tasks: svc.list(), people: svc.getPeople(), board: svc.getBoard() }))
+    withService((svc) => ({
+      tasks: svc.list(),
+      people: svc.getPeople(),
+      board: svc.getBoard(),
+      plan
+    }))
   )
   ipcMain.handle('tasks:create', (_event, input: unknown) =>
     withService((svc) => svc.create(patchOf(input), HUMAN))
@@ -241,4 +274,159 @@ export function registerWorkbenchIpc(): void {
   ipcMain.handle('tasks:set-board', (_event, board: unknown) =>
     withService((svc) => svc.setBoard((board ?? { columns: [] }) as Board, HUMAN))
   )
+  ipcMain.handle('tasks:plan', (_event, request: unknown) => {
+    const raw = (request && typeof request === 'object' ? request : {}) as Record<string, unknown>
+    const peopleIds = Array.isArray(raw.peopleIds) ? raw.peopleIds.map(String) : undefined
+    const start = typeof raw.start === 'string' && raw.start ? raw.start : undefined
+    return withService(() =>
+      makePlan({ peopleIds, start }, 'person').catch((error: unknown) => {
+        if (error instanceof PlanRequestError) {
+          throw new Error(planErrorText(error))
+        }
+        throw error
+      })
+    )
+  })
+  ipcMain.handle('tasks:plan-apply', (_event, id: unknown) =>
+    withService((svc) => applyCurrentPlan(svc, text(id)))
+  )
+  ipcMain.handle('tasks:plan-discard', (_event, id: unknown) =>
+    withService(() => {
+      if (plan && plan.id === text(id)) {
+        plan = null
+        broadcast({ kind: 'plan' })
+      }
+    })
+  )
+  ipcMain.handle('tasks:move', (_event, id: unknown, start: unknown, due: unknown) =>
+    withService((svc) => moveTask(svc, text(id), text(start), text(due)))
+  )
+}
+
+// ---- the plan (task T102, UR59) -----------------------------------------------------
+
+/** A plan request error in the person's language. */
+function planErrorText(error: PlanRequestError): string {
+  switch (error.code) {
+    case 'unknownTasks':
+      return mainT('tasks.plan.error.unknownTasks', error.detail)
+    case 'noTasks':
+      return mainT('tasks.plan.error.noTasks')
+    case 'unknownPerson':
+      return mainT('tasks.plan.error.unknownPerson', error.detail)
+    case 'noPeople':
+      return mainT('tasks.plan.error.noPeople')
+    case 'pinOutside':
+      return mainT('tasks.plan.error.pinOutside', error.detail)
+    case 'badStart':
+      return mainT('tasks.plan.error.badStart', error.detail)
+  }
+}
+
+/** The draft on the Gantt chart; one per open project, gone on a switch or a restart. */
+let plan: PlanDraft | null = null
+
+/** Counts a plan in a worker thread and puts it on the Gantt chart as the draft. */
+export async function makePlan(
+  request: PlanRequest,
+  by: PlanDraft['by'],
+  requestText?: string
+): Promise<PlanDraft> {
+  const svc = service ?? (await opening)
+  if (!svc) throw new Error(mainT('tasks.notReady'))
+  const tasks = svc.list()
+  const input = buildPlanInput(tasks, svc.getPeople(), svc.getBoard(), request, localToday())
+  const { runPlan } = await import('./plan-run')
+  const result = await runPlan(input)
+  plan = draftFrom(result, tasks, by, new Date().toISOString(), requestText)
+  broadcast({ kind: 'plan' })
+  return plan
+}
+
+/** «Применить»: the person's yes writes the draft's dates and people into the tasks. A
+ *  task changed after the plan was counted keeps the change and is named back. */
+async function applyCurrentPlan(
+  svc: TaskService,
+  id: string
+): Promise<{ applied: number; stale: string[] }> {
+  if (!plan || plan.id !== id) throw new Error(mainT('tasks.plan.gone'))
+  const { patches, stale, gone } = applyPlan(plan, svc.list(), 'agent')
+  for (const one of patches) await svc.update(one.id, one.patch, HUMAN)
+  plan = null
+  broadcast({ kind: 'plan' })
+  return { applied: patches.length, stale: [...stale, ...gone] }
+}
+
+/** A bar moved on the Gantt chart: the task takes the new dates and the tasks waiting on
+ *  it move after it (dotpm's scheduler, UR59 «сдвиг задачи сдвигает зависимые»). */
+async function moveTask(
+  svc: TaskService,
+  id: string,
+  start: string,
+  due: string
+): Promise<{ moved: string[] }> {
+  if ((start && !isPlanDate(start)) || (due && !isPlanDate(due)) || (start && due && due < start)) {
+    throw new Error(mainT('tasks.plan.badDates'))
+  }
+  await svc.update(id, { start, due }, HUMAN)
+  const { patches } = computeSchedule(svc.list(), id, svc.getBoard().columns)
+  for (const one of patches) {
+    await svc.update(one.taskId, { start: one.start, due: one.due }, HUMAN)
+  }
+  return { moved: patches.map((one) => one.taskId) }
+}
+
+/** The service once the project's tasks are loaded (null without a local project). */
+export async function workbenchReady(): Promise<TaskService | null> {
+  return service ?? (await opening)
+}
+
+/** Task T101 (UR59): files a person picked or dropped, attached to a task. A file inside
+ *  the project or one of its sources is kept as a path and never copied or changed; a file
+ *  from anywhere else is copied into the project's `attachments/<task id>/` first. */
+export async function attachToTask(
+  id: string,
+  files: readonly string[],
+  vaultPath: string,
+  sources: readonly SourceRoot[]
+): Promise<Reply<ProjectTask | null>> {
+  return withService(async (svc) => {
+    const task = svc.get(id)
+    if (!task) throw new Error(mainT('tasks.agent.noTask', id))
+    const added: TaskAttachment[] = []
+    for (const file of files) {
+      const info = await stat(file).catch(() => null)
+      if (!info?.isFile()) throw new Error(`${mainT('common.notAFile')}: ${path.basename(file)}`)
+      const kept = attachmentFor(file, vaultPath, sources)
+      if (kept) {
+        added.push(kept)
+        continue
+      }
+      const rel = copyTarget(id, file, (candidate) =>
+        existsSync(path.join(vaultPath, ...candidate.split('/')))
+      )
+      const target = path.join(vaultPath, ...rel.split('/'))
+      await mkdir(path.dirname(target), { recursive: true })
+      // COPYFILE_EXCL: never overwrite a file that appeared between the check and the copy.
+      await copyFile(file, target, fsConstants.COPYFILE_EXCL)
+      added.push({ source: 'project', path: rel })
+    }
+    const attachments = mergeAttachments(task.attachments, added)
+    return svc.update(id, { attachments }, HUMAN)
+  })
+}
+
+/** Task T101 (UR59): which attachments of a task point at nothing now — the source was
+ *  removed from the project or the file is gone. The card marks them. */
+export function missingAttachments(
+  task: ProjectTask,
+  vaultPath: string,
+  sources: readonly SourceRoot[]
+): string[] {
+  return task.attachments
+    .filter((item) => {
+      const file = attachmentPath(item, vaultPath, sources)
+      return !file || !existsSync(file)
+    })
+    .map((item) => `${item.source}:${item.path}`)
 }

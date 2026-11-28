@@ -26,6 +26,18 @@ const ru = {
   'tasks.status.done': 'Готово',
   'tasks.status.cancelled': 'Отменено',
   'tasks.notReady': 'Задачи проекта ещё не загружены',
+  // Задача T102: раскладка плана.
+  'tasks.plan.error.unknownTasks': (ids: string) => `Таких задач нет: ${ids}`,
+  'tasks.plan.error.noTasks': 'Раскладывать нечего: открытых задач нет',
+  'tasks.plan.error.unknownPerson': (id: string) => `Такого человека в списке проекта нет: ${id}`,
+  'tasks.plan.error.noPeople': 'Раскладывать не на кого: добавьте людей проекта (кнопка «Люди»)',
+  'tasks.plan.error.pinOutside': (id: string) =>
+    `Задача закреплена за человеком, которого нет в раскладке: ${id}`,
+  'tasks.plan.error.badStart': (value: string) => `Дата начала не прочитана: ${value}`,
+  'tasks.plan.gone': 'Этого черновика плана уже нет: его применили, отклонили или посчитали заново',
+  'tasks.plan.badDates': 'Даты задачи не прочитаны: нужен вид ГГГГ-ММ-ДД, срок не раньше начала',
+  'tasks.plan.agentNote':
+    'Это черновик на диаграмме Ганта; даты карточек не изменены. Человек применяет его кнопкой «Применить» в окне Ганта или отклоняет.',
   // Задача T99: инструменты агента для задач и вопросы человеку.
   'tasks.agent.noProject':
     'Проект не открыт, или его задачи здесь недоступны (режим «сервер + ноутбук»)',
@@ -49,6 +61,13 @@ const ru = {
   'tasks.agent.deny': 'Отклонить',
   'tasks.undo.people': 'Список исполнителей',
   'tasks.undo.board': 'Колонки доски',
+  // Задача T100: окна доски, Ганта и холстов.
+  'workbench.window.board': 'Задачи проекта — доска',
+  'workbench.window.gantt': 'Задачи проекта — диаграмма Ганта',
+  'workbench.window.canvas': (name: string) => `Холст — ${name}`,
+  'workbench.window.badRequest': 'Неизвестное окно задач',
+  'workbench.window.unavailable':
+    'Задачи и холсты работают с файлами проекта на этом компьютере. В режиме «сервер + ноутбук» файлы проекта на сервере, поэтому доска, Гант и холсты здесь выключены.',
   'common.notAFile': 'Это не файл',
   'common.notAFileDot': 'Это не файл.',
   'common.folderNotDocument': 'Это папка, а не документ',
@@ -499,6 +518,18 @@ const en: Catalog = {
   'tasks.status.done': 'Done',
   'tasks.status.cancelled': 'Cancelled',
   'tasks.notReady': 'The project tasks are not loaded yet',
+  'tasks.plan.error.unknownTasks': (ids: string) => `No such tasks: ${ids}`,
+  'tasks.plan.error.noTasks': 'Nothing to plan: there are no open tasks',
+  'tasks.plan.error.unknownPerson': (id: string) => `No such person in the project: ${id}`,
+  'tasks.plan.error.noPeople': 'No one to plan on: add the project people («People»)',
+  'tasks.plan.error.pinOutside': (id: string) =>
+    `A task is pinned to someone left out of the plan: ${id}`,
+  'tasks.plan.error.badStart': (value: string) => `The start date is not readable: ${value}`,
+  'tasks.plan.gone': 'This plan draft is gone: it was applied, rejected or counted again',
+  'tasks.plan.badDates':
+    'The task dates are not readable: use YYYY-MM-DD, the due date not before the start',
+  'tasks.plan.agentNote':
+    'This is a draft on the Gantt chart; the cards have not changed. The person applies it with «Apply» in the Gantt window or rejects it.',
   'tasks.agent.noProject':
     'No project is open, or its tasks are not available here (the «server + laptop» mode)',
   'tasks.agent.noTask': (id: string) => `No task ${id}`,
@@ -522,6 +553,12 @@ const en: Catalog = {
   'tasks.agent.deny': 'Decline',
   'tasks.undo.people': 'People list',
   'tasks.undo.board': 'Board columns',
+  'workbench.window.board': 'Project tasks — board',
+  'workbench.window.gantt': 'Project tasks — Gantt chart',
+  'workbench.window.canvas': (name: string) => `Canvas — ${name}`,
+  'workbench.window.badRequest': 'Unknown task window',
+  'workbench.window.unavailable':
+    'Tasks and canvases work with the project files on this computer. In the «server + laptop» mode the project files are on the server, so the board, the Gantt chart and canvases are off here.',
   'common.notAFile': 'This is not a file',
   'common.notAFileDot': 'This is not a file.',
   'common.folderNotDocument': 'This is a folder, not a document',

@@ -11,11 +11,12 @@ Gantt rendering the project's tasks are built on (decision 0025, 2026-11-26).
 - Our own task and canvas code lives in `src/main/workbench/` (the service, the only writer
   of `tasks/`) and `src/renderer/src/aec/workbench/` (the windows).
 
-| File             | From                                               | What it holds                        |
-| ---------------- | -------------------------------------------------- | ------------------------------------ |
-| `types.ts`       | `packages/core/src/types.ts`                       | the task model, statuses, priorities |
-| `yaml-parser.ts` | `packages/core/src/store/YamlParser.ts`            | frontmatter reading, YAML writing    |
-| `yaml-task.ts`   | `YamlSerializer.ts`, `YamlHydrator.ts`, `utils.ts` | a task ↔ its file                    |
+| File             | From                                                | What it holds                           |
+| ---------------- | --------------------------------------------------- | --------------------------------------- |
+| `types.ts`       | `packages/core/src/types.ts`                        | the task model, statuses, priorities    |
+| `yaml-parser.ts` | `packages/core/src/store/YamlParser.ts`             | frontmatter reading, YAML writing       |
+| `yaml-task.ts`   | `YamlSerializer.ts`, `YamlHydrator.ts`, `utils.ts`  | a task ↔ its file                       |
+| `scheduler.ts`   | `packages/core/src/store/Scheduler.ts` (+ its test) | moving the tasks waiting on a moved one |
 
 Taking a fix from upstream: read the change in a clone of the repository, copy the changed
 function, and add the commit to the file's header.

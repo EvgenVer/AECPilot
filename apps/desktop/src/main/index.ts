@@ -118,6 +118,9 @@ import {
   workbenchFilesChanged
 } from './workbench/workbench-host'
 import { noteAgentTurn } from './workbench/agent-request'
+import { closeWorkbenchWindows, registerWorkbenchWindowIpc } from './workbench/workbench-windows'
+import { attachToTask, missingAttachments, workbenchReady } from './workbench/workbench-host'
+import { attachmentPath } from './workbench/attachments-pure'
 import { decideReveal, revealAllowed, revealOutsideError } from './reveal-path-pure'
 import {
   discardBackups,
@@ -1389,6 +1392,7 @@ async function openRemoteProject(
   currentProject = project
   // The files live on the core's machine: a local watcher would watch nothing.
   watchProjectFolder(null)
+  closeWorkbenchWindows()
   void openWorkbench(null)
   saveRemoteProject(project)
   resetActiveSessionForProjectSwitch()
@@ -2336,7 +2340,12 @@ function createWindow(plan: WindowPlan = planAppWindow()): BrowserWindow {
   // content we did not write; a navigation would carry our preload API onto a
   // foreign page. Both escape routes are closed here, and a legitimate web
   // link is handed to the OS browser instead of being followed in place.
-  const ownUrl = process.env.ELECTRON_RENDERER_URL ?? rendererFileUrl()
+  const devUrl = process.env.ELECTRON_RENDERER_URL
+  const ownUrl = devUrl
+    ? plan.page
+      ? new URL(plan.page, devUrl).toString()
+      : devUrl
+    : rendererFileUrl(plan.page)
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     const decision = decideExternalLink(url)
@@ -2372,7 +2381,7 @@ function createWindow(plan: WindowPlan = planAppWindow()): BrowserWindow {
     // Пустые `query`/`hash` НЕ передаются: они меняют адрес окна (`index.html?#/`
     // вместо `index.html`), а главное окно должно открываться ровно тем адресом,
     // которым открывалось до появления второго.
-    void win.loadFile(join(__dirname, '../renderer/index.html'), {
+    void win.loadFile(join(__dirname, '../renderer', plan.page ?? 'index.html'), {
       ...(Object.keys(plan.query).length === 0 ? {} : { query: plan.query }),
       ...(plan.hash === '' ? {} : { hash: plan.hash })
     })
@@ -2383,8 +2392,8 @@ function createWindow(plan: WindowPlan = planAppWindow()): BrowserWindow {
 
 /** The packaged entry point as a URL, so `will-navigate` can tell "our own
  * page" from anywhere else in the same `file:` scheme. */
-function rendererFileUrl(): string {
-  return pathToFileURL(join(__dirname, '../renderer/index.html')).toString()
+function rendererFileUrl(page = 'index.html'): string {
+  return pathToFileURL(join(__dirname, '../renderer', page)).toString()
 }
 
 /** Opens a link from the transcript in the OS browser (task 1.6.4a). The
@@ -5760,6 +5769,7 @@ ipcMain.handle('project:create', async (_event, payload: unknown) => {
 
   currentProject = result.project
   watchProjectFolder(result.project.vaultPath)
+  closeWorkbenchWindows()
   void openWorkbench(result.project.vaultPath)
   // Задача 3.8а (UR29): в конфиге ядра стоят каталоги скилов РОВНО текущего
   // проекта — и только если он доверен и не менялся. Отсюда и «скилы одного
@@ -5859,6 +5869,7 @@ async function activateOpenedProject(project: OpenProject): Promise<void> {
   currentProject = project
   watchProjectFolder(filesAreRemote() ? null : project.vaultPath)
   // Task T98 (decision 0025): the project's tasks — not in the «server + laptop» mode.
+  closeWorkbenchWindows()
   void openWorkbench(filesAreRemote() ? null : project.vaultPath)
   // Задача 3.8а (UR29): в конфиге ядра стоят каталоги скилов РОВНО текущего
   // проекта — и только если он доверен и не менялся. Отсюда и «скилы одного
@@ -6184,6 +6195,66 @@ ipcMain.handle('index:inventory', async () => {
 
 // Task T98: the project's tasks — reading and changes from the windows.
 registerWorkbenchIpc()
+// Task T100: the board, Gantt and canvas windows of the open project.
+registerWorkbenchWindowIpc(
+  () => (currentProject && !filesAreRemote() ? currentProject.vaultPath : null),
+  createWindow
+)
+// Task T101: a file attached to a task is picked in the system dialog and kept as a
+// path inside the project or one of its sources; the file itself is never touched.
+ipcMain.handle('tasks:attach', async (event, id: unknown) => {
+  const vaultPath = currentProject && !filesAreRemote() ? currentProject.vaultPath : null
+  if (!vaultPath) return { ok: false, error: mainT('workbench.window.unavailable') }
+  const parent = BrowserWindow.fromWebContents(event.sender) ?? undefined
+  const picked = parent
+    ? await dialog.showOpenDialog(parent, {
+        defaultPath: vaultPath,
+        properties: ['openFile', 'multiSelections']
+      })
+    : await dialog.showOpenDialog({
+        defaultPath: vaultPath,
+        properties: ['openFile', 'multiSelections']
+      })
+  if (picked.canceled || picked.filePaths.length === 0) return { ok: true, value: null }
+  return attachToTask(String(id), picked.filePaths, vaultPath, listProjectSources(vaultPath))
+})
+// Task T101 (UR59): files dragged onto a card. The paths come from the window
+// (`webUtils.getPathForFile`); each must be an existing file, and one from outside the
+// project is copied into it, never moved.
+ipcMain.handle('tasks:attach-files', async (_event, id: unknown, files: unknown) => {
+  const vaultPath = currentProject && !filesAreRemote() ? currentProject.vaultPath : null
+  if (!vaultPath) return { ok: false, error: mainT('workbench.window.unavailable') }
+  const paths = Array.isArray(files)
+    ? files.filter((one): one is string => typeof one === 'string' && isAbsolute(one))
+    : []
+  if (paths.length === 0) return { ok: true, value: null }
+  return attachToTask(String(id), paths.slice(0, 50), vaultPath, listProjectSources(vaultPath))
+})
+// Task T101 (UR59): attachments whose source or file is gone, for the card to mark.
+ipcMain.handle('tasks:attachments-missing', async (_event, id: unknown) => {
+  const vaultPath = currentProject && !filesAreRemote() ? currentProject.vaultPath : null
+  const svc = vaultPath ? await workbenchReady() : null
+  const task = svc?.get(String(id))
+  if (!vaultPath || !task) return { ok: true, value: [] }
+  return {
+    ok: true,
+    value: missingAttachments(task, vaultPath, listProjectSources(vaultPath))
+  }
+})
+// Task T101 (AC17 п. 2): an attachment opens in the program the OS gives its type; the
+// file is only opened, never written.
+ipcMain.handle('tasks:open-attachment', async (_event, source: unknown, rel: unknown) => {
+  const vaultPath = currentProject && !filesAreRemote() ? currentProject.vaultPath : null
+  if (!vaultPath) return { ok: false, error: mainT('workbench.window.unavailable') }
+  const file = attachmentPath(
+    { source: String(source), path: String(rel) },
+    vaultPath,
+    listProjectSources(vaultPath)
+  )
+  if (!file || !existsSync(file)) return { ok: false, error: mainT('common.fileNotFound') }
+  const failure = await shell.openPath(file)
+  return failure === '' ? { ok: true, value: undefined } : { ok: false, error: failure }
+})
 
 // Task T97 (UR66): the Index page's «Дубли» tab. Only reads the index.
 ipcMain.handle('index:duplicates', async () => {

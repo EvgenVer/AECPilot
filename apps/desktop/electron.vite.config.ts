@@ -148,6 +148,8 @@ export default defineConfig({
         input: {
           index: path.resolve(here, 'src/renderer/index.html'),
           'quick-entry': path.resolve(here, 'src/renderer/quick-entry.html'),
+          // Task T100: the board, Gantt and canvas windows of the project.
+          workbench: path.resolve(here, 'src/renderer/workbench.html'),
           'server-keys': path.resolve(here, 'src/renderer/server-keys.html')
         }
       }

@@ -14,6 +14,8 @@ import { syncWorkspaceRoute } from '../donor/app/routes'
 export const INDEX_PAGE = '/aec-index'
 export const MEMORY_PAGE = '/aec-memory'
 export const PROJECT_PAGE = '/aec-project'
+/** Task T100: «Задачи проекта» — where the board, Gantt and canvas windows open. */
+export const TASKS_PAGE = '/aec-tasks'
 
 export function openWorkspacePage(path: string): void {
   window.location.hash = `#${path}`

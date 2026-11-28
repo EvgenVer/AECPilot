@@ -29,6 +29,9 @@ const SESSION_ROUTE_PREFIX = '/'
 export interface WindowPlan {
   query: Record<string, string>
   hash: string
+  /** The renderer's HTML entry; `index.html` when absent. Task T100: the project's
+   *  board, Gantt and canvas windows load `workbench.html`. */
+  page?: string
 }
 
 export type WindowPlanResult = { ok: true; plan: WindowPlan } | { ok: false; error: string }
@@ -122,5 +125,6 @@ export function windowUrl(base: string, plan: WindowPlan): string {
   const search = new URLSearchParams(plan.query).toString()
   const query = search === '' ? '' : `?${search}`
   const hash = plan.hash === '' ? '' : `#${plan.hash}`
-  return `${base}${query}${hash}`
+  const root = plan.page ? new URL(plan.page, base).toString() : base
+  return `${root}${query}${hash}`
 }

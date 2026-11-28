@@ -12,7 +12,10 @@
 
 import { mainT } from '../i18n'
 
+import type { PlanDraft } from '../../shared/workbench'
+
 import type { Board, Person } from './people-board'
+import { PlanRequestError, type PlanRequest } from './plan-draft'
 import type { ProjectTask } from './task-file'
 import { TaskServiceError, type Actor, type TaskPatch, type TaskService } from './task-service'
 
@@ -32,6 +35,8 @@ export interface ToolContext {
   request: () => { id: string; text: string }
   /** Asks the person in a dialog; true only on their explicit yes. */
   confirm: (question: { message: string; detail: string }) => Promise<boolean>
+  /** Task T102: counts a plan and puts it on the Gantt chart as the draft. */
+  plan?: (request: PlanRequest) => Promise<PlanDraft>
 }
 
 export interface ToolResult {
@@ -157,13 +162,52 @@ export const WORKBENCH_TOOLS: ToolDefinition[] = [
               id: { type: 'string' },
               name: { type: 'string' },
               roles: STRING_LIST,
-              color: { type: 'string' }
+              color: { type: 'string' },
+              away: {
+                type: 'array',
+                description: 'Days off, inclusive; the planner skips them',
+                items: {
+                  type: 'object',
+                  properties: { from: DATE, to: DATE },
+                  required: ['from']
+                }
+              }
             },
             required: ['name']
           }
         }
       },
       required: ['people']
+    }
+  },
+  {
+    name: 'plan_schedule',
+    description:
+      'Lay the tasks out across people: the program counts exact dates from each ' +
+      "task's effort (timeEstimate, hours), dependencies and priority — no person gets " +
+      'two tasks on a day, weekends and days away are skipped. You decide who fits ' +
+      'what: pass the role each task needs and pin tasks to people. The result is a ' +
+      'DRAFT on the Gantt chart; the person applies or rejects it there — explain it ' +
+      'to them in words. Set timeEstimate on tasks first if it is missing (a task ' +
+      'without it counts as one day).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        task_ids: { ...STRING_LIST, description: 'Tasks to plan; omit for every open task' },
+        people_ids: { ...STRING_LIST, description: 'People to plan on; omit for everyone' },
+        roles: {
+          type: 'object',
+          description: 'Task id → the role it needs (a role from people_list)',
+          additionalProperties: { type: 'string' }
+        },
+        pins: {
+          type: 'object',
+          description: 'Task id → the person id it must go to',
+          additionalProperties: { type: 'string' }
+        },
+        start: { type: 'string', description: 'First working day, YYYY-MM-DD; omit for today' },
+        holidays: { ...STRING_LIST, description: 'Days off for everyone, YYYY-MM-DD' }
+      }
     }
   },
   {
@@ -240,7 +284,15 @@ function people(value: unknown): Person[] {
       id: str(entry.id),
       name: str(entry.name),
       roles: Array.isArray(entry.roles) ? entry.roles.map(String) : [],
-      color: str(entry.color)
+      color: str(entry.color),
+      ...(Array.isArray(entry.away)
+        ? {
+            away: entry.away.map((range) => {
+              const one = record(range)
+              return { from: str(one.from), to: str(one.to) || str(one.from) }
+            })
+          }
+        : {})
     }
   })
 }
@@ -330,6 +382,44 @@ export async function callWorkbenchTool(
         }
         return ok(await service.setPeople(next, actor))
       }
+      case 'plan_schedule': {
+        if (!ctx.plan) return fail('planning is not available')
+        const strings = (value: unknown): Record<string, string> =>
+          Object.fromEntries(
+            Object.entries(record(value)).filter((pair): pair is [string, string] => {
+              return typeof pair[1] === 'string'
+            })
+          )
+        const list = (value: unknown): string[] | undefined =>
+          Array.isArray(value) ? value.map(String) : undefined
+        const draft = await ctx.plan({
+          taskIds: list(args.task_ids),
+          peopleIds: list(args.people_ids),
+          roles: strings(args.roles),
+          pins: strings(args.pins),
+          start: typeof args.start === 'string' && args.start ? args.start : undefined,
+          holidays: list(args.holidays)
+        })
+        const title = new Map(service.list().map((task) => [task.id, task.title]))
+        const name = new Map(service.getPeople().map((person) => [person.id, person.name]))
+        return ok({
+          draft: draft.id,
+          finish: draft.finish,
+          tasks: draft.items.map((item) => ({
+            id: item.taskId,
+            title: title.get(item.taskId),
+            person: item.personId ? name.get(item.personId) : null,
+            start: item.start,
+            due: item.due
+          })),
+          unplaced: draft.unplaced.map((one) => ({
+            id: one.taskId,
+            title: title.get(one.taskId),
+            reason: one.reason
+          })),
+          note: mainT('tasks.plan.agentNote')
+        })
+      }
       case 'board_get':
         return ok(service.getBoard() satisfies Board)
       case 'agent_requests': {
@@ -363,7 +453,9 @@ export async function callWorkbenchTool(
         return fail(`unknown tool ${name}`)
     }
   } catch (error) {
-    if (error instanceof TaskServiceError) return fail(error.message)
+    if (error instanceof TaskServiceError || error instanceof PlanRequestError) {
+      return fail(error.message)
+    }
     throw error
   }
 }

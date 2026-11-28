@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, webFrame } from 'electron'
+import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import type { AecpilotApi } from '../shared/ipc'
 
 const api: AecpilotApi = {
@@ -191,10 +191,35 @@ const api: AecpilotApi = {
   tasksComment: (id, author, text) => ipcRenderer.invoke('tasks:comment', id, author, text),
   tasksSetPeople: (people) => ipcRenderer.invoke('tasks:set-people', people),
   tasksSetBoard: (board) => ipcRenderer.invoke('tasks:set-board', board),
+  tasksPlan: (request) => ipcRenderer.invoke('tasks:plan', request),
+  tasksPlanApply: (id) => ipcRenderer.invoke('tasks:plan-apply', id),
+  tasksPlanDiscard: (id) => ipcRenderer.invoke('tasks:plan-discard', id),
+  tasksMove: (id, start, due) => ipcRenderer.invoke('tasks:move', id, start, due),
+  tasksAttach: (id) => ipcRenderer.invoke('tasks:attach', id),
+  tasksOpenAttachment: (source, rel) => ipcRenderer.invoke('tasks:open-attachment', source, rel),
+  tasksAttachFiles: (id, files) => ipcRenderer.invoke('tasks:attach-files', id, files),
+  tasksAttachmentsMissing: (id) => ipcRenderer.invoke('tasks:attachments-missing', id),
+  pathForFile: (file) => {
+    try {
+      return webUtils.getPathForFile(file)
+    } catch {
+      return ''
+    }
+  },
   onTasksChanged: (cb) => {
     const listener = (_event: unknown, change: Parameters<typeof cb>[0]): void => cb(change)
     ipcRenderer.on('tasks:changed', listener)
     return () => ipcRenderer.removeListener('tasks:changed', listener)
+  },
+  // Task T100: the board, Gantt and canvas windows, and the main window's theme for them.
+  workbenchOpenWindow: (request) => ipcRenderer.invoke('workbench:open-window', request),
+  workbenchAvailable: () => ipcRenderer.invoke('workbench:available'),
+  workbenchPublishTheme: (theme) => ipcRenderer.send('workbench:theme', theme),
+  workbenchTheme: () => ipcRenderer.invoke('workbench:theme-get'),
+  onWorkbenchTheme: (cb) => {
+    const listener = (_event: unknown, theme: Parameters<typeof cb>[0]): void => cb(theme)
+    ipcRenderer.on('workbench:theme', listener)
+    return () => ipcRenderer.removeListener('workbench:theme', listener)
   },
   onExternalOpenFailed: (cb) => {
     const listener = (_event: unknown, payload: { url: string; message?: string }): void =>

@@ -1,0 +1,43 @@
+// One workbench window: the board, the Gantt chart or a canvas (tasks T100–T106).
+
+import { useEffect } from 'react'
+
+import { BoardView } from './board/BoardView'
+import { GanttView } from './gantt/GanttView'
+import { useWorkbenchLocale, useWorkbenchT } from './i18n'
+import { useWorkbench } from './use-workbench'
+
+export function WorkbenchWindow({ view }: { view: string; id: string }): React.JSX.Element {
+  const t = useWorkbenchT()
+  const locale = useWorkbenchLocale()
+  const { state } = useWorkbench()
+
+  useEffect(() => {
+    if (view === 'board') document.title = t('windowBoard')
+    if (view === 'gantt') document.title = t('windowGantt')
+  }, [t, view])
+
+  if (state.phase === 'loading') {
+    return <Centered>{t('loading')}</Centered>
+  }
+  if (state.phase === 'error') {
+    return (
+      <Centered>
+        <span className="text-destructive" data-testid="workbench-error">
+          {t('error')}: {state.error}
+        </span>
+      </Centered>
+    )
+  }
+  if (view === 'board') return <BoardView snapshot={state.snapshot} t={t} />
+  if (view === 'gantt') return <GanttView snapshot={state.snapshot} t={t} locale={locale} />
+  return <Centered>{view}</Centered>
+}
+
+function Centered({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return (
+    <div className="bg-background text-muted-foreground flex h-screen items-center justify-center text-sm">
+      {children}
+    </div>
+  )
+}

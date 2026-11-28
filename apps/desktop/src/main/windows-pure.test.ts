@@ -60,4 +60,11 @@ describe('адрес окна', () => {
   it('без параметров вопросительного знака нет', () => {
     expect(windowUrl('http://localhost:5173/', planAppWindow())).toBe('http://localhost:5173/')
   })
+
+  it('окно со своей страницей (доска, Гант, холст) грузит её, а не index.html', () => {
+    const plan = { query: { win: 'board', id: '' }, hash: '', page: 'workbench.html' }
+    expect(windowUrl('http://localhost:5173/', plan)).toBe(
+      'http://localhost:5173/workbench.html?win=board&id='
+    )
+  })
 })

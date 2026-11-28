@@ -9,7 +9,10 @@ import type {
   TaskPatch,
   WorkbenchChange,
   WorkbenchReply,
-  WorkbenchSnapshot
+  WorkbenchSnapshot,
+  WorkbenchTheme,
+  WorkbenchWindowRequest,
+  PlanDraft
 } from './workbench'
 import type {
   CommandDispatchResult,
@@ -1658,7 +1661,38 @@ export interface AecpilotApi {
   tasksComment(id: string, author: string, text: string): Promise<WorkbenchReply<ProjectTask>>
   tasksSetPeople(people: Person[]): Promise<WorkbenchReply<Person[]>>
   tasksSetBoard(board: Board): Promise<WorkbenchReply<Board>>
+  /** Task T102: counts a plan of the open tasks on the chosen people (a worker thread)
+   *  and puts it on the Gantt chart as the draft. */
+  tasksPlan(request: { peopleIds?: string[]; start?: string }): Promise<WorkbenchReply<PlanDraft>>
+  /** «Применить»: writes the draft into the tasks; `stale` — tasks changed since. */
+  tasksPlanApply(id: string): Promise<WorkbenchReply<{ applied: number; stale: string[] }>>
+  tasksPlanDiscard(id: string): Promise<WorkbenchReply<void>>
+  /** A Gantt bar moved: new dates, and the tasks waiting on it move after it. */
+  tasksMove(id: string, start: string, due: string): Promise<WorkbenchReply<{ moved: string[] }>>
+  /** Task T101: picks files in the system dialog and attaches them to the task as paths
+   *  inside the project or its sources; `value: null` when the dialog was closed. */
+  tasksAttach(id: string): Promise<WorkbenchReply<ProjectTask | null>>
+  /** Opens an attachment in the program the OS gives its type; never writes it. */
+  tasksOpenAttachment(source: string, rel: string): Promise<WorkbenchReply<void>>
+  /** Attaches files dragged onto a card; one from outside the project is copied into it. */
+  tasksAttachFiles(id: string, files: string[]): Promise<WorkbenchReply<ProjectTask | null>>
+  /** Attachments (`source:path`) whose source or file is gone. */
+  tasksAttachmentsMissing(id: string): Promise<WorkbenchReply<string[]>>
+  /** The path of a dropped file on this computer, or '' when it has none. */
+  pathForFile(file: File): string
   onTasksChanged(cb: (change: WorkbenchChange) => void): () => void
+  /** Task T100: opens (or focuses) the board, the Gantt chart or a canvas of the open
+   *  project in a window of its own. Refused in the «server + laptop» mode. */
+  workbenchOpenWindow(
+    request: WorkbenchWindowRequest
+  ): Promise<{ ok: true } | { ok: false; error: string }>
+  /** Whether this installation serves the project's tasks, and why not. */
+  workbenchAvailable(): Promise<{ available: boolean; reason: string }>
+  /** The main window's resolved theme (classes and inline variables of `<html>`), so a
+   *  workbench window paints the same way without booting the donor's theme code. */
+  workbenchPublishTheme(theme: WorkbenchTheme): void
+  workbenchTheme(): Promise<WorkbenchTheme | null>
+  onWorkbenchTheme(cb: (theme: WorkbenchTheme) => void): () => void
   onExternalOpenFailed(cb: (payload: { url: string; message?: string }) => void): () => void
   /** Slash-command completions for what is being typed (task 1.6.8). Never
    * rejects: a disconnected gateway or a failed call comes back as an empty

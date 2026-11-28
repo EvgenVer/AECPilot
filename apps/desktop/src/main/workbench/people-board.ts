@@ -63,14 +63,48 @@ export function parsePeople(content: string): Person[] {
     if (seen.has(id)) continue
     seen.add(id)
     const color = typeof record.color === 'string' && HEX.test(record.color) ? record.color : ''
-    people.push({ id, name, roles: strings(record.roles), color: color || colorFor(name) })
+    const person: Person = {
+      id,
+      name,
+      roles: strings(record.roles),
+      color: color || colorFor(name)
+    }
+    const away = awayRanges(record.away)
+    if (away.length) person.away = away
+    people.push(person)
   }
   return people
 }
 
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/** `away: [{from, to}]` — valid date pairs only, `from` not after `to`. */
+function awayRanges(raw: unknown): { from: string; to: string }[] {
+  if (!Array.isArray(raw)) return []
+  const out: { from: string; to: string }[] = []
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue
+    const { from, to } = entry as Record<string, unknown>
+    // YAML reads an unquoted date as a Date: take its day back.
+    const day = (value: unknown): string =>
+      value instanceof Date
+        ? value.toISOString().slice(0, 10)
+        : typeof value === 'string'
+          ? value
+          : ''
+    const a = day(from)
+    const b = day(to) || a
+    if (DATE.test(a) && DATE.test(b) && a <= b) out.push({ from: a, to: b })
+  }
+  return out
+}
+
 export function serializePeople(people: readonly Person[]): string {
   return stringifyYaml({
-    people: people.map(({ id, name, roles, color }) => ({ id, name, roles, color }))
+    people: people.map(({ id, name, roles, color, away }) => {
+      const ranges = awayRanges(away)
+      return ranges.length ? { id, name, roles, color, away: ranges } : { id, name, roles, color }
+    })
   })
 }
 

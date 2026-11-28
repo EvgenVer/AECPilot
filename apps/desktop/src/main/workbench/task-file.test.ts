@@ -94,6 +94,18 @@ describe('people and board files', () => {
     expect(parsePeople('не: [yaml')).toEqual([])
   })
 
+  it('reads days away, unquoted dates too, and drops a broken range (T102)', () => {
+    const people = parsePeople(
+      'people:\n  - name: Иван\n    away:\n      - { from: 2026-12-14, to: 2026-12-18 }\n' +
+        '      - { from: "2026-12-31" }\n      - { from: "2026-12-20", to: "2026-12-01" }\n'
+    )
+    expect(people[0].away).toEqual([
+      { from: '2026-12-14', to: '2026-12-18' },
+      { from: '2026-12-31', to: '2026-12-31' }
+    ])
+    expect(parsePeople(serializePeople(people))).toEqual(people)
+  })
+
   it('falls back to the default columns and keeps a hidden one', () => {
     const fallback = defaultBoard({ todo: 'К работе', done: 'Готово' })
     expect(parseBoard('битый: [', fallback)).toBe(fallback)

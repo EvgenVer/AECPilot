@@ -29,6 +29,9 @@ export interface Person {
   name: string
   roles: string[]
   color: string
+  /** Days the person does not work on the project (holiday, leave), inclusive; the
+   *  planner of T102 skips them. Absent — none. */
+  away?: { from: string; to: string }[]
 }
 
 export interface BoardColumn extends StatusConfig {
@@ -40,7 +43,7 @@ export interface Board {
 }
 
 export type WorkbenchChange =
-  { kind: 'tasks'; ids: string[] } | { kind: 'people' } | { kind: 'board' }
+  { kind: 'tasks'; ids: string[] } | { kind: 'people' } | { kind: 'board' } | { kind: 'plan' }
 
 /** Fields a change may not touch: the identity of the task and its file. */
 export type TaskPatch = Partial<
@@ -51,6 +54,45 @@ export interface WorkbenchSnapshot {
   tasks: ProjectTask[]
   people: Person[]
   board: Board
+  /** Task T102: the plan draft on the Gantt chart, until applied or rejected. */
+  plan: PlanDraft | null
+}
+
+/** Task T102 (UR59): one task of a plan draft — who does it and when. */
+export interface PlanDraftItem {
+  taskId: string
+  /** Null for a milestone. */
+  personId: string | null
+  start: string
+  due: string
+}
+
+/** Task T102 (UR59): the plan the planner counted, shown on the Gantt chart as a draft. */
+export interface PlanDraft {
+  id: string
+  createdAt: string
+  by: 'agent' | 'person'
+  /** The agent's request that asked for it. */
+  request?: string
+  items: PlanDraftItem[]
+  unplaced: { taskId: string; reason: 'cycle' | 'blocked' | 'no-person' | 'no-dates' }[]
+  finish: string
+  /** Task id → its `updatedAt` when the plan was counted. */
+  base: Record<string, string>
 }
 
 export type WorkbenchReply<T> = { ok: true; value: T } | { ok: false; error: string }
+
+/** Task T100: a window of the project's tasks — the board, the Gantt chart or a canvas. */
+export interface WorkbenchWindowRequest {
+  view: 'board' | 'gantt' | 'canvas'
+  /** The canvas name (`canvases/<name>.excalidraw`). */
+  id?: string
+}
+
+/** The main window's painted theme: `<html>`'s classes, inline style and data attributes. */
+export interface WorkbenchTheme {
+  className: string
+  style: string
+  dataset: Record<string, string>
+}

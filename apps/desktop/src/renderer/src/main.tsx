@@ -67,6 +67,7 @@ import { registerUpdateNotice } from './aec/update-notice/register-update-notice
 import { registerLicenses } from './aec/licenses/register-licenses'
 import { registerMemoryScreen } from './aec/memory/register'
 import { registerIndexPage } from './aec/index-page/register'
+import { registerTasksPage } from './aec/workbench/register'
 import { registerProjectPage } from './aec/project/register'
 import { followOpenProjectSessions } from './aec/project/session-scope'
 import { refreshModelOptionsOnSetupReady } from './aec/model-keys/refresh-model-options'
@@ -97,6 +98,8 @@ registerLicenses()
 registerMemoryScreen()
 // Задача 3H.8 (UR43): страница «Индекс» — маршрут, строка боковой панели и Ctrl+K.
 registerIndexPage()
+// Задача T100 (UR63): «Задачи проекта» — доска, Гант и холсты в своих окнах.
+registerTasksPage()
 // Задача 3H.28 (D-191): какой проект открыт — видно и в простом режиме.
 registerProjectPage()
 // Задача 3L.1 (D-206): в панели сеансов — только сеансы открытого проекта.
