@@ -334,6 +334,13 @@ export function CanvasView({
   useEffect(() => window.aecpilot.onCanvasFocus((request) => void show(request.element)), [show])
 
   const sendSelection = async (): Promise<void> => {
+    // The agent reads the canvas from its file: a stroke still waiting for the save timer
+    // is written first, or the agent sees the drawing without it (review T107).
+    if (timer.current) {
+      clearTimeout(timer.current)
+      timer.current = null
+      await save()
+    }
     const reply = await window.aecpilot.canvasSendSelection(name, selection, question)
     if (!reply.ok) {
       setError(reply.error)

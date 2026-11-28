@@ -669,6 +669,7 @@ export class TaskService {
     if (typeof clean.title === 'string') {
       // Control characters too (review T107): one in a title broke the file's name and YAML.
       clean.title =
+        // eslint-disable-next-line no-control-regex -- control characters are what it removes
         clean.title.replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim() || this.options.labels.untitled
     }
     if (typeof clean.progress === 'number') {

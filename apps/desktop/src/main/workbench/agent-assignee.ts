@@ -98,11 +98,12 @@ export async function handOverToAgent(
   }
   let finished = false
   let actor: Actor = { kind: 'human' }
-  let limit: NodeJS.Timeout | undefined
+  // Set once the hand-over is registered, below; `finish` only runs after that.
+  const limit: { timer?: NodeJS.Timeout } = {}
   const finish = async (end: TurnEnd, by: Actor): Promise<void> => {
     if (finished) return
     finished = true
-    clearTimeout(limit)
+    clearTimeout(limit.timer)
     running.delete(task.id)
     // The project may have been switched meanwhile: the result still goes into its own
     // project's task file (review T107).
@@ -124,11 +125,11 @@ export async function handOverToAgent(
     else void finish(result, actor).catch(logFailure)
   }
   running.set(task.id, end)
-  limit = setTimeout(
+  limit.timer = setTimeout(
     () => end({ status: 'interrupted', text: labels.tooLong }),
     AGENT_TURN_LIMIT_MS
   )
-  limit.unref?.()
+  limit.timer.unref?.()
   try {
     const started = await runner.start(agentTaskPrompt(task, files, labels), end)
     actor = { kind: 'agent', request: started.request.id, text: started.request.text }
@@ -138,7 +139,7 @@ export async function handOverToAgent(
     if (early.end) await finish(early.end, actor)
   } catch (error) {
     running.delete(task.id)
-    clearTimeout(limit)
+    clearTimeout(limit.timer)
     finished = true
     const message = error instanceof Error ? error.message : String(error)
     await note(svc, task.id, labels.notStarted(message), { kind: 'human' }).catch(logFailure)
