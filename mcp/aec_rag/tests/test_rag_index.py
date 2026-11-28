@@ -10,6 +10,7 @@ import json
 
 import numpy as np
 import pytest
+from aec_rag.index_format import INDEX_FORMAT
 from aec_rag.project_config import ProjectConfigError
 from aec_rag.rag_index import (
     ENTITY_TYPES_GUIDANCE,
@@ -345,7 +346,7 @@ async def test_drop_index_lets_another_model_build_it_and_keeps_the_persons_choi
     # The person's choice is kept; the only change is the index format number
     # (task T93): the rebuilt index is of the current format.
     after = json.loads((vault / ".aecpilot" / "project.json").read_text(encoding="utf-8"))
-    assert after.pop("index_format") == 2
+    assert after.pop("index_format") == INDEX_FORMAT
     assert after == json.loads(project_before)
 
 

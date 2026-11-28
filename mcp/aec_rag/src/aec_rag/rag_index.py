@@ -267,10 +267,22 @@ def drop_index(vault: Path | str) -> None:
 
     from aec_rag.db import open_index as open_db
     from aec_rag.index_format import mark_current
+    from aec_rag.lightrag_storage import STORE_FILE, clear
     from aec_rag.vectors import drop_vectors
 
-    if index_dir(vault).exists():
-        shutil.rmtree(index_dir(vault))
+    directory = index_dir(vault)
+    if directory.exists():
+        # The storages' file is emptied, not deleted: a running server may
+        # hold it open, and Windows refuses to delete an open file (T94).
+        clear(directory)
+        kept = {STORE_FILE, f"{STORE_FILE}-wal", f"{STORE_FILE}-shm"}
+        for child in directory.iterdir():
+            if child.name in kept:
+                continue
+            if child.is_dir():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
     index_db = Path(vault) / ".aecpilot" / "index.db"
     if index_db.is_file():
         conn = open_db(index_db)
@@ -459,6 +471,34 @@ async def open_embedder(
     return embedding_func or _default_embedding_func(settings)
 
 
+def graph_document_ids(vault: Path | str) -> set[str]:
+    """LightRAG ids of the documents ``index.db`` lists as in the graph."""
+    from aec_rag.db import open_index as open_db
+    from aec_rag.lightrag_bridge import document_id
+
+    index_db = Path(vault) / ".aecpilot" / "index.db"
+    if not index_db.is_file():
+        return set()
+    conn = open_db(index_db)
+    try:
+        return {
+            document_id(source_id, rel_path)
+            for source_id, rel_path in conn.execute(
+                "SELECT source_id, rel_path FROM graph_documents"
+            )
+        }
+    finally:
+        conn.close()
+
+
+def carry_graph_files(vault: Path | str, dim: int) -> dict[str, Any]:
+    """Carry a graph kept in LightRAG's files into ``lightrag.db`` (T94); a
+    no-op once done. No model call: vectors are copied, not computed."""
+    from aec_rag.lightrag_storage import import_files
+
+    return import_files(index_dir(vault), workspace_of(vault), dim, graph_document_ids(vault))
+
+
 async def open_index(
     vault: Path | str,
     settings: RagSettings,
@@ -490,6 +530,15 @@ async def open_index(
     directory = index_dir(vault)
     directory.mkdir(parents=True, exist_ok=True)
 
+    # Task T94 (decision 0026): LightRAG's storages are ours, on SQLite, and
+    # nothing is read at open. A graph built with LightRAG's file storages is
+    # carried over once, before LightRAG sees the folder — whichever path opens
+    # the graph first (a search, «add to graph», removal of a document).
+    from aec_rag.lightrag_storage import register
+
+    storages = register()
+    carry_graph_files(vault, int(settings.embedding_dim))
+
     # The chunker is ours from the first moment the instance exists (task
     # 2.10a): LightRAG's own chunker would re-cut our chunks by token count and
     # take the locator with it.
@@ -501,6 +550,7 @@ async def open_index(
         llm_model_name=settings.extraction_model,
         chunking_func=registry.chunk,
         workspace=workspace_of(vault),
+        **storages,
         # Eight concurrent embedding workers is LightRAG's default and it is
         # tuned for a generous account. Measured 2026-08-15 indexing a real ТЗ:
         # the burst tripped the provider's rate limit, the retries ran out, and

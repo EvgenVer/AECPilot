@@ -86,7 +86,7 @@ def by_id(result):
 def test_entities_carry_their_documents_through_chunks(vault):
     vault, conn = vault
 
-    result = export_graph(conn, graph_file(vault))
+    result = export_graph(conn, vault)
 
     nodes = by_id(result)
     assert nodes["Заказчик"]["documents"] == [
@@ -105,7 +105,7 @@ def test_entities_carry_their_documents_through_chunks(vault):
 def test_edges_and_layout(vault):
     vault, conn = vault
 
-    result = export_graph(conn, graph_file(vault))
+    result = export_graph(conn, vault)
 
     edges = {(e["source"], e["target"]): e for e in result["edges"]}
     edge = edges.get(("Заказчик", "Свая С-1")) or edges[("Свая С-1", "Заказчик")]
@@ -120,7 +120,7 @@ def test_edges_and_layout(vault):
 def test_the_limit_keeps_the_best_connected(vault):
     vault, conn = vault
 
-    result = export_graph(conn, graph_file(vault), limit=2)
+    result = export_graph(conn, vault, limit=2)
 
     assert [node["id"] for node in result["nodes"]] == ["Заказчик", "Грунт ИГЭ-2"]
     assert result["truncated"] is True
@@ -133,7 +133,7 @@ def test_the_limit_keeps_the_best_connected(vault):
 def test_the_document_filter_narrows_the_picture(vault):
     vault, conn = vault
 
-    result = export_graph(conn, graph_file(vault), document=("s", "ИГИ/отчёт.pdf"))
+    result = export_graph(conn, vault, document=("s", "ИГИ/отчёт.pdf"))
 
     assert sorted(by_id(result)) == ["Грунт ИГЭ-2", "Заказчик", "Свая С-1"]
     assert result["matched_nodes"] == 3
@@ -141,14 +141,52 @@ def test_the_document_filter_narrows_the_picture(vault):
     assert result["total_nodes"] == 5
 
 
+def test_the_moved_graph_draws_as_the_file_did(vault):
+    """Task T94: after the move the picture is read from ``lightrag.db`` and is
+    the same picture; drawing before the move reads the file and moves nothing."""
+    from aec_rag.lightrag_storage import imported
+    from aec_rag.rag_index import carry_graph_files, index_dir
+
+    vault, conn = vault
+    before = export_graph(conn, vault)
+    documents_before = export_documents(conn, vault)
+    assert not imported(index_dir(vault))
+
+    carry_graph_files(vault, 32)
+    graph_file(vault).unlink()
+
+    def drawn(result):
+        # The layout depends on the order nodes are read in (the file keeps
+        # insertion order, the database key order): positions may differ.
+        nodes = sorted(
+            json.dumps({k: v for k, v in n.items() if k not in ("x", "y")}, ensure_ascii=False)
+            for n in result["nodes"]
+        )
+        edges = sorted(
+            (tuple(sorted((e["source"], e["target"]))), e["label"], e["weight"])
+            for e in result["edges"]
+        )
+        rest = {k: v for k, v in result.items() if k not in ("nodes", "edges")}
+        return nodes, edges, rest
+
+    assert drawn(export_graph(conn, vault)) == drawn(before)
+    after = export_documents(conn, vault)
+    assert after["nodes"] == documents_before["nodes"]
+    assert sorted(
+        json.dumps(e, sort_keys=True, ensure_ascii=False) for e in after["edges"]
+    ) == sorted(
+        json.dumps(e, sort_keys=True, ensure_ascii=False) for e in documents_before["edges"]
+    )
+
+
 def test_no_graph_and_an_empty_graph_are_both_plain_answers(tmp_path):
     vault = tmp_path / "vault"
-    assert export_graph(None, graph_file(vault))["graph_exists"] is False
+    assert export_graph(None, vault)["graph_exists"] is False
 
     path = graph_file(vault)
     path.parent.mkdir(parents=True)
     nx.write_graphml(nx.Graph(), path)
-    result = export_graph(None, path)
+    result = export_graph(None, vault)
     assert result["graph_exists"] is True
     assert result["nodes"] == []
 
@@ -237,7 +275,7 @@ def test_a_code_is_taken_from_the_file_name():
 def test_documents_are_linked_by_the_entities_they_share(documents_vault):
     vault, conn = documents_vault
 
-    result = export_documents(conn, graph_file(vault))
+    result = export_documents(conn, vault)
 
     assert result["view"] == "documents"
     nodes = {node["id"]: node for node in result["nodes"]}
@@ -267,7 +305,7 @@ def test_a_document_refers_to_another_by_its_code(documents_vault):
     reference; «297-1-ИГИ2» in the letter is another code."""
     vault, conn = documents_vault
 
-    result = export_documents(conn, graph_file(vault))
+    result = export_documents(conn, vault)
 
     refers = [edge for edge in result["edges"] if edge["kind"] == "refers"]
     assert [(edge["source"], edge["target"], edge["code"]) for edge in refers] == [
@@ -279,7 +317,7 @@ def test_a_document_refers_to_another_by_its_code(documents_vault):
 
 
 def test_the_document_map_without_a_graph(tmp_path):
-    assert export_documents(None, graph_file(tmp_path / "vault"))["graph_exists"] is False
+    assert export_documents(None, tmp_path / "vault")["graph_exists"] is False
 
 
 def test_the_cli_prints_the_document_map(documents_vault, capsys):

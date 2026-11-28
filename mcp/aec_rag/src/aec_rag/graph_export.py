@@ -1,10 +1,11 @@
 """The project's knowledge graph, ready to draw (task 3J.13, SPEC UR44).
 
-The graph LightRAG builds lives in a graphml file nobody could see: the owner
-added documents to it and had no way to look at what came out. This module
-reads that file, ties every entity to the documents it was extracted from —
-through our ``chunks`` table, the same rows a citation points at — and lays the
-picture out here, in Python, so the window only draws.
+The graph LightRAG builds was invisible: the owner added documents to it and
+had no way to look at what came out. This module reads it (``lightrag.db``
+since T94, LightRAG's graphml file before the move), ties every entity to the
+documents it was extracted from — through our ``chunks`` table, the same rows a
+citation points at — and lays the picture out here, in Python, so the window
+only draws.
 
 Only reads. A big graph is cut to the ``limit`` best-connected entities: a
 picture of thousands of nodes is a grey blot, and the person narrows it by
@@ -35,8 +36,15 @@ _EDGE_LABEL_CHARS = 120
 
 
 def graph_file(vault: Path | str) -> Path:
-    """Where LightRAG keeps this vault's graph (``NetworkXStorage``)."""
+    """Where LightRAG's ``NetworkXStorage`` kept this vault's graph before T94."""
     return index_dir(vault) / workspace_of(vault) / GRAPH_FILE
+
+
+def load_graph(vault: Path | str):
+    """The vault's graph as a ``networkx.Graph``, or ``None`` if it has none."""
+    from aec_rag.lightrag_storage import read_graph
+
+    return read_graph(index_dir(vault), workspace_of(vault))
 
 
 def empty_export() -> dict[str, Any]:
@@ -54,7 +62,7 @@ def empty_export() -> dict[str, Any]:
 
 def export_graph(
     conn: sqlite3.Connection | None,
-    path: Path,
+    vault: Path,
     *,
     limit: int = DEFAULT_LIMIT,
     document: tuple[str, str] | None = None,
@@ -67,9 +75,9 @@ def export_graph(
     """
     import networkx as nx
 
-    if not path.is_file():
+    graph = load_graph(vault)
+    if graph is None:
         return empty_export()
-    graph = nx.read_graphml(path)
     if graph.number_of_nodes() == 0:
         return {**empty_export(), "graph_exists": True}
 
@@ -183,7 +191,7 @@ def _locator(raw: str) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
-def export_documents(conn: sqlite3.Connection | None, path: Path) -> dict[str, Any]:
+def export_documents(conn: sqlite3.Connection | None, vault: Path) -> dict[str, Any]:
     """The graph as a map of documents (task 3L.8, owner decision 2026-10-12).
 
     A node is a document of the graph. Two documents are linked by the entities
@@ -195,12 +203,10 @@ def export_documents(conn: sqlite3.Connection | None, path: Path) -> dict[str, A
 
     Only reads. No layout: the window lays the map out live.
     """
-    import networkx as nx
-
     empty = {"graph_exists": False, "view": "documents", "nodes": [], "edges": []}
-    if not path.is_file():
+    graph = load_graph(vault)
+    if graph is None:
         return empty
-    graph = nx.read_graphml(path)
     if conn is None or graph.number_of_nodes() == 0:
         return {**empty, "graph_exists": True}
 

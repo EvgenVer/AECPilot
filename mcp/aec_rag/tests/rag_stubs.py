@@ -147,6 +147,7 @@ async def stub_server(project_json, monkeypatch, llm_func=forbidden_llm):
     # Level 1 (task T93) embeds through this, without LightRAG.
     server.rag_state._embedder = word_embedding()
     server.rag_state._embedder_model = settings.embedding_model
+    server.rag_state._index_model = settings.embedding_model
     monkeypatch.setattr(ingest_module, "parse_file", fake_parser)
     monkeypatch.setattr(server_module, "ingest", _ingest_with_stub_parser(ingest_module.ingest))
     return server
@@ -181,3 +182,28 @@ async def graph_add_and_wait(client, server, paths, kinds=None):
     await job.task
     assert job.status == "done", job.error
     return started, job
+
+
+async def legacy_lightrag(vault, llm_func=forbidden_llm):
+    """LightRAG on its own file storages (JSON KV, NanoVectorDB, NetworkX), as
+    versions before T94 opened it — to build an index of the previous format."""
+    from aec_rag.lightrag_bridge import ChunkRegistry
+    from aec_rag.rag_index import index_dir, workspace_of
+    from lightrag import LightRAG
+    from lightrag.kg.shared_storage import initialize_pipeline_status
+
+    directory = index_dir(vault)
+    directory.mkdir(parents=True, exist_ok=True)
+    registry = ChunkRegistry()
+    rag = LightRAG(
+        working_dir=str(directory),
+        embedding_func=word_embedding(),
+        llm_model_func=llm_func,
+        chunking_func=registry.chunk,
+        workspace=workspace_of(vault),
+        entity_extract_max_gleaning=0,
+    )
+    rag.aec_chunk_registry = registry
+    await rag.initialize_storages()
+    await initialize_pipeline_status()
+    return rag

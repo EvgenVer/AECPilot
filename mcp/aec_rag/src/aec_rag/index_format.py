@@ -10,13 +10,17 @@ full precision, keyed by our own chunk ids, so the vectors are carried over one
 for one — no OCR, no embedding. A chunk the file does not hold (the file is
 unreadable, or was built for another width) is left without a vector, and the
 next ingest computes it from the text ``index.db`` already has
-(``ingest`` fills every gap at its start, with progress). Then the level-1 copies
-are taken out of LightRAG when nothing else lives there — a project with no
-knowledge graph; a graph's documents stay where they are until LightRAG's own
-storage moves (T94).
+(``ingest`` fills every gap at its start, with progress).
 
-The number is written only when every chunk of an ingested file has its vector:
-until then the move is simply tried again by the next search or run.
+Format 3 (task T94) keeps LightRAG's own storages — the knowledge graph — in
+``lightrag.db`` (:mod:`aec_rag.lightrag_storage`) instead of its JSON, NanoVectorDB
+and graphml files. The graph's documents are carried over with their entities,
+relations and vectors; what 0.1 put into LightRAG only for level 1 is left
+behind, and the files are removed.
+
+The number is written only when every chunk of an ingested file has its vector
+and the graph is carried: until then the move is tried again by the next search
+or run.
 """
 
 from __future__ import annotations
@@ -32,12 +36,9 @@ import numpy as np
 
 from aec_rag.vectors import missing, store_vectors
 
-INDEX_FORMAT = 2
+INDEX_FORMAT = 3
 _KEY = "index_format"
 _CARRY_BATCH = 1000
-# The files LightRAG 1.5.7 keeps in its workspace folder with the default
-# storages (JSON KV, NanoVectorDB, NetworkX).
-_LIGHTRAG_FILES = ("kv_store_*.json", "vdb_*.json", "graph_chunk_entity_relation.graphml")
 
 _log = logging.getLogger(__name__)
 
@@ -128,28 +129,23 @@ def carry_over(conn: sqlite3.Connection, vault: Path, dim: int) -> int:
     return carried
 
 
-def _retire_lightrag_level1(conn: sqlite3.Connection, vault: Path) -> bool:
-    """Remove LightRAG's storage files when it holds no graph document — then
-    everything in them is level 1, which now lives in ``index.db``. Only files
-    of LightRAG's own names go; anything else in the folder is not ours."""
-    from aec_rag.rag_index import index_dir
-
-    if conn.execute("SELECT 1 FROM graph_documents LIMIT 1").fetchone() is not None:
-        return False
-    for pattern in _LIGHTRAG_FILES:
-        for path in index_dir(vault).glob(f"*/{pattern}"):
-            if path.is_file():
-                path.unlink()
-    return True
-
-
 def upgrade(conn: sqlite3.Connection, vault: Path | str, dim: int) -> dict[str, Any]:
     """Bring the vault's index to the current format; a no-op once it is.
 
     Synchronous and model-free on purpose: the server runs it in a worker
-    thread on its first search, the CLI before an ingest. ``dim`` is the width
-    of the project's embedding model (``open_embedder(...).embedding_dim``).
+    thread on its first search, the CLI before an ingest or a graph run.
+    ``dim`` is the width of the project's embedding model
+    (``open_embedder(...).embedding_dim``).
+
+    Two moves, in this order, because the second removes what the first reads:
+    level-1 vectors out of ``vdb_chunks.json`` into ``index.db`` (T93), then the
+    knowledge graph out of LightRAG's files into ``lightrag.db`` (T94). The
+    files go only after both; a graph that cannot be carried keeps its files
+    and the format number, and level 1 works meanwhile.
     """
+    from aec_rag.lightrag_storage import retire_files
+    from aec_rag.rag_index import carry_graph_files, index_dir
+
     vault = Path(vault)
     project_json = vault / ".aecpilot" / "project.json"
     if read_format(project_json) >= INDEX_FORMAT:
@@ -159,6 +155,11 @@ def upgrade(conn: sqlite3.Connection, vault: Path | str, dim: int) -> dict[str, 
     left = len(missing(conn))
     if left:
         return {"upgraded": False, "carried": carried, "missing": left}
-    retired = _retire_lightrag_level1(conn, vault)
+    try:
+        graph = carry_graph_files(vault, int(dim))
+    except Exception as exc:  # noqa: BLE001 — level 1 must keep working
+        _log.warning("aec-rag: the graph was not carried over: %s", exc)
+        return {"upgraded": False, "carried": carried, "graph_error": str(exc)}
+    retired = retire_files(index_dir(vault))
     mark_current(project_json)
-    return {"upgraded": True, "carried": carried, "lightrag_retired": retired}
+    return {"upgraded": True, "carried": carried, "graph": graph, "files_retired": retired}

@@ -21,7 +21,15 @@ from aec_rag.rag_index import RagSettings, drop_index, index_dir, open_index, wo
 from aec_rag.server import search_chunks
 from aec_rag.store import store_chunks, store_page_chunks
 from aec_rag.vectors import MAX_K, VectorWidthError, count, missing, nearest, vector_dim
-from rag_stubs import DIM, add_scanned, fake_parser, forbidden_llm, make_project, word_embedding
+from rag_stubs import (
+    DIM,
+    add_scanned,
+    fake_parser,
+    forbidden_llm,
+    legacy_lightrag,
+    make_project,
+    word_embedding,
+)
 
 
 class CountingEmbedding:
@@ -303,8 +311,8 @@ async def _index_of_version_0_1(project_json, source, conn, files=FILES, dim=DIM
     """What 0.1 left on disk: chunks of consumed files in index.db, their vectors
     in LightRAG (written the way 0.1 wrote them, `build_graph=False`)."""
     vault = project_json.parent.parent
-    settings = RagSettings(embedding_model="stub", embedding_dim=dim)
-    rag = await open_index(vault, settings, embedding_func=word_embedding(), llm_func=forbidden_llm)
+    # LightRAG's own file storages: what 0.1 opened (T94 replaced them).
+    rag = await legacy_lightrag(vault)
     for rel_path, texts in files:
         add_scanned(project_json, source, rel_path, "\n".join(texts))
         sha = conn.execute("SELECT sha256 FROM files WHERE rel_path = ?", (rel_path,)).fetchone()[0]
@@ -342,7 +350,9 @@ async def test_an_old_index_moves_without_a_model_and_keeps_foreign_files(projec
 
     moved = upgrade(conn, vault, DIM)
 
-    assert moved == {"upgraded": True, "carried": 3, "lightrag_retired": True}
+    assert moved["upgraded"] is True and moved["carried"] == 3
+    # T94: no graph document, so nothing of LightRAG's is carried — its files go.
+    assert moved["graph"]["documents"] == 0 and moved["files_retired"] > 0
     assert read_format(project_json) == INDEX_FORMAT
     assert count(conn) == 3 and missing(conn) == []
     # One for one: the vector of a chunk is the one LightRAG had for it.
@@ -434,7 +444,12 @@ async def test_chunks_of_a_file_that_failed_in_0_1_cost_nothing(project):
 
 
 @pytest.mark.anyio
-async def test_a_graph_keeps_lightrag_files_until_their_own_move(project):
+async def test_a_graph_document_moves_to_lightrag_db_and_the_files_go(project):
+    """Review of T93: in a project with a graph the 0.1 files stayed. Since T94
+    the graph's documents move into ``lightrag.db`` and the files are removed."""
+    from aec_rag.lightrag_bridge import document_id
+    from aec_rag.lightrag_storage import STORE_FILE
+
     project_json, source, conn = project
     vault, workspace = await _index_of_version_0_1(project_json, source, conn)
     conn.execute("INSERT INTO graph_documents VALUES ('tasks', 'ЭОМ.pdf', 'sha', 2, 'now')")
@@ -442,9 +457,20 @@ async def test_a_graph_keeps_lightrag_files_until_their_own_move(project):
 
     moved = upgrade(conn, vault, DIM)
 
-    assert moved["lightrag_retired"] is False
-    assert (workspace / "vdb_chunks.json").is_file()
+    assert moved["upgraded"] is True and moved["graph"]["documents"] == 1
+    assert moved["graph"]["vectors_chunks"] == 2
+    assert not (workspace / "vdb_chunks.json").exists()
+    assert (index_dir(vault) / STORE_FILE).is_file()
     assert read_format(project_json) == INDEX_FORMAT
+    rag = await open_index(
+        vault,
+        RagSettings(embedding_model="stub", embedding_dim=DIM),
+        embedding_func=word_embedding(),
+        llm_func=forbidden_llm,
+    )
+    assert await rag.doc_status.get_by_id(document_id("tasks", "ЭОМ.pdf")) is not None
+    assert await rag.doc_status.get_by_id(document_id("tasks", "ОВ.pdf")) is None
+    await rag.finalize_storages()
 
 
 @pytest.mark.anyio

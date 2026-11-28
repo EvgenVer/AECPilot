@@ -390,8 +390,9 @@ def run_graph_add(project_arg: Path, paths: list[str], kind: str, *, rebuild: bo
         read_scope,
         scope_files,
     )
+    from aec_rag.index_format import upgrade
     from aec_rag.ingest import Progress
-    from aec_rag.rag_index import load_settings
+    from aec_rag.rag_index import load_settings, open_embedder
     from aec_rag.rag_index import open_index as open_rag_index
 
     project_path = _resolve_project_json(project_arg)
@@ -414,6 +415,10 @@ def run_graph_add(project_arg: Path, paths: list[str], kind: str, *, rebuild: bo
             # agreed to, and the app shows «0 из N» while extraction starts.
             emit(Progress(stage="started", done=0, total=forecast["documents"]))
 
+            # Review of T93: adding to the graph is a run like any other and
+            # brings an old index to the current format first (no model call).
+            embed = await open_embedder(vault, settings)
+            upgrade(conn, vault, embed.embedding_dim)
             rag = await open_rag_index(vault, settings)
 
             def note(done: int, total: int, file, chunks: int) -> None:
@@ -661,7 +666,7 @@ def run_graph_export(
 
     ``view="documents"`` is the map of documents instead (task 3L.8).
     """
-    from aec_rag.graph_export import export_documents, export_graph, graph_file
+    from aec_rag.graph_export import export_documents, export_graph
 
     project_path = _resolve_project_json(project_arg)
     vault = project_path.parent.parent
@@ -669,8 +674,8 @@ def run_graph_export(
     conn = open_index(index_db_path) if index_db_path.is_file() else None
     try:
         if view == "documents":
-            return export_documents(conn, graph_file(vault))
-        return export_graph(conn, graph_file(vault), limit=limit, document=document)
+            return export_documents(conn, vault)
+        return export_graph(conn, vault, limit=limit, document=document)
     finally:
         if conn is not None:
             conn.close()

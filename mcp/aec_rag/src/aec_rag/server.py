@@ -106,6 +106,7 @@ class RagServer:
         self._index: LightRAG | None = None
         self._embedder: Any | None = None
         self._embedder_model = ""
+        self._index_model = ""
         self.jobs: dict[str, Job] = {}
 
     @property
@@ -155,9 +156,15 @@ class RagServer:
         return await self.index()
 
     async def index(self) -> LightRAG:
-        if self._index is None:
+        """Opened after the embedder, so an old index has moved to the current
+        format first (T94); opened again, like the embedder, when the project's
+        model is no longer the one it was opened for — the storages of a
+        rebuilt index are another model's."""
+        await self.embedder()
+        if self._index is None or self._index_model != self._embedder_model:
             settings = load_settings(self.project_json)
             self._index = await open_index(self.vault, settings)
+            self._index_model = self._embedder_model
         return self._index
 
     def new_job(self, kind: str) -> Job:
