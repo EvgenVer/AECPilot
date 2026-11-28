@@ -216,6 +216,34 @@ async def test_vectors_of_another_width_are_refused(tmp_path):
         await other.initialize()
 
 
+@pytest.mark.anyio
+async def test_a_server_on_the_previous_model_cannot_write_after_a_rebuild(tmp_path):
+    """Review T94: the rebuild empties the file while a server on the previous model
+    holds it; that server's next write is refused, and the new model builds."""
+    from lightrag.utils import EmbeddingFunc
+
+    old, _ = await _pair(tmp_path, "vector", "chunks", meta_fields={"content"})
+    await old.upsert({"c": {"content": "текст"}})
+    store.clear(tmp_path / "ours")
+    with pytest.raises(store.StoreWidthError):
+        await old.upsert({"d": {"content": "ещё текст"}})
+
+    async def wide(texts, **_):
+        return np.ones((len(texts), DIM + 1), dtype=np.float32)
+
+    new = store.AecSqliteVectorStorage(
+        namespace="chunks",
+        workspace="x",
+        global_config=_config(tmp_path, "ours"),
+        embedding_func=EmbeddingFunc(embedding_dim=DIM + 1, max_token_size=10, func=wide),
+        meta_fields={"content"},
+    )
+    await new.initialize()
+    await new.upsert({"e": {"content": "новая модель"}})
+    assert (await new.get_by_id("e"))["content"] == "новая модель"
+    await new.finalize()
+
+
 # ───────────────────────────────── graph ─────────────────────────────────
 
 

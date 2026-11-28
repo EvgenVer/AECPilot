@@ -48,6 +48,7 @@ import re
 import sqlite3
 import threading
 import time
+import uuid
 import zlib
 from collections.abc import Iterator, MutableMapping
 from dataclasses import dataclass
@@ -486,8 +487,30 @@ def _vec_table(namespace: str) -> str:
     return "vec_" + re.sub(r"[^0-9A-Za-z_]", "_", namespace)
 
 
-def ensure_vector_table(conn: sqlite3.Connection, namespace: str, dim: int) -> str:
-    """The sqlite-vec table of ``namespace`` for ``dim``-wide vectors."""
+_GENERATION_KEY = "generation"
+
+
+def store_generation(conn: sqlite3.Connection) -> str | None:
+    """Which emptying of the file this is: :func:`clear` gives it a new value."""
+    row = conn.execute("SELECT value FROM meta WHERE key = ?", (_GENERATION_KEY,)).fetchone()
+    return None if row is None else str(row[0])
+
+
+def ensure_vector_table(
+    conn: sqlite3.Connection, namespace: str, dim: int, generation: str | None | bool = False
+) -> str:
+    """The sqlite-vec table of ``namespace`` for ``dim``-wide vectors.
+
+    ``generation`` is the one a storage saw when it opened the file (``False``: not
+    checked). A storage that opened it before a rebuild emptied it (:func:`clear`)
+    is refused instead of recreating the table at its own, previous model's width —
+    the rebuild's new model would then be told it needs a new index (review T94).
+    """
+    if generation is not False and store_generation(conn) != generation:
+        raise StoreWidthError(
+            "индекс перестроен с другой моделью после запуска этого процесса: "
+            "его векторы больше не подходят, нужен перезапуск"
+        )
     table = _vec_table(namespace)
     key = f"vector_dim:{namespace}"
     row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
@@ -561,10 +584,12 @@ class AecSqliteVectorStorage(_StoreMixin, BaseVectorStorage):
         self._max_batch_size = self.global_config["embedding_batch_num"]
         self._dim = int(self.embedding_func.embedding_dim)
         self._table = _vec_table(self.namespace)
+        self._generation: str | None = None
 
     async def initialize(self) -> None:
         self._open_store()
         with self._store().write() as conn:
+            self._generation = store_generation(conn)
             self._table = ensure_vector_table(conn, self.namespace, self._dim)
 
     def _record(self, identifier: str, raw: str, created_at: Any) -> dict[str, Any]:
@@ -599,7 +624,7 @@ class AecSqliteVectorStorage(_StoreMixin, BaseVectorStorage):
         if len(matrix) != len(records):
             raise RuntimeError(f"векторов {len(matrix)}, а записей {len(records)}")
         with self._store().write() as conn:
-            table = ensure_vector_table(conn, self.namespace, self._dim)
+            table = ensure_vector_table(conn, self.namespace, self._dim, self._generation)
             _put_vectors(conn, self.namespace, table, records, matrix)
 
     async def query(
@@ -1432,6 +1457,8 @@ def clear(working_dir: Path | str) -> None:
     Emptied, not deleted: a running server may hold the file open, and Windows
     refuses to delete an open file. The vector tables keep their width until
     the next writer of another width recreates them (:func:`ensure_vector_table`).
+    A new generation is stamped, so a server still on the previous model cannot
+    write its vectors into the emptied file (review T94).
     """
     path = store_path(working_dir)
     if not path.is_file():
@@ -1447,6 +1474,11 @@ def clear(working_dir: Path | str) -> None:
             for table in ("kv", "vdb", "graph_nodes", "graph_edges"):
                 conn.execute(f"DELETE FROM {table}")
             conn.execute("DELETE FROM meta WHERE key LIKE 'vector_dim:%'")
+            conn.execute(
+                "INSERT INTO meta (key, value) VALUES (?, ?) "
+                "ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                (_GENERATION_KEY, uuid.uuid4().hex),
+            )
     finally:
         _release(database)
 

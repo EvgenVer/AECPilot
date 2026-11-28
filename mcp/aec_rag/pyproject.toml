@@ -10,7 +10,7 @@ dependencies = [
     # floor is 2 because `mcp.server.fastmcp` was removed in 2.0 (task 3.B0б).
     "mcp>=2.3,<3",
     "docling>=2.148.0,<3",
-    "lightrag-hku>=1.5.7,<2",
+    "lightrag-hku~=1.5.7",
     # LightRAG keeps `openai` in an optional extra and pulls it in at runtime
     # with `pipmaster` (pip-install-on-demand) when a binding needs it. We
     # declare it ourselves so nothing ever installs into the venv behind our

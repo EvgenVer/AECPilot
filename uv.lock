@@ -62,7 +62,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "docling", specifier = ">=2.148.0,<3" },
-    { name = "lightrag-hku", specifier = ">=1.5.7,<2" },
+    { name = "lightrag-hku", specifier = "~=1.5.7" },
     { name = "mcp", specifier = ">=2.3,<3" },
     { name = "numpy", specifier = ">=2,<3" },
     { name = "onnxruntime", specifier = ">=1.7,<1.24" },
