@@ -107,3 +107,75 @@ test('AC18.3 после замены PDF новой редакцией видн�
   await expect(canvas.getByTestId('canvas-stale')).toHaveCount(0, { timeout: 20000 })
   await expect.poll(() => images().length, { timeout: 10000 }).toBe(2)
 })
+
+let taskId = ''
+
+test('AC18.1 на листе обводится узел, комментарий «проверить анкеровку», объект привязан к задаче; живая карточка', async () => {
+  const page = await mainWindow(stand.get())
+  taskId = await page.evaluate(async () => {
+    const reply = await window.aecpilot.tasksCreate({ title: 'Анкеровка узла У-5' })
+    if (!reply.ok) throw new Error(reply.error)
+    return reply.value.id
+  })
+  // The node is circled with Excalidraw's own ellipse tool, by mouse.
+  await canvas.keyboard.press('Escape')
+  const area = (await canvas.locator('canvas.interactive').boundingBox())!
+  const cx = area.x + area.width / 2
+  const cy = area.y + area.height / 2
+  // The tool buttons are radio inputs under their icons.
+  await canvas.getByTestId('toolbar-ellipse').check({ force: true })
+  await canvas.mouse.move(cx - 60, cy - 30)
+  await canvas.mouse.down()
+  await canvas.mouse.move(cx + 60, cy + 30, { steps: 6 })
+  await canvas.mouse.up()
+  await expect(canvas.getByTestId('canvas-object-panel')).toBeVisible()
+  await canvas.getByTestId('canvas-comment-input').fill('проверить анкеровку')
+  await canvas.getByTestId('canvas-comment-send').click()
+  await canvas.getByTestId('canvas-bind').selectOption(taskId)
+  await expect(canvas.getByTestId('canvas-bound-task')).toHaveText('Анкеровка узла У-5')
+  await expect(canvas.getByTestId('canvas-comment-badge')).toHaveCount(1)
+  // The ellipse — not the sheet under it — carries the binding and the comment.
+  const ellipse = async (): Promise<Record<string, unknown> | undefined> =>
+    (JSON.parse(readFileSync(sceneFile(), 'utf8')).elements as Record<string, unknown>[]).find(
+      (element) => element.type === 'ellipse'
+    )
+  await expect
+    .poll(async () => JSON.stringify((await ellipse())?.customData ?? {}), { timeout: 10000 })
+    .toContain(`"aecTask":"${taskId}"`)
+  expect(JSON.stringify((await ellipse())?.customData)).toContain('проверить анкеровку')
+
+  // The task as a live card: its status follows the task.
+  await canvas.keyboard.press('Escape')
+  await canvas.getByTestId('canvas-task-card').selectOption(taskId)
+  await expect(canvas.getByTestId('canvas-live-card')).toContainText('Анкеровка узла У-5', {
+    timeout: 10000
+  })
+  await page.evaluate(async (id) => {
+    await window.aecpilot.tasksUpdate(id, { status: 'review' })
+  }, taskId)
+  await expect(canvas.getByTestId('canvas-live-status')).toHaveText(/На проверку|Review/)
+  await record(test.info(), canvas)
+})
+
+test('AC18.2 из карточки задачи открывается этот холст на этом узле', async () => {
+  const page = await mainWindow(stand.get())
+  // Before: the live card added last is the selected object, and it has no comments.
+  await expect(canvas.getByTestId('canvas-comments')).not.toContainText('проверить анкеровку')
+  await page.evaluate(() => {
+    window.location.hash = '#/aec-tasks'
+  })
+  const opened = stand.get().app.waitForEvent('window')
+  await page.getByTestId('open-board').click()
+  const board = await opened
+  await expect(board.getByTestId('board')).toBeVisible({ timeout: 30000 })
+  await board.getByTestId('card').filter({ hasText: 'Анкеровка узла У-5' }).click()
+  await expect(board.getByTestId('card-canvas-link')).toHaveCount(2, { timeout: 10000 })
+  await board
+    .getByTestId('card-canvas-link')
+    .filter({ hasText: /привязанный объект|bound object/ })
+    .click()
+  await expect(canvas.getByTestId('canvas-object-panel')).toBeVisible({ timeout: 10000 })
+  await expect(canvas.getByTestId('canvas-comments')).toContainText('проверить анкеровку')
+  await expect(canvas.getByTestId('canvas-bound-task')).toHaveText('Анкеровка узла У-5')
+  await record(test.info(), canvas)
+})

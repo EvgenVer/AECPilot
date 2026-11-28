@@ -97,6 +97,8 @@ export function openWorkbenchWindow(
   if (existing && !existing.isDestroyed()) {
     if (existing.isMinimized()) existing.restore()
     existing.focus()
+    // Task T105: «на холстах» in a card shows the object in the canvas already open.
+    if (request.element) existing.webContents.send('canvas:focus', { element: request.element })
     return { ok: true }
   }
   const win = create({ query: workbenchQuery(request), hash: '', page: WORKBENCH_PAGE })

@@ -7,7 +7,12 @@ import { useEffect, useState } from 'react'
 import { Button } from '../../../donor/components/ui/button'
 import { Input } from '../../../donor/components/ui/input'
 import { Textarea } from '../../../donor/components/ui/textarea'
-import type { ProjectTask, TaskPatch, WorkbenchSnapshot } from '../../../../../shared/workbench'
+import type {
+  CanvasLink,
+  ProjectTask,
+  TaskPatch,
+  WorkbenchSnapshot
+} from '../../../../../shared/workbench'
 import type { WorkbenchT } from '../i18n'
 
 const PRIORITIES = ['critical', 'high', 'medium', 'low'] as const
@@ -32,6 +37,22 @@ export function CardPanel({
   const [comment, setComment] = useState('')
   const [missing, setMissing] = useState<string[]>([])
   const [dropping, setDropping] = useState(false)
+  const [links, setLinks] = useState<CanvasLink[]>([])
+
+  // Where the task is on the canvases (T105): asked again when a canvas changes.
+  useEffect(() => {
+    let alive = true
+    const ask = (): void =>
+      void window.aecpilot.canvasLinksForTask(task.id).then((reply) => {
+        if (alive) setLinks(reply.ok ? reply.value : [])
+      })
+    ask()
+    const stop = window.aecpilot.onCanvasChanged(ask)
+    return () => {
+      alive = false
+      stop()
+    }
+  }, [task.id])
 
   // Which attachments point at nothing now (a source removed, a file deleted): re-asked
   // whenever the task changes.
@@ -349,12 +370,56 @@ export function CardPanel({
           <p className="text-muted-foreground text-xs">{t('attachDrop')}</p>
         </div>
       </Section>
+      <Section title={t('onCanvases')}>
+        {links.length === 0 ? (
+          <p className="text-muted-foreground text-xs">{t('onCanvasesNone')}</p>
+        ) : (
+          <ul className="flex flex-col gap-1 text-xs" data-testid="card-canvases">
+            {links.map((link) => (
+              <li key={`${link.canvas}:${link.element}`}>
+                <button
+                  type="button"
+                  className="underline-offset-2 hover:underline"
+                  data-testid="card-canvas-link"
+                  onClick={() =>
+                    void window.aecpilot
+                      .workbenchOpenWindow({
+                        view: 'canvas',
+                        id: link.canvas,
+                        element: link.element
+                      })
+                      .then((reply) => setError(reply.ok ? null : reply.error))
+                  }
+                >
+                  {link.canvas} — {t(link.kind === 'card' ? 'onCanvasCard' : 'onCanvasObject')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
       <Section title={t('comments')}>
         <ul className="flex flex-col gap-2 text-xs" data-testid="card-comments">
           {task.comments.map((one) => (
-            <li key={`${one.author}-${one.at}`} className="bg-muted/40 rounded p-2">
-              <div className="text-muted-foreground mb-1">
+            <li
+              key={`${one.author}-${one.at}`}
+              className={`bg-muted/40 rounded p-2 ${one.resolved ? 'opacity-60' : ''}`}
+            >
+              <div className="text-muted-foreground mb-1 flex items-center gap-2">
                 {one.author} · {new Date(one.at).toLocaleString()}
+                <label className="ml-auto flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={!!one.resolved}
+                    data-testid="card-comment-resolved"
+                    onChange={(event) =>
+                      void window.aecpilot
+                        .tasksCommentResolve(task.id, one.author, one.at, event.target.checked)
+                        .then((reply) => setError(reply.ok ? null : reply.error))
+                    }
+                  />
+                  {t('resolved')}
+                </label>
               </div>
               <div className="whitespace-pre-wrap">{one.text}</div>
             </li>

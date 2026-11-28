@@ -72,4 +72,21 @@ describe('workbench windows', () => {
     file = rememberBounds(file, 'k2', { x: 9, y: 0, width: 500, height: 400 }, 3)
     expect(Object.keys(file as object)).toEqual(['k3', 'k4', 'k2'])
   })
+
+  it('a canvas window may be asked to show one object (T105); a bad id is dropped', () => {
+    expect(parseWorkbenchRequest({ view: 'canvas', id: 'Схема', element: 'aB_3-x' })).toEqual({
+      view: 'canvas',
+      id: 'Схема',
+      element: 'aB_3-x'
+    })
+    expect(parseWorkbenchRequest({ view: 'canvas', id: 'Схема', element: '../x' })).toEqual({
+      view: 'canvas',
+      id: 'Схема'
+    })
+    expect(workbenchQuery({ view: 'canvas', id: 'Схема', element: 'e1' })).toEqual({
+      win: 'canvas',
+      id: 'Схема',
+      el: 'e1'
+    })
+  })
 })

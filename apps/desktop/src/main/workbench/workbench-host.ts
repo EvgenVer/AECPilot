@@ -278,6 +278,18 @@ export function registerWorkbenchIpc(): void {
       svc.addComment(text(id), { author: text(author), text: text(body) }, HUMAN)
     )
   )
+  ipcMain.handle(
+    'tasks:comment-resolve',
+    (_event, id: unknown, author: unknown, at: unknown, resolved: unknown) =>
+      withService((svc) =>
+        svc.resolveComment(
+          text(id),
+          { author: text(author), at: text(at) },
+          resolved === true,
+          HUMAN
+        )
+      )
+  )
   ipcMain.handle('tasks:set-people', (_event, people: unknown) =>
     withService((svc) => svc.setPeople(Array.isArray(people) ? (people as Person[]) : [], HUMAN))
   )

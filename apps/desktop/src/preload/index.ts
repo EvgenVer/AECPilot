@@ -203,6 +203,14 @@ const api: AecpilotApi = {
   canvasStale: (scene) => ipcRenderer.invoke('canvas:stale', scene),
   canvasReadLinked: (source, rel) => ipcRenderer.invoke('canvas:read-linked', source, rel),
   canvasPickFile: (name) => ipcRenderer.invoke('canvas:pick-file', name),
+  canvasLinksForTask: (taskId) => ipcRenderer.invoke('canvas:links-for-task', taskId),
+  tasksCommentResolve: (id, author, at, resolved) =>
+    ipcRenderer.invoke('tasks:comment-resolve', id, author, at, resolved),
+  onCanvasFocus: (cb) => {
+    const listener = (_event: unknown, focus: Parameters<typeof cb>[0]): void => cb(focus)
+    ipcRenderer.on('canvas:focus', listener)
+    return () => ipcRenderer.removeListener('canvas:focus', listener)
+  },
   onCanvasChanged: (cb) => {
     const listener = (_event: unknown, change: Parameters<typeof cb>[0]): void => cb(change)
     ipcRenderer.on('canvas:changed', listener)

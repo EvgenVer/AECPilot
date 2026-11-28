@@ -3,6 +3,11 @@
 // images next to it. On top of Excalidraw's own tools: «Стикер» and «Лист PDF» — a page
 // of a project or source PDF as a picture that remembers its file, page, size and time.
 // When the file is replaced the picture is marked «файл обновлён» with «Обновить».
+//
+// Task T105 (UR61): a task as a live card (an `embeddable` with the link `aec-task:<id>`,
+// drawn by us from the project's tasks), any object bound to a task
+// (`customData.aecTask`), and comments on an object (`customData.aecComments`) with
+// author, time and «решено». A card's «на холстах» opens this window on its object.
 
 import {
   convertToExcalidrawElements,
@@ -17,7 +22,14 @@ import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Button } from '../../../donor/components/ui/button'
-import type { CanvasFile, CanvasScene } from '../../../../../shared/workbench'
+import type {
+  CanvasComment,
+  CanvasFile,
+  CanvasScene,
+  ProjectTask,
+  WorkbenchSnapshot
+} from '../../../../../shared/workbench'
+import { dueState, localToday } from '../use-workbench'
 import type { WorkbenchT } from '../i18n'
 
 import { base64Bytes, renderPdfPage } from './pdf-page'
@@ -35,6 +47,33 @@ function stamp<T extends object>(file: T): T & { created: number } {
   return { ...file, created: Date.now() }
 }
 
+const TASK_LINK = 'aec-task:'
+
+/** An element changed by us: Excalidraw redraws and saves an element whose version moved. */
+function touched<T extends { version: number }>(element: T, patch: Partial<T>): T {
+  return {
+    ...element,
+    ...patch,
+    version: element.version + 1,
+    versionNonce: Math.floor(Math.random() * 2 ** 31),
+    updated: Date.now()
+  }
+}
+
+function nowIso(): string {
+  return new Date().toISOString()
+}
+
+function commentsOf(element: AnyElement | undefined): CanvasComment[] {
+  const list = (element?.customData as { aecComments?: unknown } | undefined)?.aecComments
+  return Array.isArray(list) ? (list as CanvasComment[]) : []
+}
+
+function boundTask(element: AnyElement | undefined): string | null {
+  const id = (element?.customData as { aecTask?: unknown } | undefined)?.aecTask
+  return typeof id === 'string' && id ? id : null
+}
+
 function randomId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
@@ -43,11 +82,16 @@ function randomId(): string {
 export function CanvasView({
   name,
   t,
-  locale
+  locale,
+  snapshot,
+  focus
 }: {
   name: string
   t: WorkbenchT
   locale: string
+  snapshot: WorkbenchSnapshot | null
+  /** An object to show once the canvas is loaded (`?el=`). */
+  focus: string
 }): React.JSX.Element {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -56,6 +100,9 @@ export function CanvasView({
   const [stale, setStale] = useState<{ id: string; missing: boolean }[]>([])
   const [view, setView] = useState({ scrollX: 0, scrollY: 0, zoom: 1 })
   const [page, setPage] = useState(1)
+  const [selection, setSelection] = useState<string[]>([])
+  const [comment, setComment] = useState('')
+  const focused = useRef(false)
   const version = useRef<string | null>(null)
   const savedVersion = useRef<number>(-1)
   const savedFiles = useRef(new Set<string>())
@@ -164,6 +211,11 @@ export function CanvasView({
     if (zoom !== view.zoom || scrollX !== view.scrollX || scrollY !== view.scrollY) {
       setView({ zoom, scrollX, scrollY })
     }
+    const picked = Object.entries((appState.selectedElementIds ?? {}) as Record<string, boolean>)
+      .filter(([, on]) => on)
+      .map(([id]) => id)
+      .sort()
+    if (picked.join(',') !== selection.join(',')) setSelection(picked)
     const next = getSceneVersion(elements as never)
     if (next === savedVersion.current) return
     savedVersion.current = next
@@ -174,6 +226,7 @@ export function CanvasView({
     }, SAVE_DELAY_MS)
   }
 
+  // A new object (card, sticker, sheet) becomes the selected one, as a drawn shape does.
   /** The point of the scene at the middle of the window. */
   const middle = (): { x: number; y: number } => {
     if (!api) return { x: 0, y: 0 }
@@ -183,6 +236,89 @@ export function CanvasView({
       state
     )
     return { x: point.x, y: point.y }
+  }
+
+  /** Shows one object: scrolled into view and selected (T105, «на холстах»). */
+  const show = useCallback(
+    (id: string): boolean => {
+      if (!api) return false
+      const element = api.getSceneElements().find((one) => one.id === id)
+      if (!element) return false
+      api.scrollToContent(element, { fitToContent: false, animate: false })
+      api.updateScene({ appState: { selectedElementIds: { [id]: true } } as never })
+      return true
+    },
+    [api]
+  )
+
+  useEffect(() => {
+    if (!api || !focus || focused.current) return
+    // The scene is in Excalidraw a frame after `initialData`; try until it is.
+    let tries = 0
+    const tick = setInterval(() => {
+      tries += 1
+      if (show(focus) || tries > 40) {
+        focused.current = true
+        clearInterval(tick)
+      }
+    }, 100)
+    return () => clearInterval(tick)
+  }, [api, focus, show])
+
+  useEffect(() => window.aecpilot.onCanvasFocus((request) => void show(request.element)), [show])
+
+  const patchSelected = (patch: (element: AnyElement) => Partial<AnyElement>): void => {
+    if (!api) return
+    const ids = new Set(selection)
+    api.updateScene({
+      elements: api
+        .getSceneElements()
+        .map((one) =>
+          ids.has(one.id)
+            ? (touched(one, patch(one as unknown as AnyElement) as never) as never)
+            : one
+        )
+    })
+  }
+
+  const bindTo = (taskId: string): void => {
+    patchSelected((element) => ({
+      customData: { ...((element.customData as object) ?? {}), aecTask: taskId || undefined }
+    }))
+  }
+
+  const addComment = (): void => {
+    const text = comment.trim()
+    if (!text || selection.length !== 1) return
+    patchSelected((element) => ({
+      customData: {
+        ...((element.customData as object) ?? {}),
+        aecComments: [...commentsOf(element), { author: t('me'), at: nowIso(), text }]
+      }
+    }))
+    setComment('')
+  }
+
+  const resolveComment = (at: string, resolved: boolean): void => {
+    patchSelected((element) => ({
+      customData: {
+        ...((element.customData as object) ?? {}),
+        aecComments: commentsOf(element).map((one) => (one.at === at ? { ...one, resolved } : one))
+      }
+    }))
+  }
+
+  const addTaskCard = (taskId: string): void => {
+    if (!api || !taskId) return
+    const { x, y } = middle()
+    const [frame] = convertToExcalidrawElements([
+      { type: 'rectangle', x: x - 140, y: y - 60, width: 280, height: 120 }
+    ])
+    const card = { ...frame, type: 'embeddable', link: `${TASK_LINK}${taskId}` }
+    api.updateScene({
+      elements: [...api.getSceneElements(), card as never],
+      appState: { selectedElementIds: { [card.id]: true } } as never
+    })
   }
 
   const addSticker = (): void => {
@@ -203,7 +339,10 @@ export function CanvasView({
         label: { text: t('canvas.stickerText') }
       }
     ])
-    api.updateScene({ elements: [...api.getSceneElements(), sticker, label].filter(Boolean) })
+    api.updateScene({
+      elements: [...api.getSceneElements(), sticker, label].filter(Boolean),
+      appState: { selectedElementIds: { [sticker.id]: true } } as never
+    })
     api.setActiveTool({ type: 'selection' })
   }
 
@@ -256,7 +395,10 @@ export function CanvasView({
           customData: { aecSource: made.link }
         }
       ])
-      api.updateScene({ elements: [...api.getSceneElements(), image] })
+      api.updateScene({
+        elements: [...api.getSceneElements(), image],
+        appState: { selectedElementIds: { [image.id]: true } } as never
+      })
       setNotice(t('canvas.pdfAdded', String(made.link.path), Number(made.link.page)))
       setError(null)
     } catch (failure) {
@@ -313,6 +455,21 @@ export function CanvasView({
   }
 
   const elements = api ? (api.getSceneElements() as unknown as AnyElement[]) : []
+  const tasks: ProjectTask[] = snapshot?.tasks ?? []
+  const taskById = new Map(tasks.map((task) => [task.id, task]))
+  const one = selection.length === 1 ? elements.find((el) => el.id === selection[0]) : undefined
+  const oneTask = boundTask(one)
+  const position = (element: AnyElement, dx = 0): { x: number; y: number } =>
+    sceneCoordsToViewportCoords(
+      { sceneX: Number(element.x) + dx, sceneY: Number(element.y) },
+      {
+        zoom: { value: view.zoom as never },
+        offsetLeft: 0,
+        offsetTop: 0,
+        scrollX: view.scrollX,
+        scrollY: view.scrollY
+      }
+    )
   return (
     <div className="flex h-screen flex-col" data-testid="canvas">
       <header className="border-border bg-background flex items-center gap-2 border-b px-3 py-1.5">
@@ -329,6 +486,33 @@ export function CanvasView({
           </span>
         ) : null}
         <div className="ml-auto flex items-center gap-2 text-xs">
+          <select
+            className="border-input bg-background h-7 max-w-40 rounded-md border px-1"
+            value=""
+            data-testid="canvas-task-card"
+            onChange={(event) => addTaskCard(event.target.value)}
+          >
+            <option value="">{t('canvas.taskCard')}</option>
+            {tasks.map((task) => (
+              <option key={task.id} value={task.id}>
+                {task.title}
+              </option>
+            ))}
+          </select>
+          <select
+            className="border-input bg-background h-7 max-w-40 rounded-md border px-1 disabled:opacity-50"
+            value=""
+            disabled={selection.length === 0}
+            data-testid="canvas-bind"
+            onChange={(event) => bindTo(event.target.value)}
+          >
+            <option value="">{t('canvas.bind')}</option>
+            {tasks.map((task) => (
+              <option key={task.id} value={task.id}>
+                {task.title}
+              </option>
+            ))}
+          </select>
           <Button size="sm" variant="outline" onClick={addSticker} data-testid="canvas-sticker">
             {t('canvas.sticker')}
           </Button>
@@ -368,20 +552,92 @@ export function CanvasView({
             onChange(next, appState as unknown as Record<string, unknown>)
           }
           UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false } }}
+          validateEmbeddable={(link) => (link.startsWith(TASK_LINK) ? true : undefined)}
+          renderEmbeddable={(element) =>
+            element.link?.startsWith(TASK_LINK) ? (
+              <LiveCard
+                task={taskById.get(element.link.slice(TASK_LINK.length)) ?? null}
+                snapshot={snapshot}
+                t={t}
+              />
+            ) : null
+          }
         />
+        {elements
+          .filter((element) => !element.isDeleted)
+          .map((element) => {
+            const open = commentsOf(element).filter((c) => !c.resolved).length
+            if (open === 0) return null
+            const point = position(element, Number(element.width) || 0)
+            return (
+              <div
+                key={`c-${element.id}`}
+                className="bg-primary text-primary-foreground pointer-events-none absolute z-10 rounded-full px-1.5 text-[10px] shadow"
+                style={{ left: point.x - 8, top: Math.max(4, point.y - 10) }}
+                data-testid="canvas-comment-badge"
+              >
+                💬 {open}
+              </div>
+            )
+          })}
+        {one ? (
+          <aside
+            className="border-border bg-background absolute top-16 right-3 z-20 flex w-72 flex-col gap-2 rounded-lg border p-3 text-xs shadow"
+            data-testid="canvas-object-panel"
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground">{t('canvas.task')}:</span>
+              <span className="truncate" data-testid="canvas-bound-task">
+                {oneTask ? (taskById.get(oneTask)?.title ?? oneTask) : '—'}
+              </span>
+              {oneTask ? (
+                <button
+                  type="button"
+                  className="text-muted-foreground hover:text-foreground ml-auto"
+                  onClick={() => bindTo('')}
+                >
+                  {t('canvas.unbind')}
+                </button>
+              ) : null}
+            </div>
+            <ul
+              className="flex max-h-60 flex-col gap-1.5 overflow-y-auto"
+              data-testid="canvas-comments"
+            >
+              {commentsOf(one).map((item) => (
+                <li key={item.at} className={item.resolved ? 'opacity-60' : ''}>
+                  <div className="text-muted-foreground flex items-center gap-2">
+                    {item.author} · {new Date(item.at).toLocaleString()}
+                    <label className="ml-auto flex items-center gap-1">
+                      <input
+                        type="checkbox"
+                        checked={!!item.resolved}
+                        onChange={(event) => resolveComment(item.at, event.target.checked)}
+                      />
+                      {t('canvas.resolved')}
+                    </label>
+                  </div>
+                  <div className="whitespace-pre-wrap">{item.text}</div>
+                </li>
+              ))}
+            </ul>
+            <textarea
+              rows={2}
+              className="border-input bg-background rounded-md border p-1"
+              placeholder={t('commentPlaceholder')}
+              value={comment}
+              data-testid="canvas-comment-input"
+              onChange={(event) => setComment(event.target.value)}
+            />
+            <Button size="sm" onClick={addComment} data-testid="canvas-comment-send">
+              {t('addComment')}
+            </Button>
+          </aside>
+        ) : null}
         {stale.map((mark) => {
           const element = elements.find((one) => one.id === mark.id)
           if (!element) return null
-          const point = sceneCoordsToViewportCoords(
-            { sceneX: Number(element.x), sceneY: Number(element.y) },
-            {
-              zoom: { value: view.zoom as never },
-              offsetLeft: 0,
-              offsetTop: 0,
-              scrollX: view.scrollX,
-              scrollY: view.scrollY
-            }
-          )
+          const point = position(element)
           return (
             <div
               key={mark.id}
@@ -403,6 +659,51 @@ export function CanvasView({
             </div>
           )
         })}
+      </div>
+    </div>
+  )
+}
+
+/** A task as a live card on a canvas: its status, due date and people come from the
+ *  project's tasks, so they change as the task does. */
+function LiveCard({
+  task,
+  snapshot,
+  t
+}: {
+  task: ProjectTask | null
+  snapshot: WorkbenchSnapshot | null
+  t: WorkbenchT
+}): React.JSX.Element {
+  if (!task) {
+    return (
+      <div className="bg-muted text-muted-foreground flex h-full items-center justify-center rounded-lg text-xs">
+        {t('canvas.taskGone')}
+      </div>
+    )
+  }
+  const column = snapshot?.board.columns.find((c) => c.id === task.status)
+  const people = new Map((snapshot?.people ?? []).map((person) => [person.id, person.name]))
+  const due = dueState(task.due, !!column?.complete, localToday())
+  return (
+    <div
+      className="bg-background border-border flex h-full flex-col gap-1 overflow-hidden rounded-lg border p-2 text-xs shadow-sm"
+      style={{ borderLeft: `4px solid ${column?.color ?? '#8a94a0'}` }}
+      data-testid="canvas-live-card"
+    >
+      <div className="truncate text-sm font-medium">{task.title}</div>
+      <div className="text-muted-foreground" data-testid="canvas-live-status">
+        {column?.label ?? task.status}
+      </div>
+      {task.due ? (
+        <div className={due === 'overdue' ? 'text-destructive' : ''}>
+          {t('due')}: {task.due}
+        </div>
+      ) : null}
+      <div className="text-muted-foreground truncate">
+        {task.assignees
+          .map((id) => (id === 'agent' ? 'AECPilot' : (people.get(id) ?? id)))
+          .join(', ')}
       </div>
     </div>
   )

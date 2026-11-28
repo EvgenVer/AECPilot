@@ -121,4 +121,30 @@ describe('people and board files', () => {
     expect(board.columns[1].complete).toBe(true)
     expect(parseBoard(serializeBoard(board), fallback)).toEqual(board)
   })
+
+  describe('a settled comment (T105, UR61)', () => {
+    it('keeps its mark on a round trip, written as ✓ after the time', () => {
+      const task = newProjectTask(
+        {
+          title: 'Узел',
+          comments: [
+            {
+              author: 'Иван',
+              at: '2026-11-28T10:00:00.000Z',
+              text: 'проверить анкеровку',
+              resolved: true
+            },
+            { author: 'AECPilot', at: '2026-11-28T11:00:00.000Z', text: 'Проверено' }
+          ]
+        },
+        DEFAULTS
+      )
+      const text = serializeTaskFile(task)
+      expect(text).toContain('### Иван — 2026-11-28T10:00:00.000Z ✓')
+      expect(text).toContain('### AECPilot — 2026-11-28T11:00:00.000Z\n')
+      expect(parseTaskFile(text, 'tasks/x.md', 'Без названия')?.task.comments).toEqual(
+        task.comments
+      )
+    })
+  })
 })

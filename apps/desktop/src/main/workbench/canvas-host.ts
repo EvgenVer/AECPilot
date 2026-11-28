@@ -12,6 +12,7 @@ import { mainT } from '../i18n'
 
 import { attachmentFor, copyTarget, type SourceRoot } from './attachments-pure'
 import {
+  canvasLinks,
   canvasOfPath,
   createCanvas,
   isCanvasName,
@@ -74,6 +75,9 @@ export function registerCanvasIpc(ctx: CanvasHostContext): void {
       broadcastCanvasChange({ name: null })
       return created
     })
+  )
+  ipcMain.handle('canvas:links-for-task', (_event, taskId: unknown) =>
+    reply(() => canvasLinks(vault(), typeof taskId === 'string' ? taskId : ''))
   )
   ipcMain.handle('canvas:read', (_event, raw: unknown) =>
     reply(() => readCanvas(vault(), name(raw)))

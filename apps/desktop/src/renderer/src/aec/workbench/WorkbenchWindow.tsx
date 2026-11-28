@@ -12,7 +12,15 @@ const CanvasView = lazy(() =>
   import('./canvas/CanvasView').then((module) => ({ default: module.CanvasView }))
 )
 
-export function WorkbenchWindow({ view, id }: { view: string; id: string }): React.JSX.Element {
+export function WorkbenchWindow({
+  view,
+  id,
+  focus = ''
+}: {
+  view: string
+  id: string
+  focus?: string
+}): React.JSX.Element {
   const t = useWorkbenchT()
   const locale = useWorkbenchLocale()
   const { state } = useWorkbench()
@@ -25,7 +33,13 @@ export function WorkbenchWindow({ view, id }: { view: string; id: string }): Rea
   if (view === 'canvas') {
     return (
       <Suspense fallback={<Centered>{t('loading')}</Centered>}>
-        <CanvasView name={id} t={t} locale={locale} />
+        <CanvasView
+          name={id}
+          t={t}
+          locale={locale}
+          snapshot={state.phase === 'ready' ? state.snapshot : null}
+          focus={focus}
+        />
       </Suspense>
     )
   }

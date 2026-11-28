@@ -35,19 +35,26 @@ const MIN_SIZE = { width: 480, height: 360 }
 /** What a window asked for, checked: it comes from a renderer and goes into a URL. */
 export function parseWorkbenchRequest(raw: unknown): WorkbenchWindowRequest | null {
   if (!raw || typeof raw !== 'object') return null
-  const { view, id } = raw as Record<string, unknown>
+  const { view, id, element } = raw as Record<string, unknown>
   if (view === 'board' || view === 'gantt') return { view }
   if (view !== 'canvas' || typeof id !== 'string') return null
   const clean = id.trim()
   // A file name in one folder: letters of any language, digits, space and `_.-`, never a
   // path, never hidden.
   if (!/^[\p{L}\p{N}][\p{L}\p{N} _.()-]{0,119}$/u.test(clean)) return null
+  // Task T105: an Excalidraw element id to show; anything else is dropped, not refused.
+  if (typeof element === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(element)) {
+    return { view, id: clean, element }
+  }
   return { view, id: clean }
 }
 
 /** The query the renderer reads; the same object goes to `loadURL` and `loadFile`. */
 export function workbenchQuery(request: WorkbenchWindowRequest): Record<string, string> {
-  return request.id ? { win: request.view, id: request.id } : { win: request.view }
+  if (!request.id) return { win: request.view }
+  return request.element
+    ? { win: request.view, id: request.id, el: request.element }
+    : { win: request.view, id: request.id }
 }
 
 /** One window per project and view (per canvas): a second click focuses it. */

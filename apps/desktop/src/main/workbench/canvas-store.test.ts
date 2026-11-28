@@ -16,6 +16,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import {
+  canvasLinks,
   canvasOfPath,
   createCanvas,
   isCanvasName,
@@ -118,5 +119,30 @@ describe('canvases on disk', () => {
     expect(await staleLinks(vault, [], [element])).toEqual([{ id: 'page', missing: false }])
     rmSync(sheet)
     expect(await staleLinks(vault, [], [element])).toEqual([{ id: 'page', missing: true }])
+  })
+
+  it('finds where a task is: its live card and objects bound to it (T105)', async () => {
+    await createCanvas(vault, 'Схема')
+    await createCanvas(vault, 'Другой')
+    await saveCanvas(
+      vault,
+      'Схема',
+      {
+        elements: [
+          { id: 'card1', type: 'embeddable', link: 'aec-task:t-1' },
+          { id: 'node', type: 'ellipse', customData: { aecTask: 't-1' } },
+          { id: 'gone', type: 'ellipse', customData: { aecTask: 't-1' }, isDeleted: true },
+          { id: 'other', type: 'ellipse', customData: { aecTask: 't-2' } }
+        ],
+        appState: {}
+      },
+      [],
+      null
+    )
+    expect(await canvasLinks(vault, 't-1')).toEqual([
+      { canvas: 'Схема', element: 'card1', kind: 'card' },
+      { canvas: 'Схема', element: 'node', kind: 'bound' }
+    ])
+    expect(await canvasLinks(vault, '')).toEqual([])
   })
 })

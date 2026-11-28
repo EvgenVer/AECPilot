@@ -42,7 +42,7 @@ const OWNED_KEYS: ReadonlySet<string> = new Set([...TASK_FRONTMATTER_KEYS, ATTAC
  *  so a project opened with the other language keeps its comments. */
 export const COMMENTS_HEADING = '## Комментарии'
 const COMMENTS_HEADINGS = /^## (?:Комментарии|Comments)[ \t]*$/m
-const COMMENT_HEAD = /^### (.+?) — (\d{4}-\d{2}-\d{2}T\S+)[ \t]*$/gm
+const COMMENT_HEAD = /^### (.+?) — (\d{4}-\d{2}-\d{2}T\S+)( ✓)?[ \t]*$/gm
 
 export type { ProjectTask, TaskAttachment, TaskComment } from '../../shared/workbench'
 
@@ -74,7 +74,10 @@ function splitComments(body: string): { description: string; comments: TaskComme
   const comments = heads.map((head, i) => {
     const start = head.index + head[0].length
     const end = i + 1 < heads.length ? heads[i + 1].index : rest.length
-    return { author: head[1].trim(), at: head[2], text: rest.slice(start, end).trim() }
+    const text = rest.slice(start, end).trim()
+    return head[3]
+      ? { author: head[1].trim(), at: head[2], text, resolved: true }
+      : { author: head[1].trim(), at: head[2], text }
   })
   return { description, comments }
 }
@@ -119,7 +122,8 @@ export function serializeTaskFile(
   if (comments.length === 0) return head
   const lines = [head.trimEnd(), '', COMMENTS_HEADING]
   for (const comment of comments) {
-    lines.push('', `### ${comment.author.replace(/\s+/g, ' ').trim()} — ${comment.at}`, '')
+    const mark = comment.resolved ? ' ✓' : ''
+    lines.push('', `### ${comment.author.replace(/\s+/g, ' ').trim()} — ${comment.at}${mark}`, '')
     lines.push(comment.text.trim())
   }
   lines.push('')

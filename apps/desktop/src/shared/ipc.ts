@@ -16,7 +16,8 @@ import type {
   CanvasFile,
   CanvasInfo,
   CanvasScene,
-  TaskAttachment
+  TaskAttachment,
+  CanvasLink
 } from './workbench'
 import type {
   CommandDispatchResult,
@@ -1695,6 +1696,17 @@ export interface AecpilotApi {
   /** A PDF picked for the canvas: linked where it is, or copied into the project. */
   canvasPickFile(name: string): Promise<WorkbenchReply<TaskAttachment | null>>
   onCanvasChanged(cb: (change: { name: string | null }) => void): () => void
+  /** Task T105: where a task is on the canvases (its live card, objects bound to it). */
+  canvasLinksForTask(taskId: string): Promise<WorkbenchReply<CanvasLink[]>>
+  /** Task T105: a card comment marked settled or not. */
+  tasksCommentResolve(
+    id: string,
+    author: string,
+    at: string,
+    resolved: boolean
+  ): Promise<WorkbenchReply<ProjectTask>>
+  /** Task T105: the canvas window is asked to show one of its objects. */
+  onCanvasFocus(cb: (focus: { element: string }) => void): () => void
   /** Task T101: picks files in the system dialog and attaches them to the task as paths
    *  inside the project or its sources; `value: null` when the dialog was closed. */
   tasksAttach(id: string): Promise<WorkbenchReply<ProjectTask | null>>

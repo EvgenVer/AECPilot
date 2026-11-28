@@ -14,7 +14,13 @@ import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import type { CanvasFile, CanvasInfo, CanvasScene, CanvasSourceLink } from '../../shared/workbench'
+import type {
+  CanvasFile,
+  CanvasInfo,
+  CanvasLink,
+  CanvasScene,
+  CanvasSourceLink
+} from '../../shared/workbench'
 
 import { attachmentPath, type SourceRoot } from './attachments-pure'
 
@@ -234,4 +240,48 @@ export async function readLinked(
   if (!file || !info?.isFile()) throw new CanvasError(`no file ${link.path}`)
   if (info.size > 200 * 1024 * 1024) throw new CanvasError(`the file ${link.path} is too large`)
   return { bytes: await readFile(file), size: info.size, mtimeMs: Math.round(info.mtimeMs) }
+}
+
+/** Task T105 (UR61): the link of a live task card (`embeddable`) on a canvas. */
+export const TASK_LINK = 'aec-task:'
+
+/** The task an element shows (a live card) or is bound to, or null. */
+export function taskOfElement(
+  element: Record<string, unknown>
+): { taskId: string; kind: 'card' | 'bound' } | null {
+  if (element.isDeleted) return null
+  if (element.type === 'embeddable' && typeof element.link === 'string') {
+    if (element.link.startsWith(TASK_LINK)) {
+      return { taskId: element.link.slice(TASK_LINK.length), kind: 'card' }
+    }
+  }
+  const custom = element.customData as Record<string, unknown> | undefined
+  if (typeof custom?.aecTask === 'string' && custom.aecTask) {
+    return { taskId: custom.aecTask, kind: 'bound' }
+  }
+  return null
+}
+
+/** Task T105 (UR61): where `taskId` is on the project's canvases. Reads every canvas
+ *  file; canvases are few and their files hold no images, so this stays quick. */
+export async function canvasLinks(vaultPath: string, taskId: string): Promise<CanvasLink[]> {
+  const out: CanvasLink[] = []
+  if (!taskId) return out
+  for (const canvas of await listCanvases(vaultPath)) {
+    const raw = await readFile(canvasPaths(vaultPath, canvas.name).scene, 'utf8').catch(() => '')
+    if (!raw.includes(taskId)) continue
+    let scene: CanvasScene
+    try {
+      scene = parseScene(raw)
+    } catch {
+      continue
+    }
+    for (const element of scene.elements) {
+      const link = taskOfElement(element)
+      if (link?.taskId === taskId) {
+        out.push({ canvas: canvas.name, element: String(element.id), kind: link.kind })
+      }
+    }
+  }
+  return out
 }

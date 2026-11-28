@@ -26,6 +26,10 @@ const params = new URLSearchParams(window.location.search)
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
-    <WorkbenchWindow view={params.get('win') ?? 'board'} id={params.get('id') ?? ''} />
+    <WorkbenchWindow
+      view={params.get('win') ?? 'board'}
+      id={params.get('id') ?? ''}
+      focus={params.get('el') ?? ''}
+    />
   </StrictMode>
 )

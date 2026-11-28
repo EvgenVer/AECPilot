@@ -209,6 +209,34 @@ export class TaskService {
     })
   }
 
+  /** Task T105 (UR61): marks a comment — found by its author and time — settled or not. */
+  resolveComment(
+    id: string,
+    comment: { author: string; at: string },
+    resolved: boolean,
+    actor: Actor
+  ): Promise<ProjectTask> {
+    return this.run(async () => {
+      const entry = await this.fresh(this.requireTask(id))
+      const index = entry.task.comments.findIndex(
+        (one) => one.at === comment.at && one.author === comment.author
+      )
+      if (index < 0) throw new TaskServiceError(`no such comment on task ${id}`)
+      const before = clone(entry.task)
+      const comments = entry.task.comments.map((one, i) => {
+        if (i !== index) return one
+        const rest = { ...one }
+        delete rest.resolved
+        return resolved ? { ...rest, resolved: true } : rest
+      })
+      const task: ProjectTask = { ...entry.task, comments, updatedAt: this.now() }
+      await this.writeTask({ ...entry, task })
+      await this.journal(actor, 'task', id, before, task)
+      this.emit({ kind: 'tasks', ids: [id] })
+      return clone(task)
+    })
+  }
+
   remove(id: string, actor: Actor): Promise<void> {
     return this.run(async () => {
       const ids = await this.removeNow(id, actor)

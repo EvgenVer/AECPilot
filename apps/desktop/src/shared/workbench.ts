@@ -15,6 +15,8 @@ export interface TaskComment {
   /** ISO time; with the author it identifies the comment. */
   at: string
   text: string
+  /** UR61: the comment's point is settled. Written as ` ✓` after the time. */
+  resolved?: boolean
 }
 
 export interface ProjectTask extends Task {
@@ -88,6 +90,8 @@ export interface WorkbenchWindowRequest {
   view: 'board' | 'gantt' | 'canvas'
   /** The canvas name (`canvases/<name>.excalidraw`). */
   id?: string
+  /** Task T105: an object of the canvas to show and select. */
+  element?: string
 }
 
 /** The main window's painted theme: `<html>`'s classes, inline style and data attributes. */
@@ -124,4 +128,20 @@ export interface CanvasSourceLink {
   page: number
   size: number
   mtimeMs: number
+}
+
+/** Task T105 (UR61): where a task is on the canvases — its live card, or an object
+ *  bound to it. */
+export interface CanvasLink {
+  canvas: string
+  element: string
+  kind: 'card' | 'bound'
+}
+
+/** Task T105 (UR61): a comment on a canvas object, kept in its `customData.aecComments`. */
+export interface CanvasComment {
+  author: string
+  at: string
+  text: string
+  resolved?: boolean
 }
