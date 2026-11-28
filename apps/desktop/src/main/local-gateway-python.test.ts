@@ -69,7 +69,9 @@ beforeAll(() => {
 
 afterEach(() => closeGatewayTicketBridges())
 
-afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
+// The helper's Python may still hold a file here for a moment after it exits (Windows
+// EBUSY, seen in the full run 2026-11-28): retry the removal instead of failing the file.
+afterAll(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }))
 
 describe.skipIf(!hasPython)('ticket helper (T53.2)', () => {
   it('mints a ticket for the purpose, in the profile the endpoint names', async () => {

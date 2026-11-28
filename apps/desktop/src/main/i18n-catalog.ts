@@ -51,8 +51,10 @@ const ru = {
     'Последним сообщением дай итог для человека: что сделано и что проверить. ' +
     'Программа запишет его комментарием в карточку и поставит задачу «На проверку».',
   'tasks.agentRun.noFiles': 'нет',
-  'tasks.agentRun.failed': (status: string, text: string) =>
-    `Агент не закончил задачу (${status === 'interrupted' ? 'ход остановлен' : 'ошибка'})${text ? `: ${text}` : ''}`,
+  'tasks.agentRun.failed': (reason: string, text: string) =>
+    `Агент не закончил задачу (${reason})${text ? `: ${text}` : ''}`,
+  'tasks.agentRun.interrupted': 'ход остановлен',
+  'tasks.agentRun.error': 'ошибка',
   'tasks.agentRun.notStarted': (error: string) =>
     `Агент не смог взяться за задачу: ${error === 'no gateway' ? 'нет связи с ядром' : error}`,
   // Задача T102: раскладка плана.
@@ -569,8 +571,10 @@ const en: Catalog = {
     `Selected on the canvas «${name}» (objects with ids; the canvas is open to you through canvas_read and canvas_draw):\n${objects}`,
   'canvas.send.nothing': 'Nothing is selected',
   'tasks.undo.canvas': 'Canvas «%s»',
-  'tasks.agentRun.failed': (status: string, text: string) =>
-    `The agent did not finish the task (${status === 'interrupted' ? 'the turn was stopped' : 'an error'})${text ? `: ${text}` : ''}`,
+  'tasks.agentRun.failed': (reason: string, text: string) =>
+    `The agent did not finish the task (${reason})${text ? `: ${text}` : ''}`,
+  'tasks.agentRun.interrupted': 'the turn was stopped',
+  'tasks.agentRun.error': 'an error',
   'tasks.agentRun.notStarted': (error: string) =>
     `The agent could not take the task: ${error === 'no gateway' ? 'no connection to the core' : error}`,
   'tasks.plan.error.unknownTasks': (ids: string) => `No such tasks: ${ids}`,

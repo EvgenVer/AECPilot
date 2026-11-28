@@ -416,7 +416,12 @@ function agentTakes(svc: TaskService, before: ProjectTask | null, after: Project
     prompt: (input) =>
       mainT('tasks.agentRun.prompt', input.title, input.id, input.due, input.body, input.files),
     noFiles: mainT('tasks.agentRun.noFiles'),
-    failed: (status, words) => mainT('tasks.agentRun.failed', status, words),
+    failed: (status, words) =>
+      mainT(
+        'tasks.agentRun.failed',
+        mainT(status === 'interrupted' ? 'tasks.agentRun.interrupted' : 'tasks.agentRun.error'),
+        words
+      ),
     notStarted: (error) => mainT('tasks.agentRun.notStarted', error)
   })
 }
