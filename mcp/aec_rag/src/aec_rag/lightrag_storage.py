@@ -134,8 +134,6 @@ class _Database:
         self.conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         load_extension(self.conn)
         self.conn.execute(f"PRAGMA busy_timeout = {_BUSY_TIMEOUT_MS}")
-        self.conn.execute("PRAGMA journal_mode = WAL")
-        self.conn.execute("PRAGMA synchronous = NORMAL")
         self.conn.executescript(_SCHEMA)
         self.users = 0
 
@@ -146,7 +144,10 @@ class _Database:
             try:
                 yield self.conn
             except BaseException:
-                self.conn.execute("ROLLBACK")
+                # SQLite may have rolled back already (I/O error, disk full):
+                # the original error is the one to see.
+                with contextlib.suppress(sqlite3.OperationalError):
+                    self.conn.execute("ROLLBACK")
                 raise
             self.conn.execute("COMMIT")
 
@@ -203,8 +204,11 @@ class _StoreMixin:
 
     def _store(self) -> _Database:
         if self._db is None:
-            self._open_store()
-        assert self._db is not None
+            # Used before ``initialize`` or after ``finalize``: reopening here
+            # would hold the file with nobody to release it.
+            from lightrag.exceptions import StorageNotInitializedError
+
+            raise StorageNotInitializedError(type(self).__name__)
         return self._db
 
     async def initialize(self) -> None:
@@ -1180,32 +1184,40 @@ def imported(working_dir: Path) -> bool:
         _release(database)
 
 
-def _load_json(path: Path) -> dict[str, Any]:
+class LegacyMoveError(RuntimeError):
+    """A file of LightRAG's could not be carried over; nothing was moved."""
+
+
+_FAILED = "import_failed"
+
+
+def _load_json(path: Path, problems: list[str]) -> dict[str, Any]:
+    """A LightRAG JSON file, ``{}`` when there is none. A file that exists and
+    cannot be read is a problem: its content would be lost with the files."""
     if not path.is_file():
         return {}
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        _log.warning("aec-rag: LightRAG file %s not carried over: %s", path, exc)
+        problems.append(f"{path.name}: {exc}")
         return {}
-    return value if isinstance(value, dict) else {}
+    if not isinstance(value, dict):
+        problems.append(f"{path.name}: не словарь")
+        return {}
+    return value
 
 
-def _nano_records(path: Path, dim: int, keep: Any = None):
+def _nano_records(path: Path, dim: int, problems: list[str], keep: Any = None):
     """``(id, meta, created_at)`` rows and their float32 vectors from a
     NanoVectorDB file, only the ids ``keep`` accepts."""
-    stored = _load_json(path)
+    empty = ([], np.zeros((0, dim), dtype=np.float32))
+    stored = _load_json(path, problems)
     records = stored.get("data") or []
     if not records:
-        return [], np.zeros((0, dim), dtype=np.float32)
+        return empty
     if int(stored.get("embedding_dim") or 0) != dim:
-        _log.warning(
-            "aec-rag: %s is %s wide, not %s: not carried over",
-            path,
-            stored.get("embedding_dim"),
-            dim,
-        )
-        return [], np.zeros((0, dim), dtype=np.float32)
+        problems.append(f"{path.name}: векторы шириной {stored.get('embedding_dim')}, а не {dim}")
+        return empty
     matrix = None
     if stored.get("matrix"):
         flat = np.frombuffer(base64.b64decode(stored.pop("matrix")), dtype=np.float32)
@@ -1223,13 +1235,106 @@ def _nano_records(path: Path, dim: int, keep: Any = None):
                 zlib.decompress(base64.b64decode(record["vector"])), dtype=np.float16
             ).astype(np.float32)
         else:
+            problems.append(f"{path.name}: у записи {identifier} нет вектора")
             continue
         meta = {k: v for k, v in record.items() if not k.startswith("__") and k != "vector"}
         rows.append((identifier, meta, int(record.get("__created_at__") or 0)))
         vectors.append(vector)
     if not rows:
-        return [], np.zeros((0, dim), dtype=np.float32)
+        return empty
     return rows, np.stack(vectors).astype(np.float32)
+
+
+def _files_stamp(folders: list[Path]) -> str:
+    """Size and time of every LightRAG file: a failed move is tried again only
+    when one of them changed, not on every open."""
+    parts = []
+    for folder in folders:
+        for pattern in LEGACY_FILES:
+            for path in sorted(folder.glob(pattern)):
+                stat = path.stat()
+                parts.append(f"{folder.name}/{path.name}:{stat.st_size}:{int(stat.st_mtime)}")
+    return "|".join(parts)
+
+
+def _carry_folder(
+    conn: sqlite3.Connection,
+    folder: Path,
+    dim: int,
+    graph_doc_ids: set[str],
+    report: dict[str, Any],
+    problems: list[str],
+) -> None:
+    import networkx as nx
+
+    from aec_rag.lightrag_bridge import SKIP_KG
+
+    status = _load_json(folder / "kv_store_doc_status.json", problems)
+    carried = {
+        doc_id
+        for doc_id, record in status.items()
+        if doc_id in graph_doc_ids
+        or (
+            isinstance(record, dict)
+            and "process_options" in (record.get("metadata") or {})
+            and record["metadata"]["process_options"] != SKIP_KG
+        )
+    }
+    report["documents"] += len(carried)
+
+    def put(namespace: str, rows: dict[str, Any]) -> None:
+        conn.executemany(
+            "INSERT OR REPLACE INTO kv (namespace, id, value) VALUES (?, ?, ?)",
+            [(namespace, key, _dumps(value)) for key, value in rows.items()],
+        )
+
+    put("doc_status", {k: v for k, v in status.items() if k in carried})
+    del status
+    for namespace in _BY_DOCUMENT:
+        rows = _load_json(folder / f"kv_store_{namespace}.json", problems)
+        put(namespace, {k: v for k, v in rows.items() if k in carried})
+    chunk_keys: set[str] = set()
+    if carried:
+        chunks = _load_json(folder / "kv_store_text_chunks.json", problems)
+        kept = {
+            k: v
+            for k, v in chunks.items()
+            if isinstance(v, dict) and v.get("full_doc_id") in carried
+        }
+        chunk_keys = set(kept)
+        put("text_chunks", kept)
+        del chunks
+    for namespace in _KEEP_ALL:
+        put(namespace, _load_json(folder / f"kv_store_{namespace}.json", problems))
+
+    for namespace, keep in (
+        ("entities", None),
+        ("relationships", None),
+        ("chunks", chunk_keys.__contains__),
+    ):
+        if namespace == "chunks" and not chunk_keys:
+            continue
+        rows, matrix = _nano_records(folder / f"vdb_{namespace}.json", dim, problems, keep)
+        if rows:
+            table = ensure_vector_table(conn, namespace, dim)
+            _put_vectors(conn, namespace, table, rows, matrix)
+        report[f"vectors_{namespace}"] = report.get(f"vectors_{namespace}", 0) + len(rows)
+
+    graph_path = folder / f"graph_{GRAPH_NAMESPACE}.graphml"
+    if graph_path.is_file():
+        try:
+            graph = nx.read_graphml(graph_path)
+        except Exception as exc:  # noqa: BLE001 — any parse error is a problem, not a crash
+            problems.append(f"{graph_path.name}: {exc}")
+            return
+        _merge_nodes(conn, GRAPH_NAMESPACE, [(str(n), dict(d)) for n, d in graph.nodes(data=True)])
+        _merge_edges(
+            conn,
+            GRAPH_NAMESPACE,
+            [(str(u), str(v), dict(d)) for u, v, d in graph.edges(data=True)],
+        )
+        report["nodes"] += graph.number_of_nodes()
+        report["edges"] += graph.number_of_edges()
 
 
 def import_files(
@@ -1243,114 +1348,81 @@ def import_files(
     for level 1 (``process_options`` ``"!"``); level 1 lives in ``index.db``
     now, so those records are left behind with the files.
 
-    One transaction: an interrupted move leaves nothing and is tried again.
-    The files stay; :func:`retire_files` removes them once the caller has
-    taken from them what it needs (level 1 reads ``vdb_chunks.json``).
+    Every workspace folder is carried, the oldest first and the vault's own
+    last, so a vault moved in 0.1 (another workspace name) keeps the graph it
+    built at its old path.
+
+    All or nothing, in one transaction: a file that exists and cannot be read,
+    or holds vectors of another width, raises :class:`LegacyMoveError` and
+    nothing is moved — the files still hold that data. The failure is recorded,
+    and the move is tried again only once the files change. The files stay;
+    :func:`retire_files` removes them once the caller has taken from them what
+    it needs (level 1 reads ``vdb_chunks.json``).
     """
-    import networkx as nx
-
-    from aec_rag.lightrag_bridge import SKIP_KG
-
     working_dir = Path(working_dir)
-    folders = legacy_dirs(working_dir, workspace)
+    if imported(working_dir):
+        return {"imported": False}
+    folders = list(reversed(legacy_dirs(working_dir, workspace)))
+    stamp = _files_stamp(folders)
     working_dir.mkdir(parents=True, exist_ok=True)
     database = _acquire(str(store_path(working_dir)))
     try:
-        with database.write() as conn:
-            if conn.execute("SELECT 1 FROM meta WHERE key = ?", (_IMPORTED,)).fetchone():
-                return {"imported": False}
-            report: dict[str, Any] = {"imported": True, "documents": 0, "nodes": 0, "edges": 0}
-            if folders:
-                folder = folders[0]
-                status = _load_json(folder / "kv_store_doc_status.json")
-                carried = {
-                    doc_id
-                    for doc_id, record in status.items()
-                    if doc_id in graph_doc_ids
-                    or (
-                        isinstance(record, dict)
-                        and "process_options" in (record.get("metadata") or {})
-                        and record["metadata"]["process_options"] != SKIP_KG
-                    )
+        with database.read() as conn:
+            failed = conn.execute("SELECT value FROM meta WHERE key = ?", (_FAILED,)).fetchone()
+        if failed is not None:
+            recorded = json.loads(failed[0])
+            if recorded.get("stamp") == stamp:
+                raise LegacyMoveError(recorded["message"])
+        problems: list[str] = []
+        try:
+            with database.write() as conn:
+                if conn.execute("SELECT 1 FROM meta WHERE key = ?", (_IMPORTED,)).fetchone():
+                    return {"imported": False}
+                report: dict[str, Any] = {
+                    "imported": True,
+                    "documents": 0,
+                    "nodes": 0,
+                    "edges": 0,
+                    "folders": len(folders),
                 }
-                report["documents"] = len(carried)
-
-                def put(namespace: str, rows: dict[str, Any]) -> None:
-                    conn.executemany(
-                        "INSERT OR REPLACE INTO kv (namespace, id, value) VALUES (?, ?, ?)",
-                        [(namespace, key, _dumps(value)) for key, value in rows.items()],
+                for folder in folders:
+                    _carry_folder(conn, folder, dim, graph_doc_ids, report, problems)
+                if problems:
+                    raise LegacyMoveError(
+                        "граф прежнего формата не перенесён, файлы LightRAG оставлены: "
+                        + "; ".join(problems)
                     )
-
-                put("doc_status", {k: v for k, v in status.items() if k in carried})
-                del status
-                for namespace in _BY_DOCUMENT:
-                    rows = _load_json(folder / f"kv_store_{namespace}.json")
-                    put(namespace, {k: v for k, v in rows.items() if k in carried})
-                chunk_keys: set[str] = set()
-                if carried:
-                    chunks = _load_json(folder / "kv_store_text_chunks.json")
-                    kept = {
-                        k: v
-                        for k, v in chunks.items()
-                        if isinstance(v, dict) and v.get("full_doc_id") in carried
-                    }
-                    chunk_keys = set(kept)
-                    put("text_chunks", kept)
-                    del chunks
-                for namespace in _KEEP_ALL:
-                    put(namespace, _load_json(folder / f"kv_store_{namespace}.json"))
-
-                for namespace, keep in (
-                    ("entities", None),
-                    ("relationships", None),
-                    ("chunks", chunk_keys.__contains__),
-                ):
-                    if namespace == "chunks" and not chunk_keys:
-                        continue
-                    rows, matrix = _nano_records(folder / f"vdb_{namespace}.json", dim, keep)
-                    if rows:
-                        table = ensure_vector_table(conn, namespace, dim)
-                        _put_vectors(conn, namespace, table, rows, matrix)
-                    report[f"vectors_{namespace}"] = len(rows)
-
-                graph_path = folder / f"graph_{GRAPH_NAMESPACE}.graphml"
-                if graph_path.is_file():
-                    graph = nx.read_graphml(graph_path)
-                    _merge_nodes(
-                        conn,
-                        GRAPH_NAMESPACE,
-                        [(str(n), dict(d)) for n, d in graph.nodes(data=True)],
-                    )
-                    _merge_edges(
-                        conn,
-                        GRAPH_NAMESPACE,
-                        [(str(u), str(v), dict(d)) for u, v, d in graph.edges(data=True)],
-                    )
-                    report["nodes"] = graph.number_of_nodes()
-                    report["edges"] = graph.number_of_edges()
-                    del graph
-            conn.execute(
-                "INSERT INTO meta (key, value) VALUES (?, ?)",
-                (_IMPORTED, time.strftime("%Y-%m-%dT%H:%M:%S")),
-            )
-            return report
+                conn.execute("DELETE FROM meta WHERE key = ?", (_FAILED,))
+                conn.execute(
+                    "INSERT INTO meta (key, value) VALUES (?, ?)",
+                    (_IMPORTED, time.strftime("%Y-%m-%dT%H:%M:%S")),
+                )
+                return report
+        except LegacyMoveError as exc:
+            with database.write() as conn:
+                conn.execute(
+                    "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
+                    (_FAILED, _dumps({"stamp": stamp, "message": str(exc)})),
+                )
+            raise
     finally:
         _release(database)
 
 
-def retire_files(working_dir: Path | str) -> int:
+def retire_files(working_dir: Path | str, workspace: str) -> int:
     """Remove LightRAG's files once their content is in ``lightrag.db``.
-    Only files of LightRAG's own names, in its workspace folders; anything else
-    in the folder is not ours. Returns how many went."""
+    Only files of LightRAG's own names, in the workspace folders that were
+    carried; anything else in the folder is not ours. Returns how many went."""
     working_dir = Path(working_dir)
     if not imported(working_dir):
         return 0
     removed = 0
-    for pattern in LEGACY_FILES:
-        for path in working_dir.glob(f"*/{pattern}"):
-            if path.is_file():
-                path.unlink()
-                removed += 1
+    for folder in legacy_dirs(working_dir, workspace):
+        for pattern in LEGACY_FILES:
+            for path in folder.glob(pattern):
+                if path.is_file():
+                    path.unlink(missing_ok=True)
+                    removed += 1
     return removed
 
 

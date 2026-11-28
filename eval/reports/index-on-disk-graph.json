@@ -1,0 +1,133 @@
+{
+  "task": "T95",
+  "date": "2026-11-27",
+  "python": "3.12.13",
+  "repeat": 3,
+  "graph": {
+    "10000": {
+      "build": {
+        "entities": 10000,
+        "relations": 14998,
+        "documents": 200,
+        "chunks": 2000,
+        "files_mb": 193.9,
+        "probe": "Сущность 5000 узел"
+      },
+      "files": {
+        "open_s": 2.81,
+        "open_s_runs": [
+          3.31,
+          2.68,
+          2.81
+        ],
+        "query_ms": 10.7,
+        "memory_mb": 403.9,
+        "memory_mb_runs": [
+          403.8,
+          403.9,
+          405.0
+        ],
+        "nodes_answered": 21,
+        "entity_hits": 0
+      },
+      "carry": {
+        "seconds": 14.1,
+        "peak_over_start_mb": 400.2,
+        "report": {
+          "imported": true,
+          "documents": 200,
+          "nodes": 10000,
+          "edges": 14998,
+          "folders": 1,
+          "vectors_entities": 10000,
+          "vectors_relationships": 14998,
+          "vectors_chunks": 2000
+        }
+      },
+      "store_mb": 200.7,
+      "sqlite": {
+        "open_s": 1.31,
+        "open_s_runs": [
+          1.25,
+          1.41,
+          1.31
+        ],
+        "query_ms": 43.2,
+        "memory_mb": 142.5,
+        "memory_mb_runs": [
+          142.5,
+          142.4,
+          143.1
+        ],
+        "nodes_answered": 21,
+        "entity_hits": 0
+      }
+    },
+    "50000": {
+      "build": {
+        "entities": 50000,
+        "relations": 74997,
+        "documents": 1000,
+        "chunks": 10000,
+        "files_mb": 969.9,
+        "probe": "Сущность 25000 бетон"
+      },
+      "files": {
+        "open_s": 10.59,
+        "open_s_runs": [
+          10.59,
+          13.75,
+          9.9
+        ],
+        "query_ms": 22.4,
+        "memory_mb": 1468.7,
+        "memory_mb_runs": [
+          1468.7,
+          1468.7,
+          1469.0
+        ],
+        "nodes_answered": 6,
+        "entity_hits": 0
+      },
+      "carry": {
+        "seconds": 65.8,
+        "peak_over_start_mb": 1702.3,
+        "report": {
+          "imported": true,
+          "documents": 1000,
+          "nodes": 50000,
+          "edges": 74997,
+          "folders": 1,
+          "vectors_entities": 50000,
+          "vectors_relationships": 74997,
+          "vectors_chunks": 10000
+        }
+      },
+      "store_mb": 1001.4,
+      "sqlite": {
+        "open_s": 1.17,
+        "open_s_runs": [
+          1.16,
+          1.2,
+          1.17
+        ],
+        "query_ms": 147.7,
+        "memory_mb": 142.1,
+        "memory_mb_runs": [
+          142.8,
+          142.1,
+          142.1
+        ],
+        "nodes_answered": 6,
+        "entity_hits": 0
+      }
+    }
+  },
+  "level1_move": {
+    "chunks": 50050,
+    "file_mb": 381.5,
+    "seconds": 85.3,
+    "peak_over_start_mb": 1083.0,
+    "carried": 50050
+  }
+}

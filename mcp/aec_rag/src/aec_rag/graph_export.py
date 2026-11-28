@@ -24,7 +24,8 @@ from typing import Any
 from aec_rag.lightrag_bridge import split_chunk_key
 from aec_rag.rag_index import index_dir, workspace_of
 
-GRAPH_FILE = "graph_chunk_entity_relation.graphml"
+#: Where LightRAG's NetworkXStorage kept the graph before T94 (read until the move).
+GRAPH_FILE = "graph_chunk_entity_relation.graphml"  # lightrag_storage.GRAPH_NAMESPACE
 #: LightRAG joins the chunk keys of an entity with this (``GRAPH_FIELD_SEP``).
 FIELD_SEP = "<SEP>"
 DEFAULT_LIMIT = 300

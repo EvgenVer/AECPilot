@@ -144,7 +144,7 @@ def upgrade(conn: sqlite3.Connection, vault: Path | str, dim: int) -> dict[str, 
     and the format number, and level 1 works meanwhile.
     """
     from aec_rag.lightrag_storage import retire_files
-    from aec_rag.rag_index import carry_graph_files, index_dir
+    from aec_rag.rag_index import carry_graph_files, index_dir, workspace_of
 
     vault = Path(vault)
     project_json = vault / ".aecpilot" / "project.json"
@@ -160,6 +160,6 @@ def upgrade(conn: sqlite3.Connection, vault: Path | str, dim: int) -> dict[str, 
     except Exception as exc:  # noqa: BLE001 — level 1 must keep working
         _log.warning("aec-rag: the graph was not carried over: %s", exc)
         return {"upgraded": False, "carried": carried, "graph_error": str(exc)}
-    retired = retire_files(index_dir(vault))
+    retired = retire_files(index_dir(vault), workspace_of(vault))
     mark_current(project_json)
     return {"upgraded": True, "carried": carried, "graph": graph, "files_retired": retired}

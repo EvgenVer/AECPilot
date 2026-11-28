@@ -18,7 +18,14 @@ from aec_rag import lightrag_storage as store
 from aec_rag.db import open_index as open_db
 from aec_rag.index_format import INDEX_FORMAT, read_format, upgrade
 from aec_rag.lightrag_bridge import IndexedChunk, document_id, insert_document
-from aec_rag.rag_index import RagSettings, drop_index, index_dir, open_index, workspace_of
+from aec_rag.rag_index import (
+    RagIndexError,
+    RagSettings,
+    drop_index,
+    index_dir,
+    open_index,
+    workspace_of,
+)
 from aec_rag.store import Chunk, store_chunks
 from rag_stubs import (
     DIM,
@@ -513,8 +520,18 @@ async def test_a_graph_of_the_previous_format_moves_once_without_a_model(project
         assert (await rag.chunk_entity_relation_graph.get_edge(u, v))["weight"] == data["weight"]
     hits = await rag.entities_vdb.query("ТМГ-1000", top_k=5)
     assert any(hit.get("entity_name") == "ТМГ-1000" for hit in hits)
-    flat_keys = [k for k in await rag.chunks_vdb.get_vectors_by_ids([]) or {}]
-    assert flat_keys == []
+    flat_chunks = [
+        row[0] for row in conn.execute("SELECT chunk_id FROM chunks WHERE rel_path = 'ОВ.pdf'")
+    ]
+    flat_keys = [f"{flat_doc}-{chunk_id}" for chunk_id in flat_chunks]
+    assert flat_keys
+    assert await rag.text_chunks.get_by_ids(flat_keys) == [None] * len(flat_keys)
+    assert await rag.chunks_vdb.get_by_ids(flat_keys) == [None] * len(flat_keys)
+    graph_keys = [
+        f"{graph_doc}-{row[0]}"
+        for row in conn.execute("SELECT chunk_id FROM chunks WHERE rel_path = 'ЭОМ.pdf'")
+    ]
+    assert set(await rag.chunks_vdb.get_vectors_by_ids(graph_keys)) == set(graph_keys)
     # Removing the graph document works on the moved register.
     assert (await rag.adelete_by_doc_id(graph_doc)).status == "success"
     assert await rag.chunk_entity_relation_graph.has_node("ТМГ-1000") is False
@@ -558,6 +575,114 @@ async def test_a_broken_graph_file_keeps_the_files_and_level_one(project):
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize(
+    "name",
+    [
+        "kv_store_doc_status.json",
+        "kv_store_full_entities.json",
+        "kv_store_text_chunks.json",
+        "kv_store_llm_response_cache.json",
+        "vdb_entities.json",
+        "vdb_relationships.json",
+        "vdb_chunks.json",
+    ],
+)
+async def test_an_unreadable_file_moves_nothing_and_keeps_every_file(project, name):
+    """Review of T94: a file that cannot be read was skipped, the move declared
+    done and the files deleted — its content lost for good. Now nothing moves."""
+    project_json, source, conn = project
+    vault, workspace = await _legacy_graph(project_json, source, conn)
+    before = sorted(p.name for p in workspace.iterdir())
+    if name.startswith("vdb_") and name != "vdb_chunks.json":
+        # Another width is as unusable as a broken file.
+        stored = json.loads((workspace / name).read_text(encoding="utf-8"))
+        stored["embedding_dim"] = DIM + 1
+        (workspace / name).write_text(json.dumps(stored), encoding="utf-8")
+    else:
+        (workspace / name).write_text("{обрезан", encoding="utf-8")
+
+    moved = upgrade(conn, vault, DIM)
+
+    assert moved["upgraded"] is False, moved
+    if name == "vdb_chunks.json":
+        # Level 1 is carried from index.db's own vectors here, so only the
+        # graph's chunks are at stake: still nothing moves.
+        assert "graph_error" in moved
+    assert name in moved.get("graph_error", name)
+    assert sorted(p.name for p in workspace.iterdir()) == before
+    assert not store.imported(index_dir(vault))
+    with pytest.raises(RagIndexError, match="не перенесён"):
+        await open_index(
+            vault,
+            RagSettings(embedding_model="stub", embedding_dim=DIM),
+            embedding_func=word_embedding(),
+            llm_func=forbidden_llm,
+        )
+
+
+@pytest.mark.anyio
+async def test_a_failed_move_is_not_read_again_until_the_files_change(project, monkeypatch):
+    project_json, source, conn = project
+    vault, workspace = await _legacy_graph(project_json, source, conn)
+    broken = workspace / "kv_store_full_docs.json"
+    broken.write_text("{", encoding="utf-8")
+    assert "graph_error" in upgrade(conn, vault, DIM)
+
+    reads: list[str] = []
+    real = store._carry_folder
+
+    def counting(*args, **kwargs):
+        reads.append("read")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(store, "_carry_folder", counting)
+    assert "graph_error" in upgrade(conn, vault, DIM)
+    assert reads == []
+
+    broken.write_text("{}", encoding="utf-8")
+    moved = upgrade(conn, vault, DIM)
+    assert reads == ["read"] and moved["upgraded"] is True
+
+
+@pytest.mark.anyio
+async def test_a_graph_left_in_the_folder_of_an_old_path_is_carried(project):
+    """Review of T94: a vault moved in 0.1 has its graph under the old
+    workspace name and level-1 records under the new one; both are carried and
+    only then do the files go."""
+    project_json, source, conn = project
+    vault, workspace = await _legacy_graph(project_json, source, conn)
+    old = workspace.parent / "aec-0000000000000old"
+    workspace.rename(old)
+    workspace.mkdir()
+    (workspace / "kv_store_doc_status.json").write_text("{}", encoding="utf-8")
+
+    moved = upgrade(conn, vault, DIM)
+
+    assert moved["upgraded"] is True and moved["graph"]["folders"] == 2
+    assert moved["graph"]["documents"] == 1 and moved["graph"]["nodes"] > 0
+    assert list(old.iterdir()) == [] and list(workspace.iterdir()) == []
+    rag = await open_index(
+        vault,
+        RagSettings(embedding_model="stub", embedding_dim=DIM),
+        embedding_func=word_embedding(),
+        llm_func=forbidden_llm,
+    )
+    assert await rag.chunk_entity_relation_graph.has_node("ЩС-1")
+    assert await rag.doc_status.get_by_id(document_id("tasks", "ЭОМ.pdf")) is not None
+    await rag.finalize_storages()
+
+
+@pytest.mark.anyio
+async def test_a_storage_used_after_finalize_refuses_instead_of_holding_the_file(tmp_path):
+    from lightrag.exceptions import StorageNotInitializedError
+
+    ours, _ = await _pair(tmp_path, "kv", "full_docs")
+    await ours.finalize()
+    with pytest.raises(StorageNotInitializedError):
+        await ours.get_by_id("x")
+
+
+@pytest.mark.anyio
 async def test_a_rebuild_empties_the_store_even_while_it_is_open(project):
     project_json, source, conn = project
     vault = project_json.parent.parent
@@ -581,3 +706,36 @@ async def test_a_rebuild_empties_the_store_even_while_it_is_open(project):
     assert await rag.chunk_entity_relation_graph.get_all_labels() == []
     assert await rag.doc_status.is_empty()
     await rag.finalize_storages()
+
+
+@pytest.mark.anyio
+async def test_the_server_lets_the_old_graph_go_when_the_model_changes(project, monkeypatch):
+    """Review of T94: after a rebuild for another model the server opens the
+    graph again — and finalizes the previous model's instance first."""
+    import aec_rag.server as server_module
+    from aec_rag.server import build_server
+
+    project_json, _source, _conn = project
+    server = build_server(project_json)
+    state = server.rag_state
+    closed: list[str] = []
+
+    class Old:
+        async def finalize_storages(self):
+            closed.append("old")
+
+    async def embedder():
+        state._embedder_model = "новая"
+        return word_embedding()
+
+    async def reopen(_vault, _settings, **_):
+        return "новый граф"
+
+    state._index, state._index_model = Old(), "прежняя"
+    monkeypatch.setattr(state, "embedder", embedder)
+    monkeypatch.setattr(server_module, "open_index", reopen)
+    monkeypatch.setattr(server_module, "load_settings", lambda _path: None)
+
+    assert await state.index() == "новый граф"
+    assert closed == ["old"] and state._index_model == "новая"
+    assert await state.index() == "новый граф" and closed == ["old"]

@@ -471,7 +471,7 @@ async def open_embedder(
     return embedding_func or _default_embedding_func(settings)
 
 
-def graph_document_ids(vault: Path | str) -> set[str]:
+def graph_lightrag_ids(vault: Path | str) -> set[str]:
     """LightRAG ids of the documents ``index.db`` lists as in the graph."""
     from aec_rag.db import open_index as open_db
     from aec_rag.lightrag_bridge import document_id
@@ -496,7 +496,7 @@ def carry_graph_files(vault: Path | str, dim: int) -> dict[str, Any]:
     no-op once done. No model call: vectors are copied, not computed."""
     from aec_rag.lightrag_storage import import_files
 
-    return import_files(index_dir(vault), workspace_of(vault), dim, graph_document_ids(vault))
+    return import_files(index_dir(vault), workspace_of(vault), dim, graph_lightrag_ids(vault))
 
 
 async def open_index(
@@ -534,10 +534,16 @@ async def open_index(
     # nothing is read at open. A graph built with LightRAG's file storages is
     # carried over once, before LightRAG sees the folder — whichever path opens
     # the graph first (a search, «add to graph», removal of a document).
-    from aec_rag.lightrag_storage import register
+    from aec_rag.lightrag_storage import LegacyMoveError, register
 
     storages = register()
-    carry_graph_files(vault, int(settings.embedding_dim))
+    try:
+        carry_graph_files(vault, int(settings.embedding_dim))
+    except LegacyMoveError as exc:
+        # The graph's operations refuse, saying why; level 1 is not opened
+        # here and keeps working. Opening anyway would build a second graph
+        # beside the one still in the files.
+        raise RagIndexError(str(exc)) from exc
 
     # The chunker is ours from the first moment the instance exists (task
     # 2.10a): LightRAG's own chunker would re-cut our chunks by token count and

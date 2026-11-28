@@ -21,6 +21,7 @@ desktop app does not poll this server — it runs the same engine through
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import re
 import sqlite3
 import uuid
@@ -162,6 +163,11 @@ class RagServer:
         rebuilt index are another model's."""
         await self.embedder()
         if self._index is None or self._index_model != self._embedder_model:
+            if self._index is not None:
+                # The previous model's instance lets go of its storages.
+                old, self._index = self._index, None
+                with contextlib.suppress(Exception):
+                    await old.finalize_storages()
             settings = load_settings(self.project_json)
             self._index = await open_index(self.vault, settings)
             self._index_model = self._embedder_model

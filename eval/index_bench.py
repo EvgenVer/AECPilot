@@ -571,7 +571,7 @@ def cmd_retrieval(args) -> dict[str, Any]:
 
 def cmd_all(args) -> dict[str, Any]:
     report: dict[str, Any] = {
-        "task": "T92",
+        "task": args.task,
         "date": time.strftime("%Y-%m-%d"),
         "python": sys.version.split()[0],
         "synth": {},
@@ -631,6 +631,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("all", help="Синтетика нескольких размеров, замер и выдача")
     common(p, model=True)
     p.add_argument("--sizes", type=int, nargs="+", default=[10000, 50000])
+    p.add_argument("--task", default="T95", help="Чей это замер (в отчёте)")
     p.add_argument("--files", type=int, default=50)
     p.add_argument("--seed", type=int, default=92)
     p.set_defaults(run=cmd_all)
