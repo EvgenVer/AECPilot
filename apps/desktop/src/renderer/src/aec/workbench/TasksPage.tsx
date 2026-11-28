@@ -16,6 +16,37 @@ export default function TasksPage(): React.JSX.Element {
   )
   const [error, setError] = useState<string | null>(null)
   const { state } = useWorkbench()
+  const [canvases, setCanvases] = useState<{ name: string; updatedAt: string }[]>([])
+  const [canvasName, setCanvasName] = useState('')
+
+  useEffect(() => {
+    const refresh = (): void =>
+      void window.aecpilot.canvasList().then((reply) => {
+        if (reply.ok) setCanvases(reply.value)
+      })
+    refresh()
+    return window.aecpilot.onCanvasChanged((change) => {
+      if (change.name === null) refresh()
+    })
+  }, [])
+
+  const openCanvas = async (name: string): Promise<void> => {
+    const reply = await window.aecpilot.workbenchOpenWindow({ view: 'canvas', id: name })
+    setError(reply.ok ? null : reply.error)
+  }
+
+  const createCanvas = async (): Promise<void> => {
+    const name = canvasName.trim()
+    if (!name) return
+    const reply = await window.aecpilot.canvasCreate(name)
+    if (!reply.ok) {
+      setError(reply.error)
+      return
+    }
+    setCanvasName('')
+    setCanvases((current) => [...current.filter((one) => one.name !== name), reply.value])
+    await openCanvas(name)
+  }
 
   useEffect(() => {
     void window.aecpilot.workbenchAvailable().then(setAvailability)
@@ -51,6 +82,46 @@ export default function TasksPage(): React.JSX.Element {
           {t('workbench.openGantt')}
         </Button>
       </div>
+      <section className="flex flex-col gap-2" data-testid="canvases">
+        <h2 className="text-sm font-semibold">{t('workbench.canvases')}</h2>
+        {canvases.length === 0 ? (
+          <p className="text-muted-foreground text-xs">{t('workbench.noCanvases')}</p>
+        ) : (
+          <ul className="flex flex-col gap-1 text-sm" data-testid="canvas-list">
+            {canvases.map((canvas) => (
+              <li key={canvas.name}>
+                <button
+                  type="button"
+                  disabled={off}
+                  className="underline-offset-2 hover:underline disabled:opacity-50"
+                  onClick={() => void openCanvas(canvas.name)}
+                >
+                  {canvas.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form
+          className="flex max-w-md gap-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void createCanvas()
+          }}
+        >
+          <input
+            className="border-input bg-background h-8 flex-1 rounded-md border px-2 text-sm"
+            placeholder={t('workbench.canvasName')}
+            value={canvasName}
+            disabled={off}
+            data-testid="canvas-new-name"
+            onChange={(event) => setCanvasName(event.target.value)}
+          />
+          <Button size="sm" type="submit" disabled={off || !canvasName.trim()}>
+            {t('workbench.newCanvas')}
+          </Button>
+        </form>
+      </section>
       {off ? (
         <p className="text-muted-foreground text-sm" data-testid="tasks-off">
           {availability?.reason}

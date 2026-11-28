@@ -1,6 +1,8 @@
 import { defineConfig } from 'electron-vite'
+import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
@@ -92,6 +94,58 @@ export const donorAliases = {
   '@': path.resolve(here, 'src/renderer/src/donor')
 }
 
+// Task T104: Excalidraw's fonts, served from next to the page. Without them it fetches
+// them from a CDN, which the windows' CSP refuses (and the program works offline). The
+// canvas page points `window.EXCALIDRAW_ASSET_PATH` at `excalidraw-assets/`. Xiaolai
+// (13 MB of Chinese and Japanese glyphs) is left out: its letters fall back to the
+// system font.
+// The package exports no `package.json`, so its folder comes from the project's own
+// node_modules (pnpm links it there).
+const excalidrawFonts = path.join(here, 'node_modules/@excalidraw/excalidraw/dist/prod/fonts')
+const SKIPPED_FONTS = new Set(['Xiaolai'])
+
+function fontFiles(dir: string, prefix = ''): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    if (!prefix && SKIPPED_FONTS.has(name)) return []
+    const full = path.join(dir, name)
+    const rel = prefix ? `${prefix}/${name}` : name
+    return statSync(full).isDirectory() ? fontFiles(full, rel) : [rel]
+  })
+}
+
+function excalidrawAssets(): Plugin {
+  return {
+    name: 'aec-excalidraw-assets',
+    configureServer(server) {
+      server.middlewares.use('/excalidraw-assets/fonts/', (req, res, next) => {
+        const rel = decodeURIComponent((req.url ?? '').split('?')[0]).replace(/^\/+/, '')
+        const file = path.resolve(excalidrawFonts, rel)
+        if (
+          !file.startsWith(excalidrawFonts + path.sep) ||
+          !fontFiles(excalidrawFonts).includes(rel)
+        ) {
+          next()
+          return
+        }
+        res.setHeader(
+          'Content-Type',
+          file.endsWith('.woff2') ? 'font/woff2' : 'application/octet-stream'
+        )
+        res.end(readFileSync(file))
+      })
+    },
+    generateBundle() {
+      for (const rel of fontFiles(excalidrawFonts)) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `excalidraw-assets/fonts/${rel}`,
+          source: readFileSync(path.join(excalidrawFonts, rel))
+        })
+      }
+    }
+  }
+}
+
 export default defineConfig({
   main: {},
   // Preloads: the main window's ~150-member bridge, and the quick-entry
@@ -110,7 +164,7 @@ export default defineConfig({
     }
   },
   renderer: {
-    plugins: [reactWithCompiler(), tailwindcss()],
+    plugins: [reactWithCompiler(), tailwindcss(), excalidrawAssets()],
     resolve: { alias: donorAliases },
     // driver.js попадает в граф только через ДИНАМИЧЕСКИЙ импорт экскурсии, и
     // сканер зависимостей его на старте не видит. Без этой строки первое же

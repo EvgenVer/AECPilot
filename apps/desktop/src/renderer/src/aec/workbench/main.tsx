@@ -15,6 +15,13 @@ import { WorkbenchWindow } from './WorkbenchWindow'
 
 followMainWindowTheme()
 
+// Task T104: Excalidraw takes its fonts from next to this page (`electron.vite.config.ts`
+// copies them there), never from its CDN — the CSP refuses it and the program works offline.
+;(window as unknown as { EXCALIDRAW_ASSET_PATH: string }).EXCALIDRAW_ASSET_PATH = new URL(
+  './excalidraw-assets/',
+  window.location.href
+).href
+
 const params = new URLSearchParams(window.location.search)
 
 createRoot(document.getElementById('root') as HTMLElement).render(

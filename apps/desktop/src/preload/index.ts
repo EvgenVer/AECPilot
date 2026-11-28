@@ -195,6 +195,19 @@ const api: AecpilotApi = {
   tasksPlanApply: (id) => ipcRenderer.invoke('tasks:plan-apply', id),
   tasksPlanDiscard: (id) => ipcRenderer.invoke('tasks:plan-discard', id),
   tasksMove: (id, start, due) => ipcRenderer.invoke('tasks:move', id, start, due),
+  canvasList: () => ipcRenderer.invoke('canvas:list'),
+  canvasCreate: (name) => ipcRenderer.invoke('canvas:create', name),
+  canvasRead: (name) => ipcRenderer.invoke('canvas:read', name),
+  canvasSave: (name, scene, files, base) =>
+    ipcRenderer.invoke('canvas:save', name, scene, files, base),
+  canvasStale: (scene) => ipcRenderer.invoke('canvas:stale', scene),
+  canvasReadLinked: (source, rel) => ipcRenderer.invoke('canvas:read-linked', source, rel),
+  canvasPickFile: (name) => ipcRenderer.invoke('canvas:pick-file', name),
+  onCanvasChanged: (cb) => {
+    const listener = (_event: unknown, change: Parameters<typeof cb>[0]): void => cb(change)
+    ipcRenderer.on('canvas:changed', listener)
+    return () => ipcRenderer.removeListener('canvas:changed', listener)
+  },
   tasksAttach: (id) => ipcRenderer.invoke('tasks:attach', id),
   tasksOpenAttachment: (source, rel) => ipcRenderer.invoke('tasks:open-attachment', source, rel),
   tasksAttachFiles: (id, files) => ipcRenderer.invoke('tasks:attach-files', id, files),

@@ -26,6 +26,9 @@ const ru = {
   'tasks.status.done': 'Готово',
   'tasks.status.cancelled': 'Отменено',
   'tasks.notReady': 'Задачи проекта ещё не загружены',
+  // Задача T104: холсты.
+  'canvas.badName':
+    'Имя холста: буквы, цифры, пробел и знаки _ . ( ) -, до 120 знаков, без косой черты',
   // Задача T103: исполнитель «агент».
   'tasks.agentRun.prompt': (title: string, id: string, due: string, body: string, files: string) =>
     `Тебе назначена задача проекта «${title}» (id ${id}${due ? `, срок ${due}` : ''}).\n\n` +
@@ -537,6 +540,8 @@ const en: Catalog = {
     'End with a summary for the person: what was done and what to check. ' +
     'The program writes it into the card as a comment and moves the task to review.',
   'tasks.agentRun.noFiles': 'none',
+  'canvas.badName':
+    'A canvas name: letters, digits, spaces and _ . ( ) -, up to 120 characters, no slashes',
   'tasks.agentRun.failed': (status: string, text: string) =>
     `The agent did not finish the task (${status === 'interrupted' ? 'the turn was stopped' : 'an error'})${text ? `: ${text}` : ''}`,
   'tasks.agentRun.notStarted': (error: string) =>

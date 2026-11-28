@@ -96,3 +96,32 @@ export interface WorkbenchTheme {
   style: string
   dataset: Record<string, string>
 }
+
+/** Task T104 (UR60): a canvas of the project, `canvases/<name>.excalidraw`. */
+export interface CanvasInfo {
+  name: string
+  updatedAt: string
+}
+
+/** What a canvas file keeps: Excalidraw's elements and a few view settings. Elements
+ *  are Excalidraw's own objects; the main process does not interpret them. */
+export interface CanvasScene {
+  elements: (Record<string, unknown> & { id?: unknown; isDeleted?: unknown })[]
+  appState: { viewBackgroundColor?: string; gridSize?: number | null }
+}
+
+/** An image of a canvas, as Excalidraw holds it; on disk `<name>.files/<id>.<ext>`. */
+export interface CanvasFile {
+  id: string
+  mimeType: string
+  dataURL: string
+}
+
+/** Where an image cut from a document came from: `customData.aecSource` of the element. */
+export interface CanvasSourceLink {
+  source: string
+  path: string
+  page: number
+  size: number
+  mtimeMs: number
+}

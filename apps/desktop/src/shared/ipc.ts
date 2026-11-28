@@ -12,7 +12,11 @@ import type {
   WorkbenchSnapshot,
   WorkbenchTheme,
   WorkbenchWindowRequest,
-  PlanDraft
+  PlanDraft,
+  CanvasFile,
+  CanvasInfo,
+  CanvasScene,
+  TaskAttachment
 } from './workbench'
 import type {
   CommandDispatchResult,
@@ -1669,6 +1673,28 @@ export interface AecpilotApi {
   tasksPlanDiscard(id: string): Promise<WorkbenchReply<void>>
   /** A Gantt bar moved: new dates, and the tasks waiting on it move after it. */
   tasksMove(id: string, start: string, due: string): Promise<WorkbenchReply<{ moved: string[] }>>
+  /** Task T104 (UR60): the project's canvases, read and saved by the main process. */
+  canvasList(): Promise<WorkbenchReply<CanvasInfo[]>>
+  canvasCreate(name: string): Promise<WorkbenchReply<CanvasInfo>>
+  canvasRead(
+    name: string
+  ): Promise<WorkbenchReply<{ scene: CanvasScene; files: CanvasFile[]; version: string }>>
+  /** `base` — the version loaded; a canvas changed on disk since is not overwritten. */
+  canvasSave(
+    name: string,
+    scene: CanvasScene,
+    files: CanvasFile[],
+    base: string | null
+  ): Promise<WorkbenchReply<{ version: string }>>
+  /** Images cut from a document whose file changed or went away since. */
+  canvasStale(scene: CanvasScene): Promise<WorkbenchReply<{ id: string; missing: boolean }[]>>
+  canvasReadLinked(
+    source: string,
+    rel: string
+  ): Promise<WorkbenchReply<{ base64: string; size: number; mtimeMs: number }>>
+  /** A PDF picked for the canvas: linked where it is, or copied into the project. */
+  canvasPickFile(name: string): Promise<WorkbenchReply<TaskAttachment | null>>
+  onCanvasChanged(cb: (change: { name: string | null }) => void): () => void
   /** Task T101: picks files in the system dialog and attaches them to the task as paths
    *  inside the project or its sources; `value: null` when the dialog was closed. */
   tasksAttach(id: string): Promise<WorkbenchReply<ProjectTask | null>>

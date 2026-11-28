@@ -118,6 +118,7 @@ import {
   workbenchFilesChanged
 } from './workbench/workbench-host'
 import { currentAgentRequest, noteAgentTurn } from './workbench/agent-request'
+import { canvasFilesChanged, registerCanvasIpc } from './workbench/canvas-host'
 import { closeWorkbenchWindows, registerWorkbenchWindowIpc } from './workbench/workbench-windows'
 import {
   attachToTask,
@@ -5865,6 +5866,8 @@ function watchProjectFolder(vaultPath: string | null): void {
     for (const win of BrowserWindow.getAllWindows()) win.webContents.send('vault:changed', paths)
     // Task T98: a task file changed outside the program reaches the task service.
     workbenchFilesChanged(paths)
+    // Task T104: a canvas changed — by this program or outside it — reaches its windows.
+    canvasFilesChanged(paths)
   })
 }
 
@@ -6282,6 +6285,11 @@ registerWorkbenchWindowIpc(
   () => (currentProject && !filesAreRemote() ? currentProject.vaultPath : null),
   createWindow
 )
+// Task T104: the project's canvases, read and saved by the main process only.
+registerCanvasIpc({
+  vaultPath: () => (currentProject && !filesAreRemote() ? currentProject.vaultPath : null),
+  sources: (vaultPath) => listProjectSources(vaultPath)
+})
 // Task T101: a file attached to a task is picked in the system dialog and kept as a
 // path inside the project or one of its sources; the file itself is never touched.
 ipcMain.handle('tasks:attach', async (event, id: unknown) => {

@@ -1,13 +1,18 @@
 // One workbench window: the board, the Gantt chart or a canvas (tasks T100–T106).
 
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 
 import { BoardView } from './board/BoardView'
 import { GanttView } from './gantt/GanttView'
 import { useWorkbenchLocale, useWorkbenchT } from './i18n'
 import { useWorkbench } from './use-workbench'
 
-export function WorkbenchWindow({ view }: { view: string; id: string }): React.JSX.Element {
+// Excalidraw is large: only a canvas window loads it.
+const CanvasView = lazy(() =>
+  import('./canvas/CanvasView').then((module) => ({ default: module.CanvasView }))
+)
+
+export function WorkbenchWindow({ view, id }: { view: string; id: string }): React.JSX.Element {
   const t = useWorkbenchT()
   const locale = useWorkbenchLocale()
   const { state } = useWorkbench()
@@ -17,6 +22,13 @@ export function WorkbenchWindow({ view }: { view: string; id: string }): React.J
     if (view === 'gantt') document.title = t('windowGantt')
   }, [t, view])
 
+  if (view === 'canvas') {
+    return (
+      <Suspense fallback={<Centered>{t('loading')}</Centered>}>
+        <CanvasView name={id} t={t} locale={locale} />
+      </Suspense>
+    )
+  }
   if (state.phase === 'loading') {
     return <Centered>{t('loading')}</Centered>
   }
