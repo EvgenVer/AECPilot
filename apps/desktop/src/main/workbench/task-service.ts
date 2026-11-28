@@ -43,6 +43,24 @@ import {
   type ProjectTask,
   type TaskComment
 } from './task-file'
+import {
+  planUndo,
+  stepKey,
+  summarizeRequests,
+  type AgentRequestSummary,
+  type UndoStep
+} from './workbench-undo'
+
+export interface UndoPreview {
+  /** Objects the undo would put back. */
+  changes: number
+  /** Of them, tasks. */
+  tasks: number
+  /** Tasks it would delete (the request created them). */
+  deletes: string[]
+  /** Objects someone else changed after the agent. */
+  conflicts: { key: string; label: string }[]
+}
 
 export type { TaskPatch, WorkbenchChange } from '../../shared/workbench'
 
@@ -51,12 +69,19 @@ export const PEOPLE_FILE = `${TASKS_DIR}/people.yaml`
 export const BOARD_FILE = `${TASKS_DIR}/board.yaml`
 export const JOURNAL_FILE = '.aecpilot/workbench-journal.jsonl'
 
-export type Actor = { kind: 'human' } | { kind: 'agent'; request: string } | { kind: 'external' }
+export type Actor =
+  | { kind: 'human' }
+  | { kind: 'agent'; request: string; text?: string; undoOf?: string }
+  | { kind: 'external' }
 
 export interface JournalEntry {
   at: string
   actor: Actor['kind']
   request?: string
+  /** The start of the person's prompt of that request, for the list of requests. */
+  requestText?: string
+  /** A line written by undoing that request. */
+  undoOf?: string
   kind: 'task' | 'people' | 'board'
   id?: string
   before: unknown
@@ -65,7 +90,13 @@ export interface JournalEntry {
 
 export interface TaskServiceOptions {
   vaultPath: string
-  labels: { untitled: string; newTask: string; statuses: Record<string, string> }
+  labels: {
+    untitled: string
+    newTask: string
+    statuses: Record<string, string>
+    /** How the undo dialog names the people list and the board. */
+    undo?: { people: string; board: string }
+  }
   today: () => string
   now?: () => string
   onChange?: (change: WorkbenchChange) => void
@@ -180,31 +211,14 @@ export class TaskService {
 
   remove(id: string, actor: Actor): Promise<void> {
     return this.run(async () => {
-      const entry = await this.fresh(this.requireTask(id))
-      // Children keep living as top-level tasks: deleting a parent must not take
-      // a subtree with it without asking (the agent's tool asks first — T99).
-      const children = [...this.tasks.values()].filter((other) => other.task.parentId === id)
-      for (const child of children) {
-        const before = clone(child.task)
-        const task = { ...child.task, parentId: null, updatedAt: this.now() }
-        await this.writeTask({ ...child, task })
-        await this.journal(actor, 'task', task.id, before, task)
-      }
-      await fs.rm(this.abs(entry.file), { force: true })
-      this.known.delete(entry.file)
-      this.tasks.delete(id)
-      await this.journal(actor, 'task', id, entry.task, null)
-      this.emit({ kind: 'tasks', ids: [id, ...children.map((child) => child.task.id)] })
+      const ids = await this.removeNow(id, actor)
+      this.emit({ kind: 'tasks', ids })
     })
   }
 
   setPeople(people: readonly Person[], actor: Actor): Promise<Person[]> {
     return this.run(async () => {
-      const before = this.people
-      const next = parsePeople(serializePeople(people))
-      await this.writeFile(PEOPLE_FILE, serializePeople(next))
-      this.people = next
-      await this.journal(actor, 'people', undefined, before, next)
+      const next = await this.setPeopleNow(people, actor)
       this.emit({ kind: 'people' })
       return clone(next)
     })
@@ -212,14 +226,87 @@ export class TaskService {
 
   setBoard(board: Board, actor: Actor): Promise<Board> {
     return this.run(async () => {
-      const before = this.board
-      const fallback = defaultBoard(this.options.labels.statuses)
-      const next = parseBoard(serializeBoard(board), fallback)
-      await this.writeFile(BOARD_FILE, serializeBoard(next))
-      this.board = next
-      await this.journal(actor, 'board', undefined, before, next)
+      const next = await this.setBoardNow(board, actor)
       this.emit({ kind: 'board' })
       return clone(next)
+    })
+  }
+
+  // ---- the agent's requests (T99) ----------------------------------------------
+
+  /** The agent's requests that changed something, newest first. */
+  agentRequests(limit: number): Promise<AgentRequestSummary[]> {
+    return this.run(async () =>
+      summarizeRequests(await this.readJournal(), limit, this.undoLabels())
+    )
+  }
+
+  /** What undoing `request` would do, for the person's yes: every object it would put
+   *  back, the tasks it would delete (the request created them), and the objects
+   *  someone else changed after the agent — conflicts, each by its key and a name a
+   *  person can read. Files edited outside and not yet reported are read first. */
+  planUndo(request: string): Promise<UndoPreview> {
+    return this.run(async () => this.preview(await this.freshPlan(request)))
+  }
+
+  /** Puts every object `request` changed back to its state before the request. A
+   *  conflict is overwritten only when its key is in `overwrite` — the ones the person
+   *  agreed to; any other, including one that appeared after the question, stays as it
+   *  is and is named in `kept`. The undo's own lines carry `undoOf`, so undoing the
+   *  same request again finds nothing left. */
+  undoAgentRequest(
+    request: string,
+    actor: Actor,
+    options: { overwrite: readonly string[] }
+  ): Promise<{ restored: string[]; kept: string[] }> {
+    return this.run(async () => {
+      const steps = await this.freshPlan(request)
+      const undoActor: Actor = actor.kind === 'agent' ? { ...actor, undoOf: request } : actor
+      const allowed = new Set(options.overwrite)
+      const restored: string[] = []
+      const kept: string[] = []
+      const ids: string[] = []
+      const parents = new Map<string, string>()
+      let people = false
+      let board = false
+      // Missing tasks first, so a parent the request deleted is back before its child.
+      const order = [...steps].sort((a, b) => Number(!!b.before) - Number(!!a.before))
+      for (const step of order) {
+        if (step.conflict && !allowed.has(stepKey(step))) {
+          kept.push(step.label)
+          continue
+        }
+        const actor = undoActor
+        if (step.kind === 'people') {
+          await this.setPeopleNow(
+            Array.isArray(step.before) ? (step.before as Person[]) : [],
+            actor
+          )
+          people = true
+        } else if (step.kind === 'board') {
+          const fallback = defaultBoard(this.options.labels.statuses)
+          await this.setBoardNow((step.before as Board | null) ?? fallback, actor)
+          board = true
+        } else if (step.id) {
+          const before = step.before as ProjectTask | null
+          if (before?.parentId) parents.set(step.id, before.parentId)
+          ids.push(...(await this.restoreTaskNow(step.id, before, actor)))
+        }
+        restored.push(step.label)
+      }
+      // A parent restored after its child: link them again.
+      for (const [id, parentId] of parents) {
+        const entry = this.tasks.get(id)
+        if (!entry || entry.task.parentId === parentId || !this.tasks.has(parentId)) continue
+        const before = clone(entry.task)
+        const task = { ...entry.task, parentId, updatedAt: this.now() }
+        await this.writeTask({ ...entry, task })
+        await this.journal(undoActor, 'task', id, before, task)
+      }
+      if (ids.length) this.emit({ kind: 'tasks', ids: [...new Set(ids)] })
+      if (people) this.emit({ kind: 'people' })
+      if (board) this.emit({ kind: 'board' })
+      return { restored, kept }
     })
   }
 
@@ -255,6 +342,132 @@ export class TaskService {
   }
 
   // ---- inside -----------------------------------------------------------------
+
+  /** Deletes a task inside the queue; returns the ids that changed. */
+  private async removeNow(id: string, actor: Actor): Promise<string[]> {
+    const entry = await this.fresh(this.requireTask(id))
+    // Children keep living as top-level tasks: deleting a parent must not take
+    // a subtree with it without asking (the agent's tool asks first — T99).
+    const children = [...this.tasks.values()].filter((other) => other.task.parentId === id)
+    for (const child of children) {
+      const before = clone(child.task)
+      const task = { ...child.task, parentId: null, updatedAt: this.now() }
+      await this.writeTask({ ...child, task })
+      await this.journal(actor, 'task', task.id, before, task)
+    }
+    await fs.rm(this.abs(entry.file), { force: true })
+    this.known.delete(entry.file)
+    this.tasks.delete(id)
+    await this.journal(actor, 'task', id, entry.task, null)
+    return [id, ...children.map((child) => child.task.id)]
+  }
+
+  private async setPeopleNow(people: readonly Person[], actor: Actor): Promise<Person[]> {
+    const before = this.people
+    const next = parsePeople(serializePeople(people))
+    await this.writeFile(PEOPLE_FILE, serializePeople(next))
+    this.people = next
+    await this.journal(actor, 'people', undefined, before, next)
+    return next
+  }
+
+  private async setBoardNow(board: Board, actor: Actor): Promise<Board> {
+    const before = this.board
+    const fallback = defaultBoard(this.options.labels.statuses)
+    const next = parseBoard(serializeBoard(board), fallback)
+    await this.writeFile(BOARD_FILE, serializeBoard(next))
+    this.board = next
+    await this.journal(actor, 'board', undefined, before, next)
+    return next
+  }
+
+  /** A task back to `before` (null: it did not exist). A deleted task returns to its
+   *  old file when that name is free. Returns the ids that changed. */
+  private async restoreTaskNow(
+    id: string,
+    before: ProjectTask | null,
+    actor: Actor
+  ): Promise<string[]> {
+    const current = this.tasks.get(id)
+    if (!before) return current ? this.removeNow(id, actor) : []
+    if (current) {
+      const entry = await this.fresh(current)
+      const task: ProjectTask = { ...clone(before), filePath: entry.file, updatedAt: this.now() }
+      await this.writeTask({ ...entry, task })
+      await this.journal(actor, 'task', id, entry.task, task)
+      return [id]
+    }
+    const taken = new Set([...this.tasks.values()].map((entry) => entry.file))
+    const old = before.filePath
+    const file =
+      old && this.isTaskFile(old) && !taken.has(old) && (await this.read(old)) === null
+        ? old
+        : `${TASKS_DIR}/${this.freeFileName(id, before.title)}`
+    const parentId = before.parentId && this.tasks.has(before.parentId) ? before.parentId : null
+    const task: ProjectTask = { ...clone(before), parentId, filePath: file, updatedAt: this.now() }
+    await this.writeTask({ task, foreign: {}, file })
+    await this.journal(actor, 'task', id, null, task)
+    return [id]
+  }
+
+  /** The undo plan after reading every touched file again: an outside edit the watcher
+   *  has not reported yet is journaled first, so it counts as a conflict. */
+  private async freshPlan(request: string): Promise<UndoStep[]> {
+    const first = planUndo(await this.readJournal(), request, this.undoLabels())
+    for (const step of first) {
+      if (step.kind === 'people') await this.reloadPeopleJournaled()
+      else if (step.kind === 'board') await this.reloadBoardJournaled()
+      else if (step.id && this.tasks.has(step.id)) await this.fresh(this.tasks.get(step.id)!)
+    }
+    return planUndo(await this.readJournal(), request, this.undoLabels())
+  }
+
+  private preview(steps: readonly UndoStep[]): UndoPreview {
+    const tasks = steps.filter((step) => step.kind === 'task')
+    return {
+      changes: steps.length,
+      tasks: tasks.length,
+      deletes: tasks
+        .filter((step) => step.before === null && step.id && this.tasks.has(step.id))
+        .map((step) => step.label),
+      conflicts: steps
+        .filter((step) => step.conflict)
+        .map((step) => ({ key: stepKey(step), label: step.label }))
+    }
+  }
+
+  private async reloadPeopleJournaled(): Promise<void> {
+    const before = this.people
+    if (await this.reloadPeople()) {
+      await this.journal({ kind: 'external' }, 'people', undefined, before, this.people)
+    }
+  }
+
+  private async reloadBoardJournaled(): Promise<void> {
+    const before = this.board
+    if (await this.reloadBoard()) {
+      await this.journal({ kind: 'external' }, 'board', undefined, before, this.board)
+    }
+  }
+
+  private undoLabels(): { people: string; board: string } {
+    return this.options.labels.undo ?? { people: 'people', board: 'board' }
+  }
+
+  private async readJournal(): Promise<JournalEntry[]> {
+    const content = await this.read(JOURNAL_FILE)
+    if (!content) return []
+    const entries: JournalEntry[] = []
+    for (const line of content.split('\n')) {
+      if (!line.trim()) continue
+      try {
+        entries.push(JSON.parse(line) as JournalEntry)
+      } catch {
+        // A line cut by a crash mid-append: the rest of the journal still counts.
+      }
+    }
+    return entries
+  }
 
   private run<T>(job: () => Promise<T>): Promise<T> {
     if (this.closed) return Promise.reject(new TaskServiceError('task service is closed'))
@@ -365,7 +578,13 @@ export class TaskService {
     const entry: JournalEntry = {
       at: this.now(),
       actor: actor.kind,
-      ...(actor.kind === 'agent' ? { request: actor.request } : {}),
+      ...(actor.kind === 'agent'
+        ? {
+            request: actor.request,
+            ...(actor.text ? { requestText: actor.text } : {}),
+            ...(actor.undoOf ? { undoOf: actor.undoOf } : {})
+          }
+        : {}),
       kind,
       ...(id ? { id } : {}),
       before: before ?? null,
@@ -395,6 +614,12 @@ export class TaskService {
   }
 
   private async loadAll(): Promise<void> {
+    // A line cut by a crash mid-append has no newline: the next append would glue itself
+    // to it and be lost too.
+    const journal = await this.read(JOURNAL_FILE)
+    if (journal && !journal.endsWith('\n')) {
+      await fs.appendFile(this.abs(JOURNAL_FILE), '\n', 'utf8')
+    }
     await this.reloadBoard()
     await this.reloadPeople()
     for (const rel of await this.listTaskFiles()) {

@@ -74,6 +74,18 @@ Revisit either when the reasoning behind it changes: a source that can be connec
 without a person picking the folder, or a server gateway that listens beyond loopback.
 
 ### Specific notes
+- **The task tools listen on a local port (T99, decision 0025).** `aec-workbench` is an
+  HTTP MCP server in the main process: 127.0.0.1 only, a port the OS picks, a token of 256
+  random bits that lives as long as the gateway that knows it — kept encrypted with
+  safeStorage while that gateway may run, cleared when the program stops it on quit
+  (config.yaml holds only `${AEC_TASKS_TOKEN}`; the value reaches the core in the
+  gateway's environment and our secret source). No token or another one — 401; a `Host` that is not the loopback address
+  with this port — 403, so a web page that rebinds its own name to 127.0.0.1 gets nothing.
+  Another program of the same Windows user that reads the core's environment can call the
+  tools — accepted: that user already owns the project files the tools change. What the
+  tools can do is bounded by the task service: files under `tasks/` only, a delete or a
+  change of more than five tasks only after the person's «Принять» in a dialog, every
+  change journaled and undoable per request.
 - **Core plugin directory is a code-execution path (R11).** Hermes loads any ESM file from
   `$HERMES_HOME/desktop-plugins/<id>/plugin.js` into its renderer with gateway RPC access,
   and the agent can write files. The directory exists whether or not we use it. We ship no

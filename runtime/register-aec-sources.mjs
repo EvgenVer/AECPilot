@@ -116,7 +116,11 @@ export function mergeAecSourcesIntoConfigYaml(yamlText, options) {
 /** The same merge for any server name — `aec-rag` registers through it
  * (task 2.12). Only the named sub-block is managed; every other top-level key,
  * every other configured server and all comments/ordering survive untouched. */
-export function mergeMcpServerIntoConfigYaml(yamlText, name, { command, args, env, enabled = true }) {
+export function mergeMcpServerIntoConfigYaml(
+  yamlText,
+  name,
+  { command, args, env, url, headers, timeout, enabled = true },
+) {
   // `env` values are written as `${env:VAR}` references by the caller, never as
   // values: hermes filters its own environment before spawning an MCP child
   // (`_build_safe_env`), so a server that needs a provider key must name it —
@@ -125,11 +129,20 @@ export function mergeMcpServerIntoConfigYaml(yamlText, name, { command, args, en
   const envLines = env
     ? ["    env:", ...Object.entries(env).map(([key, value]) => `      ${key}: ${JSON.stringify(value)}`)]
     : [];
+  // Task T99: a remote server (`url` + `headers`) instead of a command. Header
+  // values are `${VAR}` references too — the core renders them from the
+  // profile's secrets at connect time, so the token never lands in the file.
+  const headerLines = headers
+    ? ["    headers:", ...Object.entries(headers).map(([key, value]) => `      ${key}: ${JSON.stringify(value)}`)]
+    : [];
+  const launchLines =
+    url !== undefined
+      ? [`    url: ${JSON.stringify(url)}`, ...headerLines]
+      : [`    command: ${JSON.stringify(command)}`, `    args: ${JSON.stringify(args)}`, ...envLines];
   const serverLines = [
     `  ${name}:`,
-    `    command: ${JSON.stringify(command)}`,
-    `    args: ${JSON.stringify(args)}`,
-    ...envLines,
+    ...launchLines,
+    ...(timeout !== undefined ? [`    timeout: ${Number(timeout)}`] : []),
     `    enabled: ${enabled ? "true" : "false"}`,
   ];
 

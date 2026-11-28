@@ -150,11 +150,11 @@ export async function ensureLocalGatewayAgain(): Promise<GatewayEndpoint> {
 /** `gateway stop`, then forget the endpoint. Safe to call when nothing was started. Waits for an
  *  `ensure` still under way first: stopping before it finished would answer «not running», and
  *  the gateway it was starting would come up after the app had gone. */
-export async function stopLocalGateway(): Promise<void> {
+export async function stopLocalGateway(): Promise<boolean> {
   const current = state
   state = undefined
   closeGatewayTicketBridges()
-  if (!current) return
+  if (!current) return true
   await current.ensuring?.catch(() => undefined)
   const result = await current.mod.stopGateway()
   if (result.code !== 0) {
@@ -162,6 +162,9 @@ export async function stopLocalGateway(): Promise<void> {
       `aecpilot: gateway stop exit ${result.code}: ${result.stderr.split(/\r?\n/).pop()}`
     )
   }
+  // Task T99: true when no gateway of ours runs any more — what lets the task server
+  // forget the port and token that gateway was started with.
+  return result.code === 0
 }
 
 /** A ticket for `purpose`, minted for the profile `route` names (a URL or a profile name).

@@ -1,0 +1,369 @@
+// The agent's tools for the project's tasks (task T99, decision 0025, UR62).
+//
+// The `aec-workbench` MCP server (`mcp-server.ts`) lists these tools and calls
+// `callWorkbenchTool`; nothing here knows HTTP or Electron, so the tests call it
+// directly. Every change goes through the task service with the agent as the actor
+// and the id of the agent's request (`agent-request.ts`), which is what lets a
+// person undo «the agent's changes of this request».
+//
+// Two kinds of change ask the person first, in a dialog of the program, not in the
+// chat: deleting a task, and one call that changes more than five tasks. The agent
+// cannot answer that dialog for the person — the answer comes from the window.
+
+import { mainT } from '../i18n'
+
+import type { Board, Person } from './people-board'
+import type { ProjectTask } from './task-file'
+import { TaskServiceError, type Actor, type TaskPatch, type TaskService } from './task-service'
+
+/** More tasks than this in one call need the person's yes (UR62). */
+export const BULK_CONFIRM_LIMIT = 5
+
+export interface ToolDefinition {
+  name: string
+  description: string
+  inputSchema: { type: 'object'; properties: Record<string, unknown>; required?: string[] }
+}
+
+export interface ToolContext {
+  /** The open project's task service, or null when no local project is open. */
+  service: () => TaskService | null
+  /** The agent's request now running; every change of this call belongs to it. */
+  request: () => { id: string; text: string }
+  /** Asks the person in a dialog; true only on their explicit yes. */
+  confirm: (question: { message: string; detail: string }) => Promise<boolean>
+}
+
+export interface ToolResult {
+  [key: string]: unknown
+  content: { type: 'text'; text: string }[]
+  isError?: boolean
+}
+
+const STRING_LIST = { type: 'array', items: { type: 'string' } }
+const DATE = { type: 'string', description: 'YYYY-MM-DD, or "" to clear' }
+
+/** The fields the agent may set on a task; the same shape for create and update. */
+const TASK_FIELDS: Record<string, unknown> = {
+  title: { type: 'string' },
+  description: { type: 'string', description: 'Markdown body of the task' },
+  status: { type: 'string', description: 'A column id from board_get' },
+  priority: { type: 'string', enum: ['critical', 'high', 'medium', 'low'] },
+  type: { type: 'string', enum: ['task', 'milestone', 'subtask'] },
+  start: DATE,
+  due: DATE,
+  progress: { type: 'number', minimum: 0, maximum: 100 },
+  assignees: { ...STRING_LIST, description: 'Person ids from people_list, or "agent"' },
+  tags: STRING_LIST,
+  dependencies: { ...STRING_LIST, description: 'Ids of tasks that must finish first' },
+  timeEstimate: { type: 'number', description: 'Hours' },
+  parentId: { type: ['string', 'null'], description: 'Parent task id, or null for top level' },
+  attachments: {
+    type: 'array',
+    description: 'Files the task points at; never copied or changed',
+    items: {
+      type: 'object',
+      properties: {
+        source: { type: 'string', description: '"project" or a connected source id' },
+        path: { type: 'string' }
+      },
+      required: ['source', 'path']
+    }
+  }
+}
+
+const PATCH_KEYS = Object.keys(TASK_FIELDS)
+
+export const WORKBENCH_TOOLS: ToolDefinition[] = [
+  {
+    name: 'tasks_list',
+    description:
+      "List the project's tasks (the person's task manager, not the agents' board). " +
+      'Filters are optional and combine.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        status: { type: 'string' },
+        assignee: { type: 'string' },
+        query: { type: 'string', description: 'Words in the title or description' }
+      }
+    }
+  },
+  {
+    name: 'task_get',
+    description: 'One task with its description, attachments and comments.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] }
+  },
+  {
+    name: 'task_create',
+    description: 'Create a task of the project.',
+    inputSchema: { type: 'object', properties: TASK_FIELDS, required: ['title'] }
+  },
+  {
+    name: 'task_update',
+    description: 'Change fields of one task. Only the fields given change.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string' }, ...TASK_FIELDS },
+      required: ['id']
+    }
+  },
+  {
+    name: 'tasks_update_many',
+    description:
+      `Apply the same change to several tasks. More than ${BULK_CONFIRM_LIMIT} tasks ` +
+      'ask the person in a dialog first.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ids: STRING_LIST,
+        patch: { type: 'object', properties: TASK_FIELDS }
+      },
+      required: ['ids', 'patch']
+    }
+  },
+  {
+    name: 'task_delete',
+    description:
+      'Delete a task. Always asks the person in a dialog first; its subtasks stay as ' +
+      'top-level tasks.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] }
+  },
+  {
+    name: 'task_comment',
+    description: 'Add a comment to a task (for example the result of work on it).',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string' }, text: { type: 'string' } },
+      required: ['id', 'text']
+    }
+  },
+  {
+    name: 'people_list',
+    description: "The project's people: id, name, roles, colour.",
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'people_set',
+    description: "Replace the project's people list (send the whole list).",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        people: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string' },
+              name: { type: 'string' },
+              roles: STRING_LIST,
+              color: { type: 'string' }
+            },
+            required: ['name']
+          }
+        }
+      },
+      required: ['people']
+    }
+  },
+  {
+    name: 'board_get',
+    description: 'The columns of the task board (status ids, labels, which mean done).',
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'agent_requests',
+    description:
+      'Recent requests in which the agent changed tasks, newest first, with what each ' +
+      'changed — to find the request to undo.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number' } } }
+  },
+  {
+    name: 'agent_request_undo',
+    description:
+      'Undo every task change the agent made in one request. A task the person changed ' +
+      'after the agent is a conflict: the person is asked in a dialog whether to overwrite it.',
+    inputSchema: {
+      type: 'object',
+      properties: { request_id: { type: 'string' } },
+      required: ['request_id']
+    }
+  }
+]
+
+function ok(value: unknown): ToolResult {
+  return { content: [{ type: 'text', text: JSON.stringify(value, null, 1) }] }
+}
+
+function fail(message: string): ToolResult {
+  return { content: [{ type: 'text', text: message }], isError: true }
+}
+
+function str(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+}
+
+/** The fields of a patch the agent may set, nothing else. */
+function patchFrom(args: Record<string, unknown>): TaskPatch {
+  const patch: Record<string, unknown> = {}
+  for (const key of PATCH_KEYS) if (key in args) patch[key] = args[key]
+  return patch as TaskPatch
+}
+
+/** A task as the agent reads it in a list: no description or comments. */
+function brief(task: ProjectTask): Record<string, unknown> {
+  return {
+    id: task.id,
+    title: task.title,
+    status: task.status,
+    priority: task.priority,
+    start: task.start,
+    due: task.due,
+    progress: task.progress,
+    assignees: task.assignees,
+    parentId: task.parentId,
+    dependencies: task.dependencies
+  }
+}
+
+function people(value: unknown): Person[] {
+  if (!Array.isArray(value)) return []
+  return value.map((raw) => {
+    const entry = record(raw)
+    return {
+      id: str(entry.id),
+      name: str(entry.name),
+      roles: Array.isArray(entry.roles) ? entry.roles.map(String) : [],
+      color: str(entry.color)
+    }
+  })
+}
+
+export async function callWorkbenchTool(
+  name: string,
+  rawArgs: unknown,
+  ctx: ToolContext
+): Promise<ToolResult> {
+  const service = ctx.service()
+  if (!service) return fail(mainT('tasks.agent.noProject'))
+  const args = record(rawArgs)
+  const { id: requestId, text: requestText } = ctx.request()
+  const actor: Actor = { kind: 'agent', request: requestId, text: requestText }
+  try {
+    switch (name) {
+      case 'tasks_list': {
+        const status = str(args.status)
+        const assignee = str(args.assignee)
+        const query = str(args.query).toLowerCase()
+        const tasks = service
+          .list()
+          .filter((task) => !status || task.status === status)
+          .filter((task) => !assignee || task.assignees.includes(assignee))
+          .filter(
+            (task) => !query || `${task.title}\n${task.description}`.toLowerCase().includes(query)
+          )
+        return ok(tasks.map(brief))
+      }
+      case 'task_get': {
+        const task = service.get(str(args.id))
+        return task ? ok(task) : fail(mainT('tasks.agent.noTask', str(args.id)))
+      }
+      case 'task_create':
+        return ok(await service.create(patchFrom(args), actor))
+      case 'task_update':
+        return ok(await service.update(str(args.id), patchFrom(args), actor))
+      case 'tasks_update_many': {
+        const ids = Array.isArray(args.ids) ? [...new Set(args.ids.map(String))] : []
+        const missing = ids.filter((id) => !service.get(id))
+        if (missing.length) return fail(mainT('tasks.agent.noTask', missing.join(', ')))
+        const patch = patchFrom(record(args.patch))
+        if (ids.length > BULK_CONFIRM_LIMIT) {
+          const yes = await ctx.confirm({
+            message: mainT('tasks.agent.confirmMany', ids.length),
+            detail: ids.map((id) => `• ${service.get(id)?.title ?? id}`).join('\n')
+          })
+          if (!yes) return fail(mainT('tasks.agent.declined'))
+        }
+        const changed: ProjectTask[] = []
+        for (const id of ids) changed.push(await service.update(id, patch, actor))
+        return ok(changed.map(brief))
+      }
+      case 'task_delete': {
+        const task = service.get(str(args.id))
+        if (!task) return fail(mainT('tasks.agent.noTask', str(args.id)))
+        const yes = await ctx.confirm({
+          message: mainT('tasks.agent.confirmDelete', task.title),
+          detail: mainT('tasks.agent.confirmDeleteDetail')
+        })
+        if (!yes) return fail(mainT('tasks.agent.declined'))
+        await service.remove(task.id, actor)
+        return ok({ deleted: task.id })
+      }
+      case 'task_comment':
+        return ok(
+          await service.addComment(
+            str(args.id),
+            { author: mainT('tasks.agent.author'), text: str(args.text) },
+            actor
+          )
+        )
+      case 'people_list':
+        return ok(service.getPeople())
+      case 'people_set': {
+        const next = people(args.people)
+        const names = new Set(next.map((person) => person.name.trim().toLowerCase()))
+        const dropped = service
+          .getPeople()
+          .filter((person) => !names.has(person.name.trim().toLowerCase()))
+        if (dropped.length) {
+          const yes = await ctx.confirm({
+            message: mainT('tasks.agent.confirmPeople', dropped.length),
+            detail: dropped.map((person) => `• ${person.name}`).join('\n')
+          })
+          if (!yes) return fail(mainT('tasks.agent.declined'))
+        }
+        return ok(await service.setPeople(next, actor))
+      }
+      case 'board_get':
+        return ok(service.getBoard() satisfies Board)
+      case 'agent_requests': {
+        const limit = typeof args.limit === 'number' ? Math.max(1, Math.floor(args.limit)) : 10
+        return ok(await service.agentRequests(limit))
+      }
+      case 'agent_request_undo': {
+        const request = str(args.request_id)
+        const plan = await service.planUndo(request)
+        if (plan.changes === 0) return fail(mainT('tasks.agent.nothingToUndo'))
+        // The same rules as a delete and a bulk change (UR62): an undo that deletes the
+        // tasks a request created, or puts back more than five, asks first.
+        if (plan.deletes.length > 0 || plan.tasks > BULK_CONFIRM_LIMIT) {
+          const yes = await ctx.confirm({
+            message: mainT('tasks.agent.confirmUndo', plan.tasks, plan.deletes.length),
+            detail: plan.deletes.map((title) => `• ${title}`).join('\n')
+          })
+          if (!yes) return fail(mainT('tasks.agent.declined'))
+        }
+        let overwrite: string[] = []
+        if (plan.conflicts.length) {
+          const yes = await ctx.confirm({
+            message: mainT('tasks.agent.confirmUndoConflict', plan.conflicts.length),
+            detail: plan.conflicts.map((conflict) => `• ${conflict.label}`).join('\n')
+          })
+          if (yes) overwrite = plan.conflicts.map((conflict) => conflict.key)
+        }
+        return ok(await service.undoAgentRequest(request, actor, { overwrite }))
+      }
+      default:
+        return fail(`unknown tool ${name}`)
+    }
+  } catch (error) {
+    if (error instanceof TaskServiceError) return fail(error.message)
+    throw error
+  }
+}

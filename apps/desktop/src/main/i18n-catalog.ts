@@ -26,6 +26,29 @@ const ru = {
   'tasks.status.done': 'Готово',
   'tasks.status.cancelled': 'Отменено',
   'tasks.notReady': 'Задачи проекта ещё не загружены',
+  // Задача T99: инструменты агента для задач и вопросы человеку.
+  'tasks.agent.noProject':
+    'Проект не открыт, или его задачи здесь недоступны (режим «сервер + ноутбук»)',
+  'tasks.agent.noTask': (id: string) => `Нет задачи ${id}`,
+  'tasks.agent.declined': 'Человек отказал — ничего не изменено',
+  'tasks.agent.confirmMany': (count: number) =>
+    `Агент хочет изменить сразу несколько задач (${count}). Принять?`,
+  'tasks.agent.confirmDelete': (title: string) => `Агент хочет удалить задачу «${title}». Принять?`,
+  'tasks.agent.confirmDeleteDetail':
+    'Файл задачи будет удалён, подзадачи станут задачами верхнего уровня. Удаление можно вернуть отменой правок агента за этот запрос.',
+  'tasks.agent.confirmUndoConflict': (count: number) =>
+    `После агента эти задачи меняли (${count}). Отменить правки агента и в них, затерев более поздние изменения?`,
+  'tasks.agent.nothingToUndo': 'В этом запросе агент ничего не менял в задачах',
+  'tasks.agent.author': 'Агент',
+  'tasks.agent.dialogTitle': 'Задачи проекта',
+  'tasks.agent.allow': 'Принять',
+  'tasks.agent.confirmUndo': (tasks: number, deletes: number) =>
+    `Отменить правки агента в задачах (${tasks})? Созданные им задачи будут удалены (${deletes}).`,
+  'tasks.agent.confirmPeople': (count: number) =>
+    `Агент хочет убрать людей из списка исполнителей (${count}). Принять?`,
+  'tasks.agent.deny': 'Отклонить',
+  'tasks.undo.people': 'Список исполнителей',
+  'tasks.undo.board': 'Колонки доски',
   'common.notAFile': 'Это не файл',
   'common.notAFileDot': 'Это не файл.',
   'common.folderNotDocument': 'Это папка, а не документ',
@@ -476,6 +499,29 @@ const en: Catalog = {
   'tasks.status.done': 'Done',
   'tasks.status.cancelled': 'Cancelled',
   'tasks.notReady': 'The project tasks are not loaded yet',
+  'tasks.agent.noProject':
+    'No project is open, or its tasks are not available here (the «server + laptop» mode)',
+  'tasks.agent.noTask': (id: string) => `No task ${id}`,
+  'tasks.agent.declined': 'The person declined — nothing was changed',
+  'tasks.agent.confirmMany': (count: number) =>
+    `The agent wants to change several tasks at once (${count}). Accept?`,
+  'tasks.agent.confirmDelete': (title: string) =>
+    `The agent wants to delete the task «${title}». Accept?`,
+  'tasks.agent.confirmDeleteDetail':
+    "The task's file will be deleted; its subtasks become top-level tasks. Undoing the agent's changes of this request brings it back.",
+  'tasks.agent.confirmUndoConflict': (count: number) =>
+    `These tasks were changed after the agent (${count}). Undo the agent's changes in them too, overwriting the later changes?`,
+  'tasks.agent.nothingToUndo': 'The agent changed no tasks in this request',
+  'tasks.agent.author': 'Agent',
+  'tasks.agent.dialogTitle': 'Project tasks',
+  'tasks.agent.allow': 'Accept',
+  'tasks.agent.confirmUndo': (tasks: number, deletes: number) =>
+    `Undo the agent's changes in tasks (${tasks})? The tasks it created will be deleted (${deletes}).`,
+  'tasks.agent.confirmPeople': (count: number) =>
+    `The agent wants to remove people from the assignee list (${count}). Accept?`,
+  'tasks.agent.deny': 'Decline',
+  'tasks.undo.people': 'People list',
+  'tasks.undo.board': 'Board columns',
   'common.notAFile': 'This is not a file',
   'common.notAFileDot': 'This is not a file.',
   'common.folderNotDocument': 'This is a folder, not a document',

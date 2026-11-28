@@ -21,6 +21,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   unlinkSync,
   writeFileSync
 } from 'node:fs'
@@ -109,9 +110,14 @@ import { isNetworkPath, locateDocument } from './document-locate-pure'
 import { startVaultWatch, type VaultWatch } from './vault-watch'
 import {
   openWorkbench,
+  readyWorkbenchAgentEnv,
+  type AgentServerStore,
   registerWorkbenchIpc,
+  stopWorkbenchAgentServer,
+  workbenchAgentEnv,
   workbenchFilesChanged
 } from './workbench/workbench-host'
+import { noteAgentTurn } from './workbench/agent-request'
 import { decideReveal, revealAllowed, revealOutsideError } from './reveal-path-pure'
 import {
   discardBackups,
@@ -660,6 +666,8 @@ async function finishNewProfile(name: unknown): Promise<void> {
     const { HERMES_HOME_DIR } = await loadServeModule()
     // T59: у нового профиля свой конфиг — граница голоса нужна и в нём.
     applyVoice(HERMES_HOME_DIR)
+    // T99: задачи проекта доступны и специалисту.
+    await prepareWorkbenchAgentServer(HERMES_HOME_DIR)
     const mainPath = join(HERMES_HOME_DIR, 'SOUL.md')
     const ownPath = join(HERMES_HOME_DIR, 'profiles', name, 'SOUL.md')
     if (!existsSync(mainPath)) return
@@ -683,6 +691,71 @@ async function loadSecretFilterModule(): Promise<SecretFilterModule> {
 async function loadRegisterAecRagModule(): Promise<RegisterAecRagModule> {
   const specifier = pathToFileURL(join(__dirname, '../../../../runtime/register-aec-rag.mjs')).href
   return (await import(/* @vite-ignore */ specifier)) as RegisterAecRagModule
+}
+
+interface RegisterAecWorkbenchModule {
+  registerAecWorkbench: (opts: { homeDir: string; enabled: boolean }) => {
+    changed: boolean
+    configPaths: string[]
+  }
+}
+
+/** Task T99: the port and token of the gateway's `aec-workbench`, encrypted with
+ *  safeStorage while a gateway of ours may be running (see `readyWorkbenchAgentEnv`). */
+const workbenchAgentStore: AgentServerStore = {
+  load() {
+    try {
+      const file = join(app.getPath('userData'), 'workbench-agent.bin')
+      if (!existsSync(file) || !safeStorage.isEncryptionAvailable()) return null
+      const value = JSON.parse(safeStorage.decryptString(readFileSync(file))) as unknown
+      const { port, token } = (value ?? {}) as { port?: unknown; token?: unknown }
+      return typeof port === 'number' && typeof token === 'string' && /^[0-9a-f]{64}$/.test(token)
+        ? { port, token }
+        : null
+    } catch {
+      return null
+    }
+  },
+  save(value) {
+    try {
+      if (!safeStorage.isEncryptionAvailable()) return
+      const file = join(app.getPath('userData'), 'workbench-agent.bin')
+      writeFileSync(file, safeStorage.encryptString(JSON.stringify(value)))
+    } catch (error: unknown) {
+      console.warn('aecpilot: could not keep the aec-workbench port', error)
+    }
+  },
+  clear() {
+    rmSync(join(app.getPath('userData'), 'workbench-agent.bin'), { force: true })
+  }
+}
+
+/** Task T99 (decision 0025): starts the `aec-workbench` server and writes its entry
+ *  into every profile. Only the full installation serves the board; on the server of
+ *  «server + laptop» the entry stays, turned off (UR63). Best effort: without it the
+ *  agent has no task tools, the program still starts. */
+async function prepareWorkbenchAgentServer(
+  hermesHome: string,
+  stopStaleGateway?: () => Promise<unknown>
+): Promise<void> {
+  const enabled = currentRole() === 'full'
+  try {
+    if (enabled) {
+      const { portLost } = await readyWorkbenchAgentEnv(workbenchAgentStore)
+      // A gateway that outlived a crash would keep sending the old token to a port that
+      // is now someone else's: replace it before this run adopts it.
+      if (portLost && stopStaleGateway) await stopStaleGateway()
+    }
+    const specifier = pathToFileURL(
+      join(__dirname, '../../../../runtime/register-aec-workbench.mjs')
+    ).href
+    const { registerAecWorkbench } = (await import(
+      /* @vite-ignore */ specifier
+    )) as RegisterAecWorkbenchModule
+    registerAecWorkbench({ homeDir: hermesHome, enabled })
+  } catch (error: unknown) {
+    console.error('aecpilot: could not prepare the aec-workbench MCP server', error)
+  }
 }
 
 interface RegisterAecRosterModule {
@@ -2106,7 +2179,13 @@ function applyDisabledToolsets(homeDir: string): void {
  * enough to be handed to `startServe`'s child_process spawn — never logged,
  * never returned from here to anything but that call. */
 function buildExtraEnv(): Record<string, string> {
-  return { ...ragEnvFromProfile(knownHermesHome), ...withProviderKeyNames(buildProviderKeyEnv()) }
+  // Task T99: the `aec-workbench` port and token ride with the provider keys — under the
+  // profile multiplexer the core renders `${VAR}` only from a profile's secrets, which
+  // our secret source fills from this list of names.
+  return {
+    ...ragEnvFromProfile(knownHermesHome),
+    ...withProviderKeyNames({ ...buildProviderKeyEnv(), ...workbenchAgentEnv() })
+  }
 }
 
 /** Lazily creates the initial chat session (task 0.11) and caches its id.
@@ -2719,6 +2798,7 @@ ipcMain.handle('quick:submit', async (_event, payload: unknown) => {
   try {
     if (target === 'new') await newSession()
     const activeSessionId = await ensureSession()
+    noteAgentTurn('prompt.submit', { session_id: activeSessionId, text })
     await ensureSecretFilter('prompt.submit', { session_id: activeSessionId })
     // The single gateway admits a turn only into a session THIS socket attached, and only
     // identified input (`session_controls.submission`: permission_denied, 4001 invalid_params).
@@ -3961,6 +4041,8 @@ ipcMain.handle(
       ) as never
       checkRpcAction(method, params as Record<string, unknown>)
       const timeoutMs = typeof payload?.timeoutMs === 'number' ? payload.timeoutMs : undefined
+      // Task T99: a turn the person starts is «the agent's request» of the task journal.
+      noteAgentTurn(method, params)
       await ensureSecretFilter(method, params)
       const value = await gateway.request(method as never, params, timeoutMs)
       // D-195: профиль специалиста, созданный их окном, получает плагин до того,
@@ -4388,6 +4470,8 @@ async function restartBackendNow(
       gateway?.close()
       await stopLocalGateway()
       if (configOverride) applyModelConfigOverride(HERMES_HOME_DIR, configOverride)
+      // Task T99: also when this run started in another mode and the server never came up.
+      await prepareWorkbenchAgentServer(HERMES_HOME_DIR)
       await startLocalGateway({ ensureGateway, stopGateway, ticketRuntime }, () => buildExtraEnv())
       sessionId = undefined
       sessionEpoch += 1
@@ -7096,6 +7180,10 @@ app
           applyKanbanToolset(HERMES_HOME_DIR)
           applyVideoToolset(HERMES_HOME_DIR)
           applyDisabledToolsets(HERMES_HOME_DIR)
+          // Task T99 (decision 0025): the agent's task tools. The server must listen
+          // before the gateway starts — its port and token reach the core only in the
+          // gateway's environment.
+          await prepareWorkbenchAgentServer(HERMES_HOME_DIR, stopGateway)
 
           // Задача 5.3 (спека `agent-memory.md`, сценарий «Фильтр секретов»):
           // плагин-отказ на записи в память ставится ДО подъёма ядра. Замерено
@@ -7325,6 +7413,8 @@ app.on('will-quit', () => {
   // Задача 3D.4: опрос роестра — такой же таймер, как планировщик выше, и
   // пережить закрытие он не должен.
   stopRosterSnapshotPolling()
+  // Task T99: the agent's task server listens only while the program runs.
+  void stopWorkbenchAgentServer()
 })
 
 /** Задача 3E.11. Диалог отдельно от правила: правило проверяется тестом
@@ -7382,9 +7472,12 @@ app.on('before-quit', (event) => {
   serveHandle = undefined
   void Promise.all([
     withGateway
-      ? stopLocalGateway().catch((error: unknown) =>
-          console.error('aecpilot: gateway stop FAIL', error)
-        )
+      ? stopLocalGateway()
+          .then((stopped) => {
+            // Task T99: no gateway knows the task server's token any more.
+            if (stopped) workbenchAgentStore.clear()
+          })
+          .catch((error: unknown) => console.error('aecpilot: gateway stop FAIL', error))
       : undefined,
     handle && stopServeNow ? stopServeNow(handle).catch(() => {}) : undefined
   ]).finally(() => app.quit())
