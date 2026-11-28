@@ -45,6 +45,8 @@ export interface AgentAssigneeLabels {
   noFiles: string
   failed: (status: string, text: string) => string
   notStarted: (error: string) => string
+  /** Said when the turn ran past `AGENT_TURN_LIMIT_MS`. */
+  tooLong: string
 }
 
 /** True when this change gave the task to the agent: it was not the agent's before. */
@@ -67,7 +69,18 @@ export function agentTaskPrompt(
   })
 }
 
-const running = new Set<string>()
+/** A turn longer than this is not waited for any more (review T107): the task leaves
+ *  «в работе у агента», the chat keeps whatever the agent still does. */
+export const AGENT_TURN_LIMIT_MS = 6 * 60 * 60 * 1000
+
+/** The running hand-overs by task id, each with the way to end it without its turn. */
+const running = new Map<string, (end: TurnEnd) => void>()
+
+/** The connection to the core dropped or was replaced: the turns' ends will not come
+ *  back on it. Each running hand-over is closed with `text` (review T107). */
+export function abandonAgentRuns(text: string): void {
+  for (const stop of [...running.values()]) stop({ status: 'interrupted', text })
+}
 
 /** Hands `task` to the agent. Never throws: a failure lands in the task as a comment. */
 export async function handOverToAgent(
@@ -83,29 +96,41 @@ export async function handOverToAgent(
     await note(svc, task.id, labels.notStarted('no gateway'), { kind: 'human' })
     return
   }
-  running.add(task.id)
   let finished = false
-  const finish = async (end: TurnEnd, actor: Actor): Promise<void> => {
+  let actor: Actor = { kind: 'human' }
+  let limit: NodeJS.Timeout | undefined
+  const finish = async (end: TurnEnd, by: Actor): Promise<void> => {
     if (finished) return
     finished = true
+    clearTimeout(limit)
     running.delete(task.id)
-    if (!svc.get(task.id)) return
-    if (end.status === 'complete') {
-      const text = end.text.trim() || '—'
-      await note(svc, task.id, cut(text), actor)
-      if (statuses.has(REVIEW_STATUS)) await svc.update(task.id, { status: REVIEW_STATUS }, actor)
-    } else {
-      await note(svc, task.id, labels.failed(end.status, cut(end.text.trim())), actor)
-    }
-  }
-  try {
-    let actor: Actor = { kind: 'human' }
-    const early: { end: TurnEnd | null } = { end: null }
-    const started = await runner.start(agentTaskPrompt(task, files, labels), (end) => {
-      // The turn can end before `start` returns (a short answer on a fast core).
-      if (actor.kind === 'human') early.end = end
-      else void finish(end, actor).catch(logFailure)
+    // The project may have been switched meanwhile: the result still goes into its own
+    // project's task file (review T107).
+    await svc.withOpen(async (open) => {
+      if (!open.get(task.id)) return
+      if (end.status === 'complete') {
+        const text = end.text.trim() || '—'
+        await note(open, task.id, cut(text), by)
+        if (statuses.has(REVIEW_STATUS)) await open.update(task.id, { status: REVIEW_STATUS }, by)
+      } else {
+        await note(open, task.id, labels.failed(end.status, cut(end.text.trim())), by)
+      }
     })
+  }
+  const early: { end: TurnEnd | null } = { end: null }
+  const end = (result: TurnEnd): void => {
+    // The turn can end before `start` returns (a short answer on a fast core).
+    if (actor.kind === 'human') early.end = result
+    else void finish(result, actor).catch(logFailure)
+  }
+  running.set(task.id, end)
+  limit = setTimeout(
+    () => end({ status: 'interrupted', text: labels.tooLong }),
+    AGENT_TURN_LIMIT_MS
+  )
+  limit.unref?.()
+  try {
+    const started = await runner.start(agentTaskPrompt(task, files, labels), end)
     actor = { kind: 'agent', request: started.request.id, text: started.request.text }
     if (statuses.has(WORKING_STATUS) && svc.get(task.id)?.status !== WORKING_STATUS) {
       await svc.update(task.id, { status: WORKING_STATUS }, actor)
@@ -113,6 +138,7 @@ export async function handOverToAgent(
     if (early.end) await finish(early.end, actor)
   } catch (error) {
     running.delete(task.id)
+    clearTimeout(limit)
     finished = true
     const message = error instanceof Error ? error.message : String(error)
     await note(svc, task.id, labels.notStarted(message), { kind: 'human' }).catch(logFailure)

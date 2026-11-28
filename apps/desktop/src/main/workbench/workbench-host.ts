@@ -429,7 +429,8 @@ function agentTakes(svc: TaskService, before: ProjectTask | null, after: Project
         mainT(status === 'interrupted' ? 'tasks.agentRun.interrupted' : 'tasks.agentRun.error'),
         words
       ),
-    notStarted: (error) => mainT('tasks.agentRun.notStarted', error)
+    notStarted: (error) => mainT('tasks.agentRun.notStarted', error),
+    tooLong: mainT('tasks.agentRun.tooLong')
   })
 }
 

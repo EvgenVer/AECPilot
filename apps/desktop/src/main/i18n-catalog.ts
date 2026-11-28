@@ -57,6 +57,9 @@ const ru = {
   'tasks.agentRun.failed': (reason: string, text: string) =>
     `Агент не закончил задачу (${reason})${text ? `: ${text}` : ''}`,
   'tasks.agentRun.interrupted': 'ход остановлен',
+  'tasks.agentRun.tooLong': 'ход идёт дольше шести часов; что агент сделает дальше — в чате задачи',
+  'tasks.agentRun.lostLink':
+    'связь с ядром прерывалась, конец хода сюда не дошёл; итог — в чате задачи',
   'tasks.agentRun.error': 'ошибка',
   'tasks.agentRun.notStarted': (error: string) =>
     `Агент не смог взяться за задачу: ${error === 'no gateway' ? 'нет связи с ядром' : error}`,
@@ -582,6 +585,10 @@ const en: Catalog = {
   'tasks.agentRun.failed': (reason: string, text: string) =>
     `The agent did not finish the task (${reason})${text ? `: ${text}` : ''}`,
   'tasks.agentRun.interrupted': 'the turn was stopped',
+  'tasks.agentRun.tooLong':
+    'the turn runs longer than six hours; what the agent does next is in the task chat',
+  'tasks.agentRun.lostLink':
+    'the connection to the core dropped and the end of the turn did not reach here; the result is in the task chat',
   'tasks.agentRun.error': 'an error',
   'tasks.agentRun.notStarted': (error: string) =>
     `The agent could not take the task: ${error === 'no gateway' ? 'no connection to the core' : error}`,

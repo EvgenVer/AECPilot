@@ -453,6 +453,19 @@ export class TaskService {
     })
   }
 
+  /** Runs `job` on this service, or — once it is closed (the person opened another
+   *  project) — on a short-lived service of the same project, so a late result still
+   *  lands in its own project's files (review T107). */
+  async withOpen<T>(job: (service: TaskService) => Promise<T>): Promise<T> {
+    if (!this.closed) return job(this)
+    const again = await TaskService.open({ ...this.options, onChange: undefined })
+    try {
+      return await job(again)
+    } finally {
+      await again.close()
+    }
+  }
+
   /** Waits for the queued changes; after it the service takes no more. */
   async close(): Promise<void> {
     this.closed = true

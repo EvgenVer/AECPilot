@@ -130,7 +130,7 @@ import {
   setAgentAssignee,
   workbenchReady
 } from './workbench/workbench-host'
-import type { AgentSessionRunner } from './workbench/agent-assignee'
+import { abandonAgentRuns, type AgentSessionRunner } from './workbench/agent-assignee'
 import { attachmentPath, runsWhenOpened } from './workbench/attachments-pure'
 import { decideReveal, revealAllowed, revealOutsideError } from './reveal-path-pure'
 import {
@@ -1505,6 +1505,9 @@ async function connectGateway(url: GatewayTarget): Promise<void> {
 
     // Связь вернулась после обрыва — догнать то, что окно пропустило.
     if (state === 'ready' && wasReconnecting) void catchUpAfterReconnect()
+    // Review T107: a turn the agent assignee waits for may have ended while the link was
+    // down; its task is not left «в работе у агента» for good.
+    if (state === 'ready' && wasReconnecting) abandonAgentRuns(mainT('tasks.agentRun.lostLink'))
     // D-201: перезагрузка MCP, которую просили, пока связи не было.
     if (state === 'ready' && mcpReloadOwed) {
       mcpReloadOwed = false
@@ -4335,6 +4338,7 @@ interface ReconnectOutcome {
 }
 
 async function reconnectForConnection(): Promise<ReconnectOutcome> {
+  abandonAgentRuns(mainT('tasks.agentRun.lostLink'))
   gateway?.close()
   gateway = undefined
   sessionId = undefined

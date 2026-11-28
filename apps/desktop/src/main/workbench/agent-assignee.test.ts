@@ -10,6 +10,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import {
+  abandonAgentRuns,
   AGENT_ASSIGNEE,
   handedToAgent,
   handOverToAgent,
@@ -25,7 +26,8 @@ const LABELS: AgentAssigneeLabels = {
   prompt: ({ title, id, body, files }) => `Задача «${title}» (${id})\n${body}\nФайлы:\n${files}`,
   noFiles: 'нет',
   failed: (status, text) => `Не закончено (${status}): ${text}`,
-  notStarted: (error) => `Не начато: ${error}`
+  notStarted: (error) => `Не начато: ${error}`,
+  tooLong: 'слишком долго'
 }
 
 let vault: string
@@ -59,6 +61,52 @@ afterEach(async () => {
 })
 
 describe('the assignee «агент»', () => {
+  it('a dropped link to the core closes the hand-over; the task can be handed over again (review T107)', async () => {
+    const task = await service.create({ title: 'Узел' }, HUMAN)
+    await handOverToAgent(service, task, [], runner, LABELS)
+    abandonAgentRuns('связь прервалась')
+    await expect
+      .poll(() =>
+        service
+          .get(task.id)
+          ?.comments.map((one) => one.text)
+          .join('|')
+      )
+      .toContain('Не закончено (interrupted): связь прервалась')
+    // The late end of the old turn changes nothing; a new hand-over starts a new chat.
+    ends[0]({ status: 'complete', text: 'поздно' })
+    await handOverToAgent(service, task, [], runner, LABELS)
+    expect(prompts).toHaveLength(2)
+    expect(service.get(task.id)?.comments.some((one) => one.text === 'поздно')).toBe(false)
+  })
+
+  it('the result reaches its own project after the person opened another one (review T107)', async () => {
+    const task = await service.create({ title: 'Узел' }, HUMAN)
+    await handOverToAgent(service, task, [], runner, LABELS)
+    await service.close()
+    ends[0]({ status: 'complete', text: 'готово' })
+    await expect
+      .poll(async () => {
+        const again = await TaskService.open({
+          vaultPath: vault,
+          labels: {
+            untitled: 'Без названия',
+            newTask: 'Новая задача',
+            statuses: { todo: 'К работе' }
+          },
+          today: () => '2026-11-28'
+        })
+        const text =
+          again
+            .get(task.id)
+            ?.comments.map((one) => one.text)
+            .join('|') ?? ''
+        await again.close()
+        return text
+      })
+      .toContain('готово')
+  })
+
   it('only a change that adds the agent hands the task over', async () => {
     const task = await service.create({ title: 'Проверить узел' }, HUMAN)
     const given = { ...task, assignees: [AGENT_ASSIGNEE] }
