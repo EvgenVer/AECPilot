@@ -827,6 +827,10 @@ export const aecLocales: PluginLocaleBundles = {
     citations: {
       pageAbbr: 'p.',
       unverified: 'This phrase is not in the cited place:',
+      numbersNotFound: 'Not found in the sources:',
+      numbersInDocument: 'in the document',
+      numbersHint:
+        'Not in the cited places. This does not mean wrong: a number the agent computed is not in the documents either.',
       projectFile: 'project file',
       projectFileHint:
         'A file of the project itself (a draft, a wiki page) — not a source document.'
@@ -1749,6 +1753,10 @@ export const aecLocales: PluginLocaleBundles = {
     citations: {
       pageAbbr: 'с.',
       unverified: 'Этой фразы в процитированном месте нет:',
+      numbersNotFound: 'Не найдены в источниках:',
+      numbersInDocument: 'в документе',
+      numbersHint:
+        'Этих чисел нет в процитированных местах. Это не значит «неверно»: посчитанного агентом числа в документах тоже нет.',
       projectFile: 'файл проекта',
       projectFileHint: 'Файл самого проекта (черновик, страница вики), а не документ источника.'
     },

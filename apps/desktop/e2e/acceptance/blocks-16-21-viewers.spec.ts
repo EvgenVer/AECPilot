@@ -1056,3 +1056,26 @@ test('T79 «Упомянуть в чате»: две плашки, агенту 
   expect(await sent()).toContain(join(project, 'notes'))
   await expect(page.getByText('--- Attached Context ---')).toHaveCount(0)
 })
+
+test('T96 число, которого нет в источнике, помечено под ответом; щелчок открывает место', async () => {
+  const page = await ui()
+  // Сверку ведёт `aec-rag check-quotes` по индексу; здесь проверяется окно:
+  // что оно делает с текстами мест, которые сверка вернула.
+  await stand.get().app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('quotes:check')
+    ipcMain.handle('quotes:check', () => ({
+      available: true,
+      quotes: [],
+      sources: [{ index: 0, text: 'Защитный слой бетона 25 мм.' }]
+    }))
+  })
+  await send(page, `say: Защитный слой 30 мм ${cite(SAMPLE.docx)}.`)
+  const note = page.getByTestId('aec-number-notes').last()
+  await expect(note).toBeVisible({ timeout: 60000 })
+  await expect(note).toContainText('Не найдены в источниках:')
+  await clearNotifications(page)
+  await note.getByRole('button', { name: '30 мм (в документе — 25 мм)' }).click()
+  await expect(viewerTab(page, SAMPLE.docx.split('/').at(-1) ?? SAMPLE.docx)).toBeVisible({
+    timeout: 30000
+  })
+})

@@ -22,8 +22,17 @@ export type QuoteVerdict = {
   reason: string
 }
 
+/** Текст процитированного места (задача T96, UR65): `index` — номер ссылки в
+ * ответе по порядку, текст взят из индекса, а не из ответа модели. По нему
+ * приложение сверяет числа ответа. */
+export interface CitedSource {
+  index: number
+  text: string
+}
+
 export type QuoteCheckResult =
-  { available: true; quotes: QuoteVerdict[] } | { available: false; reason: string; quotes: [] }
+  | { available: true; quotes: QuoteVerdict[]; sources?: CitedSource[] }
+  | { available: false; reason: string; quotes: [] }
 
 // Python пишет stderr в кодировке консоли Windows, а читаем мы UTF-8 — без этого
 // русский отказ `aec-rag` доходит до человека кракозябрами (замер 3G.50).

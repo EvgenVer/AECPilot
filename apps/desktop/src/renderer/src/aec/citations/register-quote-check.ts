@@ -10,6 +10,8 @@
 
 import { gatewayBridge } from '../../shared/gateway-bridge'
 
+import { checkNumbers } from './number-check-pure'
+import { rememberNumberNotes } from './number-notes'
 import { rememberVerdicts } from './quote-verdicts'
 
 type MessageComplete = { payload?: { status?: string; text?: string } }
@@ -28,7 +30,11 @@ export function registerQuoteCheck(): () => void {
       // выдать «всё подтверждено» после несостоявшейся проверки значило бы дать
       // гарантию, которой нет. Пометки об этом на фишке нет по решению
       // владельца — фишка говорит только про найденное несовпадение.
-      if (result.available) rememberVerdicts(answer, result.quotes)
+      if (!result.available) return
+      rememberVerdicts(answer, result.quotes)
+      // Задача T96 (UR65): тем же запуском приходят тексты процитированных мест —
+      // из индекса, не из ответа. Числа сверяются здесь, на стороне окна.
+      if (result.sources) rememberNumberNotes(answer, checkNumbers(answer, result.sources))
     })
   })
 }

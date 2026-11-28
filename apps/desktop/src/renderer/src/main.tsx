@@ -53,6 +53,7 @@ import './aec/btw/register'
 // `@имя` (3C.7), — и все три покрыты их `mention-middleware` и их панелью.
 // Наш код роестра удалён задачей 3D.6; здесь снята регистрация.
 import { registerQuoteCheck } from './aec/citations/register-quote-check'
+import { NumberNotesHost } from './aec/citations/NumberNotesHost'
 import { registerChangesPane } from './aec/rollback/register-changes-pane'
 import { registerTranscriptBlocks } from './aec/transcript-blocks/register-blocks'
 import { installVisibleTurns } from './aec/transcript-blocks/visible-turns'
@@ -193,6 +194,9 @@ createRoot(document.getElementById('root') as HTMLElement).render(
                       <DictationDialog />
                       <GraphAccessDialog />
                       <ScanWatcher />
+                      {/* Задача T96 (UR65): пометка «Не найдены в источниках» под
+                        ответом — порталом в ленту донора, без правки их файлов. */}
+                      <NumberNotesHost />
                     </ProjectGate>
                   </HashRouter>
                 </ErrorBoundary>

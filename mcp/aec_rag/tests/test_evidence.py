@@ -163,3 +163,34 @@ def test_a_quote_carries_its_place_in_the_text():
     # Интерфейс метит конкретный кусок; двух одинаковых фраз ему мало.
     assert answer[first.start : first.end] == first.text
     assert first.start != second.start
+
+
+def test_check_quotes_returns_the_text_of_every_cited_place(tmp_path):
+    """Задача T96 (UR65): тексты процитированных мест — из индекса, по порядку
+    ссылок, чтобы окно сверило числа ответа. Модель их не присылает."""
+    from aec_rag.__main__ import run_check_quotes
+    from aec_rag.db import open_index
+
+    project = tmp_path / "vault" / ".aecpilot"
+    project.mkdir(parents=True)
+    (project / "project.json").write_text("{}", encoding="utf-8")
+    conn = open_index(project / "index.db")
+    conn.executemany(
+        "INSERT INTO chunks (chunk_id, source_id, rel_path, ordinal, locator, is_table, text)"
+        " VALUES (?, ?, ?, ?, ?, 0, ?)",
+        [
+            ("c1", "proj", "КЖ-1.pdf", 0, json.dumps({"page": 12}), "Защитный слой 25 мм."),
+            ("c2", "proj", "АР-3.pdf", 0, json.dumps({"page": 4}), "Высота этажа 3,3 м."),
+        ],
+    )
+    conn.commit()
+    conn.close()
+
+    answer = "Слой 30 мм [src: proj/КЖ-1.pdf#p12], этаж 3,3 м [src: proj/АР-3.pdf#p4]."
+    result = run_check_quotes(tmp_path / "vault", answer)
+
+    assert result["available"] is True
+    assert result["sources"] == [
+        {"index": 0, "text": "Защитный слой 25 мм."},
+        {"index": 1, "text": "Высота этажа 3,3 м."},
+    ]

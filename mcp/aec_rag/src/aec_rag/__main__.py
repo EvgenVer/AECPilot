@@ -716,7 +716,12 @@ def run_check_quotes(project_arg: Path, answer: str) -> dict:
     conn = open_index(index_db_path)
     try:
         citations = parse_citations(answer)
-        everything = "\n".join(chunk_text(conn, citation) for citation in citations)
+        # Task T96 (UR65): the text of every cited place, in the order of the
+        # citations, so the app can check the answer's numbers against it.
+        # Taken from index.db, never from what the model sent.
+        texts = [chunk_text(conn, citation) for citation in citations]
+        everything = "\n".join(texts)
+        sources = [{"index": i, "text": text} for i, text in enumerate(texts)]
         results = []
         for quote in find_quotes(answer):
             citation = quote.citation(citations)
@@ -728,7 +733,7 @@ def run_check_quotes(project_arg: Path, answer: str) -> dict:
                 # гарантию, оставив её вид.
                 return {"available": False, "reason": str(exc), "quotes": []}
             results.append({"text": quote.text, "start": quote.start, "end": quote.end, **verdict})
-        return {"available": True, "quotes": results}
+        return {"available": True, "quotes": results, "sources": sources}
     finally:
         conn.close()
 
