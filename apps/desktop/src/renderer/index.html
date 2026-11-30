@@ -16,10 +16,16 @@
          D-119): подсветка кода (их shiki) компилирует грамматики через
          WebAssembly. Директива разрешает ТОЛЬКО компиляцию WebAssembly — `eval`,
          чужие и встроенные скрипты по-прежнему запрещены, источник скриптов —
-         только `'self'`. -->
+         только `'self'`.
+         Каталог навыков и плагинов (T109, решение владельца 2026-11-30, PRODUCT
+         UR23): `connect-src` — список каталога, который донор скачивает из окна
+         (`catalog-data.ts`, `lib/plugin-catalog.ts`); `img-src` — картинки карточек
+         с хостов GitHub, тех же, что пропускает `catalogImageUrl`. Картинки с этих
+         хостов покажутся и в ленте; сохранить такую `save-out` по-прежнему
+         откажет (ссылка уходит в браузер). Прочие удалённые адреса закрыты. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://github.com https://raw.githubusercontent.com https://*.githubusercontent.com; connect-src 'self' https://nousresearch.github.io https://hermes-agent.nousresearch.com"
     />
     <title>AECPilot</title>
   </head>
