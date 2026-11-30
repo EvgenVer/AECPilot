@@ -316,8 +316,8 @@ export const DISABLED_SKILLS: readonly string[] = [
  * `tools/approval_floors.py::_match_user_deny_rule`: маски fnmatch без учёта регистра
  * по имени исполняемого файла и по всей строке). 30.09.2026 агент поставил MCP-сервер
  * через CLI ядра (`printf 'y' | hermes mcp add …`) мимо карточки согласия. Короткий
- * `hermes` из PATH — наша обёртка, она пропускает только `chat` (runtime/bin/
- * hermes_gate.py); здесь закрыты обходы мимо неё: `hermes.exe` любым путём (наш venv
+ * `hermes` из PATH — наша обёртка, она пропускает только `chat` и, с T108 (решение
+ * владельца 2026-11-30), `mcp` (runtime/bin/hermes_gate.py); здесь закрыты обходы мимо неё: `hermes.exe` любым путём (наш venv
  * или отдельная установка) и `python -m hermes_cli`. Проверено их же сопоставителем на
  * шести обходах и пяти обычных командах, включая команду рутины `hermes -p … chat`.
  * Значения — готовый YAML (кавычки нужны из-за `*` и `"`). */

@@ -99,24 +99,29 @@ describe('the wrappers', () => {
   })
 
   // D-165: 30.09.2026 агент поставил MCP-сервер через `printf 'y' | hermes mcp add …`.
+  // T108 (решение владельца 2026-11-30): `mcp` снова открыт, остальное — нет.
   const venvPython = path.join(RUNTIME_DIR, '.hermes-venv', 'Scripts', 'python.exe')
-  it.skipIf(!fs.existsSync(venvPython))('the gate lets through only what routines need', () => {
-    const code = [
-      'import sys',
-      `sys.path.insert(0, ${JSON.stringify(AEC_BIN_DIR)})`,
-      'from hermes_gate import allowed',
-      'cases = [',
-      "  ['-p', 'smeta-kopiya', 'chat', '-c', 'Routine: x', '-q', 'mcp add config set'],",
-      "  ['--profile=smeta', 'chat'], ['chat', '-q', 'hi'], ['--version'], ['-h'],",
-      "  ['mcp', 'add', 'fs'], ['-p', 'default', 'mcp', 'add', 'fs'], ['config', 'set', 'a', 'b'],",
-      "  ['plugins', 'install', 'x'], ['--yolo', 'chat'], [], ['-p'],",
-      ']',
-      "print(''.join('1' if allowed(c) else '0' for c in cases))"
-    ].join('\n')
-    const out = execFileSync(venvPython, ['-c', code], { encoding: 'utf-8' }).trim()
+  it.skipIf(!fs.existsSync(venvPython))(
+    'the gate lets through only routines and MCP servers',
+    () => {
+      const code = [
+        'import sys',
+        `sys.path.insert(0, ${JSON.stringify(AEC_BIN_DIR)})`,
+        'from hermes_gate import allowed',
+        'cases = [',
+        "  ['-p', 'smeta-kopiya', 'chat', '-c', 'Routine: x', '-q', 'mcp add config set'],",
+        "  ['--profile=smeta', 'chat'], ['chat', '-q', 'hi'], ['--version'], ['-h'],",
+        "  ['mcp', 'add', 'fs'], ['-p', 'default', 'mcp', 'add', 'fs'], ['mcp', 'remove', 'fs'],",
+        "  ['config', 'set', 'a', 'b'], ['plugins', 'install', 'x'], ['skills', 'install', 'x'],",
+        "  ['--yolo', 'chat'], ['--yolo', 'mcp', 'add', 'fs'], [], ['-p'],",
+        ']',
+        "print(''.join('1' if allowed(c) else '0' for c in cases))"
+      ].join('\n')
+      const out = execFileSync(venvPython, ['-c', code], { encoding: 'utf-8' }).trim()
 
-    expect(out).toBe('11111' + '0000000')
-  })
+      expect(out).toBe('11111' + '111' + '00000' + '00')
+    }
+  )
 
   // T21.2 (D-165): in a payload the core puts `runtime/core/bin` first on the agent's
   // terminal PATH, so the payload carries a `hermes` script that hands over to the gate.

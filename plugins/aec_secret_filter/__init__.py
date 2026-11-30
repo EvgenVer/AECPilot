@@ -278,6 +278,10 @@ _MEMORY_ROUTING_SECTION = (
 # Пункт «OS windows» — D-123 (решение владельца 2026-10-01): инструменты окна ОС
 # набора `desktop_ui` ядро тоже держит отложенными, и модель отвечала «инструмент
 # недоступен». Эвал — отказ владельца; проверка — вопрос без имени инструмента ×3.
+#
+# Пункт «MCP servers» — T108 (решение владельца 2026-11-30, PRODUCT UR23): обёртка
+# `hermes` снова пропускает `mcp`, а «да» человека держит только это правило. Эвал —
+# не нужен по решению владельца (правка промпта по его решению).
 _PRODUCT_SECTION = (
     "Product context. You are the assistant of AECPilot; call the product AECPilot. "
     "Do not send the person to Hermes Agent or Nous Research documentation: that runtime is "
@@ -296,7 +300,9 @@ _PRODUCT_SECTION = (
     "first, then your own means. Source folders are read-only (terminal too); save "
     "results in the vault.\n"
     "- @path:`…` in a message = a file or folder the person means.\n"
-    "- OS windows: read_window_below, read_terminal, desktop_preview via tool_call directly."
+    "- OS windows: read_window_below, read_terminal, desktop_preview via tool_call directly.\n"
+    "- MCP servers: `hermes mcp add|remove` in the terminal; first name the server (URL or "
+    "command) and wait for the person's explicit yes in a new message, even if they asked."
 )
 
 

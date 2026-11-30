@@ -402,6 +402,8 @@ def test_разделы_промпта_продукт_и_память(monkeypatc
     assert "mcp__aec_sources__sources_extract" in product
     # Задача T79 (UR54): упоминание из дерева приходит адресом, не содержимым.
     assert "@path:" in product
-    # Бюджет 200 + одобренные владельцем подсказки D-168, D-123 и UR52 (T78).
-    assert len(product) // 4 < 300
+    # T108 (UR23): агент подключает MCP-сервер только после «да» человека.
+    assert "hermes mcp add" in product and "explicit yes" in product
+    # Бюджет 200 + одобренные владельцем подсказки D-168, D-123, UR52 (T78) и UR23 (T108).
+    assert len(product) // 4 < 350
     assert "mem0_add" in ctx.sections["aec-memory-routing"]

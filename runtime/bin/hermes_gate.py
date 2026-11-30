@@ -8,6 +8,10 @@ and installed an MCP server past the consent card. So this gate lets through `ch
 with a message the agent can relay. Direct `hermes.exe ...` and `python -m hermes_cli`
 are refused by the core itself (`approvals.deny`, written by the app).
 
+`mcp` is let through again (task T108, owner 2026-11-30, PRODUCT UR23): the agent adds MCP
+servers the way upstream Hermes does. The person's «yes» before it is a prompt rule
+(`plugins/aec_secret_filter`, section `aec-product`), not a lock in this gate.
+
 One more command is answered here, without the core (task T66, owner 2026-11-12): the
 document skills ask `hermes pm environment documents --extra documents --extra
 documents-pdf` for their interpreter, and upstream builds it from the network. The payload
@@ -21,8 +25,9 @@ import sys
 
 REFUSAL = (
     "AECPilot: из терминала агента команда `hermes` работает только как "
-    "`hermes -p <специалист> chat ...`. Настройки ядра (MCP, плагины, навыки, каналы, "
-    "конфиг) меняет человек в окне приложения — назовите ему путь, а не выполняйте сами.\n"
+    "`hermes -p <специалист> chat ...` и `hermes mcp ...`. Остальные настройки ядра "
+    "(плагины, навыки, каналы, конфиг) меняет человек в окне приложения — "
+    "назовите ему путь, а не выполняйте сами.\n"
 )
 
 DOCS_COMMAND = [
@@ -72,7 +77,7 @@ def allowed(args: list[str]) -> bool:
             continue
         if arg in ("--version", "-V", "version", "--help", "-h"):
             return True
-        return arg == "chat"
+        return arg in ("chat", "mcp")
     return False
 
 
