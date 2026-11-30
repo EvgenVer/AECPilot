@@ -1,7 +1,7 @@
 # 0018 — Обновления Lira Support — своей лентой, с согласия
 
 - Date: 2026-11-08 (интервью владельца)
-- Status: accepted
+- Status: superseded by [0027](0027-lira-separate-server.md) (2026-11-30: сервер Lira не в поставке)
 - Approved by: owner
 
 ## Context
