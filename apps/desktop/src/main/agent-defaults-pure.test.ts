@@ -233,29 +233,40 @@ describe('умолчания ядра 0.22, закрытые в профиле (
   })
 
   it('aec-revit закреплён загруженным, его навык лежит в skills/ (T70, UR51)', () => {
-    expect(AUTO_LOAD_SKILLS).toEqual(['aec-qa', 'aec-revit'])
+    expect(AUTO_LOAD_SKILLS).toContain('aec-revit')
     expect(DISABLED_SKILLS).not.toContain('aec-revit')
     const skill = readFileSync(join(REPO_SKILLS, 'aec-revit', 'SKILL.md'), 'utf-8')
     expect(skill).toMatch(/^name: aec-revit$/m)
   })
 
-  it('профиль с нашим прежним auto_load получает aec-revit, свой список человека — нет', () => {
-    const ours = 'skills:\n  auto_load:\n    - aec-qa\n  disabled: []\n'
-    const upgraded = upgradeSectionList(
-      ours,
-      'skills',
-      'auto_load',
-      PREVIOUS_AUTO_LOAD_SKILLS,
-      AUTO_LOAD_SKILLS
-    )
-    expect(upgraded.text).toBe(
-      'skills:\n  auto_load:\n    - aec-qa\n    - aec-revit\n  disabled: []\n'
-    )
-    const own = 'skills:\n  auto_load:\n    - aec-qa\n    - my-skill\n'
-    expect(
-      upgradeSectionList(own, 'skills', 'auto_load', PREVIOUS_AUTO_LOAD_SKILLS, AUTO_LOAD_SKILLS)
-        .text
-    ).toBe(own)
+  it('aec-lira закреплён загруженным с правилом записи, как aec-revit (UR50, 2026-12-01)', () => {
+    expect(AUTO_LOAD_SKILLS).toEqual(['aec-qa', 'aec-revit', 'aec-lira'])
+    expect(DISABLED_SKILLS).not.toContain('aec-lira')
+    const skill = readFileSync(join(REPO_SKILLS, 'aec-lira', 'SKILL.md'), 'utf-8')
+    expect(skill).toMatch(/^name: aec-lira$/m)
+    expect(skill).toContain('## Правило записи')
+  })
+
+  it('профиль с любым нашим прежним auto_load получает новый, свой список человека — нет', () => {
+    const upgrade = (text: string): string =>
+      PREVIOUS_AUTO_LOAD_SKILLS.reduce(
+        (current, previous) =>
+          upgradeSectionList(current, 'skills', 'auto_load', previous, AUTO_LOAD_SKILLS).text,
+        text
+      )
+    const profile = (...names: string[]): string =>
+      [
+        'skills:',
+        '  auto_load:',
+        ...names.map((name) => `    - ${name}`),
+        '  disabled: []',
+        ''
+      ].join('\n')
+    const expected = profile('aec-qa', 'aec-revit', 'aec-lira')
+    expect(upgrade(profile('aec-qa'))).toBe(expected) // до T70
+    expect(upgrade(profile('aec-qa', 'aec-revit'))).toBe(expected) // T70 — до 2026-12-01
+    const own = profile('aec-qa', 'my-skill')
+    expect(upgrade(own)).toBe(own)
   })
 })
 

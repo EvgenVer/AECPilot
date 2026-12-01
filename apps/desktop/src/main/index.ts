@@ -1869,10 +1869,13 @@ function applyCoreOptOuts(homeDir: string): void {
     ensureNestedList(text, 'tools', 'tool_search', 'defer', DEFERRED_TOOLS)
   )
   // UR5 (T20.5): навык ответа по источникам загружен в каждой новой сессии; T70 (UR51) —
-  // и правило записи в Revit. Наш прежний список заменяется новым, свой — нет.
-  applyConfigMerge(homeDir, 'skills', 'the auto-loaded skills upgrade', (text) =>
-    upgradeSectionList(text, 'skills', 'auto_load', PREVIOUS_AUTO_LOAD_SKILLS, AUTO_LOAD_SKILLS)
-  )
+  // и правило записи в Revit, 2026-12-01 (UR50) — в ЛИРУ. Любой наш прежний список
+  // заменяется новым, свой — нет.
+  for (const previous of PREVIOUS_AUTO_LOAD_SKILLS) {
+    applyConfigMerge(homeDir, 'skills', 'the auto-loaded skills upgrade', (text) =>
+      upgradeSectionList(text, 'skills', 'auto_load', previous, AUTO_LOAD_SKILLS)
+    )
+  }
   applyConfigMerge(homeDir, 'skills', 'the auto-loaded skills', (text) =>
     ensureSectionList(text, 'skills', 'auto_load', AUTO_LOAD_SKILLS)
   )

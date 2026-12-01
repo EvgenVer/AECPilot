@@ -19,7 +19,8 @@ Checks (exit code 0 when all pass):
    (skill `aec-revit`), so an engineer's explicit request is not asked again;
 7. when the profile pins skills (`skills.auto_load`, as the app writes it), the core renders
    `aec-revit` into every new session with its write rule. Without `auto_load` the check is
-   reported as skipped (a bare e2e-profile copy).
+   reported as skipped (a bare e2e-profile copy). The same holds for `aec-lira`, the rule
+   for a LIRA-SAPR model (UR50, owner 2026-12-01).
 
 The approval surface is replaced by a recorder (`request_elicitation_consent`), as in
 `mcp-features-probe.py`: in the app the same question goes to the window.
@@ -102,6 +103,10 @@ def main() -> int:
         prompt, loaded, missing = build_auto_load_prompt()
         checks["write_rule_skill_pinned"] = (
             "aec-revit" in loaded and "Правило записи" in prompt and "aec-revit" not in missing
+        )
+        # UR50 (owner 2026-12-01): the same rule for a LIRA-SAPR model, skill `aec-lira`.
+        checks["lira_write_rule_skill_pinned"] = (
+            "aec-lira" in loaded and "lira_run_script" in prompt and "aec-lira" not in missing
         )
         result["skills"] = {"loaded": loaded, "missing": missing}
     else:

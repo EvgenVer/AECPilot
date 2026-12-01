@@ -48,7 +48,8 @@ describe('Revit MCP through the core (T70)', () => {
           accept_changes_model: true,
           delete_asks: true,
           plain_server_writes_without_program_question: true,
-          write_rule_skill_pinned: true
+          write_rule_skill_pinned: true,
+          lira_write_rule_skill_pinned: true
         })
         expect(run.status).toBe(0)
       } finally {

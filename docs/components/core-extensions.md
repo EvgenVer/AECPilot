@@ -10,8 +10,8 @@
 - **плагин `aec-secret-filter`** — не даёт секрету уйти в память агента, отдаёт ключи
   провайдеров каждому профилю, защищает поставляемые навыки и обслуживает страницу
   «Память»;
-- **навыки `aec-qa`, `aec-wiki` и `aec-revit`** — инструкции агенту: как отвечать по
-  документам со ссылками, как вести вики проекта и когда менять модель Revit без переспроса.
+- **навыки `aec-qa`, `aec-wiki`, `aec-revit` и `aec-lira`** — инструкции агенту: как отвечать по
+  документам со ссылками, как вести вики проекта и когда менять модель Revit или ЛИРЫ без переспроса.
 
 ## Место в архитектуре
 
@@ -20,7 +20,7 @@ flowchart LR
   core[Ядро] -->|pre_tool_call, обёртка синхронизации памяти| filter[Плагин aec-secret-filter]
   core -->|stdio MCP: ask_specialist| roster[aec-roster]
   roster -->|hermes -p имя chat -Q| spec[Ядро в профиле специалиста]
-  core -->|читает SKILL.md| skills[skills/aec-qa, skills/aec-wiki, skills/aec-revit]
+  core -->|читает SKILL.md| skills[skills/aec-qa, skills/aec-wiki, skills/aec-revit, skills/aec-lira]
   filter -->|ключи по именам| secrets[(Секреты профиля)]
   main[Главный процесс] -->|снимок роестра, регистрация| roster
   main -->|копирует плагин в каждый профиль| filter
@@ -96,7 +96,10 @@ flowchart LR
 проекта (адаптация навыка `llm-wiki` ядра). `skills/aec-revit/SKILL.md` — работа с моделью
 Revit через сервер Autodesk: явную просьбу инженера изменить модель выполнять без
 переспроса, своё решение — планом на согласие ([решение 0020](../decisions/0020-revit-write-rule.md),
-[Revit MCP](revit-mcp.md)). `aec-qa` и `aec-revit` загружены в каждой сессии
+[Revit MCP](revit-mcp.md)). `skills/aec-lira/SKILL.md` — то же правило для модели ЛИРА-САПР
+через сервер Lira Support, строже в двух местах: скрипт агента всегда сначала показать, перед
+долгой операцией назвать срок ([решение 0027](../decisions/0027-lira-separate-server.md)).
+`aec-qa`, `aec-revit` и `aec-lira` загружены в каждой сессии
 (`skills.auto_load`, `apps/desktop/src/main/agent-defaults-pure.ts`). Ядро читает их из папки программы
 (`skills.external_dirs` профиля). Изменения навыков проверяются прогоном
 (`eval/`), а не тестами на наличие строк.
@@ -112,7 +115,7 @@ Revit через сервер Autodesk: явную просьбу инженер
 | `plugins/aec_secret_filter/key_source.py`, `mem0_shared.py`, `mem0_turns.py` | ключи профилям, общий клиент Mem0 |
 | `plugins/aec_secret_filter/shipped_skills.py`, `memory_facts.py` | поставляемые навыки, факты памяти |
 | `plugins/aec_secret_filter/full_speed.py` | просьба к Windows не переводить процесс ядра на энергосберегающие ядра (T59) |
-| `skills/aec-qa/SKILL.md`, `skills/aec-wiki/SKILL.md`, `skills/aec-revit/SKILL.md` | навыки агента |
+| `skills/aec-qa/SKILL.md`, `skills/aec-wiki/SKILL.md`, `skills/aec-revit/SKILL.md`, `skills/aec-lira/SKILL.md` | навыки агента |
 | `runtime/register-secret-filter.mjs`, `register-aec-roster.mjs` | установка плагина и сервера в профили; при запуске заодно ставит Mem0 и `advanced-delegation`; фильтр и `advanced-delegation` вписывает в `plugins.enabled` (второй — только если человек его не выключил) |
 
 ## Данные
