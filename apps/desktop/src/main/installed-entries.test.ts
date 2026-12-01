@@ -36,6 +36,13 @@ describe('renderInstalledEntries', () => {
     expect(body).toContain('!macroend')
   })
 
+  it('removes the uninstaller icon the template writes next to the program (T64)', () => {
+    // With `nsis.uninstallerIcon` set (T115), the template's installSection writes
+    // `uninstallerIcon.ico` into $INSTDIR; left behind, the folder outlived the uninstall.
+    const body = renderInstalledEntries([{ name: 'locales', dir: true }], UNINSTALLER).split('\r\n')
+    expect(body).toContain('  Delete "$INSTDIR\\uninstallerIcon.ico"')
+  })
+
   it('never names the person’s data or anything outside the listed entries', () => {
     const text = renderInstalledEntries([{ name: 'locales', dir: true }], UNINSTALLER)
     expect(text).not.toMatch(/\$INSTDIR\\data/)

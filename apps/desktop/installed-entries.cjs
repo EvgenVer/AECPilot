@@ -51,6 +51,9 @@ function renderInstalledEntries(entries, uninstallerName) {
     lines.push(entry.dir ? `  RMDir /r ${target}` : `  Delete ${target}`)
   }
   lines.push(`  Delete ${inInstdir(uninstallerName)}`)
+  // The template's installSection writes this next to the program when
+  // `nsis.uninstallerIcon` is set (T115); without it the folder outlived the uninstall (T64).
+  lines.push(`  Delete ${inInstdir('uninstallerIcon.ico')}`)
   lines.push('!macroend', '')
   return lines.join('\r\n')
 }
