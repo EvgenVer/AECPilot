@@ -1,45 +1,43 @@
-AECPilot — лицензионное соглашение / License agreement
+MIT License
 
-© 2026 Evgenii Veremev. Все права защищены. / All rights reserved.
+Copyright (c) 2026 Evgenii Veremev
 
-1. Использование. Программой AECPilot можно пользоваться бесплатно, на любом числе своих
-   компьютеров, в том числе в профессиональной работе.
-2. Ограничения. Без письменного согласия правообладателя нельзя: распространять программу
-   или её части (выкладывать, передавать, продавать, сдавать в аренду); предоставлять
-   другим доступ к программе за плату, в том числе как сервис или в составе платной услуги;
-   использовать исходный код программы или его части в других продуктах; изменять,
-   декомпилировать и дизассемблировать её, кроме случаев, прямо разрешённых законом;
-   удалять или менять сведения об авторстве и лицензиях. Работу в программе над вашими
-   проектами, в том числе платными, этот пункт не ограничивает.
-3. Сторонние компоненты. В программу входят компоненты других авторов; они распространяются
-   по своим лицензиям — см. THIRD-PARTY-NOTICES.txt в папке программы. Настоящее соглашение
-   не ограничивает прав, которые дают эти лицензии.
-4. Без гарантий. Программа предоставляется «как есть», без каких-либо гарантий. Ответы
-   агента и результаты обработки документов готовит модель искусственного интеллекта:
-   проверяйте их перед использованием в проектных решениях. Правообладатель не отвечает за
-   убытки от использования программы в пределах, допускаемых законом.
-5. Данные. Программа не передаёт ваши документы и данные правообладателю. Запросы к
-   поставщикам моделей ИИ уходят только тем поставщикам, которых вы выбрали, и на их
-   условиях.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ---
 
-1. Use. You may use AECPilot free of charge on any number of your own computers, including
-   in professional work.
-2. Restrictions. Without the copyright holder's written consent you may not distribute the
-   program or its parts (publish, transfer, sell, rent it out); give others access to the
-   program for a fee, including as a service or as part of a paid service; use the source
-   code of the program or its parts in other products; modify, decompile or disassemble it,
-   except where the law expressly permits it; remove or alter authorship and license
-   notices. This section does not restrict working in the program on your own projects,
-   including paid ones.
-3. Third-party components. The program includes components by other authors, distributed
-   under their own licenses — see THIRD-PARTY-NOTICES.txt in the program folder. This
-   agreement does not restrict any rights those licenses grant.
-4. No warranty. The program is provided "as is", without warranty of any kind. The agent's
-   answers and the results of document processing are produced by an artificial
-   intelligence model: check them before relying on them in design decisions. To the extent
-   permitted by law, the copyright holder is not liable for damages arising from the use of
-   the program.
-5. Data. The program sends none of your documents or data to the copyright holder. Requests
-   to AI model providers go only to the providers you choose, under their terms.
+Notes (not part of the license terms) / Примечания (не часть условий лицензии)
+
+Third-party components. The program includes components by other authors, distributed
+under their own licenses: see THIRD-PARTY-NOTICES.txt in the program folder.
+Сторонние компоненты. В программу входят компоненты других авторов; они распространяются по
+своим лицензиям — см. THIRD-PARTY-NOTICES.txt в папке программы.
+
+AI output. The agent's answers and the results of document processing are produced by an
+artificial intelligence model: check them before relying on them in design decisions.
+Ответы агента и результаты обработки документов готовит модель искусственного интеллекта:
+проверяйте их перед использованием в проектных решениях.
+
+Data. The program sends none of your documents or data to the author. Requests to AI model
+providers go only to the providers you choose, under their terms.
+Программа не передаёт ваши документы и данные автору. Запросы к поставщикам моделей ИИ уходят
+только тем поставщикам, которых вы выбрали, и на их условиях.
+
+Releases up to and including 0.1.0 remain under the license they were published with.
+Выпуски до 0.1.0 включительно остаются на тех условиях, с которыми были опубликованы.

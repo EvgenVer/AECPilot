@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "AECPilot — рабочее место инженера-проектировщика с агентом",
   "author": "AECPilot",
-  "license": "SEE LICENSE IN LICENSE.txt",
+  "license": "MIT",
   "private": true,
   "main": "./out/main/index.js",
   "aecpilot": {

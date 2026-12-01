@@ -93,7 +93,8 @@ also removes the sign-in task.
 
 ## Licenses
 
-AECPilot is free to use; its terms are in `LICENSE.txt` in the program folder. Third-party
+AECPilot is free and open source under the MIT license; the text is in `LICENSE.txt` in the
+program folder. Third-party
 licenses are in `THIRD-PARTY-NOTICES.txt` next to it; the program also opens it:
 Ctrl+K → «Third-party licenses».
 

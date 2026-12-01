@@ -107,7 +107,7 @@ corepack pnpm -C apps/desktop run dist:win
 ## Выпуск версии
 
 Установщики выкладываются в GitHub Releases публичного репозитория
-`github.com/EvgenVer/AECPilot`; лицензия остаётся закрытой, подписи нет (PRODUCT A7, A8).
+`github.com/EvgenVer/AECPilot`; лицензия — MIT с 0.2 (решение 0028), подписи нет (PRODUCT A7, A8).
 Выпуск — публикация от аккаунта владельца, поэтому каждый делается с его согласия.
 
 1. Поднять `version` в `apps/desktop/package.json`, собрать установщик (выше) и проверить

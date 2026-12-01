@@ -46,13 +46,11 @@ node runtime/setup.mjs
 
 ## Лицензия / License
 
-AECPilot — бесплатная программа с закрытой лицензией: исходный код открыт для чтения, но
-копировать, распространять и переделывать его, предоставлять программу другим за плату и
-использовать её код в других продуктах без письменного согласия правообладателя нельзя.
-Работать в программе над своими проектами, в том числе платными, можно. Условия — [LICENSE.txt](LICENSE.txt); изменения в репозиторий извне не принимаются.
+AECPilot — открытая программа под лицензией [MIT](LICENSE.txt): ею можно пользоваться,
+копировать, менять и распространять, сохраняя уведомление об авторстве. Сторонние компоненты
+распространяются по своим лицензиям — `THIRD-PARTY-NOTICES.txt` в папке программы. Выпуски
+до 0.1.0 включительно остаются на прежних условиях.
 
-AECPilot is free proprietary software: the source is public to read, but copying,
-distributing or modifying it, giving others paid access to the program, or using its code
-in other products requires the copyright holder's written consent. Working in the program
-on your own projects, including paid ones, is allowed. Terms —
-[LICENSE.txt](LICENSE.txt); outside contributions are not accepted.
+AECPilot is open source under the [MIT license](LICENSE.txt). Third-party components keep
+their own licenses — see `THIRD-PARTY-NOTICES.txt` in the program folder. Releases up to and
+including 0.1.0 remain under the terms they were published with.
