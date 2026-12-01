@@ -23,6 +23,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const { writeInstalledEntries } = require('./installed-entries.cjs')
+const { MAIN_RUNTIME_PACKAGES, missingMainPackages } = require('./main-externals.cjs')
 const { readOwner, writeThirdPartyNotices } = require('./third-party-notices.cjs')
 
 const repo = path.resolve(__dirname, '..', '..')
@@ -30,12 +31,10 @@ const electronPackage = require(require.resolve('electron/package.json', { paths
 // T43.2 (SPEC A8): the copyright holder from package.json `aecpilot.copyrightHolder`.
 const owner = readOwner(__dirname)
 
-/** What the main process loads from `node_modules` at run time: `import('exceljs')`
- *  (sheet-read) and `import('get-windows')` (os-windows) — everything else in
- *  `dependencies` is the renderer's, already inside the vite bundle. Left to itself,
- *  electron-builder packs every production dependency into app.asar: 66 000 files,
- *  ~450 MB (measured 2026-10-17, T22). */
-const MAIN_RUNTIME_PACKAGES = ['exceljs', 'get-windows']
+/** What the main process loads from `node_modules` at run time (main-externals.cjs):
+ *  everything else is bundled — the renderer's by vite, the main process's own by
+ *  electron.vite.config.ts (T64). Left to itself, electron-builder packs every
+ *  production dependency into app.asar: 66 000 files, ~450 MB (measured 2026-10-17, T22). */
 
 /** get-windows' toolchain for building its addon from source — optional
  *  dependencies that never load: the addon ships prebuilt (`npmRebuild: false`). */
@@ -178,6 +177,13 @@ module.exports = {
   // (installed-entries.cjs); build/installer.nsh includes the list this writes.
   afterPack: (context) => {
     if (context.electronPlatformName !== 'win32') return
+    // T64: the built main process must ask only for the packages packed above.
+    const missing = missingMainPackages(path.join(__dirname, 'out', 'main'))
+    if (missing.length > 0) {
+      throw new Error(
+        `out/main asks for packages the packed app does not carry: ${missing.join(', ')} (T64)`
+      )
+    }
     const license = fs.readFileSync(path.join(context.appOutDir, 'LICENSE.txt'), 'utf-8')
     if (!owner.holder || !license.includes(owner.holder)) {
       throw new Error('LICENSE.txt must name aecpilot.copyrightHolder of package.json (T43.2)')

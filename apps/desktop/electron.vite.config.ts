@@ -148,8 +148,22 @@ function excalidrawAssets(): Plugin {
   }
 }
 
+// Task T64: the packed app carries `node_modules` only for MAIN_RUNTIME_PACKAGES
+// (main-externals.cjs); every other dependency the main process imports is bundled into
+// it. Left external, a package is missing in the installed app and the main process dies
+// at start (`yaml`, `@modelcontextprotocol/sdk` on the first 0.2.0 build).
+const { MAIN_RUNTIME_PACKAGES } = requireFromHere('./main-externals.cjs') as {
+  MAIN_RUNTIME_PACKAGES: string[]
+}
+const desktopPackage = JSON.parse(readFileSync(path.join(here, 'package.json'), 'utf-8')) as {
+  dependencies?: Record<string, string>
+}
+const bundledIntoMain = Object.keys(desktopPackage.dependencies ?? {}).filter(
+  (name) => !MAIN_RUNTIME_PACKAGES.includes(name)
+)
+
 export default defineConfig({
-  main: {},
+  main: { build: { externalizeDeps: { exclude: bundledIntoMain } } },
   // Preloads: the main window's ~150-member bridge, and the quick-entry
   // window's two verbs (task 3.15). A capture box has no business holding the
   // API the application window needs.
