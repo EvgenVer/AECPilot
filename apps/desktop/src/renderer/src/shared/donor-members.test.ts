@@ -56,13 +56,12 @@ const UNBRIDGED = [
   // корень `desktopPluginsRoot` (маркер `.hermes-package.json`).
   // `readDir` снят по той же причине (дефект D-208): его зовёт их дерево
   // файлов проекта в правой панели, и без него оно было «Недоступно».
-  'readPluginSource',
-  'watchDirectory',
+  // `readPluginSource` и `watchDirectory` объявлены в шиме отсутствующими (T111): загрузчик
+  // проверяет их наличие и без них читает через `readFileText` и опрашивает папку.
   // (2) Их установщик ядра (`desktop-install-overlay.tsx`) — ядро ставим мы
   // сами (фаза 1.7), их мастер не берём; рядом уже лежат `cancelBootstrap`,
-  // `repairBootstrap`, `resetBootstrap`.
-  'continueBootstrapLocal',
-  'onBootstrapEvent',
+  // `resetBootstrap`. `continueBootstrapLocal`, `onBootstrapEvent` и `repairBootstrap`
+  // объявлены отсутствующими (T111): их экраны проверяют наличие.
   // (3) Их жизненный цикл бэкенда (`use-gateway-boot.ts`). Возможность у нас
   // ЕСТЬ, но другой дорогой: реестр паритета сводит их
   // `backend`/`backend-exit`/`boot-progress`/`bootstrap` к нашим
@@ -80,13 +79,14 @@ const UNBRIDGED = [
   // процесс пишет лишь туда, что сам человеку показал (задача 3E.31,
   // `preview-write-pure.ts`). Эти двое остаются непроброшенными намеренно:
   // за ними стоит их дерево файлов, поверхность отдельная, и удаление —
-  // возможность, которую не выдают заодно с сохранением.
-  'renamePath',
-  'trashPath',
-  // ── Найдены раньше, прямым обращением.
+  // возможность, которую не выдают заодно с сохранением. С задачи T111 они объявлены
+  // в шиме отсутствующими, а не оставлены заглушке: `desktop-fs.ts` проверяет их
+  // наличие и сам говорит «Rename/Delete is not available».
+  // ── Найдены раньше, прямым обращением. `desktopPluginsRoot`, `fetchLinkTitle`,
+  // `probeConnectionConfig`, `readFileDataUrlForAttach`, `sanitizeWorkspaceCwd` и
+  // `writeClipboard` сняты задачей T111: донор проверяет их наличие — два проброшены
+  // (`probeConnectionConfig`, `writeClipboard`), остальные объявлены отсутствующими.
   'cancelBootstrap',
-  'desktopPluginsRoot',
-  'fetchLinkTitle',
   'getRemoteDisplayReason',
   'onClosePreviewRequested',
   'onFoundInPage',
@@ -99,17 +99,12 @@ const UNBRIDGED = [
   // отсюда задачей 3E.25: мост их отдаёт (решение владельца 2026-09-08 по
   // замечанию D-75).
   'openDir',
-  'probeConnectionConfig',
   'readClipboard',
-  'readFileDataUrlForAttach',
-  'repairBootstrap',
   'resetBootstrap',
   // `revealPath` снят задачей T72: мост его отдаёт (`shell:reveal-path`).
-  'sanitizeWorkspaceCwd',
   // `setSecretStorageEncryption` снят задачей T20.8: их переключатель
   // шифрования секретов (SPEC HX20) убран из `gateway-settings.tsx` правкой [3].
   // Вернётся вызов — этот гейт упадёт как на новый непроброшенный член.
-  'writeClipboard',
   // ── Приехало с пином 0.21.2 (задача 3.B4). У всех контракт — промис, то есть
   // заглушка отказывает честно; булевы и разделы той же версии объявлены
   // отсутствующими в шиме (`guestOnboardingEnabled`, `introReveal`,
@@ -126,15 +121,15 @@ const UNBRIDGED = [
   // код больше не зовёт.
   // (7) Сверка ИХ десктопных плагинов после установки (`plugins-tab.tsx`,
   // `plugin-install-modal.tsx`) — загрузчик их плагинов SPEC HX5, не берём;
-  // `installDesktopPlugin` объявлен в шиме отсутствующим (задача T109).
-  'reconcileDesktopPlugins',
+  // `installDesktopPlugin` объявлен в шиме отсутствующим (задача T109),
+  // `reconcileDesktopPlugins` — тоже (T111): его наличие проверяют.
   // (8) Их обновлятор (SPEC HX4): `relaunchApp` — перезапуск после подмены
   // бандла, `recycleBackend` — перезапуск бэкенда после того, как `hermes
   // update` сменил код под работающим процессом (ядро отвечает «Restart
   // required»). Ядро у нас двигается только пином, и подъём перезапускает
   // всё приложение; их кнопка на отказ показывает «restart failed».
   'recycleBackend',
-  'relaunchApp',
+  'relaunchApp'
   // ── Приехало с пином 0.21.5 (задача 3.B6). Контракт — промис или подписка,
   // заглушка отказывает честно; три члена той же версии с другой формой
   // объявлены отсутствующими в шиме (`hudModifier`, `screenshot`,
@@ -143,8 +138,7 @@ const UNBRIDGED = [
   //
   // (9) `onPoolBackendRetiring` снят вместе с пулом в 0.23.0 — см. (6).
   // (10) Удаление ИХ десктопного плагина (`contrib/runtime-loader.ts`) — SPEC
-  // HX5, группа (1).
-  'removeDesktopPlugin'
+  // HX5, группа (1); `removeDesktopPlugin` объявлен отсутствующим (T111).
   // (13) Приехало с пином 0.23.3 (задача T86): вход встроенного браузера настоящим
   // профилем браузера человека (`browser.use_real_profile`, `lib/preview-signins.ts`,
   // `store/preview.ts`) — его cookies переносятся в предпросмотр. Не берём: SPEC HX36
@@ -168,7 +162,10 @@ const UNBRIDGED = [
  * фраза «into desktop.log via the renderer-console tap», и детектор псевдонимов
  * записал бы `log` в зовомые члены по одному упоминанию в пояснении. */
 function code(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+  // Не после `\`: конец регулярного выражения `/^https?:\/\//` — не комментарий; иначе
+  // вырезался остаток строки вместе с `|| !window.hermesDesktop?.probeConnectionConfig`
+  // (T111).
+  return source.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:\\])\/\/[^\n]*/g, '$1')
 }
 
 /** Каждый `.ts`/`.tsx` зоны донора, вместе с путём. */
@@ -255,6 +252,39 @@ function calledMembers(): Map<string, string[]> {
     }
 
     for (const name of destructuredMembers(file.source)) remember(name, file.path)
+  }
+
+  return found
+}
+
+/** Члены, наличие которых код донора ПРОВЕРЯЕТ: обращение к члену, которое не вызов
+ * и не шаг внутрь раздела — `if (!desktop.trashPath)`, `typeof desktop.x !== 'function'`,
+ * `window.hermesDesktop?.a ?? window.hermesDesktop?.b`, `const probe = desktop?.x`.
+ *
+ * Задача T111 (техдолг T109). Такой член заглушка обманывает при ЛЮБОЙ форме в
+ * контракте, даже промисе: проверка видит прокси — «есть», и донор не идёт своей
+ * дорогой без моста, а зовёт член и получает отказ. Так молчала установка плагина
+ * (`probePluginRepo`), так «Копировать путь» всегда отказывал (`writeClipboard`). */
+function presenceCheckedMembers(): Map<string, string[]> {
+  const found = new Map<string, string[]>()
+
+  for (const file of donorFiles(DONOR_DIR)) {
+    const heads = [
+      'window\\.hermesDesktop',
+      ...bridgeAliases(file.source).map((alias) => '(?<![\\w$.])' + alias)
+    ]
+    for (const head of heads) {
+      for (const match of file.source.matchAll(
+        new RegExp(head + '(?:\\?\\.|!\\.|\\.)([A-Za-z_$][\\w$]*)(?=([\\s\\S]{0,4}))', 'g')
+      )) {
+        const after = match[2]
+        // Вызов (`x(`, `x?.(`, `x!(`) или шаг в раздел (`x.y`, `x?.y`) — не проверка.
+        if (/^\s*(?:\?\.|!)?\(/.test(after) || /^\s*!?\??\.[A-Za-z_$]/.test(after)) continue
+        const callers = found.get(match[1]) ?? []
+        if (!callers.includes(file.path)) callers.push(file.path)
+        found.set(match[1], callers)
+      }
+    }
   }
 
   return found
@@ -362,6 +392,22 @@ describe('члены их моста против реализованных (н
     expect(
       lying,
       'их контракт обещает здесь не промис — заглушка отдаст истинный прокси вместо булева, строки или отсутствующего раздела; объявить `<член>: undefined` в IMPLEMENTED'
+    ).toEqual([])
+  })
+
+  it('член, наличие которого донор проверяет, проброшен или объявлен отсутствующим (T111)', () => {
+    const checked = presenceCheckedMembers()
+    expect(checked.has('writeClipboard'), 'детектор видит `if (!window.hermesDesktop?.x)`').toBe(
+      true
+    )
+    const lying = [...checked.keys()]
+      .filter((name) => !declared.has(name))
+      .sort()
+      .map((name) => `${name} ← ${(checked.get(name) ?? []).join(', ')}`)
+
+    expect(
+      lying,
+      'донор проверяет наличие члена, а заглушка отвечает «есть» и затем отказывает: пробросить или объявить `<член>: undefined` в IMPLEMENTED, чтобы донор пошёл своей дорогой без моста'
     ).toEqual([])
   })
 })

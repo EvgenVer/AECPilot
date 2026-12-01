@@ -260,6 +260,9 @@ const ru = {
   'saveOut.fileGone': 'Файла нет на диске — возможно, он был удалён или переименован.',
   'saveOut.backupRefused': 'Это не файл резервной копии агента — сохранять его нельзя.',
   'saveOut.imageEmpty': 'Картинка пустая — сохранять нечего.',
+  'saveOut.downloadFailed': (why: string) => `Не удалось скачать картинку: ${why}`,
+  'saveOut.notAnImage': 'По этому адресу лежит не картинка — сохранять её нельзя.',
+  'saveOut.imageTooLarge': 'Картинка больше 25 МБ — сохраните её через браузер.',
   'sheet.noSheets': 'В книге нет листов',
   'trash.failed': (message: string) => `Не удалось переместить в корзину: ${message}`,
 
@@ -428,6 +431,7 @@ const ru = {
   'connection.noMachine': 'Не указана машина, к которой подключаться',
   'connection.tunnelNoConnect': 'Туннель поднялся, но подключение не состоялось',
   'connection.badAddress': 'Адрес не похож на адрес сервера',
+  'connection.unreachable': (why: string) => `Сервер по этому адресу не отвечает: ${why}`,
   'connection.noToken': 'Токен не задан',
   'connection.encryptFailed': (message: string) => `Не удалось зашифровать токен: ${message}`,
   'connection.plainTextConsent':
@@ -789,6 +793,9 @@ const en: Catalog = {
   'saveOut.fileGone': 'The file is not on disk — it may have been deleted or renamed.',
   'saveOut.backupRefused': 'This is not an agent backup file, so it cannot be saved.',
   'saveOut.imageEmpty': 'The image is empty — there is nothing to save.',
+  'saveOut.downloadFailed': (why) => `Could not download the image: ${why}`,
+  'saveOut.notAnImage': 'This address does not hold an image, so it cannot be saved.',
+  'saveOut.imageTooLarge': 'The image is larger than 25 MB — save it from the browser.',
   'sheet.noSheets': 'The workbook has no sheets',
   'trash.failed': (message) => `Could not move to the Recycle Bin: ${message}`,
 
@@ -947,6 +954,7 @@ const en: Catalog = {
   'connection.noMachine': 'No machine to connect to is specified',
   'connection.tunnelNoConnect': 'The tunnel is up, but the connection failed',
   'connection.badAddress': 'The address does not look like a server address',
+  'connection.unreachable': (why) => `No server answers at this address: ${why}`,
   'connection.noToken': 'The token is not set',
   'connection.encryptFailed': (message) => `Could not encrypt the token: ${message}`,
   'connection.plainTextConsent':

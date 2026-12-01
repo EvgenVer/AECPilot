@@ -13,12 +13,14 @@ import { Buffer } from 'node:buffer'
 import { createWriteStream, rmSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import { pipeline } from 'node:stream/promises'
-import { BrowserWindow, dialog, type SaveDialogOptions } from 'electron'
+import { BrowserWindow, dialog, net, type SaveDialogOptions } from 'electron'
 
 import { checkBackupArchive } from './backup-archive-pure'
 import { isInside, resolveArtifactPath, type ProjectRoots } from './artifact-files-pure'
 import {
   classifySaveSource,
+  fetchSaveImage,
+  nameForSavedImage,
   planSaveDialog,
   safeFileName,
   type SaveDialogPlan,
@@ -115,6 +117,55 @@ export function selectSavePath(
   return askWhereToSave(window, planSaveDialog(request, 'untitled'))
 }
 
+/** T113: GET for `fetchSaveImage` through Electron's network stack — it goes through the
+ * system proxy, as the window's own picture did (Node's fetch does not). `net.fetch` cannot
+ * hand back a redirect (`redirect: 'manual'` cancels it), so this uses `net.request`: a
+ * redirect comes back as a 3xx with its `location` and is NOT followed here —
+ * `fetchSaveImage` checks the next address before asking for it. No cookies are sent. */
+function electronGet(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  return new Promise<Response>((resolveResponse, reject) => {
+    const request = net.request({
+      url: String(input),
+      redirect: 'manual',
+      useSessionCookies: false
+    })
+    const signal = init?.signal
+    const abort = (): void => {
+      request.abort()
+      reject(signal?.reason ?? new Error('aborted'))
+    }
+    if (signal?.aborted) return abort()
+    signal?.addEventListener('abort', abort, { once: true })
+
+    request.on('redirect', (status, _method, redirectUrl) => {
+      request.abort()
+      resolveResponse(new Response(null, { status, headers: { location: redirectUrl } }))
+    })
+    request.on('response', (message) => {
+      const headers = new Headers()
+      for (const [name, value] of Object.entries(message.headers)) {
+        for (const one of Array.isArray(value) ? value : [value]) headers.append(name, one)
+      }
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          message.on('data', (chunk: Buffer) => controller.enqueue(new Uint8Array(chunk)))
+          message.on('end', () => controller.close())
+          message.on('error', (error: Error) => controller.error(error))
+        },
+        cancel() {
+          request.abort()
+        }
+      })
+      const status = message.statusCode
+      resolveResponse(
+        new Response(status === 204 || status === 304 ? null : body, { status, headers })
+      )
+    })
+    request.on('error', (error) => reject(error))
+    request.end()
+  })
+}
+
 /** Их `saveImageFromUrl`: кнопка «сохранить» у картинки в ленте, в результате
  * инструмента и в лупе скрепки. `source` — это `src` того самого `<img>`. */
 export async function saveImageOut(
@@ -125,6 +176,17 @@ export async function saveImageOut(
   const classified = classifySaveSource(source)
 
   if (classified.kind === 'refused') return { saved: false, error: classified.error }
+
+  // T113: a GitHub picture the window shows — downloaded before the dialog, so a refusal
+  // comes before the person picks a place.
+  if (classified.kind === 'remote') {
+    const fetched = await fetchSaveImage(classified.url, electronGet)
+    if (!fetched.ok) return { saved: false, error: fetched.error }
+    const name = nameForSavedImage(classified.suggestedName, fetched.extension)
+    return writeWhereChosen(window, name, async (target) => {
+      await fs.writeFile(target, fetched.bytes)
+    })
+  }
 
   if (classified.kind === 'bytes') {
     const bytes = Buffer.from(classified.base64, 'base64')

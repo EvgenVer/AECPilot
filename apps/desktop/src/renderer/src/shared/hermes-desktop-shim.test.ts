@@ -554,3 +554,48 @@ describe('hermes-desktop shim: revealPath (T72)', () => {
     )
   })
 })
+
+describe('hermes-desktop shim: members their code checks for presence (T111)', () => {
+  it('writes the clipboard through the main process', async () => {
+    const writeClipboardText = vi.fn().mockResolvedValue(true)
+    ;(globalThis as unknown as { window: unknown }).window = { aecpilot: { writeClipboardText } }
+
+    await expect(createHermesDesktopBridge().writeClipboard('D:/proj/a.docx')).resolves.toBe(true)
+    expect(writeClipboardText).toHaveBeenCalledWith('D:/proj/a.docx')
+  })
+
+  it('probes a server address through the main process', async () => {
+    const answer = {
+      authMode: 'token',
+      baseUrl: 'http://srv:9119',
+      providers: [],
+      reachable: true,
+      version: null
+    }
+    const probeConnection = vi.fn().mockResolvedValue(answer)
+    ;(globalThis as unknown as { window: unknown }).window = { aecpilot: { probeConnection } }
+
+    await expect(
+      createHermesDesktopBridge().probeConnectionConfig('http://srv:9119')
+    ).resolves.toEqual(answer)
+    expect(probeConnection).toHaveBeenCalledWith('http://srv:9119')
+  })
+
+  it('declares absent what their code has a no-bridge branch for', () => {
+    const bridge = createHermesDesktopBridge() as unknown as Record<string, unknown>
+    for (const name of ['renamePath', 'trashPath', 'fetchLinkTitle']) {
+      expect(bridge[name], name).toBeUndefined()
+    }
+  })
+})
+
+describe('hermes-desktop shim: working folder check (T111, review)', () => {
+  it('answers as their browser host: the folder as given, not sanitized', async () => {
+    const bridge = createHermesDesktopBridge()
+    await expect(bridge.sanitizeWorkspaceCwd('D:/proj')).resolves.toEqual({
+      cwd: 'D:/proj',
+      sanitized: false
+    })
+    await expect(bridge.sanitizeWorkspaceCwd(null)).resolves.toEqual({ cwd: '', sanitized: false })
+  })
+})

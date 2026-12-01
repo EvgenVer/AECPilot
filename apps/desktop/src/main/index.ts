@@ -153,6 +153,7 @@ import {
   sshSettings
 } from './connection'
 import { readConnectionInput, wsUrlFor, type SshSettings } from './connection-pure'
+import { probeRemoteServer } from './connection-probe-pure'
 import {
   probeSsh,
   reachablePreviewUrl,
@@ -5483,6 +5484,24 @@ ipcMain.handle('connection:test', async (_event, input: unknown) => {
       error: error instanceof Error ? error.message : String(error)
     }
   }
+})
+
+// Задача T111: их форма удалённого сервера до ввода токена спрашивает, каким входом он
+// пользуется (`probeConnectionConfig`). Проба идёт отсюда — окно в сеть не ходит (SPEC C9).
+ipcMain.handle('connection:probe', (_event, remoteUrl: unknown) =>
+  probeRemoteServer(typeof remoteUrl === 'string' ? remoteUrl : '', fetch, {
+    badAddress: mainT('connection.badAddress'),
+    unreachable: (why) => mainT('connection.unreachable', why)
+  })
+)
+
+// Задача T111: их запись в буфер обмена (`writeClipboard`). Главный процесс пишет в буфер
+// и тогда, когда документ потерял фокус (меню в портале), где `navigator.clipboard`
+// отказывает; «Копировать путь» их дерева зовёт только этот член.
+ipcMain.handle('clipboard:write-text', (_event, text: unknown) => {
+  if (typeof text !== 'string') return false
+  clipboard.writeText(text)
+  return true
 })
 
 // «Применить» — это сохранить и переподключиться. Отдельный глагол их экрана:

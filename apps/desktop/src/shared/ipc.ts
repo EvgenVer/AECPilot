@@ -1458,6 +1458,19 @@ export interface AecpilotApi {
   /** Проверить адрес и токен ДО сохранения — иначе об опечатке человек узнаёт
    * уже заменив ею рабочее подключение. */
   testConnection(input: ConnectionInputView): Promise<ConnectionTestResult>
+  /** Задача T111: каким входом пользуется сервер по адресу — до ввода токена (их
+   * `probeConnectionConfig`). Наш сервер входит только по токену; без токена спрашивается
+   * лишь `/api/status`. */
+  probeConnection(remoteUrl: string): Promise<{
+    authMode: 'token' | 'unknown'
+    baseUrl: string
+    error?: string
+    providers: []
+    reachable: boolean
+    version: null | string
+  }>
+  /** Задача T111: текст в буфер обмена ОС через главный процесс (их `writeClipboard`). */
+  writeClipboardText(text: string): Promise<boolean>
   /** Имена машин из `~/.ssh/config` человека. Читается только config —
    * приватные ключи не открываются никогда и ни для чего. */
   sshHosts(): Promise<{ hosts: string[] }>

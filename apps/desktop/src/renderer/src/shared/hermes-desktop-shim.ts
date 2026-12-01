@@ -535,6 +535,48 @@ const IMPLEMENTED: Record<string, unknown> = {
   installDesktopPlugin: undefined,
   probePluginRepo: undefined,
 
+  // Task T111 (debt from T109): every member their code checks for presence is either
+  // bridged or declared absent here, never left to the proxy — the gate
+  // `donor-members.test.ts` holds it. Absent, each of these runs the branch the donor wrote
+  // for a host without it (their browser-hosted app):
+  //   readFileDataUrlForAttach — falls back to `readFileDataUrl` (remote uploads only);
+  //   desktopPluginsRoot, readPluginSource, watchDirectory, reconcileDesktopPlugins,
+  //   removeDesktopPlugin — their desktop-plugin loader (PRODUCT HX5): reads through
+  //   `readFileText`, polls, skips the reconcile, says «delete the folder by hand»;
+  //   repairBootstrap, onBootstrapEvent, continueBootstrapLocal — their core installer,
+  //   which we do not take (the core is ours, stage 1): their own «unavailable» text;
+  //   renamePath, trashPath — owner 2026-09-09 (D-79): not given; their «not available»;
+  //   fetchLinkTitle — no title fetch: rendering a link does not contact its site.
+  readFileDataUrlForAttach: undefined,
+  desktopPluginsRoot: undefined,
+  readPluginSource: undefined,
+  watchDirectory: undefined,
+  reconcileDesktopPlugins: undefined,
+  removeDesktopPlugin: undefined,
+  repairBootstrap: undefined,
+  onBootstrapEvent: undefined,
+  continueBootstrapLocal: undefined,
+  renamePath: undefined,
+  trashPath: undefined,
+  fetchLinkTitle: undefined,
+
+  // Task T111: «is this saved working folder still usable here». Absent, their workspace
+  // seed returns early and skips its remote branch, which clears a local folder left over
+  // after a switch to a remote server (their #114306). This is their own answer for a host
+  // that cannot check a path (`lib/browser-bridge-stubs.ts` upstream): the folder as given,
+  // not sanitized. The folder of a new session is still set by the main process
+  // (`applyProjectCwd`).
+  sanitizeWorkspaceCwd(cwd?: null | string): Promise<{ cwd: string; sanitized: boolean }> {
+    return Promise.resolve({ cwd: cwd || '', sanitized: false })
+  },
+
+  // Task T111: their clipboard write goes through the main process, which writes even when
+  // the document has lost focus (a menu in a portal) — `navigator.clipboard` refuses there.
+  // «Копировать путь» in their file tree calls only this member and always failed.
+  writeClipboard(text: string): Promise<boolean> {
+    return window.aecpilot.writeClipboardText(text)
+  },
+
   // ── Приехало с пином 0.20.6 (задача 3.B2) ────────────────────────────────
   //
   // Пять членов, которые их код зовёт впервые в этой версии. Все объявлены
@@ -836,6 +878,13 @@ const IMPLEMENTED: Record<string, unknown> = {
 
   testConnectionConfig(payload: DonorConnectionInput): Promise<unknown> {
     return window.aecpilot.testConnection(toOurInput(payload))
+  },
+
+  // Задача T111: какой вход у сервера по адресу — до токена. Заглушка отказывала, и
+  // «Проверить» в их форме показывал «…is not bridged in AECPilot». Наш сервер входит
+  // только по токену; проба идёт из главного процесса.
+  probeConnectionConfig(remoteUrl: string) {
+    return window.aecpilot.probeConnection(remoteUrl)
   },
 
   // Вход по OAuth — это их облако (SPEC HX3). Объявлено отсутствующим, а не
