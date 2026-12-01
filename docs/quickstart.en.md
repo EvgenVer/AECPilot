@@ -8,7 +8,7 @@ citations — clicking a citation opens the document at the right page.
 ## Requirements
 
 - Windows 10 or 11, 64-bit.
-- About 3 GB of free space for the program, plus room for data and project indexes.
+- About 4 GB of free space for the program, plus room for data and project indexes.
 - An API key for a model provider (for example Google Gemini), or a subscription the
   first-run wizard supports.
 - No Python, Node.js or Git needed — everything ships inside the installation.
@@ -78,6 +78,17 @@ index stays on the server.
 
 When a new version is out, the app shows a notice with a "Download" button. Run the new
 installer and pick the same folder: `data` and the project indexes are kept.
+
+**From the zip** (for example, on a computer where installing from the network is not
+allowed):
+
+1. Close AECPilot.
+2. Unpack the new zip into a **new** folder, for example `C:\AECPilot-0.2`. Do not unpack it
+   over the old folder: files of the old version that the new one no longer has would stay
+   and get in the way.
+3. Move the `data` folder from the old folder into the new one.
+4. Start `AECPilot.exe` from the new folder and check that your projects and chats are there.
+5. Once everything works, delete the old folder and update your shortcuts.
 
 ## Uninstalling
 

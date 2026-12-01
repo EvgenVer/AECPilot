@@ -30,6 +30,8 @@ export default defineConfig({
     { name: 'desktop', testMatch: /acceptance[\\/]desktop-.*\.spec\.ts$/ },
     // Проход языков (задача T27): снимки и выписка подозрительных строк — для разбора.
     { name: 'locale', testMatch: /acceptance[\\/]locale-sweep\.spec\.ts$/ },
+    // Снимки для README (задача T116): пишут в docs/assets/readme, не проверка.
+    { name: 'readme', testMatch: /acceptance[\\/]readme-shots\.spec\.ts$/ },
     // Приёмка AC1/AC11 (задачи T24, T36): установленный exe на имитации чистой машины
     // (`AEC_E2E_EXECUTABLE`, `AEC_E2E_CLEAN_HOME`; сервер и клиент — `AEC_E2E_SERVER_EXE`,
     // `AEC_E2E_CLIENT_EXE`); индексация с нуля долгая, поэтому вне гейта и со своим

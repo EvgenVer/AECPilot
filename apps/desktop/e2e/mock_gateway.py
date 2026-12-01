@@ -46,6 +46,7 @@ Usage: <venv python> mock_gateway.py [port]  (default port 18790)
 import asyncio
 import contextvars
 import json
+import os
 import queue
 import sys
 import time
@@ -821,6 +822,24 @@ async def handle_canonical(connection: ServerConnection, request: dict, attached
 TURN_STARTED: contextvars.ContextVar[bool] = contextvars.ContextVar("turn_started", default=False)
 
 
+def demo_answer(text: str) -> str | None:
+    """A prepared answer to a person's question (task T116, the README's pictures).
+
+    `MOCK_DEMO_ANSWERS` names a JSON file {question: answer}, read at every turn so the
+    test can write it after the app has minted the ids the answer cites. Unlike `say:`,
+    the chat then shows the question as a person would type it.
+    """
+    path = os.environ.get("MOCK_DEMO_ANSWERS")
+    if not path:
+        return None
+    try:
+        table = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    answer = table.get(text.strip())
+    return answer if isinstance(answer, str) else None
+
+
 async def run_turn(connection: ServerConnection, text: str, *, started: bool = False) -> None:
     """The scripted answers, by the prompt's first word — one table for both
     wires. `started`: the canonical turn already sent its `message.start`."""
@@ -842,6 +861,8 @@ async def run_turn(connection: ServerConnection, text: str, *, started: bool = F
         await stream_say(connection, text[4:].strip())
     elif text.startswith("edit:"):
         await stream_edit_turn(connection, text[5:].strip())
+    elif (demo := demo_answer(text)) is not None:
+        await stream_say(connection, demo)
     else:
         await stream_pong(connection)
 
