@@ -242,6 +242,21 @@ describe('hermes-desktop shim: git (SPEC HX6)', () => {
   })
 })
 
+// Task T109 (owner 2026-11-30, PRODUCT UR23): installing a plugin from the catalog.
+// Their install dialog asks `window.hermesDesktop?.probePluginRepo` and, when it is
+// present, inspects the repository in Electron instead of through the core. The proxy
+// passed that check and then rejected, so the dialog never learned what the repository
+// holds and «Установить» did nothing, silently (live stand, 2026-11-30).
+describe('hermes-desktop shim: plugin install from the catalog (T109)', () => {
+  it('has no Electron repository probe, so their dialog inspects through the core', () => {
+    const bridge = createHermesDesktopBridge()
+
+    // Verbatim checks from `use-plugin-probe.ts` and `plugin-install-run.ts`.
+    expect(bridge.probePluginRepo).toBeUndefined()
+    expect(Boolean(bridge.installDesktopPlugin)).toBe(false)
+  })
+})
+
 // Задача 3.26 (SPEC HX14). Зум входит в объём, импорт темы VS Code — нет, и
 // разница между «проброшено» и «объявлено отсутствующим» здесь ровно та же, что
 // у git: непроброшенный член — это ПРОКСИ, то есть истинное значение, и их

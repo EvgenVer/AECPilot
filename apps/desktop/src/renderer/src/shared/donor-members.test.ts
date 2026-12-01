@@ -88,7 +88,6 @@ const UNBRIDGED = [
   'desktopPluginsRoot',
   'fetchLinkTitle',
   'getRemoteDisplayReason',
-  'installDesktopPlugin',
   'onClosePreviewRequested',
   'onFoundInPage',
   'onOpenFindBarRequested',
@@ -101,7 +100,6 @@ const UNBRIDGED = [
   // замечанию D-75).
   'openDir',
   'probeConnectionConfig',
-  'probePluginRepo',
   'readClipboard',
   'readFileDataUrlForAttach',
   'repairBootstrap',
@@ -128,7 +126,7 @@ const UNBRIDGED = [
   // код больше не зовёт.
   // (7) Сверка ИХ десктопных плагинов после установки (`plugins-tab.tsx`,
   // `plugin-install-modal.tsx`) — загрузчик их плагинов SPEC HX5, не берём;
-  // рядом уже лежит `installDesktopPlugin`.
+  // `installDesktopPlugin` объявлен в шиме отсутствующим (задача T109).
   'reconcileDesktopPlugins',
   // (8) Их обновлятор (SPEC HX4): `relaunchApp` — перезапуск после подмены
   // бандла, `recycleBackend` — перезапуск бэкенда после того, как `hermes

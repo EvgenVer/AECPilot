@@ -353,6 +353,28 @@ describe('GatewayClient request()', () => {
     }
   })
 
+  // Task T109: the donor's plugin install dialog tells «the core may still be installing»
+  // from a failure by this exact text (`agent-plugins.ts`, `timedOut`), the wording of their
+  // own channel (`json-rpc-channel.ts`). A plugin with Python dependencies takes the core
+  // longer than the dialog's 120 s, so with another wording the person saw an error and
+  // «Повторить» while the plugin was being installed.
+  it('words a timeout as the donor channel does, so their callers recognise it', async () => {
+    vi.useFakeTimers()
+    try {
+      const { client } = makeReadyClient()
+
+      const pending = client.request('session.create', { source: 'test' }, 120_000)
+      const assertion = expect(pending).rejects.toThrow(
+        /^request timed out after 120s: session\.create$/
+      )
+
+      await vi.advanceTimersByTimeAsync(120_000)
+      await assertion
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('rejects immediately when not ready, and sends no frame', async () => {
     // @ts-expect-error — fake transport is intentionally not a full WebSocket
     globalThis.WebSocket = FakeWebSocket

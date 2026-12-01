@@ -258,7 +258,9 @@ export class GatewayClient {
       const id = this.nextId++
       const timer = setTimeout(() => {
         this.pending.delete(id)
-        reject(new Error(`request "${method}" (id=${id}) timed out after ${timeoutMs}ms`))
+        // The donor channel's wording (`json-rpc-channel.ts`): their callers tell a timeout
+        // by this text — the plugin install dialog shows «may still be installing» (T109).
+        reject(new Error(`request timed out after ${Math.round(timeoutMs / 1000)}s: ${method}`))
       }, timeoutMs)
 
       this.pending.set(id, {

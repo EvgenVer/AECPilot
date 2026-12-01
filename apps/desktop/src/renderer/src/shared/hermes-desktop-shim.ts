@@ -524,6 +524,17 @@ const IMPLEMENTED: Record<string, unknown> = {
   // rejected inside an `await` nobody catches.
   gitRoot: undefined,
 
+  // Task T109 (owner 2026-11-30, PRODUCT UR23): a plugin from the catalog. Their install
+  // dialog takes `probePluginRepo` when it is present — Electron reads the repository
+  // with its own Git — and otherwise asks the core (`plugins.manage inspect`), the way
+  // their browser-hosted app does. The proxy passed the presence check and rejected, so
+  // the dialog never saw what the repository holds and «Установить» silently did nothing.
+  // `installDesktopPlugin` is their window's half of a plugin (their loader, PRODUCT
+  // HX5); absent, `desktopInstallSupported()` says no and the dialog skips that half
+  // and says so, while the core installs the agent half.
+  installDesktopPlugin: undefined,
+  probePluginRepo: undefined,
+
   // ── Приехало с пином 0.20.6 (задача 3.B2) ────────────────────────────────
   //
   // Пять членов, которые их код зовёт впервые в этой версии. Все объявлены
