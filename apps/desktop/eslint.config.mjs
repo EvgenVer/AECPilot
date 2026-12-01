@@ -30,10 +30,19 @@ export default tseslint.config(
   {
     // The build configuration (`electron-builder.config.cjs`, task T22) is a Node
     // CommonJS module: electron-builder `require`s it.
-    files: ['*.cjs'],
+    // `build/render-icons.cjs` (T115) is run by Electron's Node: Buffer, timers, console.
+    files: ['*.cjs', 'build/*.cjs'],
     languageOptions: {
       sourceType: 'commonjs',
-      globals: { require: 'readonly', module: 'writable', __dirname: 'readonly' }
+      globals: {
+        require: 'readonly',
+        module: 'writable',
+        __dirname: 'readonly',
+        Buffer: 'readonly',
+        console: 'readonly',
+        process: 'readonly',
+        setTimeout: 'readonly'
+      }
     },
     rules: { '@typescript-eslint/no-require-imports': 'off' }
   }

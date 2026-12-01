@@ -194,7 +194,10 @@ module.exports = {
     target: ['nsis', 'zip'],
     // Unsigned on the MVP (SPEC A7): no certificate is configured, so nothing is signed;
     // the exe still gets our name and version stamped into its resources.
-    signAndEditExecutable: true
+    signAndEditExecutable: true,
+    // Decision 0028 (T115): our own icon, rendered from build/icon.svg by
+    // build/render-icons.cjs. Windows takes the windows' and the trays' icon from the exe.
+    icon: 'build/icon.ico'
   },
   nsis: {
     oneClick: false,
@@ -204,6 +207,9 @@ module.exports = {
     createDesktopShortcut: true,
     createStartMenuShortcut: true,
     shortcutName: 'AECPilot',
+    installerIcon: 'build/icon.ico',
+    uninstallerIcon: 'build/icon.ico',
+    installerHeaderIcon: 'build/icon.ico',
     // Our page strings (build/installer.nsh) exist in these two; the language follows
     // the OS, no selector (T30).
     installerLanguages: ['en_US', 'ru_RU']

@@ -2291,6 +2291,9 @@ function createWindow(plan: WindowPlan = planAppWindow()): BrowserWindow {
     width: 1280,
     height: 840,
     show: process.env.AEC_SMOKE !== '1' && !plan.hidden,
+    // Decision 0028 (T115): the installed exe carries our icon; a development run is
+    // electron.exe, so the window is given the same picture from build/.
+    ...(app.isPackaged ? {} : { icon: join(__dirname, '../../build/icon.png') }),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
