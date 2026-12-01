@@ -97,6 +97,24 @@ const HEAVY_DONOR = [
   'src/renderer/src/donor/plugins/hermes-bots/hidden-bots.test.ts'
 ]
 
+// Задача T111/T112 (техдолг 2026-11-30 и 2026-12-01): узловые тесты, которые истекали в
+// полном прогоне и проходят в одиночку. Гейты читают с диска ВСЮ зону донора (тысячи
+// файлов), `sheet-read` по-настоящему разбирает книгу Excel. Замер 2026-12-01: каждый
+// тест поодиночке — 0,1–0,8 с; в полном прогоне группа 0 гонит параллельно `node`,
+// `runtime` (он поднимает ядро на Python) и `donor-shared`, и эти файлы истекали на
+// 15 с. Лекарство то же, что у `heavy`: своя группа, после остальных, в один рабочий.
+// Список именной: файл попадает сюда, когда замерено, что он истекает под нагрузкой.
+const NODE_GATES = [
+  'src/main/sheet-read.test.ts',
+  'src/renderer/src/shared/donor-members.test.ts',
+  'src/renderer/src/shared/donor-rest-verbs.test.ts',
+  'src/renderer/src/shared/i18n/no-hermes-literals.test.ts',
+  'src/renderer/src/shared/one-roster-only.test.ts',
+  'src/renderer/src/shared/provider-key-guard.test.ts',
+  'src/renderer/src/shared/renderer-socket-guard.test.ts',
+  'src/renderer/src/shared/voice-boundary.test.ts'
+]
+
 // Two projects instead of one environment (task 1.6.3): component tests need
 // a DOM, the ~450 existing pure/main-process tests do not, and jsdom costs
 // real time per file. The split is by extension — `*.test.tsx` renders React
@@ -114,7 +132,7 @@ export default defineConfig({
         test: {
           name: 'node',
           environment: 'node',
-          exclude: [...exclude, '**/*.test.tsx', DONOR_ZONE],
+          exclude: [...exclude, '**/*.test.tsx', DONOR_ZONE, ...NODE_GATES],
           // exceljs идёт в Node как есть (задача 4.3). Через конвейер vitest
           // его мегабайтная CJS-сборка со всем деревом зависимостей едет 48
           // секунд против 0,2 секунды у самого Node — измерено. В сборке
@@ -255,6 +273,20 @@ export default defineConfig({
           testTimeout: 15000,
           maxWorkers: 1,
           sequence: { groupOrder: 4 }
+        }
+      },
+      {
+        // Гейты по всей зоне донора и разбор книги (см. NODE_GATES выше): одни, в один
+        // рабочий, после остальных групп.
+        resolve: { alias: donorAliases },
+        test: {
+          name: 'gates',
+          environment: 'node',
+          include: NODE_GATES,
+          server: { deps: { external: ['exceljs'] } },
+          testTimeout: 15000,
+          maxWorkers: 1,
+          sequence: { groupOrder: 5 }
         }
       }
     ]
