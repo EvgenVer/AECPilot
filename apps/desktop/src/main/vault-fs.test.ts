@@ -79,6 +79,13 @@ describe('resolveVaultRel — traversal attempts', () => {
   it('rejects .aecpilot case-insensitively', () => {
     expect(() => resolveVaultRel(VAULT, '.AECPILOT\\project.json')).toThrow(PathOutsideVaultError)
   })
+
+  it('rejects the 8.3 short name and the trailing-dot spelling of .aecpilot (full review M1)', () => {
+    for (const rel of ['AECPIL~1\\project.json', 'aecpil~1/project.json', '.aecpilot.\\project.json']) {
+      expect(() => resolveVaultRel(VAULT, rel), rel).toThrow(PathOutsideVaultError)
+    }
+    expect(() => resolveVaultRel(VAULT, 'Отчёт~2 по проекту/заметка.md')).not.toThrow()
+  })
 })
 
 describe('resolveVaultRel — boundary safety (component, not string-prefix, based)', () => {
@@ -170,6 +177,20 @@ describe('resolveVaultRel / resolveVaultEntryRel — symlink/junction escape (re
     }
     return link
   }
+
+  it('rejects a junction inside the project that leads into .aecpilot (full review M1)', (ctx) => {
+    fs.mkdirSync(path.join(vaultPath, '.aecpilot'))
+    fs.writeFileSync(path.join(vaultPath, '.aecpilot', 'project.json'), '{}')
+    try {
+      fs.symlinkSync(path.join(vaultPath, '.aecpilot'), path.join(vaultPath, 'svc'), 'junction')
+    } catch {
+      ctx.skip()
+      return
+    }
+    expect(() => resolveVaultContentRel(vaultPath, 'svc/project.json')).toThrow(
+      PathOutsideVaultError
+    )
+  })
 
   it('rejects resolveVaultRel (create parent) writing through an escaping junction', (ctx) => {
     const link = makeEscapingJunction(ctx)

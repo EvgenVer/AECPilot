@@ -18,7 +18,12 @@
 // «следить можно только...» в ответ на «сохранить» — это ложь о том, что он
 // пытался сделать.
 
-import { isInside, resolveArtifactPath, type ProjectRoots } from './artifact-files-pure'
+import {
+  isInServiceFolder,
+  isInside,
+  resolveArtifactPath,
+  type ProjectRoots
+} from './artifact-files-pure'
 import { mainT } from './i18n'
 
 export function writeOutsideError(): string {
@@ -39,6 +44,11 @@ export function decideWrite(
   const resolved = resolveArtifactPath(projectRoot, value)
 
   if (!resolved.ok) return { ok: false, error: resolved.error }
+  // Full review 2026-12-02 (M1): the service folder (`project.json`, the index) is never the
+  // window's to read or write — rewriting it would add a source nobody picked.
+  if (isInServiceFolder(projectRoot, resolved.absPath)) {
+    return { ok: false, error: mainT('vault.serviceFolder') }
+  }
   if (!resolved.insideProject && !pickedByUser(resolved.absPath)) {
     return { ok: false, error: writeOutsideError() }
   }
@@ -53,5 +63,6 @@ export function realPathWritable(
   realPath: string,
   pickedByUser: (candidate: string) => boolean
 ): boolean {
+  if (isInServiceFolder(projectRoot, realPath)) return false
   return isInside(projectRoot, realPath) || pickedByUser(realPath)
 }

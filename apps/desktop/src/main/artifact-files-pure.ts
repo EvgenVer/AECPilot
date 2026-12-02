@@ -117,6 +117,21 @@ export function isInside(roots: ProjectRoots, absPath: string): boolean {
   })
 }
 
+/** Full review 2026-12-02 (M1): `absPath` lies in a project's service folder `.aecpilot`
+ *  (the index, `project.json` with the sources list). Windows ignores trailing dots and
+ *  spaces in a name, and an 8.3 short name (`AECPIL~1`) reaches the same folder; a caller
+ *  that holds a REAL path (`realpath` expands short names) is exact, and the lexical
+ *  check also refuses any short-name segment. */
+export function isInServiceFolder(roots: ProjectRoots, absPath: string): boolean {
+  return rootList(roots).some((root) => {
+    if (!root) return false
+    const rel = relative(resolve(root), absPath)
+    if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return false
+    const first = rel.split(/[\\/]/)[0].replace(/[. ]+$/, '').toLowerCase()
+    return first === '.aecpilot' || /^[^~]{1,6}~\d+(?:\.[^.]{0,3})?$/.test(first)
+  })
+}
+
 export function isPreviewableImage(absPath: string): boolean {
   return PREVIEWABLE_RE.test(absPath)
 }

@@ -56,6 +56,18 @@ describe('decideWrite', () => {
   })
 })
 
+describe('the service folder (full review M1)', () => {
+  const win = process.platform === 'win32'
+  const SERVICE = win ? 'D:\\проект\\.aecpilot\\project.json' : '/проект/.aecpilot/project.json'
+  const SHORT = win ? 'D:\\проект\\AECPIL~1\\project.json' : '/проект/AECPIL~1/project.json'
+
+  it('is never written from the window, even a file the person picked', () => {
+    expect(decideWrite(PROJECT, SERVICE, everythingPicked).ok).toBe(false)
+    expect(decideWrite(PROJECT, SHORT, everythingPicked).ok).toBe(false)
+    expect(realPathWritable(PROJECT, SERVICE, everythingPicked)).toBe(false)
+  })
+})
+
 describe('realPathWritable', () => {
   it('настоящий путь внутри проекта — можно', () => {
     expect(realPathWritable(PROJECT, INSIDE, nothingPicked)).toBe(true)

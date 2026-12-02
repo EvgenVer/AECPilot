@@ -15,7 +15,12 @@
 // расписанию правок чужого файла узнаётся больше, чем кажется, и проверить это
 // изнутри окна нельзя — значит решение принимает главный процесс.
 
-import { isInside, resolveArtifactPath, type ProjectRoots } from './artifact-files-pure'
+import {
+  isInServiceFolder,
+  isInside,
+  resolveArtifactPath,
+  type ProjectRoots
+} from './artifact-files-pure'
 import { mainT } from './i18n'
 
 export function watchOutsideError(): string {
@@ -36,6 +41,11 @@ export function decideWatch(
   const resolved = resolveArtifactPath(projectRoot, value)
 
   if (!resolved.ok) return { ok: false, error: resolved.error }
+  // Full review 2026-12-02 (M1): the service folder (`project.json`, the index) is never the
+  // window's to read or write — rewriting it would add a source nobody picked.
+  if (isInServiceFolder(projectRoot, resolved.absPath)) {
+    return { ok: false, error: mainT('vault.serviceFolder') }
+  }
   if (!resolved.insideProject && !pickedByUser(resolved.absPath)) {
     return { ok: false, error: watchOutsideError() }
   }
@@ -50,6 +60,7 @@ export function realPathAllowed(
   realPath: string,
   pickedByUser: (candidate: string) => boolean
 ): boolean {
+  if (isInServiceFolder(projectRoot, realPath)) return false
   return isInside(projectRoot, realPath) || pickedByUser(realPath)
 }
 

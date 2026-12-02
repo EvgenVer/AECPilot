@@ -79,7 +79,10 @@ function lexicalResolve(root: string, rel?: string | null): string {
 
   const parts = sanitizedSegments(rel)
   if (parts.length === 0) return root
-  if (parts[0].toLowerCase() === '.aecpilot') {
+  // Full review 2026-12-02 (M1): Windows ignores trailing dots and spaces, and the 8.3
+  // short name (`AECPIL~1`) reaches the same folder as `.aecpilot`.
+  const first = parts[0].replace(/[. ]+$/, '').toLowerCase()
+  if (first === '.aecpilot' || SHORT_NAME_RE.test(first)) {
     throw new PathOutsideVaultError(mainT('vault.serviceFolder'))
   }
 
@@ -98,13 +101,20 @@ function lexicalResolve(root: string, rel?: string | null): string {
 function isWithinRealRoot(realRoot: string, absPath: string): boolean {
   let real: string
   try {
-    real = fs.realpathSync(absPath)
+    // `.native` expands 8.3 short names, so a link or a short name cannot reach the
+    // service folder past the lexical check (M1).
+    real = fs.realpathSync.native(absPath)
   } catch {
     return true
   }
   const rel = relative(realRoot, real)
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+  if (rel === '') return true
+  if (rel.startsWith('..') || isAbsolute(rel)) return false
+  return rel.split(/[\\/]/)[0].toLowerCase() !== '.aecpilot'
 }
+
+/** An 8.3 short name such as `AECPIL~1` or `PROJEC~2.JSO`. */
+const SHORT_NAME_RE = /^[^~]{1,6}~\d+(?:\.[^.]{0,3})?$/
 
 /** Resolves `rel` (a client-supplied relative path, `/` or `\`-separated)
  * against `vaultPath`, rejecting any escape attempt (see module doc for the
@@ -186,7 +196,7 @@ export function resolveVaultContentRel(vaultPath: string, rel: string): string {
  * paths in tests that only exercise the lexical/naming checks. */
 function safeRealpath(p: string): string {
   try {
-    return fs.realpathSync(p)
+    return fs.realpathSync.native(p)
   } catch {
     return p
   }
