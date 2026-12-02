@@ -4532,11 +4532,21 @@ function openServerKeys(): void {
  *  занятый порт. Очередь, а не отказ: каждый из двух просил своё. */
 let restartQueue: Promise<unknown> = Promise.resolve()
 
+/** Full review 2026-12-02 (M9): restarts queued or running. While one runs, the gateway is
+ *  between its stop and its new start, and `before-quit` must wait for it, not judge by
+ *  `localGatewayActive()` at that moment. */
+let restartsPending = 0
+
 function restartBackend(
   ...args: Parameters<typeof restartBackendNow>
 ): ReturnType<typeof restartBackendNow> {
+  restartsPending += 1
   const run = restartQueue.then(() => restartBackendNow(...args))
-  restartQueue = run.catch(() => undefined)
+  restartQueue = run
+    .catch(() => undefined)
+    .finally(() => {
+      restartsPending -= 1
+    })
   return run
 }
 
@@ -4576,6 +4586,8 @@ async function restartBackendNow(
       gateway?.close()
       await stopLocalGateway()
       if (configOverride) applyModelConfigOverride(HERMES_HOME_DIR, configOverride)
+      // M9: the app began to quit while the gateway was stopping — do not start it again.
+      if (quitting) return { ok: false, restarted: false }
       // Task T99: also when this run started in another mode and the server never came up.
       await prepareWorkbenchAgentServer(HERMES_HOME_DIR)
       await startLocalGateway({ ensureGateway, stopGateway, ticketRuntime }, () => buildAgentEnv())
@@ -7842,6 +7854,25 @@ app.on('before-quit', (event) => {
   // Ничего не запущено — выход идёт сам, но флаг ставится всё равно: перезапуск сервера
   // между остановкой и новым стартом (обзор T53.4) должен увидеть выход и не поднять ядро.
   quitting = true
+  // M9: a restart in flight has the gateway stopped or half started; wait for it to settle
+  // (it sees `quitting` and starts nothing), then stop whatever it left running.
+  if (restartsPending > 0) {
+    event.preventDefault()
+    gateway?.close()
+    void restartQueue
+      .then(async () => {
+        const leftServe = serveHandle
+        serveHandle = undefined
+        if (leftServe && stopServeFn) await stopServeFn(leftServe).catch(() => {})
+        return stopLocalGateway()
+      })
+      .then((stopped) => {
+        if (stopped) workbenchAgentStore.clear()
+      })
+      .catch((error: unknown) => console.error('aecpilot: gateway stop FAIL', error))
+      .finally(() => app.quit())
+    return
+  }
   if (!withGateway && !(handle && stopServeNow)) return
   event.preventDefault()
   gateway?.close()

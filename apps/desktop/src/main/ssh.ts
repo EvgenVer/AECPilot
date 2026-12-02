@@ -60,6 +60,9 @@ export interface SshDeps {
   now: () => number
 }
 
+/** How much of ssh's stderr is kept (M10). */
+export const SSH_STDERR_KEEP = 4096
+
 const defaultDeps: SshDeps = {
   spawnSsh: (args) => spawn('ssh', args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }),
   probe: async (url) => {
@@ -180,12 +183,16 @@ export async function startSshTunnel(target: SshTarget): Promise<SshStartResult>
 
   const proc = deps.spawnSsh(sshArgs(target, localPort, SSH_REMOTE_PORT))
 
-  // stderr копится целиком: разбирать его нужно ПОСЛЕ отказа, а к тому времени
-  // строка с причиной уже уехала бы.
+  // stderr копится: разбирать его нужно ПОСЛЕ отказа, а к тому времени строка с
+  // причиной уже уехала бы. Full review 2026-12-02 (M10): only its tail is kept — the
+  // tunnel lives for the whole session, and the reason of a refusal is in the last lines.
   let stderr = ''
   proc.stderr?.on('data', (chunk: Buffer) => {
-    stderr += chunk.toString('utf-8')
+    stderr = (stderr + chunk.toString('utf-8')).slice(-SSH_STDERR_KEEP)
   })
+  // M10: the remote `serve` writes to its stdout through the channel. Unread, the local pipe
+  // fills, ssh stops reading the channel, and the remote core blocks on its next write.
+  proc.stdout?.resume()
 
   let exited = false
   proc.on('exit', () => {

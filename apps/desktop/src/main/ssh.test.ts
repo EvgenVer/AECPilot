@@ -36,7 +36,12 @@ class FakeSsh extends EventEmitter {
   signalCode: string | null = null
 
   stderr = new EventEmitter()
-  stdout = new EventEmitter()
+  stdout = Object.assign(new EventEmitter(), {
+    resumed: false,
+    resume(): void {
+      this.resumed = true
+    }
+  })
   stdin = {
     write: (chunk: string) => this.stdinWrites.push(chunk),
     end: () => undefined
@@ -119,6 +124,14 @@ describe('успешное подключение', () => {
     expect(token, 'токен назначаем мы — новый на каждое подключение').toHaveLength(48)
     expect(args[0].join(' '), 'вот это и есть обещание').not.toContain(token)
     expect(activeSshTunnel()).toEqual({ baseUrl: 'http://127.0.0.1:45123', token })
+  })
+
+  it('вывод удалённого ядра читается — иначе он встанет (ревью M10)', async () => {
+    probeAnswers = [true]
+    const result = await startSshTunnel(TARGET)
+
+    expect(result.ok).toBe(true)
+    expect(spawned[0].stdout.resumed, 'без чтения удалённый serve встанет на записи').toBe(true)
   })
 
   it('токен не повторяется между подключениями', async () => {
