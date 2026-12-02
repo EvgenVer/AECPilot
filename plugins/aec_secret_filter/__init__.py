@@ -298,15 +298,15 @@ _PRODUCT_SECTION = (
     "mcp__aec_sources__sources_tree, mcp__aec_sources__sources_read.\n"
     "- Source file the index lacks: mcp__aec_sources__sources_extract via tool_call "
     "first, then your own means. Source folders are read-only (terminal and execute_code "
-    "too); save "
-    "results in the vault.\n"
+    "too); save results in the vault.\n"
     "- @path:`…` in a message = a file or folder the person means.\n"
     "- OS windows: read_window_below, read_terminal, desktop_preview via tool_call directly.\n"
     "- MCP servers: `hermes mcp add|remove` in the terminal; first name the server (URL or "
-    "command) and wait for the person's explicit yes in a new message, even if they asked. "
-    "A server that needs a key or token, or another specialist's server, the person adds "
-    "in the MCP window."
+    "command) and wait for the person's explicit yes in a new message, even if they asked."
 )
+# Stage 5 review: a server with a key (`--env`, `--auth header`) or another specialist's
+# server is refused by `runtime/bin/hermes_gate.py`, whose refusal tells the agent to leave
+# it to the person; the hint stays inside its budget (test_secret_filter.py).
 
 
 STATUS_COMMAND = "aec-filter-status"
