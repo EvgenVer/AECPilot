@@ -74,8 +74,8 @@
   проектов; ключ API провайдера модели или подписка. Python, Node.js и Git ставить не нужно.
 - **Права администратора не нужны.** Установщик не подписан, поэтому Windows может показать
   окно SmartScreen: «Подробнее» → «Выполнить в любом случае».
-- **Установка небыстрая** — около 10 минут, антивирус проверяет каждый из десятков тысяч
-  файлов. Установщик не завис.
+- **Установка небыстрая** — от 10 до 40 минут: антивирус проверяет каждый из 72 тысяч
+  файлов, и время зависит от него больше, чем от компьютера. Установщик не завис.
 - Режимы: «Всё на этом компьютере», «Только сервер», «Только приложение».
 
 Целостность файлов выпуска проверяется по `SHA256SUMS.txt` на странице релиза:
@@ -171,7 +171,7 @@ excerpt; a click on the citation opens the document at that place.
 
 **Install.** [Download the installer](https://github.com/EvgenVer/AECPilot/releases/latest)
 for Windows 10/11 x64 (about 4 GB of disk, no administrator rights; the installer is unsigned,
-so SmartScreen may ask — "More info" → "Run anyway"). A fresh install takes about 10 minutes.
+so SmartScreen may ask — "More info" → "Run anyway"). An install takes 10 to 40 minutes, depending mostly on the antivirus.
 See the [quickstart](docs/quickstart.en.md).
 
 **Your data.** Everything the app writes stays in the folder you install into (`data` holds

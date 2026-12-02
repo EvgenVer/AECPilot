@@ -29,7 +29,7 @@ citations — clicking a citation opens the document at the right page.
    - **App only** — this computer connects to an AECPilot server; it has no core and
      no index of its own.
 5. Wait for it to finish. **It takes a while:** a fresh install or an update over the
-   previous version takes about 10 minutes, longer on a slow disk. The package has about 60,000 files and
+   previous version takes 10 to 40 minutes. The package has about 72,000 files and
    the antivirus checks each one — that matters more than the computer's speed. The
    installer has not hung.
 
