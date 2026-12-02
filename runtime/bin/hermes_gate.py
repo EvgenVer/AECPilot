@@ -25,9 +25,11 @@ import sys
 
 REFUSAL = (
     "AECPilot: из терминала агента команда `hermes` работает только как "
-    "`hermes -p <специалист> chat ...` и `hermes mcp ...`. Остальные настройки ядра "
-    "(плагины, навыки, каналы, конфиг) меняет человек в окне приложения — "
-    "назовите ему путь, а не выполняйте сами.\n"
+    "`hermes -p <специалист> chat ...` и `hermes mcp ...` для своего профиля. Сервер, "
+    "которому нужен ключ или токен (`--env`, `--auth header`), и серверы других "
+    "специалистов человек подключает сам в окне MCP-серверов: ключ там хранится "
+    "зашифрованным. Остальные настройки ядра (плагины, навыки, каналы, конфиг) меняет "
+    "человек в окне приложения — назовите ему путь, а не выполняйте сами.\n"
 )
 
 DOCS_COMMAND = [
@@ -65,19 +67,41 @@ def docs_python() -> str | None:
     return launcher.replace("\\", "/") if os.path.isfile(launcher) else None
 
 
+def mcp_writes_secret(rest: list[str]) -> bool:
+    """`hermes mcp add` options that put a secret into config.yaml in clear text (stage 5
+    security review, PRODUCT C10): `--env KEY=VALUE` and the header auth's key. Only the
+    options before `--args` are the core's; what follows belongs to the server's command."""
+    own = rest[: rest.index("--args")] if "--args" in rest else rest
+    for index, arg in enumerate(own):
+        if arg == "--env" or arg.startswith("--env="):
+            return True
+        if arg == "--auth=header" or (
+            arg == "--auth" and index + 1 < len(own) and own[index + 1] == "header"
+        ):
+            return True
+    return False
+
+
 def allowed(args: list[str]) -> bool:
     index = 0
+    profile = False
     while index < len(args):
         arg = args[index]
         if arg in ("-p", "--profile"):
+            profile = True
             index += 2
             continue
         if arg.startswith("--profile="):
+            profile = True
             index += 1
             continue
         if arg in ("--version", "-V", "version", "--help", "-h"):
             return True
-        return arg in ("chat", "mcp")
+        if arg == "mcp":
+            # Only the agent's own profile, and no secret in clear text (stage 5 review):
+            # a server that needs a key is added by the person in the MCP window.
+            return not profile and not mcp_writes_secret(args[index + 1 :])
+        return arg == "chat"
     return False
 
 

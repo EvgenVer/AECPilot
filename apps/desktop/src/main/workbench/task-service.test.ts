@@ -2,6 +2,7 @@
 
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -215,6 +216,29 @@ describe('TaskService', () => {
     // The newest request still undoes.
     expect((await reopened.planUndo(`r-${JOURNAL_KEEP_REQUESTS + 2}`)).changes).toBe(1)
     await reopened.close()
+  })
+
+  it('never writes outside tasks/ for a planted id (stage 5 security review)', async () => {
+    // A task file from a synced or shared project, or the agent's own file tools, can
+    // carry any id. Undoing the agent's removal used to rebuild the file name from it.
+    const outside = path.join(path.dirname(vault), `outside-${path.basename(vault)}`)
+    const id = `../../${path.basename(outside)}/pwn`
+    mkdirSync(path.join(vault, 'tasks'), { recursive: true })
+    writeFileSync(
+      path.join(vault, 'tasks', 'planted.md'),
+      `---\npm-task: true\nid: "${id}"\ntitle: Подброшенная\n---\n`
+    )
+    const service = await open()
+    const loaded = service.get(id)
+    if (loaded) {
+      await service.remove(id, AGENT)
+      await service.undoAgentRequest(AGENT.request, HUMAN, { overwrite: [] }).catch(() => null)
+    }
+    await service.close()
+    const escaped = existsSync(outside)
+    rmSync(outside, { recursive: true, force: true })
+    expect(escaped).toBe(false)
+    expect(loaded).toBeNull()
   })
 
   it('follows a task file renamed outside, whichever event comes first (review T107)', async () => {

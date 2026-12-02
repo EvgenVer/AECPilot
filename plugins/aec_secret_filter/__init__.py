@@ -297,12 +297,15 @@ _PRODUCT_SECTION = (
     "tool_search first; sources: mcp__aec_sources__sources_list, "
     "mcp__aec_sources__sources_tree, mcp__aec_sources__sources_read.\n"
     "- Source file the index lacks: mcp__aec_sources__sources_extract via tool_call "
-    "first, then your own means. Source folders are read-only (terminal too); save "
+    "first, then your own means. Source folders are read-only (terminal and execute_code "
+    "too); save "
     "results in the vault.\n"
     "- @path:`…` in a message = a file or folder the person means.\n"
     "- OS windows: read_window_below, read_terminal, desktop_preview via tool_call directly.\n"
     "- MCP servers: `hermes mcp add|remove` in the terminal; first name the server (URL or "
-    "command) and wait for the person's explicit yes in a new message, even if they asked."
+    "command) and wait for the person's explicit yes in a new message, even if they asked. "
+    "A server that needs a key or token, or another specialist's server, the person adds "
+    "in the MCP window."
 )
 
 

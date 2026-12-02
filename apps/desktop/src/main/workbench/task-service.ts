@@ -640,8 +640,16 @@ export class TaskService {
     this.options.onChange?.(change)
   }
 
+  /** The absolute path of a project-relative file; never outside the project (stage 5
+   *  security review: file names are built from ids read from disk and the journal). */
   private abs(rel: string): string {
-    return path.join(this.options.vaultPath, ...rel.split('/'))
+    const root = path.resolve(this.options.vaultPath)
+    const target = path.resolve(root, ...rel.split('/'))
+    const inside = path.relative(root, target)
+    if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) {
+      throw new TaskServiceError(`outside the project: ${rel}`)
+    }
+    return target
   }
 
   private isTaskFile(rel: string): boolean {

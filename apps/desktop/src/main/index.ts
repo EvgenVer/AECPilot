@@ -131,7 +131,7 @@ import {
   workbenchReady
 } from './workbench/workbench-host'
 import { abandonAgentRuns, type AgentSessionRunner } from './workbench/agent-assignee'
-import { attachmentPath, runsWhenOpened } from './workbench/attachments-pure'
+import { attachmentPath, droppedFileAllowed, opensAsDocument } from './workbench/attachments-pure'
 import { decideReveal, revealAllowed, revealOutsideError } from './reveal-path-pure'
 import {
   discardBackups,
@@ -6403,8 +6403,13 @@ ipcMain.handle('tasks:attach', async (event, id: unknown) => {
 ipcMain.handle('tasks:attach-files', async (_event, id: unknown, files: unknown) => {
   const vaultPath = currentProject && !filesAreRemote() ? currentProject.vaultPath : null
   if (!vaultPath) return { ok: false, error: mainT('workbench.window.unavailable') }
+  // Never a network path or the program's own data (stage 5 security review).
+  const forbidden = [app.getPath('userData'), (await loadServeModule()).HERMES_HOME_DIR]
   const paths = Array.isArray(files)
-    ? files.filter((one): one is string => typeof one === 'string' && isAbsolute(one))
+    ? files.filter(
+        (one): one is string =>
+          typeof one === 'string' && isAbsolute(one) && droppedFileAllowed(one, forbidden)
+      )
     : []
   if (paths.length === 0) return { ok: true, value: null }
   return attachToTask(String(id), paths.slice(0, 50), vaultPath, listProjectSources(vaultPath))
@@ -6431,8 +6436,9 @@ ipcMain.handle('tasks:open-attachment', async (_event, source: unknown, rel: unk
     listProjectSources(vaultPath)
   )
   if (!file || !existsSync(file)) return { ok: false, error: mainT('common.fileNotFound') }
-  // A program or script is shown in its folder, never started from a card (review T107).
-  if (runsWhenOpened(file)) {
+  // Only a document opens in its program; anything else — a program, a script, a macro
+  // document, a disk image — is shown in its folder (review T107, stage 5 security review).
+  if (!opensAsDocument(file)) {
     shell.showItemInFolder(file)
     return { ok: true, value: undefined }
   }
@@ -7026,6 +7032,28 @@ async function resolveViewerPath(
 // source; without it the path is read from the vault. Resolution stays here —
 // `rel` arrives from agent-authored citation text, which is exactly the input
 // class the anti-traversal helpers exist for.
+/** The path on the server of a document the viewer asks for (tasks 3.13b, T33): from the
+ *  project or one of its sources on the server's machine. The core's own absolute path goes
+ *  as before (3.13b); `..` from the agent's text does not. Used by both viewer reads. */
+async function remoteViewerTarget(
+  rel: string,
+  sourceId: unknown
+): Promise<{ ok: true; path: string } | { ok: false; error: string }> {
+  if (!currentProject || isAbsolute(rel)) return { ok: true, path: rel }
+  let sourceRoot: string | null = null
+  if (typeof sourceId === 'string' && sourceId.length > 0) {
+    const json = await remoteReadText(
+      joinRemote(currentProject.vaultPath, '.aecpilot', 'project.json')
+    )
+    sourceRoot = json ? sourceRootFromProjectJson(json, currentProject.vaultPath, sourceId) : null
+    if (!sourceRoot) return { ok: false, error: mainT('source.notConnected', sourceId) }
+  }
+  const remotePath = remoteDocumentPath(currentProject.vaultPath, rel, sourceRoot)
+  return remotePath
+    ? { ok: true, path: remotePath }
+    : { ok: false, error: mainT('common.fileNotFound') }
+}
+
 ipcMain.handle('viewer:read-document', async (_event, payload: unknown) => {
   if (typeof payload !== 'object' || payload === null) {
     return { ok: false, error: 'invalid payload' }
@@ -7039,20 +7067,8 @@ ipcMain.handle('viewer:read-document', async (_event, payload: unknown) => {
   // которая не открывается, ломает главный сценарий продукта, а открытая
   // «не та» — хуже: путь в цитате пришёл от ядра и относится к его машине.
   if (filesAreRemote()) {
-    // Задача T33: путь цитаты — от проекта (или источника) на машине сервера.
-    // Абсолютный путь ядра идёт как прежде (3.13b); `..` из текста агента — нет.
-    if (!currentProject || isAbsolute(rel)) return readRemoteDocument(restTarget(), rel)
-    let sourceRoot: string | null = null
-    if (typeof sourceId === 'string' && sourceId.length > 0) {
-      const json = await remoteReadText(
-        joinRemote(currentProject.vaultPath, '.aecpilot', 'project.json')
-      )
-      sourceRoot = json ? sourceRootFromProjectJson(json, currentProject.vaultPath, sourceId) : null
-      if (!sourceRoot) return { ok: false, error: mainT('source.notConnected', sourceId) }
-    }
-    const remotePath = remoteDocumentPath(currentProject.vaultPath, rel, sourceRoot)
-    if (!remotePath) return { ok: false, error: mainT('common.fileNotFound') }
-    return readRemoteDocument(restTarget(), remotePath)
+    const target = await remoteViewerTarget(rel, sourceId)
+    return target.ok ? readRemoteDocument(restTarget(), target.path) : target
   }
 
   if (!currentProject) return { ok: false, error: mainT('common.noProject') }
@@ -7098,7 +7114,10 @@ ipcMain.handle('viewer:read-sheets', async (_event, payload: unknown) => {
   // этой машине нет, а класть его во временный только ради разбора значит
   // оставлять копию чужого документа у себя.
   if (filesAreRemote()) {
-    const remote = await readRemoteDocument(restTarget(), rel)
+    // The same containment as `viewer:read-document` (stage 5 security review).
+    const target = await remoteViewerTarget(rel, sourceId)
+    if (!target.ok) return target
+    const remote = await readRemoteDocument(restTarget(), target.path)
     if (!remote.ok || !remote.bytes) return { ok: false, error: remote.error }
     const { readSheetsFromBuffer } = await import('./sheet-read')
     return readSheetsFromBuffer(Buffer.from(remote.bytes))

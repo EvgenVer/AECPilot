@@ -7,6 +7,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   utimesSync,
   writeFileSync
 } from 'node:fs'
@@ -97,6 +98,22 @@ describe('canvases on disk', () => {
       null
     )
     expect(readdirSync(path.join(vault, 'canvases'))).toEqual(['Схема.excalidraw'])
+  })
+
+  it('a link that leaves the project through a junction is not read (stage 5 security review)', async () => {
+    // A `.excalidraw` file anyone with write access authors names the linked file; a
+    // junction inside the project must not turn it into a read of any file on the disk.
+    const outside = mkdtempSync(path.join(tmpdir(), 'aec-canvas-outside-'))
+    try {
+      writeFileSync(path.join(outside, 'secret.pdf'), '%PDF-1 secret')
+      symlinkSync(outside, path.join(vault, 'link'), 'junction')
+      await expect(
+        readLinked(vault, [], { source: 'project', path: 'link/secret.pdf' })
+      ).rejects.toThrow()
+    } finally {
+      rmSync(path.join(vault, 'link'), { force: true, recursive: false })
+      rmSync(outside, { recursive: true, force: true })
+    }
   })
 
   it('a sheet replaced after it was put on the canvas is noticed', async () => {

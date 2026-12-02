@@ -82,8 +82,21 @@ function splitComments(body: string): { description: string; comments: TaskComme
   return { description, comments }
 }
 
+/** An id the service can build a file name from: the id becomes the start of the task's
+ *  file name (`taskFileName`), so no path separator, drive or stream colon, Windows-
+ *  forbidden character, control character or dot-only name (stage 5 security review: a
+ *  planted `id: ../../x` made a path outside `tasks/`). */
+export function isSafeTaskId(id: string): boolean {
+  return (
+    id.trim() !== '' &&
+    id.length <= 128 &&
+    !/[\\/:*?"<>|\x00-\x1f]/.test(id) &&
+    !/^\.+$/.test(id.trim())
+  )
+}
+
 /** A task file → the task, or null when the file is not a task we can read: no
- *  frontmatter, no `pm-task` mark, no id, or frontmatter that does not parse. A file
+ *  frontmatter, no `pm-task` mark, no usable id, or frontmatter that does not parse. A file
  *  we cannot read is left alone — never rewritten from a guess. */
 export function parseTaskFile(
   content: string,
@@ -94,7 +107,7 @@ export function parseTaskFile(
   if (parsed.kind !== 'frontmatter') return null
   const { frontmatter, body } = parsed
   if (frontmatter[TASK_FRONTMATTER_KEY] !== true) return null
-  if (typeof frontmatter.id !== 'string' || !frontmatter.id.trim()) return null
+  if (typeof frontmatter.id !== 'string' || !isSafeTaskId(frontmatter.id)) return null
 
   const { description, comments } = splitComments(body)
   const { task, parentId } = hydrateTaskFromFile(frontmatter, description, filePath, untitled)

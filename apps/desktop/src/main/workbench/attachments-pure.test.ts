@@ -8,8 +8,9 @@ import {
   attachmentFor,
   attachmentPath,
   copyTarget,
+  droppedFileAllowed,
   mergeAttachments,
-  runsWhenOpened
+  opensAsDocument
 } from './attachments-pure'
 
 const VAULT = path.resolve('/work/Проект')
@@ -62,12 +63,59 @@ describe('a file from outside the project', () => {
   })
 })
 
-describe('runsWhenOpened (review T107)', () => {
-  it('names programs and scripts, not documents', () => {
-    expect(runsWhenOpened('D:/p/setup.EXE')).toBe(true)
-    expect(runsWhenOpened('D:/p/run.bat')).toBe(true)
-    expect(runsWhenOpened('D:/p/link.lnk')).toBe(true)
-    expect(runsWhenOpened('D:/p/КЖ/лист 3.pdf')).toBe(false)
-    expect(runsWhenOpened('D:/p/README')).toBe(false)
+describe('opensAsDocument (review T107, stage 5 security review)', () => {
+  it('opens documents and drawings in their program', () => {
+    for (const file of [
+      'D:/p/КЖ/лист 3.pdf',
+      'D:/p/узел.DWG',
+      'D:/p/модель.ifc',
+      'D:/p/ведомость.xlsx',
+      'D:/p/записка.docx',
+      'D:/p/фото.jpg',
+      'D:/p/архив.zip'
+    ]) {
+      expect(opensAsDocument(file), file).toBe(true)
+    }
+  })
+
+  it('shows everything else in its folder: programs, scripts, macros, images to mount', () => {
+    for (const file of [
+      'D:/p/setup.EXE',
+      'D:/p/run.bat',
+      'D:/p/link.lnk',
+      // Not on the old blocklist (stage 5 security review):
+      'D:/p/help.chm',
+      'D:/p/tool.py',
+      'D:/p/addin.xll',
+      'D:/p/app.msix',
+      'D:/p/disk.iso',
+      'D:/p/disk.vhdx',
+      'D:/p/q.search-ms',
+      'D:/p/macro.docm',
+      'D:/p/macro.xlsm',
+      'D:/p/README'
+    ]) {
+      expect(opensAsDocument(file), file).toBe(false)
+    }
+  })
+
+  it('refuses an alternate data stream named like a document', () => {
+    expect(opensAsDocument('D:/p/report.exe::$DATA')).toBe(false)
+    expect(opensAsDocument('D:/p/report.exe:x.pdf')).toBe(false)
+  })
+})
+
+describe('droppedFileAllowed (stage 5 security review)', () => {
+  const DATA = path.resolve('/AECPilot/data')
+  it('takes a file the person dragged from their disk', () => {
+    expect(droppedFileAllowed(path.resolve('/work/Проект/КЖ/лист.pdf'), [DATA])).toBe(true)
+  })
+  it('refuses a network path: resolving it would send the Windows sign-in hash', () => {
+    expect(droppedFileAllowed('\\\\evil\\share\\a.pdf', [DATA])).toBe(false)
+    expect(droppedFileAllowed('//evil/share/a.pdf', [DATA])).toBe(false)
+  })
+  it('refuses the program’s own data: keys and sign-ins never go into a project', () => {
+    expect(droppedFileAllowed(path.join(DATA, 'profile', 'auth.json'), [DATA])).toBe(false)
+    expect(droppedFileAllowed(DATA, [DATA])).toBe(false)
   })
 })

@@ -8,6 +8,7 @@
 import path from 'node:path'
 
 import type { TaskAttachment } from '../../shared/workbench'
+import { isNetworkPath } from '../document-locate-pure'
 
 export interface SourceRoot {
   id: string
@@ -63,13 +64,34 @@ export function attachmentPath(
   vaultPath: string,
   sources: readonly SourceRoot[]
 ): string | null {
-  const root =
-    attachment.source === 'project'
-      ? vaultPath
-      : sources.find((source) => source.id === attachment.source)?.root_path
+  const root = attachmentRoot(attachment, vaultPath, sources)
   if (!root) return null
   const file = path.resolve(root, ...attachment.path.split('/'))
   return inside(root, file) === null ? null : file
+}
+
+/** A path the window says the person dropped on a card (stage 5 security review): never a
+ *  network path — resolving `\\host\share` sends the Windows sign-in hash to that host —
+ *  and never inside the program's own data (keys, sign-ins, the agent's profile), which
+ *  must not be copied into a project the agent and sync can read. */
+export function droppedFileAllowed(file: string, forbiddenRoots: readonly string[]): boolean {
+  if (isNetworkPath(file) || !path.isAbsolute(file)) return false
+  return forbiddenRoots.every((root) => {
+    const rel = path.relative(path.resolve(root), path.resolve(file))
+    return rel.startsWith('..') || path.isAbsolute(rel)
+  })
+}
+
+/** The folder an attachment is relative to: the project or its source, or null for a
+ *  source the project no longer has. */
+export function attachmentRoot(
+  attachment: Pick<TaskAttachment, 'source'>,
+  vaultPath: string,
+  sources: readonly SourceRoot[]
+): string | null {
+  return attachment.source === 'project'
+    ? vaultPath
+    : (sources.find((source) => source.id === attachment.source)?.root_path ?? null)
 }
 
 /** Where a file from outside the project is copied when attached (UR59): the project's
@@ -87,42 +109,92 @@ export function copyTarget(taskId: string, file: string, taken: (rel: string) =>
   }
 }
 
-/** File types Windows runs rather than shows (review T107): an attachment the agent
- *  set could point at a script, and «open» would run it. These are shown in their
- *  folder instead. */
-const RUNS = new Set([
-  'exe',
-  'com',
-  'bat',
-  'cmd',
-  'ps1',
-  'psm1',
-  'vbs',
-  'vbe',
-  'js',
-  'jse',
-  'wsf',
-  'wsh',
-  'msi',
-  'msp',
-  'scr',
-  'pif',
-  'lnk',
-  'url',
-  'hta',
-  'cpl',
-  'reg',
-  'jar',
-  'appref-ms',
-  'application',
-  'msc',
-  'gadget',
-  'inf',
-  'scf',
-  'settingcontent-ms'
+/** File types an attachment opens in the program the OS gives them (review T107, stage 5
+ *  security review): documents, drawings, models, tables, pictures, media and archives.
+ *  The rule is an allowlist — a blocklist of what Windows runs (exe, scripts, macro
+ *  documents, disk images that mount, help files, search links…) always misses one, and an
+ *  attachment the agent set could point at it. Everything else is shown in its folder. */
+const DOCUMENTS = new Set([
+  // documents and tables (no macro formats: docm, xlsm, pptm stay out)
+  'pdf',
+  'xps',
+  'oxps',
+  'doc',
+  'docx',
+  'rtf',
+  'odt',
+  'txt',
+  'md',
+  'csv',
+  'tsv',
+  'xls',
+  'xlsx',
+  'ods',
+  'ppt',
+  'pptx',
+  'odp',
+  'vsd',
+  'vsdx',
+  'mpp',
+  'eml',
+  'msg',
+  'json',
+  'xml',
+  // drawings and models
+  'dwg',
+  'dxf',
+  'dwf',
+  'dwfx',
+  'dgn',
+  'ifc',
+  'rvt',
+  'rfa',
+  'nwd',
+  'nwc',
+  'nwf',
+  'skp',
+  'step',
+  'stp',
+  'igs',
+  'iges',
+  'stl',
+  'obj',
+  'lir',
+  'spr',
+  'sli',
+  'fea',
+  // pictures
+  'png',
+  'jpg',
+  'jpeg',
+  'gif',
+  'bmp',
+  'tif',
+  'tiff',
+  'webp',
+  'heic',
+  'svg',
+  // media
+  'mp4',
+  'mov',
+  'avi',
+  'mkv',
+  'wmv',
+  'mp3',
+  'wav',
+  'm4a',
+  'ogg',
+  // archives — Explorer opens them as folders
+  'zip',
+  '7z',
+  'rar'
 ])
 
-export function runsWhenOpened(file: string): boolean {
-  const dot = file.lastIndexOf('.')
-  return dot >= 0 && RUNS.has(file.slice(dot + 1).toLowerCase())
+/** True when `file` opens in its own program; false — show it in its folder instead. A
+ *  colon after the drive (`report.exe::$DATA`, an NTFS stream) is never a document. */
+export function opensAsDocument(file: string): boolean {
+  const name = path.basename(file)
+  if (name.includes(':')) return false
+  const dot = name.lastIndexOf('.')
+  return dot > 0 && DOCUMENTS.has(name.slice(dot + 1).toLowerCase())
 }

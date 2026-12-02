@@ -11,7 +11,7 @@
 
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import type {
@@ -22,7 +22,7 @@ import type {
   CanvasSourceLink
 } from '../../shared/workbench'
 
-import { attachmentPath, type SourceRoot } from './attachments-pure'
+import { attachmentPath, attachmentRoot, type SourceRoot } from './attachments-pure'
 
 export const CANVAS_DIR = 'canvases'
 const EXT = '.excalidraw'
@@ -218,6 +218,26 @@ async function writeImage(dir: string, file: CanvasFile): Promise<void> {
 }
 
 /** The linked files whose sheet changed since it was put on the canvas: element ids. */
+/** The linked file on disk, or null when it is missing or — after links and junctions
+ *  are followed — lies outside its root (stage 5 security review: a junction inside the
+ *  project made a canvas read any file the person can read). */
+async function linkedFile(
+  vaultPath: string,
+  sources: readonly SourceRoot[],
+  link: { source: string; path: string }
+): Promise<string | null> {
+  const file = attachmentPath(link, vaultPath, sources)
+  const root = attachmentRoot(link, vaultPath, sources)
+  if (!file || !root) return null
+  const [realFile, realRoot] = await Promise.all([
+    realpath(file).catch(() => null),
+    realpath(root).catch(() => null)
+  ])
+  if (!realFile || !realRoot) return null
+  const rel = path.relative(realRoot, realFile)
+  return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? realFile : null
+}
+
 export async function staleLinks(
   vaultPath: string,
   sources: readonly SourceRoot[],
@@ -227,7 +247,7 @@ export async function staleLinks(
   for (const element of elements) {
     const link = sourceLink(element)
     if (!link || element.isDeleted) continue
-    const file = attachmentPath({ source: link.source, path: link.path }, vaultPath, sources)
+    const file = await linkedFile(vaultPath, sources, { source: link.source, path: link.path })
     const info = file ? await stat(file).catch(() => null) : null
     if (!info?.isFile()) out.push({ id: String(element.id), missing: true })
     else if (info.size !== link.size || Math.round(info.mtimeMs) !== link.mtimeMs) {
@@ -256,7 +276,7 @@ export async function readLinked(
   sources: readonly SourceRoot[],
   link: { source: string; path: string }
 ): Promise<{ bytes: Buffer; size: number; mtimeMs: number }> {
-  const file = attachmentPath(link, vaultPath, sources)
+  const file = await linkedFile(vaultPath, sources, link)
   const info = file ? await stat(file).catch(() => null) : null
   if (!file || !info?.isFile()) throw new CanvasError(`no file ${link.path}`)
   if (info.size > 200 * 1024 * 1024) throw new CanvasError(`the file ${link.path} is too large`)

@@ -114,12 +114,19 @@ describe('the wrappers', () => {
         "  ['mcp', 'add', 'fs'], ['-p', 'default', 'mcp', 'add', 'fs'], ['mcp', 'remove', 'fs'],",
         "  ['config', 'set', 'a', 'b'], ['plugins', 'install', 'x'], ['skills', 'install', 'x'],",
         "  ['--yolo', 'chat'], ['--yolo', 'mcp', 'add', 'fs'], [], ['-p'],",
+        // Stage 5 security review: never another specialist's profile, never a secret
+        // written into config.yaml; `--env` after `--args` is the server's own argument.
+        "  ['mcp', 'add', 'x', '--command', 'npx', '--env', 'TOKEN=abc'],",
+        "  ['mcp', 'add', 'x', '--env=TOKEN=abc'], ['mcp', 'add', 'x', '--url', 'u', '--auth', 'header'],",
+        "  ['mcp', 'add', 'x', '--url', 'u', '--auth=header'], ['--profile=smeta', 'mcp', 'list'],",
+        "  ['mcp', 'add', 'x', '--command', 'npx', '--args', 'srv', '--env', 'dev'],",
+        "  ['mcp', 'add', 'x', '--url', 'u', '--auth', 'oauth'],",
         ']',
         "print(''.join('1' if allowed(c) else '0' for c in cases))"
       ].join('\n')
       const out = execFileSync(venvPython, ['-c', code], { encoding: 'utf-8' }).trim()
 
-      expect(out).toBe('11111' + '111' + '00000' + '00')
+      expect(out).toBe('11111' + '101' + '00000' + '00' + '00000' + '11')
     }
   )
 
