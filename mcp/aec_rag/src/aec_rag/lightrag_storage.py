@@ -1174,6 +1174,8 @@ def register() -> dict[str, str]:
 
 GRAPH_NAMESPACE = "chunk_entity_relation"
 _IMPORTED = "imported_from_files"
+# The workspace folders the move carried (review of stage 5): only these are retired.
+_CARRIED = "carried_folders"
 # The files LightRAG 1.5.7 keeps with its default storages (JSON KV,
 # NanoVectorDB, NetworkX). Only files of these names are ever removed.
 LEGACY_FILES = ("kv_store_*.json", "vdb_*.json", "graph_*.graphml")
@@ -1422,6 +1424,10 @@ def import_files(
                     "INSERT INTO meta (key, value) VALUES (?, ?)",
                     (_IMPORTED, time.strftime("%Y-%m-%dT%H:%M:%S")),
                 )
+                conn.execute(
+                    "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
+                    (_CARRIED, _dumps([folder.name for folder in folders])),
+                )
                 return report
         except LegacyMoveError as exc:
             with database.write() as conn:
@@ -1434,6 +1440,18 @@ def import_files(
         _release(database)
 
 
+def _carried_names(working_dir: Path) -> set[str] | None:
+    """Names of the workspace folders the move carried; ``None`` for a move recorded
+    before the list was kept (every folder found then counts, as it did)."""
+    database = _acquire(str(store_path(working_dir)))
+    try:
+        with database.read() as conn:
+            row = conn.execute("SELECT value FROM meta WHERE key = ?", (_CARRIED,)).fetchone()
+    finally:
+        _release(database)
+    return None if row is None else set(json.loads(row[0]))
+
+
 def retire_files(working_dir: Path | str, workspace: str) -> int:
     """Remove LightRAG's files once their content is in ``lightrag.db``.
     Only files of LightRAG's own names, in the workspace folders that were
@@ -1441,8 +1459,12 @@ def retire_files(working_dir: Path | str, workspace: str) -> int:
     working_dir = Path(working_dir)
     if not imported(working_dir):
         return 0
+    carried = _carried_names(working_dir)
     removed = 0
     for folder in legacy_dirs(working_dir, workspace):
+        # A folder that appeared after the move was not carried: its files stay.
+        if carried is not None and folder.name not in carried:
+            continue
         for pattern in LEGACY_FILES:
             for path in folder.glob(pattern):
                 if path.is_file():

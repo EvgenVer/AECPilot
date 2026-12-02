@@ -589,6 +589,29 @@ async def test_adding_to_the_graph_carries_the_old_graph_first(project):
 
 
 @pytest.mark.anyio
+async def test_retiring_removes_files_only_in_the_folders_carried(project):
+    """Review of stage 5: the files were removed in every workspace folder found at
+    retire time, so a folder that appeared after the move lost its files uncarried."""
+    project_json, source, conn = project
+    vault, workspace = await _legacy_graph(project_json, source, conn)
+    rag = await open_index(
+        vault,
+        RagSettings(embedding_model="stub", embedding_dim=DIM),
+        embedding_func=word_embedding(),
+        llm_func=extracting_llm([]),
+    )
+    await rag.finalize_storages()
+    late = workspace.parent / "appeared-after-the-move"
+    late.mkdir()
+    (late / "kv_store_doc_status.json").write_text("{}", encoding="utf-8")
+
+    assert upgrade(conn, vault, DIM)["upgraded"] is True
+
+    assert not (workspace / "vdb_chunks.json").exists()
+    assert (late / "kv_store_doc_status.json").is_file()
+
+
+@pytest.mark.anyio
 async def test_a_broken_graph_file_keeps_the_files_and_level_one(project):
     project_json, source, conn = project
     vault, workspace = await _legacy_graph(project_json, source, conn)

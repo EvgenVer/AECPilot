@@ -214,6 +214,32 @@ export const HERMES_HOME_DIR = process.env.AEC_HERMES_HOME
     : path.join(RUNTIME_DIR, "dev-profile");
 // --8<-- [end:profile_dir]
 
+/**
+ * Why a probe must not run on `home`, or null (review of stage 5, 2026-12-02; AGENTS.md
+ * «Owner's data»): `runtime/*-probe.*` start the core directly, and without
+ * AEC_HERMES_HOME they fell back to `dev-profile`, the owner's manual-acceptance profile.
+ * Checked here, where every probe gets its profile, so a new probe cannot forget it.
+ * Windows paths compare without letter case.
+ */
+export function probeHomeRefusal(entry, home, ownerProfile) {
+  if (!entry || !/-probe\.(mjs|py)$/i.test(path.basename(entry))) return null;
+  const same = path.resolve(home).toLowerCase() === path.resolve(ownerProfile).toLowerCase();
+  return same
+    ? `refusing: a probe never runs on the owner's profile ${ownerProfile}; set ` +
+        "AEC_HERMES_HOME to a temporary copy of runtime/e2e-profile"
+    : null;
+}
+
+const PROBE_REFUSAL = probeHomeRefusal(
+  process.argv[1],
+  HERMES_HOME_DIR,
+  path.join(RUNTIME_DIR, "dev-profile"),
+);
+if (PROBE_REFUSAL) {
+  console.error(PROBE_REFUSAL);
+  process.exit(3);
+}
+
 // POSIX branch untested in Phase 0 (dev target = Windows)
 const isWindows = process.platform === "win32";
 

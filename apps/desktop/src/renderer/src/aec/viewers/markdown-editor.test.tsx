@@ -6,6 +6,10 @@ import { AecI18nProvider } from '../../shared/i18n'
 import { MarkdownEditor, minePath } from './MarkdownEditor'
 import { closeAllDocuments, openDocument } from './viewer-store'
 
+// The first test pays for loading the editor; on a loaded machine (the full run beside
+// e2e and installers, 2026-12-02) that took over the default 1 s once.
+const EDITOR_UP = { timeout: 10_000 }
+
 /**
  * Задача 4.5. Проверяется, что редактор действительно поднимается на нашем
  * файле и что несохранённое доезжает до диска при уходе — это две вещи, из-за
@@ -82,7 +86,7 @@ describe('редактор markdown', () => {
 
     // Заголовок доехал до разметки — значит и загрузка, и разбор markdown, и
     // подъём редактора отработали.
-    await waitFor(() => expect(screen.getByText('Кабельный журнал')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Кабельный журнал')).toBeTruthy(), EDITOR_UP)
     expect(document.querySelector('.ProseMirror')).toBeTruthy()
   })
 
@@ -109,7 +113,7 @@ describe('редактор markdown', () => {
     openDocument({ locator: {}, relPath: 'wiki/страница.md' })
     show()
 
-    await waitFor(() => expect(document.querySelector('[data-wikilink]')).toBeTruthy())
+    await waitFor(() => expect(document.querySelector('[data-wikilink]')).toBeTruthy(), EDITOR_UP)
     const link = document.querySelector('[data-wikilink]')
     expect(link?.getAttribute('data-wikilink')).toBe('Кабельный журнал')
     // Скобки на месте — текст не подменён.
@@ -121,7 +125,7 @@ describe('редактор markdown', () => {
     openDocument({ locator: {}, relPath: 'wiki/нет.md' })
     show()
 
-    await waitFor(() => expect(screen.getByText(/Файл не найден/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/Файл не найден/)).toBeTruthy(), EDITOR_UP)
   })
 
   // Задача T74 (UR56): файл изменили снаружи, своих правок нет — текст
@@ -129,7 +133,7 @@ describe('редактор markdown', () => {
   test('изменённый агентом файл без правок в окне перечитывается сам', async () => {
     openDocument({ locator: {}, relPath: 'wiki/страница.md' })
     show()
-    await waitFor(() => expect(screen.getByText('Кабельный журнал')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Кабельный журнал')).toBeTruthy(), EDITOR_UP)
 
     readDocument.mockResolvedValue({
       bytes: bytesOf('# Новая версия агента'),
@@ -140,7 +144,7 @@ describe('редактор markdown', () => {
     })
     vaultChanged?.(['wiki/страница.md'])
 
-    await waitFor(() => expect(screen.getByText('Новая версия агента')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Новая версия агента')).toBeTruthy(), EDITOR_UP)
     expect(screen.queryByRole('alert')).toBeNull()
     expect(writeVaultFile).not.toHaveBeenCalled()
   })
@@ -148,7 +152,7 @@ describe('редактор markdown', () => {
   test('чужой файл в событии не трогает открытый', async () => {
     openDocument({ locator: {}, relPath: 'wiki/страница.md' })
     show()
-    await waitFor(() => expect(screen.getByText('Кабельный журнал')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Кабельный журнал')).toBeTruthy(), EDITOR_UP)
     const reads = readDocument.mock.calls.length
     vaultChanged?.(['wiki/другая.md'])
     await new Promise((resolve) => setTimeout(resolve, 20))

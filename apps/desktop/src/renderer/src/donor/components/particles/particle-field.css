@@ -1,3 +1,10 @@
+/**
+ * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
+ * Source:  apps/desktop/src/components/particles/particle-field.css
+ * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
+ * Edits: none
+ */
 /* ── Particle field ─────────────────────────────────────────────────────────
    Reusable float-up emitter. Three nested layers, each owning ONE transform so
    they never fight:

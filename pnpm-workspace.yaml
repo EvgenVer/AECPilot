@@ -69,6 +69,12 @@ overrides:
   nanoid@4: '^5.1.16'
   lodash-es@4: '^4.18.1'
   fast-uri@3: '^3.1.9'
+  # Review of stage 5 (2026-12-02): cross-spawn 7.0.6 — command injection on Windows when
+  # spawning .bat/.cmd (GHSA-ghv9-86vm-4v8m), fixed in 7.1.0; a minor bump inside the
+  # major its parents ask for. It comes through @modelcontextprotocol/sdk (its stdio
+  # client, which our bundled server never imports), Excalidraw's cross-env and the
+  # electron-builder tree.
+  "cross-spawn@7": '^7.1.2'
   # Task T37, owner decision 2026-10-19: buffers@0.1.1 has no license anywhere (see
   # below), reached only as exceljs > unzipper@0.10 > binary > buffers. unzipper
   # 0.12.5 (MIT, already in the lock under electron-builder) drops binary, buffers,
@@ -206,6 +212,17 @@ auditConfig:
     # мажор под node-gyp, тот же случай, что tar@7. Снимать по тем же двум поводам.
     - GHSA-3g3m-2fjr-6pw4
     - GHSA-g3hv-75wg-m249
+    # Ревью этапа 5 (2026-12-02): новые находки того же tar@6.2.1 и minimatch@9.0.9 —
+    # та же дорога get-windows > node-gyp, тот же довод и те же два повода снять.
+    - GHSA-7c32-79xj-j3jp
+    - GHSA-ffhw-4r4q-5cwv
+    - GHSA-gvrf-jx37-rjv5
+    - GHSA-hqgx-p3r3-2cfg
+    - GHSA-mhqm-9wj8-w7r4
+    - GHSA-mpg7-vg3p-wc3m
+    - GHSA-qv2w-fc3h-pm27
+    - GHSA-wpwg-r92p-fjjh
+    - GHSA-c859-jr93-m5j4
 
 # Задача 3E.8 (UR30, отменённые HX7 и HX12). Обе нативные и обе обязаны
 # выполнить свой скрипт установки — иначе в пакете не окажется двоичного
