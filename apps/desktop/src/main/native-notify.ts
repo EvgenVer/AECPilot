@@ -29,18 +29,15 @@ import { planNotification, type NotifyRequest } from './notify-pure'
  * установленного приложения, продолжая работать у разработчика. */
 export const APP_USER_MODEL_ID = 'com.aecpilot.desktop'
 
-export function installNotifications(): void {
-  app.setAppUserModelId(APP_USER_MODEL_ID)
-}
+/** Поднимает главное окно — щелчок по уведомлению должен показать то, о чём оно.
+ * Его даёт `index.ts` (то же, что поднимает трей): с версии 0.2 у приложения есть окна
+ * доски, Ганта, холстов и скрытое служебное окно холста, и «первое окно из списка»
+ * поднимало не то (найдено e2e 27.3.1, 2026-12-02). */
+let raiseWindow: () => void = () => {}
 
-/** Поднимает окно приложения — щелчок по уведомлению должен показать то, о чём
- * оно. Свёрнутое окно разворачивается: иначе «показать» ничего не покажет. */
-function raiseWindow(): void {
-  const window = BrowserWindow.getAllWindows().find((candidate) => !candidate.isDestroyed())
-  if (!window) return
-  if (window.isMinimized()) window.restore()
-  window.show()
-  window.focus()
+export function installNotifications(raiseMainWindow: () => void): void {
+  app.setAppUserModelId(APP_USER_MODEL_ID)
+  raiseWindow = raiseMainWindow
 }
 
 function broadcast(channel: string, payload: unknown): void {

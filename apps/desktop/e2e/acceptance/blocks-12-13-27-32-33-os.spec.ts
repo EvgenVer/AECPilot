@@ -573,14 +573,32 @@ async function minimizeMain(): Promise<void> {
   const page = await ui()
   // Windows не всегда снимает активность со свёрнутого окна: 14.10 страница
   // свёрнутого окна два прогона из двух видела `hasFocus() === true`
-  // (27.2.1, 27.4.1), 12.10 — один из двух. Человек, свернувший окно, ушёл в
-  // другое — `blur()` делает это явно.
+  // (27.2.1, 27.4.1), 12.10 — один из двух, 02.12 — два из четырёх даже после
+  // `blur()`: фокус некуда отдать. Человек, свернувший окно, ушёл в другое —
+  // здесь это крошечное окно самого стенда, которое берёт фокус (своему окну
+  // Windows фокус отдаёт); `restoreMain` его закрывает.
   await stand.get().app.evaluate(({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows().find(
-      (candidate) => !candidate.webContents.getURL().includes('win=')
-    )
+    // Прежнее окно-перехватчик (щелчок по уведомлению поднял главное мимо
+    // `restoreMain`) уходит первым: его адрес пуст, и «окно без `win=`» нашло бы его.
+    const holder = globalThis as { aecFocusTaker?: Electron.BrowserWindow }
+    if (holder.aecFocusTaker && !holder.aecFocusTaker.isDestroyed()) holder.aecFocusTaker.destroy()
+    const win = BrowserWindow.getAllWindows().find((candidate) => {
+      const url = candidate.webContents.getURL()
+      return url.includes('index.html') && !url.includes('win=')
+    })
     win?.minimize()
     win?.blur()
+    const taker = new BrowserWindow({
+      width: 1,
+      height: 1,
+      x: 0,
+      y: 0,
+      frame: false,
+      skipTaskbar: true,
+      show: true
+    })
+    taker.focus()
+    holder.aecFocusTaker = taker
   })
   await expect.poll(async () => (await mainInfo())?.minimized).toBe(true)
   focusEmulation ??= await page.context().newCDPSession(page)
@@ -598,9 +616,13 @@ async function dropFocusEmulation(): Promise<void> {
 
 async function restoreMain(): Promise<void> {
   await stand.get().app.evaluate(({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows().find(
-      (candidate) => !candidate.webContents.getURL().includes('win=')
-    )
+    const holder = globalThis as { aecFocusTaker?: Electron.BrowserWindow }
+    if (holder.aecFocusTaker && !holder.aecFocusTaker.isDestroyed()) holder.aecFocusTaker.destroy()
+    holder.aecFocusTaker = undefined
+    const win = BrowserWindow.getAllWindows().find((candidate) => {
+      const url = candidate.webContents.getURL()
+      return url.includes('index.html') && !url.includes('win=')
+    })
     if (!win) return
     if (win.isMinimized()) win.restore()
     win.show()
@@ -1072,19 +1094,30 @@ test('33.3.1 щелчок мимо полосы (по прозрачному) д
   // (`hudIgnoresMouse`: `!hit.contains(root)`), а не наше: раньше тест считал
   // пустым только `#root` и не видел полей самой полосы. Место ищется, а не
   // назначается: углы заняты — справа лента уведомлений, снизу composer.
-  const empty = await hud.evaluate(() => {
-    const root = document.querySelector('[data-hud-shell]')
-    // От самого края: когда лента полна реплик, пустыми остаются только поля
-    // вокруг её панели — несколько пикселей по краям окна.
-    for (let y = 2; y < window.innerHeight - 2; y += 4) {
-      for (let x = 2; x < window.innerWidth - 2; x += 4) {
-        const hit = document.elementFromPoint(x, y)
-        if (hit && root && hit.contains(root)) return { x, y }
+  const findEmpty = (): Promise<{ x: number; y: number } | null> =>
+    hud.evaluate(() => {
+      const root = document.querySelector('[data-hud-shell]')
+      // От самого края: когда лента полна реплик, пустыми остаются только поля
+      // вокруг её панели — несколько пикселей по краям окна.
+      for (let y = 2; y < window.innerHeight - 2; y += 4) {
+        for (let x = 2; x < window.innerWidth - 2; x += 4) {
+          const hit = document.elementFromPoint(x, y)
+          if (hit && root && hit.contains(root)) return { x, y }
+        }
       }
-    }
-    return null
-  })
-  expect(empty, 'у полосы есть место, где она ничего не рисует').not.toBeNull()
+      return null
+    })
+  // Ждём, а не смотрим один раз (02.12 под нагрузкой полного e2e: ни одной пустой
+  // точки сразу после того, как лента начала таять — её затухание и уходящие
+  // уведомления ещё закрывали окно).
+  const found: { at: { x: number; y: number } | null } = { at: null }
+  await expect
+    .poll(async () => (found.at = await findEmpty()), {
+      timeout: 10000,
+      message: 'у полосы есть место, где она ничего не рисует'
+    })
+    .not.toBeNull()
+  const empty = found.at
 
   await hud.mouse.move(empty!.x, empty!.y)
   await hud.waitForTimeout(300)

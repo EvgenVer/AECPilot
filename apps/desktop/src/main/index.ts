@@ -2293,6 +2293,16 @@ const f12ShortcutWindows = new Set<number>()
 let minimizeToTray: ReturnType<typeof createMinimizeToTray> | undefined
 let trayPrimary: BrowserWindow | null = null
 
+/** The main window brought to the front — from the tray and from a click on an OS
+ *  notification (never another window of the app: board, Gantt, canvases, the hidden
+ *  canvas helper). A main window closed to the tray is shown; none at all — a new one. */
+function raiseMainWindow(): void {
+  const win = trayPrimary && !trayPrimary.isDestroyed() ? trayPrimary : createWindow()
+  if (win.isMinimized()) win.restore()
+  if (!win.isVisible()) win.show()
+  win.focus()
+}
+
 function createWindow(plan: WindowPlan = planAppWindow()): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
@@ -7616,12 +7626,7 @@ app
     minimizeToTray = createMinimizeToTray({
       preferencesPath: join(app.getPath('userData'), 'minimize-to-tray.json'),
       getIcon: executableIcon,
-      restoreMainWindow: () => {
-        const win = trayPrimary && !trayPrimary.isDestroyed() ? trayPrimary : createWindow()
-        if (win.isMinimized()) win.restore()
-        if (!win.isVisible()) win.show()
-        win.focus()
-      },
+      restoreMainWindow: raiseMainWindow,
       log: (message) => console.warn(message)
     })
     void minimizeToTray.start()
@@ -7653,7 +7658,7 @@ app
     onHudChanged((state) => broadcastToWindows('hud:changed', state))
 
     // Task 3.28: the OS side of working in the background.
-    installNotifications()
+    installNotifications(raiseMainWindow)
     installPowerWatch({
       onBatteryChanged: (value) => broadcastToWindows('power:battery-changed', value),
       onResume: () => {
