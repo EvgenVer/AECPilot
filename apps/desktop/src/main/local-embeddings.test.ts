@@ -10,7 +10,7 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { downloadFile, localTargetSync } from './local-embeddings'
+import { downloadFile, localKeyEnvSync, localTargetSync } from './local-embeddings'
 
 const payload = Buffer.from('GGUF' + 'x'.repeat(100_000))
 const sha = createHash('sha256').update(payload).digest('hex')
@@ -92,5 +92,23 @@ describe('model download (T83)', () => {
       JSON.stringify({ model: { id: 'bge-m3', path: 'C:/m/bge-m3-Q8_0.gguf' }, port: 50001 })
     )
     expect(localTargetSync(dir)).toEqual({ baseUrl: 'http://127.0.0.1:50001/v1', model: 'bge-m3' })
+  })
+
+  it('gives the agent and the index the server key, made once and kept (stage 5 review)', () => {
+    const aec = join(dir, 'aec')
+    rmSync(aec, { recursive: true, force: true })
+    expect(localKeyEnvSync(dir)).toEqual({})
+    mkdirSync(aec)
+    const state = join(aec, 'local-embeddings.json')
+    writeFileSync(
+      state,
+      JSON.stringify({ model: { id: 'bge-m3', path: 'C:/m/b.gguf' }, port: 50001 })
+    )
+    const first = localKeyEnvSync(dir)
+    expect(first.AEC_LOCAL_EMBEDDINGS_KEY).toMatch(/^[0-9a-f]{64}$/)
+    expect(localKeyEnvSync(dir)).toEqual(first)
+    const kept = JSON.parse(readFileSync(state, 'utf-8')) as Record<string, unknown>
+    expect(kept).toMatchObject({ port: 50001, key: first.AEC_LOCAL_EMBEDDINGS_KEY })
+    expect(localKeyEnvSync(null)).toEqual({})
   })
 })

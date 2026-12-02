@@ -14,7 +14,7 @@
 // SECURITY: only variable NAMES live here, never values.
 
 import { mainT } from './i18n'
-import { LOCAL_PROVIDER } from './local-embeddings-pure'
+import { LOCAL_KEY_ENV, LOCAL_PROVIDER } from './local-embeddings-pure'
 
 /** The core's provider ids we have a preset for (`hermes_cli/auth.py`). */
 export const PRESET_PROVIDER_IDS = ['gemini', 'openai-api', 'custom'] as const
@@ -462,7 +462,9 @@ function localRagProvider(
     ok: true,
     env: {
       AEC_RAG_BASE_URL: local.baseUrl,
-      AEC_RAG_KEY_ENV: '',
+      // The server's key, by name; its value rides with the provider keys
+      // (`localKeyEnvSync`), never into config.yaml.
+      AEC_RAG_KEY_ENV: LOCAL_KEY_ENV,
       AEC_RAG_EMBEDDING_MODEL: local.model,
       AEC_RAG_EXTRACTION_BASE_URL: extractionResolved.baseUrl,
       AEC_RAG_EXTRACTION_KEY_ENV: extractionResolved.keyEnvVar,

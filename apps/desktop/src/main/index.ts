@@ -416,7 +416,7 @@ import {
 } from './vault-fs'
 import type { ScanReportEnvelope } from '../shared/ipc'
 import { mainT } from './i18n'
-import { LocalEmbeddings, localTargetSync } from './local-embeddings'
+import { LocalEmbeddings, localKeyEnvSync, localTargetSync } from './local-embeddings'
 import { Dictation, dictationInstalled, holdVoiceConfig } from './dictation'
 import { isDictationUpload, requestProfile } from './dictation-pure'
 import {
@@ -2203,8 +2203,14 @@ function applyDisabledToolsets(homeDir: string): void {
 function buildExtraEnv(): Record<string, string> {
   return {
     ...ragEnvFromProfile(knownHermesHome),
-    ...withProviderKeyNames(buildProviderKeyEnv())
+    ...withProviderKeyNames({ ...buildProviderKeyEnv(), ...localKeyEnv() })
   }
+}
+
+/** The local embedding server's key (stage 5 security review), for the processes that
+ *  reach it; none when the core runs elsewhere — there it is never started. */
+function localKeyEnv(): Record<string, string> {
+  return localRemoteReason() ? {} : localKeyEnvSync(knownHermesHome)
 }
 
 /** `buildExtraEnv` plus the `aec-workbench` port and token (task T99), for the processes
@@ -2215,7 +2221,7 @@ function buildExtraEnv(): Record<string, string> {
 function buildAgentEnv(): Record<string, string> {
   return {
     ...ragEnvFromProfile(knownHermesHome),
-    ...withProviderKeyNames({ ...buildProviderKeyEnv(), ...workbenchAgentEnv() })
+    ...withProviderKeyNames({ ...buildProviderKeyEnv(), ...localKeyEnv(), ...workbenchAgentEnv() })
   }
 }
 

@@ -29,13 +29,14 @@ describe('local embeddings in the provider choice (T83)', () => {
     })
   })
 
-  it('builds the index env: local vectors with no key, extraction from its own provider', () => {
+  // Stage 5 security review: the local server has a key now; the index names its variable.
+  it('builds the index env: local vectors with the server key, extraction from its own provider', () => {
     const answer = ragProvider(gemini, localChoice({ extraction_provider: 'agent' }), local)
     expect(answer).toEqual({
       ok: true,
       env: {
         AEC_RAG_BASE_URL: 'http://127.0.0.1:47821/v1',
-        AEC_RAG_KEY_ENV: '',
+        AEC_RAG_KEY_ENV: 'AEC_LOCAL_EMBEDDINGS_KEY',
         AEC_RAG_EMBEDDING_MODEL: 'bge-m3',
         AEC_RAG_EXTRACTION_BASE_URL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
         AEC_RAG_EXTRACTION_KEY_ENV: 'GEMINI_API_KEY',

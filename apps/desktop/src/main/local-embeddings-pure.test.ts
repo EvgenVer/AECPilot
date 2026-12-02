@@ -17,6 +17,8 @@ import {
   RECOMMENDED_EMBEDDING
 } from './local-embeddings-pure'
 
+const KEY = 'f'.repeat(64)
+
 describe('local embeddings (T83)', () => {
   it('keeps the model out of the core models folder the chat picker lists', () => {
     const dir = localModelsDir('C:\\home')
@@ -24,8 +26,36 @@ describe('local embeddings (T83)', () => {
     expect(dir).not.toMatch(/[\\/]models$/)
   })
 
+  it('starts the engine with its key: a web page cannot use the server (stage 5 review)', () => {
+    const key = 'a'.repeat(64)
+    const args = llamaServerArgs({
+      modelPath: 'm.gguf',
+      alias: 'x',
+      port: 1,
+      gpu: false,
+      apiKey: key
+    })
+    expect(args.slice(args.indexOf('--api-key'), args.indexOf('--api-key') + 2)).toEqual([
+      '--api-key',
+      key
+    ])
+  })
+
+  it('keeps only a well-formed key in the state file', () => {
+    const key = '0123456789abcdef'.repeat(4)
+    expect(parseLocalState(JSON.stringify({ key })).key).toBe(key)
+    expect(parseLocalState(JSON.stringify({ key: 'short' })).key).toBeUndefined()
+    expect(parseLocalState(JSON.stringify({ key: 42 })).key).toBeUndefined()
+  })
+
   it('starts the engine the way the bench measured it, layers on the GPU only with one', () => {
-    const args = llamaServerArgs({ modelPath: 'm.gguf', alias: 'bge-m3', port: 47821, gpu: true })
+    const args = llamaServerArgs({
+      modelPath: 'm.gguf',
+      alias: 'bge-m3',
+      port: 47821,
+      gpu: true,
+      apiKey: 'a'.repeat(64)
+    })
     expect(args).toEqual(expect.arrayContaining(['--embeddings', '--alias', 'bge-m3']))
     expect(args.slice(args.indexOf('--host'), args.indexOf('--host') + 2)).toEqual([
       '--host',
@@ -33,9 +63,9 @@ describe('local embeddings (T83)', () => {
     ])
     expect(args.slice(args.indexOf('-c'), args.indexOf('-c') + 2)).toEqual(['-c', '8192'])
     expect(args).toContain('-ngl')
-    expect(llamaServerArgs({ modelPath: 'm.gguf', alias: 'x', port: 1, gpu: false })).not.toContain(
-      '-ngl'
-    )
+    expect(
+      llamaServerArgs({ modelPath: 'm.gguf', alias: 'x', port: 1, gpu: false, apiKey: KEY })
+    ).not.toContain('-ngl')
   })
 
   it('estimates from the measured speeds: the bench corpus is minutes on a GPU, half an hour on a CPU', () => {
@@ -111,7 +141,7 @@ describe('local embeddings (T83)', () => {
   })
 
   it('takes for a leftover only our embedding server, never the core chat router', () => {
-    const ours = `"C:\\t\\llama-server.exe" ${llamaServerArgs({ modelPath: 'C:\\m\\x.gguf', alias: 'bge-m3', port: 47821, gpu: true }).join(' ')}`
+    const ours = `"C:\\t\\llama-server.exe" ${llamaServerArgs({ modelPath: 'C:\\m\\x.gguf', alias: 'bge-m3', port: 47821, gpu: true, apiKey: KEY }).join(' ')}`
     expect(isOurServerLine(ours, 47821)).toBe(true)
     expect(isOurServerLine(ours, 47822)).toBe(false)
     expect(

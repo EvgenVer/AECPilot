@@ -52,8 +52,21 @@ export interface LocalModel {
   repo?: string
 }
 
+/** The variable that carries the server's key to the index (stage 5 security review):
+ *  without a key any web page in the person's browser could use the server on
+ *  127.0.0.1. `config.yaml` holds only a `${env:…}` reference to it. */
+export const LOCAL_KEY_ENV = 'AEC_LOCAL_EMBEDDINGS_KEY'
+
+/** 32 random bytes in hex — what `localKeyEnvSync` makes. */
+export function isLocalKey(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
+}
+
 export interface LocalEmbeddingState {
   model?: LocalModel
+  /** The server's `--api-key`, made once and kept, so the index and an app that
+   *  borrows the running server use the same one. */
+  key?: string
   port?: number
   /** The running server, to stop a leftover after a crash. */
   pid?: number
@@ -113,6 +126,7 @@ export function parseLocalState(json: string | null): LocalEmbeddingState {
       ...(text(model.repo) ? { repo: text(model.repo) } : {})
     }
   }
+  if (isLocalKey(state.key)) out.key = state.key
   if (port(state.port)) out.port = port(state.port)
   if (typeof state.pid === 'number' && Number.isInteger(state.pid) && state.pid > 0) {
     out.pid = state.pid
@@ -197,12 +211,15 @@ export function downloadedModelId(repo: string, repoPath: string): string {
 }
 
 /** The engine command line — what the T83 bench measured, plus the alias the
- *  index asks for and the layers on the GPU when the build has one. */
+ *  index asks for, the layers on the GPU when the build has one, and the key. With
+ *  `--api-key` the engine still answers `/health` without it (checked on the T83
+ *  build: health 200, embeddings 401 without the key, 200 with it). */
 export function llamaServerArgs(input: {
   modelPath: string
   alias: string
   port: number
   gpu: boolean
+  apiKey: string
 }): string[] {
   const window = String(LOCAL_CONTEXT_TOKENS)
   return [
@@ -223,6 +240,8 @@ export function llamaServerArgs(input: {
     window,
     '-np',
     '1',
+    '--api-key',
+    input.apiKey,
     ...(input.gpu ? ['-ngl', '99'] : [])
   ]
 }

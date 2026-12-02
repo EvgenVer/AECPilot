@@ -13,7 +13,7 @@
 // stopped at the next start — only if that number still belongs to llama-server.
 
 import { spawn, execFile, type ChildProcess } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import {
   createReadStream,
   createWriteStream,
@@ -50,6 +50,7 @@ import {
   isGpuBackend,
   llamaServerArgs,
   localBaseUrl,
+  LOCAL_KEY_ENV,
   localModelsDir,
   localStatePath,
   MEASURED_SPEED,
@@ -171,9 +172,7 @@ export class LocalEmbeddings {
 
   private async writeState(state: LocalEmbeddingState): Promise<void> {
     this.home = await this.deps.hermesHome()
-    const path = localStatePath(this.home)
-    mkdirSync(dirname(path), { recursive: true })
-    writeFileSync(path, JSON.stringify(state, null, 2) + '\n', 'utf-8')
+    writeStateSync(this.home, state)
   }
 
   private setProgress(progress: LocalEmbeddingsProgress | null): void {
@@ -461,6 +460,9 @@ export class LocalEmbeddings {
     if (this.restartTimer) clearTimeout(this.restartTimer)
     this.restartTimer = null
     const port = await pickPort(state.port ?? DEFAULT_LOCAL_PORT)
+    // The key the index and the agent already got from `localKeyEnvSync` (made there
+    // or here, once): synchronous, so no write in between can lose it.
+    const key = localServerKeySync(await this.deps.hermesHome())
     this.setProgress({ step: 'start', detail: model.id, doneBytes: 0, totalBytes: null })
     this.stderrTail = ''
     const child = spawn(
@@ -469,7 +471,8 @@ export class LocalEmbeddings {
         modelPath: model.path,
         alias: model.id,
         port,
-        gpu: isGpuBackend(engine.backend)
+        gpu: isGpuBackend(engine.backend),
+        apiKey: key
       }),
       { cwd: dirname(engine.binary), windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] }
     )
@@ -492,6 +495,7 @@ export class LocalEmbeddings {
     this.child = child
     await this.writeState({
       ...state,
+      key,
       port,
       owner: process.pid,
       ...(child.pid ? { pid: child.pid } : {})
@@ -558,6 +562,50 @@ export function localTargetSync(hermesHome: string): { baseUrl: string; model: s
   }
   if (!state.model) return null
   return { baseUrl: localBaseUrl(state.port ?? DEFAULT_LOCAL_PORT), model: state.model.id }
+}
+
+/** The state file written whole, keeping the key already on disk when `state` was
+ *  read before it was made (the key outlives every other field). */
+function writeStateSync(hermesHome: string, state: LocalEmbeddingState): void {
+  const path = localStatePath(hermesHome)
+  let onDisk: LocalEmbeddingState = {}
+  try {
+    onDisk = parseLocalState(readFileSync(path, 'utf-8'))
+  } catch {
+    // no state file yet
+  }
+  const key = state.key ?? onDisk.key
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, JSON.stringify(key ? { ...state, key } : state, null, 2) + '\n', 'utf-8')
+}
+
+/** The server's key: read from the state file, or made and kept there. */
+function localServerKeySync(hermesHome: string): string {
+  let state: LocalEmbeddingState = {}
+  try {
+    state = parseLocalState(readFileSync(localStatePath(hermesHome), 'utf-8'))
+  } catch {
+    // no state file yet
+  }
+  if (state.key) return state.key
+  const key = randomBytes(32).toString('hex')
+  writeStateSync(hermesHome, { ...state, key })
+  return key
+}
+
+/** The key's value for the processes that reach the server — the core's (the index runs
+ *  under it) and the index runs; empty while no model is chosen. Synchronous for the
+ *  same reason as `localTargetSync`. Stage 5 security review. */
+export function localKeyEnvSync(hermesHome: string | null): Record<string, string> {
+  if (!hermesHome) return {}
+  let state: LocalEmbeddingState = {}
+  try {
+    state = parseLocalState(readFileSync(localStatePath(hermesHome), 'utf-8'))
+  } catch {
+    return {}
+  }
+  if (!state.model) return {}
+  return { [LOCAL_KEY_ENV]: localServerKeySync(hermesHome) }
 }
 
 /** One file into the models folder: resumed from a `.part`, checked against its
