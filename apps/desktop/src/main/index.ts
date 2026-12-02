@@ -5240,18 +5240,39 @@ ipcMain.handle('attachments:save-paste', async (_event, payload: unknown) => {
 // браузере, вне наших границ. Осталось же правило «только показанное человеку»:
 // какой файл открыть, окно не выбирает.
 ipcMain.handle('preview:open-external', async (_event, value: unknown) => {
-  const decision = decideOpenPreviewExternal(
-    value,
-    { attachmentsDir: ATTACHMENTS_DIR, projectRoot: projectFenceRoots(currentProject?.vaultPath) },
-    wasPickedByUser
-  )
+  const scope = {
+    attachmentsDir: ATTACHMENTS_DIR,
+    projectRoot: projectFenceRoots(currentProject?.vaultPath)
+  }
+  let decision = decideOpenPreviewExternal(value, scope, wasPickedByUser)
 
   if (!decision.ok) return { ok: false, error: decision.error }
 
   // Файл на машине ядра здесь не существует: открыть его местным браузером
   // значило бы открыть чужой файл с тем же путём — или ничего.
-  if (decision.url.startsWith('file:') && filesAreRemote()) {
+  const local = 'reveal' in decision || decision.url.startsWith('file:')
+  if (local && filesAreRemote()) {
     return { ok: false, error: mainT('preview.remoteCannotOpen') }
+  }
+
+  // Full review 2026-12-02 (H2): judge the file a link points to, not the link's own name —
+  // `page.html` may be a symbolic link to a script.
+  if ('absPath' in decision && decision.absPath) {
+    let real: string
+    try {
+      real = fs.realpathSync.native(decision.absPath)
+    } catch (error: unknown) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+    if (real !== decision.absPath) {
+      decision = decideOpenPreviewExternal(real, scope, wasPickedByUser)
+      if (!decision.ok) return { ok: false, error: decision.error }
+    }
+  }
+
+  if ('reveal' in decision) {
+    shell.showItemInFolder(decision.reveal)
+    return { exported: false, ok: true }
   }
 
   try {

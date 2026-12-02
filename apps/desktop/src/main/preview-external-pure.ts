@@ -17,6 +17,7 @@
 // человеку (проект, выбранное в диалоге) либо сам же и записал по просьбе окна
 // (папка вложений). Иначе кнопка стала бы дорогой к `~/.ssh/id_rsa`.
 
+import { extname } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { isInsideAttachmentsDir } from './attachments'
@@ -28,8 +29,31 @@ export function previewExternalError(): string {
   return mainT('preview.externalOnly')
 }
 
+/** Full review 2026-12-02 (H2): what a browser shows rather than runs. `shell.openExternal`
+ *  on a `file:` address goes through Windows ShellExecute, which RUNS `.bat`, `.cmd`, `.exe`,
+ *  `.lnk`, `.hta` and the like — so a file of any other type is only shown in its folder. */
+export const BROWSER_VIEWABLE_EXTENSIONS: ReadonlySet<string> = new Set([
+  '.html',
+  '.htm',
+  '.svg',
+  '.pdf',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
+  '.bmp',
+  '.avif'
+])
+
+export function opensInBrowser(absPath: string): boolean {
+  return BROWSER_VIEWABLE_EXTENSIONS.has(extname(absPath).toLowerCase())
+}
+
 export type ExternalPreviewDecision =
-  { ok: true; url: string; staged: boolean } | { ok: false; error: string }
+  | { ok: true; url: string; staged: boolean; absPath?: string }
+  | { ok: true; reveal: string }
+  | { ok: false; error: string }
 
 export interface ExternalPreviewScope {
   /** Куда `saveImageBuffer` кладёт выгруженное содержимое вкладки. */
@@ -71,8 +95,16 @@ export function decideOpenPreviewExternal(
 
   if (!allowed) return { ok: false, error: previewExternalError() }
 
+  // H2: a script, a program or a shortcut is shown in its folder, never handed to the OS.
+  if (!opensInBrowser(resolved.absPath)) return { ok: true, reveal: resolved.absPath }
+
   // Отдаём НОРМАЛИЗОВАННЫЙ адрес — по той же причине, по какой это делает
   // `decideExternalLink`: строка, которую проверили, и строка, которую открыли,
   // не должны различаться.
-  return { ok: true, staged, url: pathToFileURL(resolved.absPath).toString() }
+  return {
+    ok: true,
+    staged,
+    url: pathToFileURL(resolved.absPath).toString(),
+    absPath: resolved.absPath
+  }
 }

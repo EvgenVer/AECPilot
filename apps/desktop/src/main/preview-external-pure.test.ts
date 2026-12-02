@@ -4,6 +4,7 @@
 // процесс открывает его В БРАУЗЕРЕ, где нашей песочницы уже нет. Значит
 // «рендерер попросил» не может быть причиной открыть произвольный местный файл.
 
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
@@ -26,7 +27,8 @@ describe('decideOpenPreviewExternal', () => {
     expect(decideOpenPreviewExternal(INSIDE, scope, nothingPicked)).toEqual({
       ok: true,
       staged: false,
-      url: pathToFileURL(INSIDE).toString()
+      url: pathToFileURL(INSIDE).toString(),
+      absPath: INSIDE
     })
   })
 
@@ -35,7 +37,30 @@ describe('decideOpenPreviewExternal', () => {
     // содержимое файлом и лишь потом открывает его.
     const decision = decideOpenPreviewExternal(STAGED, scope, nothingPicked)
 
-    expect(decision).toEqual({ ok: true, staged: true, url: pathToFileURL(STAGED).toString() })
+    expect(decision).toEqual({
+      ok: true,
+      staged: true,
+      url: pathToFileURL(STAGED).toString(),
+      absPath: STAGED
+    })
+  })
+
+  it('скрипт, программа и ярлык проекта не уходят ОС — только показ в папке (H2)', () => {
+    for (const name of ['fix.bat', 'run.CMD', 'tool.exe', 'link.lnk', 'app.hta', 'x.html.bat']) {
+      const file = join(PROJECT, 'workspace', name)
+      expect(decideOpenPreviewExternal(file, scope, nothingPicked)).toEqual({
+        ok: true,
+        reveal: file
+      })
+    }
+  })
+
+  it('то, что показывает браузер, открывается в нём (H2)', () => {
+    for (const name of ['a.HTM', 'plan.svg', 'report.pdf', 'photo.JPG', 'icon.png']) {
+      const file = join(PROJECT, name)
+      const decision = decideOpenPreviewExternal(file, scope, nothingPicked)
+      expect(decision.ok && 'url' in decision).toBe(true)
+    }
   })
 
   it('ЧУЖОЙ ФАЙЛ — ОТКАЗ, и это главное правило задачи', () => {
