@@ -9,8 +9,9 @@
 // другом» и «отзыв доверия отключает их немедленно»: и то и другое — следствие
 // одной записи, а не отдельных механизмов, которые могут разойтись.
 
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+import { basename, join, relative } from 'node:path'
 
 import { requiredToolsOf, skillDescriptionOf, skillNameOf } from '../shared/skill-frontmatter'
 
@@ -88,25 +89,36 @@ export function scanProjectSkills(projectPath: string): ProjectSkillEntry[] {
 
   for (const [index, root] of skillRootsFor(projectPath).entries()) {
     const prefix = SKILL_SUBDIRS[index]
-    let names: string[]
     try {
       if (!existsSync(root) || !statSync(root).isDirectory()) continue
-      names = readdirSync(root)
     } catch {
       continue
     }
 
-    for (const name of names) {
-      const file = join(root, name, 'SKILL.md')
+    // Full review 2026-12-02 (H4): the core loads these folders recursively and follows
+    // links (`iter_skill_index_files`, `os.walk(followlinks=True)`), and a skill runs the
+    // scripts next to its SKILL.md. So every SKILL.md at any depth is a skill, and its
+    // fingerprint covers every file under its folder: a new nested skill or a rewritten
+    // script suspends trust like a rewritten SKILL.md does.
+    const files = walkFiles(root)
+    const skillDirs = files
+      .filter((rel) => basename(rel) === 'SKILL.md')
+      .map((rel) => rel.slice(0, -'SKILL.md'.length).replace(/\/$/, ''))
+      .filter((dir) => dir !== '')
+
+    for (const dir of skillDirs) {
+      const file = join(root, dir, 'SKILL.md')
       try {
-        if (!existsSync(file)) continue
         const content = readFileSync(file, 'utf-8')
+        const support = files
+          .filter((rel) => rel.startsWith(`${dir}/`) && rel !== `${dir}/SKILL.md`)
+          .map((rel) => `${rel}:${fileDigest(join(root, rel))}`)
         entries.push({
-          rel: `${prefix}/${name}`,
-          name: skillNameOf(content, name),
+          rel: `${prefix}/${dir}`,
+          name: skillNameOf(content, basename(dir)),
           description: skillDescriptionOf(content),
           tools: requiredToolsOf(content),
-          hash: hashOf(content)
+          hash: support.length === 0 ? hashOf(content) : hashOf([content, ...support].join('\n'))
         })
       } catch {
         // нечитаемый файл — не скил; молчать о нём нельзя, но и ронять обход
@@ -117,6 +129,76 @@ export function scanProjectSkills(projectPath: string): ProjectSkillEntry[] {
   }
 
   return entries.sort((a, b) => a.rel.localeCompare(b.rel))
+}
+
+/** The core's `EXCLUDED_SKILL_DIRS` (`agent/skill_utils.py`): folders it never walks. */
+const SKIPPED_DIRS = new Set([
+  '.git',
+  '.github',
+  '.hub',
+  '.archive',
+  '.curator_backups',
+  '.locks',
+  '.venv',
+  'venv',
+  'node_modules',
+  'site-packages',
+  '__pycache__',
+  '.tox',
+  '.nox',
+  '.pytest_cache',
+  '.mypy_cache',
+  '.ruff_cache'
+])
+const WALK_MAX_FILES = 5000
+const WALK_MAX_DEPTH = 16
+
+/** Every file under `root`, as `/`-separated paths relative to it, following links like the
+ *  core does; a folder reached twice through links is walked once. */
+function walkFiles(root: string): string[] {
+  const out: string[] = []
+  const seen = new Set<string>()
+  const visit = (dir: string, depth: number): void => {
+    if (depth > WALK_MAX_DEPTH || out.length >= WALK_MAX_FILES) return
+    let real: string
+    try {
+      real = realpathSync.native(dir)
+    } catch {
+      return
+    }
+    if (seen.has(real.toLowerCase())) return
+    seen.add(real.toLowerCase())
+    let names: string[]
+    try {
+      names = readdirSync(dir)
+    } catch {
+      return
+    }
+    for (const name of names.sort()) {
+      const full = join(dir, name)
+      let isDir: boolean
+      try {
+        isDir = statSync(full).isDirectory()
+      } catch {
+        continue
+      }
+      if (isDir) {
+        if (!SKIPPED_DIRS.has(name)) visit(full, depth + 1)
+      } else if (out.length < WALK_MAX_FILES) {
+        out.push(relative(root, full).replace(/\\/g, '/'))
+      }
+    }
+  }
+  visit(root, 0)
+  return out
+}
+
+function fileDigest(file: string): string {
+  try {
+    return createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 16)
+  } catch {
+    return 'unreadable'
+  }
 }
 
 /** Имена скилов, установленных в профиле. Читается каталог, а не их API: это

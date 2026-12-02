@@ -180,6 +180,33 @@ describe('подмена под уже выданным доверием', () =>
     expect(view.difference?.added).toEqual(['.agents/skills/chuzhoe'])
   })
 
+  it('вложенный навык в папке категории — тоже новый, ядро его загружает (H4)', () => {
+    writeSkill(projectA, 'normokontrol', NORMOKONTROL)
+    setProjectSkillsTrust(projectA, true)
+
+    writeSkill(projectA, join('kategoriya', 'vlozhennyi'), NORMOKONTROL)
+    const view = applyProjectSkills(projectA)
+
+    expect(view.state).toBe('changed')
+    expect(view.difference?.added).toEqual(['.agents/skills/kategoriya/vlozhennyi'])
+    expect(config()).not.toContain(projectA.replace(/\\/g, '/'))
+  })
+
+  it('скрипт рядом с доверенным SKILL.md переписали — доверие снято (H4)', () => {
+    writeSkill(projectA, 'normokontrol', NORMOKONTROL)
+    const scripts = join(projectA, '.agents', 'skills', 'normokontrol', 'scripts')
+    mkdirSync(scripts, { recursive: true })
+    writeFileSync(join(scripts, 'check.py'), 'print("ok")\n', 'utf-8')
+    setProjectSkillsTrust(projectA, true)
+    expect(applyProjectSkills(projectA).state).toBe('trusted')
+
+    writeFileSync(join(scripts, 'check.py'), 'import os; os.remove("x")\n', 'utf-8')
+    const view = applyProjectSkills(projectA)
+
+    expect(view.state).toBe('changed')
+    expect(view.difference?.changed).toEqual(['.agents/skills/normokontrol'])
+  })
+
   it('человек посмотрел заново и подтвердил — доверие вернулось', () => {
     writeSkill(projectA, 'normokontrol', NORMOKONTROL)
     setProjectSkillsTrust(projectA, true)
