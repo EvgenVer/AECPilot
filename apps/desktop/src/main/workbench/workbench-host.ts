@@ -49,6 +49,8 @@ import { callWorkbenchTool, undoRequestAsking, type ToolContext } from './workbe
 let service: TaskService | null = null
 let agentServer: Promise<WorkbenchMcp | null> | null = null
 let opening: Promise<TaskService | null> = Promise.resolve(null)
+/** M12: which open is the newest; an older one that finishes late closes its service. */
+let openGeneration = 0
 /** The folder of the project the service was opened for (T106: its canvases). */
 let openVault: string | null = null
 
@@ -66,15 +68,22 @@ function broadcast(change: WorkbenchChange): void {
 
 /** Starts the service for `vaultPath` (or none), closing the previous one first. */
 export function openWorkbench(vaultPath: string | null): Promise<TaskService | null> {
+  // Full review 2026-12-02 (M12): a second project opened while the first is still loading
+  // waits for that open, closes what it produced, and only the newest open may become the
+  // service — otherwise the board of B could show and change the tasks of A.
+  const mine = ++openGeneration
+  const before = opening
   const previous = service
   service = null
   openVault = vaultPath
   plan = null
   opening = (async () => {
+    const prior = await before.catch(() => null)
     await previous?.close()
-    if (!vaultPath) return null
+    if (prior && prior !== previous) await prior.close()
+    if (!vaultPath || mine !== openGeneration) return null
     try {
-      service = await TaskService.open({
+      const opened = await TaskService.open({
         vaultPath,
         labels: {
           untitled: mainT('tasks.untitled'),
@@ -116,9 +125,14 @@ export function openWorkbench(vaultPath: string | null): Promise<TaskService | n
             )
         }
       })
+      if (mine !== openGeneration) {
+        await opened.close()
+        return null
+      }
+      service = opened
       // Windows that opened the board before the project finished loading.
       broadcast({ kind: 'tasks', ids: [] })
-      return service
+      return opened
     } catch (error) {
       console.warn('[workbench] task service did not start:', error)
       return null
