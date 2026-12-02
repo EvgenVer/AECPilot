@@ -185,6 +185,34 @@ describe('TaskService', () => {
     await service.close()
   })
 
+  it('refuses a patch with a value of the wrong kind and writes nothing (full review H5)', async () => {
+    const service = await open()
+    const a = await service.create({ title: 'А', start: '2026-12-07' }, HUMAN)
+    const bad: Record<string, unknown>[] = [
+      { start: '05.12.2026' },
+      { due: '2026-02-30' },
+      { assignees: 'Иван' },
+      { tags: ['ok', 3] },
+      { status: { evil: true } },
+      { type: 'epic' },
+      { timeEstimate: Number.NaN },
+      { customFields: { 'a\n---\nb': 1 } }
+    ]
+    for (const patch of bad) {
+      await expect(service.update(a.id, patch as never, AGENT), JSON.stringify(patch)).rejects.toThrow(
+        'invalid'
+      )
+    }
+    await expect(service.create({ title: 'Б', due: 'завтра' } as never, AGENT)).rejects.toThrow(
+      'invalid'
+    )
+    expect(service.get(a.id)?.start).toBe('2026-12-07')
+    expect((await service.update(a.id, { start: '', due: '2026-12-09' }, AGENT)).due).toBe(
+      '2026-12-09'
+    )
+    await service.close()
+  })
+
   it("refuses a parent that is the task's own subtask", async () => {
     const service = await open()
     const a = await service.create({ title: 'А' }, HUMAN)

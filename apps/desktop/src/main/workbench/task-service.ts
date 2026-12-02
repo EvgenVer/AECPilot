@@ -27,6 +27,7 @@ import { makeId } from '../../shared/vendor/dotpm/types'
 import type { TaskPatch, WorkbenchChange } from '../../shared/workbench'
 import { taskFileName } from '../../shared/vendor/dotpm/yaml-task'
 
+import { isPlanDate } from './plan-pure'
 import {
   defaultBoard,
   parseBoard,
@@ -121,6 +122,45 @@ export interface TaskServiceOptions {
 type Entry = { task: ProjectTask; foreign: Record<string, unknown>; file: string }
 
 export class TaskServiceError extends Error {}
+
+const TASK_TYPES = new Set(['task', 'milestone', 'subtask'])
+const STRING_FIELDS = ['title', 'description', 'status', 'priority'] as const
+const DATE_FIELDS = ['start', 'due', 'completed'] as const
+const LIST_FIELDS = ['assignees', 'tags', 'dependencies'] as const
+
+const isDayOrEmpty = (value: unknown): boolean => value === '' || isPlanDate(value)
+const isStringList = (value: unknown): boolean =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string')
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** Full review 2026-12-02 (H5): the first field of a patch whose value is of the wrong kind,
+ *  or null. The agent's MCP arguments arrive unchecked, and one wrong value — a date as
+ *  `05.12.2026`, a name instead of a list — lands on disk and breaks the Gantt chart or the
+ *  board at every opening. Fields a patch leaves out are not judged. */
+export function invalidTaskField(patch: Record<string, unknown>): string | null {
+  const has = (key: string): boolean => key in patch && patch[key] !== undefined
+  for (const key of STRING_FIELDS) if (has(key) && typeof patch[key] !== 'string') return key
+  for (const key of DATE_FIELDS) if (has(key) && !isDayOrEmpty(patch[key])) return key
+  for (const key of LIST_FIELDS) if (has(key) && !isStringList(patch[key])) return key
+  if (has('type') && !TASK_TYPES.has(patch.type as string)) return 'type'
+  if (has('parentId') && patch.parentId !== null && typeof patch.parentId !== 'string') {
+    return 'parentId'
+  }
+  for (const key of ['progress', 'timeEstimate']) {
+    const value = patch[key]
+    if (has(key) && (typeof value !== 'number' || !Number.isFinite(value))) return key
+  }
+  if (has('archived') && typeof patch.archived !== 'boolean') return 'archived'
+  if (has('customFields')) {
+    const fields = patch.customFields
+    // eslint-disable-next-line no-control-regex -- a control character in a key breaks the YAML header
+    if (!isPlainObject(fields) || Object.keys(fields).some((key) => /[\u0000-\u001f\u007f]/.test(key))) {
+      return 'customFields'
+    }
+  }
+  return null
+}
 
 /** A canvas state in the journal: its elements, or null when the canvas was not there. */
 function elementsOf(value: unknown): unknown[] | null {
@@ -674,6 +714,8 @@ export class TaskService {
     for (const key of ['id', 'filePath', 'createdAt', 'updatedAt', 'comments', 'subtasks']) {
       delete clean[key]
     }
+    const invalid = invalidTaskField(clean)
+    if (invalid) throw new TaskServiceError(`invalid value for the task field "${invalid}"`)
     if (typeof clean.title === 'string') {
       // Control characters too (review T107): one in a title broke the file's name and YAML.
       clean.title =

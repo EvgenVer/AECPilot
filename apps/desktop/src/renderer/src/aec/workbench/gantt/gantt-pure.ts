@@ -65,6 +65,12 @@ export function ganttRows(tasks: readonly ProjectTask[], draft: PlanDraft | null
 }
 
 /** The days the axis shows: every bar with a margin, today, and at least `minDays`. */
+function isDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const time = Date.parse(`${value}T00:00:00Z`)
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value
+}
+
 export function ganttRange(
   rows: readonly GanttRow[],
   today: string,
@@ -76,7 +82,9 @@ export function ganttRange(
     row.was?.start ?? '',
     row.was?.due ?? ''
   ])
-  const known = [...dates.filter(Boolean), today].sort()
+  // Full review 2026-12-02 (H5): a date written by hand or by an older build may not be a
+  // day at all; it is left off the axis instead of breaking the whole chart.
+  const known = [...dates.filter(isDay), today].sort()
   const from = addDays(known[0], -3)
   const to = addDays(known[known.length - 1], 7)
   return { from, days: Math.max(minDays, daysBetween(from, to) + 1) }

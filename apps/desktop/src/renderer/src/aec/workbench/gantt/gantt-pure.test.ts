@@ -70,6 +70,18 @@ describe('Gantt geometry', () => {
     expect(range.days).toBe(94 + 7)
   })
 
+  it('a date that is not a day does not break the axis (full review H5)', () => {
+    const rows = ganttRows(
+      [
+        task('a', { start: '2026-12-07', due: '2026-12-08' }),
+        task('b', { start: '05.12.2026', due: '2026-02-30' })
+      ],
+      null
+    )
+    const range = ganttRange(rows, '2026-12-01')
+    expect(range.from).toBe('2026-11-28')
+  })
+
   it('arrows join a predecessor to the task waiting on it', () => {
     const rows = ganttRows(
       [
