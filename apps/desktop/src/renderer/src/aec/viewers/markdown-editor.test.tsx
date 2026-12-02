@@ -68,7 +68,8 @@ beforeEach(() => {
         }
       },
       readDocument,
-      writeVaultFile
+      writeVaultFile,
+      getCurrentProject: vi.fn().mockResolvedValue({ name: 'p', vaultPath: 'C:/p' })
     }
   })
 })

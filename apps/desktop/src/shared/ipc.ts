@@ -2006,7 +2006,9 @@ export interface AecpilotApi {
   /** Перезаписывает содержимое файла vault (задача 4.5). Только существующий
    * файл и только vault: заводить файлы умеет `createVaultFile` со своей
    * проверкой имени, а источники read-only (SPEC UR2, AC6). */
-  writeVaultFile(rel: string, text: string): Promise<VaultOpResult>
+  /** Full review 2026-12-02 (M13): `vault` — the project the text was loaded from; the
+   *  write is refused when another project is open now. */
+  writeVaultFile(rel: string, text: string, vault?: string): Promise<VaultOpResult>
   renameVaultEntry(rel: string, newName: string): Promise<VaultOpResult>
   /** Moves the file/folder at `rel` to the OS recycle bin — never a
    * permanent delete. The caller is expected to confirm with the user

@@ -19,6 +19,7 @@ import { AEC_I18N_NAMESPACE } from '../../shared/i18n/aec-catalog'
 import { PROJECT_PAGE } from '../workspace-pages'
 
 import ProjectPage from './ProjectPage'
+import { closeAllDocuments } from '../viewers/viewer-store'
 
 const t = (key: string, ...args: unknown[]): string =>
   translatePlugin(AEC_I18N_NAMESPACE, getRuntimeI18nLocale(), key, args)
@@ -60,5 +61,8 @@ export function registerProjectPage(): void {
   window.aecpilot.onProjectOpened((project) => {
     name = project.name
     registerNav()
+    // Full review 2026-12-02 (M13): a document tab names its file relative to the project,
+    // so a tab left open would show — and save into — the same path of the new project.
+    closeAllDocuments()
   })
 }

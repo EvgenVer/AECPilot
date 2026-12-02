@@ -1,0 +1,34 @@
+// Full review 2026-12-02 (M13). A document tab names its file relative to the project, so
+// a tab left open across a project switch would show and save the same path of the new one.
+
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { $tabs, closeAllDocuments, openDocument } from '../viewers/viewer-store'
+import { registerProjectPage } from './register'
+
+afterEach(() => {
+  closeAllDocuments()
+})
+
+describe('project switch', () => {
+  it('closes every document tab of the previous project', () => {
+    let opened: ((project: { name: string; vaultPath: string }) => void) | null = null
+    Object.defineProperty(window, 'aecpilot', {
+      configurable: true,
+      value: {
+        getCurrentProject: vi.fn().mockResolvedValue(null),
+        onProjectOpened: (cb: typeof opened) => {
+          opened = cb
+          return () => undefined
+        }
+      }
+    })
+    registerProjectPage()
+    openDocument({ locator: {}, relPath: 'wiki/index.md' })
+    expect($tabs.get()).toHaveLength(1)
+
+    opened?.({ name: 'Б', vaultPath: 'D:/Б' })
+
+    expect($tabs.get()).toHaveLength(0)
+  })
+})

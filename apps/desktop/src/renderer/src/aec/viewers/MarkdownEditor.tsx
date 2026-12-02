@@ -88,6 +88,15 @@ export function MarkdownEditor(): React.JSX.Element | null {
      *  verbatim in front of everything the editor returns. */
     let header = ''
 
+    /** M13: the project this tab was loaded from. Once another project is open, nothing is
+     *  read, written or copied for this tab: the same relative path names another file. */
+    let vault: string | null = null
+    const projectChanged = async (): Promise<boolean> => {
+      if (vault === null) return false
+      const now = await window.aecpilot.getCurrentProject().catch(() => null)
+      return now?.vaultPath !== vault
+    }
+
     /** Сырой текст файла, каким его последний раз прочитал или записал этот
      *  редактор. Событие о своей же записи сравнивается с ним и пропускается. */
     let rawOnDisk = ''
@@ -124,6 +133,10 @@ export function MarkdownEditor(): React.JSX.Element | null {
     const save = async (): Promise<void> => {
       const work = pending.current
       if (!work || conflictOpen) return
+      if (await projectChanged()) {
+        pending.current = null
+        return
+      }
       // Ревью T84: перед записью — что сейчас на диске. Агент мог записать файл
       // за мгновение до сохранения, и его событие пришло бы уже после нашей
       // записи и совпало бы с ней — правка агента пропала бы без вопроса.
@@ -142,7 +155,7 @@ export function MarkdownEditor(): React.JSX.Element | null {
       }
       if (pending.current === work) pending.current = null
       rawOnDisk = work.text
-      const result = await window.aecpilot.writeVaultFile(work.rel, work.text)
+      const result = await window.aecpilot.writeVaultFile(work.rel, work.text, vault ?? undefined)
       if (result.ok) onDisk = work.text
       if (!unmounting) setSaving(result.ok ? 'saved' : { error: result.error })
     }
@@ -151,6 +164,7 @@ export function MarkdownEditor(): React.JSX.Element | null {
      *  правка ложится рядом копией — потерять нельзя ни одну. */
     const keepBoth = async (mine: string): Promise<void> => {
       pending.current = null
+      if (await projectChanged()) return
       const copy = minePath(request.relPath)
       const slash = copy.lastIndexOf('/')
       // Запись в хранилище идёт только в существующий файл — копию заводим.
@@ -188,7 +202,11 @@ export function MarkdownEditor(): React.JSX.Element | null {
     })
 
     void (async () => {
-      const read = await window.aecpilot.readDocument(request.relPath)
+      const [read, project] = await Promise.all([
+        window.aecpilot.readDocument(request.relPath),
+        window.aecpilot.getCurrentProject().catch(() => null)
+      ])
+      vault = project?.vaultPath ?? null
       if (cancelled) return
       if (!read.ok) {
         setState({ error: read.error, token: request.token })

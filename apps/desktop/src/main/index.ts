@@ -7314,11 +7314,19 @@ ipcMain.handle('vault:write-file', (_event, payload: unknown) => {
   if (typeof payload !== 'object' || payload === null) {
     return { ok: false, error: 'invalid payload' }
   }
-  const { rel, text } = payload as Record<string, unknown>
+  const { rel, text, vault } = payload as Record<string, unknown>
   if (typeof rel !== 'string' || rel.length === 0) {
     return { ok: false, error: 'rel must be a non-empty string' }
   }
   if (typeof text !== 'string') return { ok: false, error: 'text must be a string' }
+  // Full review 2026-12-02 (M13): the text of one project never goes into a file of another
+  // that was opened while its tab still had an unsaved edit.
+  if (
+    typeof vault === 'string' &&
+    resolve(vault).toLowerCase() !== resolve(currentProject.vaultPath).toLowerCase()
+  ) {
+    return { ok: false, error: mainT('vault.projectChanged') }
+  }
 
   try {
     writeVaultFile(currentProject.vaultPath, rel, text)

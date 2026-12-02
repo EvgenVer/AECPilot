@@ -331,7 +331,8 @@ const api: AecpilotApi = {
     ipcRenderer.invoke('sources:get-entry-path', { sourceId, rel }),
   readDocument: (rel, sourceId) => ipcRenderer.invoke('viewer:read-document', { rel, sourceId }),
   readSheets: (rel, sourceId) => ipcRenderer.invoke('viewer:read-sheets', { rel, sourceId }),
-  writeVaultFile: (rel, text) => ipcRenderer.invoke('vault:write-file', { rel, text }),
+  writeVaultFile: (rel, text, vault) =>
+    ipcRenderer.invoke('vault:write-file', { rel, text, vault }),
   getIndexStatus: () => ipcRenderer.invoke('index:status'),
   getIndexInventory: () => ipcRenderer.invoke('index:inventory'),
   findDuplicates: () => ipcRenderer.invoke('index:duplicates'),
