@@ -3,7 +3,14 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { decidePreviewNavigation, describeNavigation } from './preview-nav-policy'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+import {
+  decidePreviewNavigation,
+  describeNavigation,
+  previewFileAllowed
+} from './preview-nav-policy'
 
 const OPENED = 'https://docs.example.org/guide/intro'
 
@@ -166,5 +173,24 @@ describe('describeNavigation', () => {
     expect(shown.host).toBe('x.example')
     expect(shown.address.length).toBeLessThanOrEqual(201)
     expect(shown.address.endsWith('…')).toBe(true)
+  })
+})
+
+describe('previewFileAllowed (full review M5)', () => {
+  const win = process.platform === 'win32'
+  const PROJECT = win ? String.raw`D:\проект` : '/проект'
+  const inProject = (abs: string): boolean => abs.startsWith(PROJECT)
+
+  it('loads a project file, refuses any other file and a network share', () => {
+    expect(previewFileAllowed(pathToFileURL(join(PROJECT, 'отчёт.html')).href, inProject)).toBe(
+      true
+    )
+    const secret = win ? String.raw`C:\Users\x\.ssh\id_rsa` : '/home/x/.ssh/id_rsa'
+    expect(previewFileAllowed(pathToFileURL(secret).href, inProject)).toBe(false)
+    expect(previewFileAllowed('file://evil-host/share/x.html', inProject)).toBe(false)
+  })
+
+  it('leaves web addresses to the navigation rule', () => {
+    expect(previewFileAllowed('https://example.com/', () => false)).toBe(true)
   })
 })

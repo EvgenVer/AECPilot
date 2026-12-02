@@ -26,6 +26,8 @@
 // умолчание — граница по источнику, а буквальная строгость оставлена рабочей и
 // проверенной: выбор между ними принадлежит владельцу (см. TASKS, задача 3E.4).
 
+import { fileURLToPath } from 'node:url'
+
 export type NavStrictness = 'origin' | 'page'
 
 export type NavDecision =
@@ -135,4 +137,20 @@ export function describeNavigation(target: string): { host: string; address: str
   }
 
   return { host, address: clean.length > 200 ? `${clean.slice(0, 200)}…` : clean }
+}
+
+/** Full review 2026-12-02 (M5): whether a preview guest may load this address. Anything
+ *  that is not `file:` is the navigation rule's business. A `file:` address loads only a
+ *  file `allowed` admits (the project, its sources, the attachments folder, a file the
+ *  person picked) — never any file on the disk, and never a network path outside those
+ *  roots: opening `file://host/share` sends the Windows sign-in hash to that host. */
+export function previewFileAllowed(url: string, allowed: (absPath: string) => boolean): boolean {
+  if (!/^file:/i.test(url)) return true
+  let absPath: string
+  try {
+    absPath = fileURLToPath(url)
+  } catch {
+    return false
+  }
+  return allowed(absPath)
 }

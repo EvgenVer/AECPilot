@@ -24,8 +24,8 @@
 
 import { app, dialog, session, BrowserWindow, type WebContents } from 'electron'
 
-import { decidePreviewNavigation, describeNavigation } from './preview-nav-policy'
-import { admitPreviewGuestPartition } from './preview-guest-activity'
+import { decidePreviewNavigation, describeNavigation, previewFileAllowed } from './preview-nav-policy'
+import { admitPreviewGuestPartition, isPreviewPartition } from './preview-guest-activity'
 import { applyPermissionPolicy } from './permission-policy'
 import { mainT } from './i18n'
 
@@ -105,22 +105,47 @@ function guardNavigation(
  * Ставит надзор на каждого будущего гостя. Зовётся один раз при запуске, до
  * создания окна: `web-contents-created` не отдаёт уже созданных.
  */
-export function installPreviewGuestGuard(): void {
+export function installPreviewGuestGuard(fileAllowed: (absPath: string) => boolean): void {
+  // Full review 2026-12-02 (M5): a guest's first address (`src`) and a programmatic
+  // `loadURL` raise no `will-navigate`, so a `file:` address is also checked on attach and on
+  // every request of a preview jar — subresources included.
+  const guarded = new WeakSet<Electron.Session>()
+  const guardFiles = (jar: Electron.Session): void => {
+    if (guarded.has(jar)) return
+    guarded.add(jar)
+    jar.webRequest.onBeforeRequest({ urls: ['file://*/*'] }, (details, callback) => {
+      const allowed = previewFileAllowed(details.url, fileAllowed)
+      if (!allowed) console.warn(`aecpilot: preview file refused: ${details.url.slice(0, 200)}`)
+      callback({ cancel: !allowed })
+    })
+  }
+
   app.on('web-contents-created', (_event, contents) => {
     // Задача T86 (донор 0.23.3): у каждого профиля, кроме основного, своя банка cookies
     // предпросмотра. Банку гостя запоминаем при подключении, чтобы аренда гостя
     // (`preview-guest-activity.ts`) узнала его сеанс.
     if (contents.getType() === 'window') {
-      contents.on('will-attach-webview', (_attachEvent, webPreferences, params) => {
+      contents.on('will-attach-webview', (attachEvent, webPreferences, params) => {
+        if (params.src && !previewFileAllowed(params.src, fileAllowed)) {
+          console.warn(`aecpilot: preview guest refused: ${params.src.slice(0, 200)}`)
+          attachEvent.preventDefault()
+          return
+        }
         // Ревью T88: гость — чужая страница. Скрипт предзагрузки ему не положен, изоляция
         // и песочница — всегда, что бы ни прислало окно (донор их и так ставит).
         delete webPreferences.preload
         webPreferences.nodeIntegration = false
         webPreferences.contextIsolation = true
         webPreferences.sandbox = true
+        // L17: the same for the guest's web security, whatever the window sent.
+        webPreferences.webSecurity = true
+        webPreferences.allowRunningInsecureContent = false
         // Без обработчика Electron выдаёт странице любое разрешение: банка любого гостя
         // (у каждого профиля своя) получает ту же политику, что и окно.
         if (params.partition) applyPermissionPolicy(session.fromPartition(params.partition))
+        if (params.partition && isPreviewPartition(params.partition)) {
+          guardFiles(session.fromPartition(params.partition))
+        }
         admitPreviewGuestPartition(params.partition, (partition) =>
           session.fromPartition(partition)
         )

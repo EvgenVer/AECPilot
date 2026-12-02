@@ -391,7 +391,7 @@ import { restoreLastProject } from './restore-project'
 import { runDetach, runScan } from './scan-runner'
 import { ScanScheduler } from './scan-scheduler'
 import { sessionIdsForProject, tagSessionProject, untaggedSessionIds } from './session-projects'
-import { readAttachmentDataUrl, saveAttachment } from './attachments'
+import { isInsideAttachmentsDir, readAttachmentDataUrl, saveAttachment } from './attachments'
 import { rememberPickedPath, wasPickedByUser, wasPickedOrIsKnown } from './picked-paths'
 import { previewWatchCount, startPreviewWatch, stopPreviewWatch } from './preview-watch'
 import { decideOpenPreviewExternal } from './preview-external-pure'
@@ -2304,6 +2304,24 @@ function realPathOrSelf(p: string): string {
   } catch {
     return p
   }
+}
+
+/** Full review 2026-12-02 (M5): which local file a preview guest may load — the open
+ *  project, its sources, our attachments folder or a file the person picked — judged both
+ *  as written and as it really is, so a link inside the project cannot lead out. */
+function previewGuestFileAllowed(absPath: string): boolean {
+  const vaultPath = currentProject?.vaultPath
+  const roots = vaultPath
+    ? [
+        ...projectFenceRoots(vaultPath),
+        ...listProjectSources(vaultPath).flatMap((s) => [s.root_path, realPathOrSelf(s.root_path)])
+      ]
+    : []
+  const admitted = (candidate: string): boolean =>
+    isInside(roots, candidate) ||
+    isInsideAttachmentsDir(ATTACHMENTS_DIR, candidate) ||
+    wasPickedByUser(candidate)
+  return admitted(absPath) && admitted(realPathOrSelf(absPath))
 }
 
 function raiseMainWindow(): void {
@@ -7625,7 +7643,7 @@ app
     // Задача 3E.5 (риск R22): надзор за встроенной страницей ставится ДО
     // первого окна. `web-contents-created` не отдаёт уже созданных, и гость,
     // родившийся раньше подписки, ушёл бы куда угодно без вопроса.
-    installPreviewGuestGuard()
+    installPreviewGuestGuard(previewGuestFileAllowed)
     // Задача T42.3: окно сообщает, какие его вкладки браузера ушли из виду.
     installPreviewGuestHidden()
     // Задача T42: проверка новой версии по нашему файлу версии — только уведомление.
