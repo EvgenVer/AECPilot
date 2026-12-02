@@ -300,6 +300,69 @@ def test_write_page_refuses_to_lose_a_humans_paragraph(tmp_path: Path) -> None:
     assert "СОГЛАСОВАНО" in page.read_text(encoding="utf-8")
 
 
+HUMAN_PAGE = "---\ntype: entity\n---\n\nМощность 250 кВт.\n\nСОГЛАСОВАНО УСТНО: резерв на ТП-2."
+
+
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "wiki\\entities\\ТП-1.md",
+        "./wiki/entities/ТП-1.md",
+        "wiki/./entities/ТП-1.md",
+        "wiki/entities/../entities/ТП-1.md",
+    ]
+    + (["WIKI/Entities/ТП-1.MD"] if __import__("os").name == "nt" else []),
+)
+def test_write_page_guard_holds_for_any_spelling_of_the_path(tmp_path: Path, rel: str) -> None:
+    """Full review 2026-12-02 (H7): the guard compared the agent's raw string with the
+    recorded keys, so another spelling of the same file overwrote a human's paragraph."""
+    from aec_rag.wiki import WikiRefusal, checkpoint_pages, write_page
+
+    init_wiki(tmp_path)
+    page = _page(tmp_path, "ТП-1.md", "---\ntype: entity\n---\n\nМощность 250 кВт.")
+    checkpoint_pages(tmp_path)
+    page.write_text(HUMAN_PAGE, encoding="utf-8")
+
+    with pytest.raises(WikiRefusal):
+        write_page(tmp_path, rel, "---\ntype: entity\n---\n\nМощность 320 кВт.")
+    assert "СОГЛАСОВАНО" in page.read_text(encoding="utf-8")
+
+
+def test_checkpoint_does_not_hand_a_humans_edit_to_the_agent(tmp_path: Path) -> None:
+    """Full review 2026-12-02 (H8): the checkpoint recorded every page, so a page the person
+    edited became the agent's and the next update overwrote it without a refusal."""
+    from aec_rag.wiki import WikiRefusal, checkpoint_pages, edited_pages, write_page
+
+    init_wiki(tmp_path)
+    a = _page(tmp_path, "А.md", "---\ntype: entity\n---\n\nМощность 250 кВт.")
+    _page(tmp_path, "Б.md", "страница агента")
+    checkpoint_pages(tmp_path)
+
+    a.write_text(HUMAN_PAGE, encoding="utf-8")
+    write_page(tmp_path, "wiki/entities/Б.md", "страница агента, обновлённая")
+    checkpoint_pages(tmp_path)
+
+    report = edited_pages(tmp_path)
+    assert report["edited"] == ["wiki/entities/А.md"]
+    with pytest.raises(WikiRefusal):
+        write_page(tmp_path, "wiki/entities/А.md", "---\ntype: entity\n---\n\nМощность 320 кВт.")
+    assert "СОГЛАСОВАНО" in a.read_text(encoding="utf-8")
+
+
+def test_a_page_the_agent_wrote_is_its_own_before_the_checkpoint(tmp_path: Path) -> None:
+    from aec_rag.wiki import checkpoint_pages, edited_pages, write_page
+
+    init_wiki(tmp_path)
+    _page(tmp_path, "Б.md", "страница агента")
+    checkpoint_pages(tmp_path)
+
+    write_page(tmp_path, "wiki/entities/Б.md", "первая правка")
+    assert edited_pages(tmp_path)["edited"] == []
+    write_page(tmp_path, "wiki/entities/Б.md", "вторая правка целиком")
+    checkpoint_pages(tmp_path)
+    assert edited_pages(tmp_path) == {"edited": [], "unknown": []}
+
+
 def test_write_page_allows_an_update_that_keeps_the_paragraph(tmp_path: Path) -> None:
     from aec_rag.wiki import checkpoint_pages, write_page
 

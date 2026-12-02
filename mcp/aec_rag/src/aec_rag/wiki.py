@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -390,13 +391,66 @@ def _page_digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+#: Full review 2026-12-02 (H8): what ``write_page`` wrote since the last checkpoint, page
+#: key → digest of the written text. Only these become the agent's at the checkpoint.
+WRITTEN_FILE = Path(".aecpilot") / "wiki-written.json"
+
+
+def _read_json(path: Path) -> dict[str, str]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def _write_json(path: Path, value: dict[str, str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.tmp")
+    tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(path)
+
+
+def _page_key(vault: Path, target: Path) -> str:
+    """One key per file, whatever spelling the agent used (H7): the resolved path relative
+    to the vault, case-folded on Windows, where the file system ignores case."""
+    return _fold(target.resolve().relative_to(Path(vault).resolve()).as_posix())
+
+
+def _fold(key: str) -> str:
+    return key.casefold() if os.name == "nt" else key
+
+
+def _keyed(record: dict[str, str]) -> dict[str, str]:
+    """A record read from disk, with its keys spelled the way ``_page_key`` spells them."""
+    return {_fold(key): value for key, value in record.items()}
+
+
 def checkpoint_pages(vault: Path) -> dict[str, str]:
-    """Запоминает, какими агент оставил страницы. Зовётся после записи."""
+    """Запоминает, какими агент оставил страницы. Зовётся после записи.
+
+    Full review 2026-12-02 (H8): only pages ``write_page`` wrote since the last checkpoint,
+    and only while they still hold what it wrote — a page the person edited stays theirs.
+    The very first checkpoint, with no record at all, takes every page as the agent's: the
+    skill calls it right after building a fresh wiki."""
     vault = Path(vault)
-    state = {path.relative_to(vault).as_posix(): _page_digest(path) for path in _page_files(vault)}
-    target = vault / STATE_FILE
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    state_path = vault / STATE_FILE
+    if not state_path.exists():
+        state = {
+            path.relative_to(vault).as_posix(): _page_digest(path) for path in _page_files(vault)
+        }
+    else:
+        state = _read_json(state_path)
+        written = _keyed(_read_json(vault / WRITTEN_FILE))
+        pages = {_page_key(vault, path): path for path in _page_files(vault)}
+        # Keys of pages that no longer exist go; a renamed page is new to the guard.
+        state = {key: value for key, value in state.items() if _fold(key) in pages}
+        for key, digest in written.items():
+            path = pages.get(key)
+            if path is not None and _page_digest(path) == digest:
+                state[path.relative_to(vault).as_posix()] = digest
+    _write_json(state_path, state)
+    (vault / WRITTEN_FILE).unlink(missing_ok=True)
     return state
 
 
@@ -415,19 +469,22 @@ def edited_pages(vault: Path) -> dict[str, list[str]]:
     сторона ошибки: осторожность там, где могла быть чужая работа.
     """
     vault = Path(vault)
-    try:
-        state = json.loads((vault / STATE_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        state = {}
+    state = _keyed(_read_json(vault / STATE_FILE))
+    written = _keyed(_read_json(vault / WRITTEN_FILE))
 
     edited: list[str] = []
     unknown: list[str] = []
     for path in _page_files(vault):
         rel = path.relative_to(vault).as_posix()
-        recorded = state.get(rel)
+        key = _page_key(vault, path)
+        digest = _page_digest(path)
+        # What the agent wrote since the checkpoint and nobody changed since is its own.
+        if written.get(key) == digest:
+            continue
+        recorded = state.get(key)
         if recorded is None:
             unknown.append(rel)
-        elif recorded != _page_digest(path):
+        elif recorded != digest:
             edited.append(rel)
 
     return {"edited": edited, "unknown": unknown}
@@ -528,10 +585,12 @@ def write_page(vault: Path, rel: str, text: str) -> dict[str, object]:
             "Не заводи новых папок и файлов-дополнений — правь саму страницу."
         )
 
+    key = _page_key(vault, target)
     if target.exists():
         state = edited_pages(vault)
-        someone_elses = rel in state["edited"] or rel in state["unknown"]
-        if someone_elses:
+        # H7: compared by the resolved file, not by the string the agent spelled.
+        theirs = {_page_key(vault, vault / name) for name in state["edited"] + state["unknown"]}
+        if key in theirs:
             before = _paragraphs(target.read_text(encoding="utf-8"))
             after = set(_paragraphs(text))
             lost = [block for block in before if block not in after]
@@ -540,6 +599,11 @@ def write_page(vault: Path, rel: str, text: str) -> dict[str, object]:
 
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8", newline="\n")
+    # H8: remember what was written, so the checkpoint takes only this page as the agent's.
+    written_path = vault / WRITTEN_FILE
+    written = _keyed(_read_json(written_path))
+    written[key] = _page_digest(target)
+    _write_json(written_path, written)
     return {"path": rel, "written": True}
 
 
