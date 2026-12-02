@@ -74,12 +74,24 @@ export function attachmentPath(
  *  network path — resolving `\\host\share` sends the Windows sign-in hash to that host —
  *  and never inside the program's own data (keys, sign-ins, the agent's profile), which
  *  must not be copied into a project the agent and sync can read. */
-export function droppedFileAllowed(file: string, forbiddenRoots: readonly string[]): boolean {
+export function droppedFileAllowed(
+  file: string,
+  forbiddenRoots: readonly string[],
+  realPath: (p: string) => string = (p) => p
+): boolean {
   if (isNetworkPath(file) || !path.isAbsolute(file)) return false
-  return forbiddenRoots.every((root) => {
-    const rel = path.relative(path.resolve(root), path.resolve(file))
-    return rel.startsWith('..') || path.isAbsolute(rel)
-  })
+  // Full review 2026-12-02 (M3): the copy follows links and a short name (`MYPROG~1`)
+  // names the same folder, so both the file and the roots are compared as they really are,
+  // and as they are written.
+  const files = [path.resolve(file), path.resolve(realPath(file))]
+  if (isNetworkPath(files[1])) return false
+  const roots = forbiddenRoots.flatMap((root) => [path.resolve(root), path.resolve(realPath(root))])
+  return roots.every((root) =>
+    files.every((one) => {
+      const rel = path.relative(root, one)
+      return rel.startsWith('..') || path.isAbsolute(rel)
+    })
+  )
 }
 
 /** The folder an attachment is relative to: the project or its source, or null for a

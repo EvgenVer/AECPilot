@@ -2296,6 +2296,16 @@ let trayPrimary: BrowserWindow | null = null
 /** The main window brought to the front — from the tray and from a click on an OS
  *  notification (never another window of the app: board, Gantt, canvases, the hidden
  *  canvas helper). A main window closed to the tray is shown; none at all — a new one. */
+/** A path as it really is — links followed, 8.3 short names expanded — or the path itself
+ *  when it does not exist (full review 2026-12-02, M3). */
+function realPathOrSelf(p: string): string {
+  try {
+    return fs.realpathSync.native(p)
+  } catch {
+    return p
+  }
+}
+
 function raiseMainWindow(): void {
   const win = trayPrimary && !trayPrimary.isDestroyed() ? trayPrimary : createWindow()
   if (win.isMinimized()) win.restore()
@@ -6192,9 +6202,15 @@ ipcMain.handle('sources:show-in-explorer', async (_event, payload: unknown) => {
     return { ok: false, error: error instanceof Error ? error.message : String(error) }
   }
   // 3J.6: корень источника открывается САМ, а не выделенным в родительской
-  // папке. Путь — из project.json, а не от модели, поэтому `openPath` здесь
-  // безопасен (довод против него в `artifacts:*` — путь, названный моделью).
-  if (rel === '') {
+  // папке. Full review 2026-12-02 (M4): `project.json` the agent can write too, so the
+  // root is opened only when it really is a folder — `openPath` on a file RUNS it.
+  let isFolder = false
+  try {
+    isFolder = (await fs.promises.stat(absPath)).isDirectory()
+  } catch {
+    isFolder = false
+  }
+  if (rel === '' && isFolder) {
     const failure = await shell.openPath(absPath)
     return failure ? { ok: false, error: failure } : { ok: true }
   }
@@ -6448,7 +6464,9 @@ ipcMain.handle('tasks:attach-files', async (_event, id: unknown, files: unknown)
   const paths = Array.isArray(files)
     ? files.filter(
         (one): one is string =>
-          typeof one === 'string' && isAbsolute(one) && droppedFileAllowed(one, forbidden)
+          typeof one === 'string' &&
+          isAbsolute(one) &&
+          droppedFileAllowed(one, forbidden, realPathOrSelf)
       )
     : []
   if (paths.length === 0) return { ok: true, value: null }

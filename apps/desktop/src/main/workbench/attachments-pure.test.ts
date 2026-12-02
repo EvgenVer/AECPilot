@@ -118,4 +118,13 @@ describe('droppedFileAllowed (stage 5 security review)', () => {
     expect(droppedFileAllowed(path.join(DATA, 'profile', 'auth.json'), [DATA])).toBe(false)
     expect(droppedFileAllowed(DATA, [DATA])).toBe(false)
   })
+  it('refuses a link or a short name that leads into the program’s data (full review M3)', () => {
+    const link = path.resolve('/work/Проект/ссылка.env')
+    const short = path.resolve('/AECPIL~1/data/profile/.env')
+    const real = (p: string): string =>
+      p === link || p === short ? path.join(DATA, 'profile', '.env') : p
+    expect(droppedFileAllowed(link, [DATA], real)).toBe(false)
+    expect(droppedFileAllowed(short, [DATA], real)).toBe(false)
+    expect(droppedFileAllowed(path.resolve('/work/Проект/КЖ/лист.pdf'), [DATA], real)).toBe(true)
+  })
 })
