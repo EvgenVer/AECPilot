@@ -297,10 +297,15 @@ export function guardRealProfileConsent(method: string, path: string, body: unkn
 /** A value that names a backup archive: the core's archive name, or a `backups` folder as
  * a path segment (the 8.3 short name of `backups` is the same word). */
 function namesBackupArchive(value: string): boolean {
-  return (
-    /hermes-backup-/i.test(value) ||
-    value.split(/[\\/]+/).some((part) => /^backups$/i.test(part.trim()))
-  )
+  if (/hermes-backup-/i.test(value)) return true
+  // Full review 2026-12-02 (M2): Windows resolves `backups.`, `backups ` and
+  // `backups::$INDEX_ALLOCATION` to the same folder, and an 8.3 short name (`HERMES~1.ZIP`)
+  // to the same archive. Each segment is read the way Windows reads it, and a short name is
+  // refused outright: nothing the window sends needs one.
+  return value.split(/[\\/]+/).some((raw) => {
+    const part = raw.split(':')[0].trim().replace(/[. ]+$/, '')
+    return /^backups$/i.test(part) || /^[^~]{1,6}~\d+(?:\.[^.]{0,3})?$/.test(part)
+  })
 }
 
 function stringsIn(value: unknown, out: string[] = [], depth = 0): string[] {

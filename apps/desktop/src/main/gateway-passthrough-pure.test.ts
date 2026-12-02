@@ -673,6 +673,18 @@ describe('the window never reads a backup archive through the file routes (T90 r
     expect(() => guardBackupArchiveAccess('/api/files/read', { path: zip })).toThrow()
   })
 
+  it('refuses the Windows spellings of the same folder and archive (full review M2)', () => {
+    for (const value of [
+      String.raw`C:\home\backups.\HERMES~1.ZIP`,
+      String.raw`C:\home\backups \x.zip`,
+      String.raw`C:\home\backups::$INDEX_ALLOCATION\x.zip`,
+      String.raw`C:\home\BACKUP~1\x.zip`
+    ]) {
+      expect(() => guardBackupArchiveAccess(`/api/fs/download?path=${q(value)}`, undefined), value)
+        .toThrow()
+    }
+  })
+
   it('lets starting a backup, reading its status and ordinary files through', () => {
     expect(() => guardBackupArchiveAccess('/api/ops/backup', {})).not.toThrow()
     expect(() =>
