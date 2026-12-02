@@ -90,6 +90,7 @@ export function isSafeTaskId(id: string): boolean {
   return (
     id.trim() !== '' &&
     id.length <= 128 &&
+    // eslint-disable-next-line no-control-regex -- control characters are what it refuses
     !/[\\/:*?"<>|\x00-\x1f]/.test(id) &&
     !/^\.+$/.test(id.trim())
   )
