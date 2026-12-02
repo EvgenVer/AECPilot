@@ -83,3 +83,61 @@ export async function checkBackupArchive(home: string, archive: unknown): Promis
 
   return { ok: true, path: realArchive }
 }
+
+/** The name the core's window route gives an archive (`/api/ops/backup`: timestamp plus 4
+ *  random bytes) — not the CLI's `hermes-backup-<timestamp>.zip` nor its pre-update zips. */
+const ROUTE_ARCHIVE_NAME = /^hermes-backup-\d{4}-\d{2}-\d{2}-\d{6}-[0-9a-f]{8}\.zip$/
+
+/** Older than this, an archive of the window route is a leftover: the dialog that would
+ *  have taken it is long gone. Younger ones may belong to a save still open in another
+ *  window of the app. */
+export const LEFTOVER_BACKUP_AGE_MS = 60 * 60_000
+
+/** A real folder, not a link or junction (those are never followed here). */
+async function realFolder(path: string): Promise<boolean> {
+  try {
+    const stat = await fs.lstat(path)
+    return stat.isDirectory() && !stat.isSymbolicLink()
+  } catch {
+    return false
+  }
+}
+
+/** Stage 5 security review: `save:backup` deletes an unsaved archive after the dialog and
+ *  at quit, but an app that crashed in between left it in the profile — with the profile's
+ *  `.env` and sign-ins in clear text. At start, archives of the window route older than
+ *  `LEFTOVER_BACKUP_AGE_MS` go, from the home's and each profile's `backups` folder only.
+ *  Returns what was removed. */
+export async function discardLeftoverBackups(
+  home: string,
+  now: number,
+  maxAgeMs = LEFTOVER_BACKUP_AGE_MS
+): Promise<string[]> {
+  if (/^[\\/]{2}/.test(home)) return []
+  const root = resolve(home)
+  const folders = [join(root, 'backups')]
+  if (await realFolder(join(root, 'profiles'))) {
+    for (const entry of await fs.readdir(join(root, 'profiles'), { withFileTypes: true })) {
+      if (entry.isDirectory() && PROFILE_NAME.test(entry.name)) {
+        folders.push(join(root, 'profiles', entry.name, 'backups'))
+      }
+    }
+  }
+  const removed: string[] = []
+  for (const folder of folders) {
+    if (!(await realFolder(dirname(folder))) || !(await realFolder(folder))) continue
+    for (const entry of await fs.readdir(folder, { withFileTypes: true })) {
+      if (!entry.isFile() || !ROUTE_ARCHIVE_NAME.test(entry.name)) continue
+      const path = join(folder, entry.name)
+      try {
+        const stat = await fs.lstat(path)
+        if (!stat.isFile() || now - stat.mtimeMs < maxAgeMs) continue
+        await fs.rm(path, { force: true })
+        removed.push(path)
+      } catch {
+        // gone or locked — the next start tries again
+      }
+    }
+  }
+  return removed
+}

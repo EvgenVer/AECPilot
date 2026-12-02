@@ -108,7 +108,8 @@ without a person picking the folder, or a server gateway that listens beyond loo
   The main process takes only an archive a backup of this run wrote, checks it lies in a
   `backups` folder of the core home (no network paths, links resolved), copies it through
   Save As from a handle opened by that check, and deletes it; archives nobody saved are
-  deleted at quit.
+  deleted at quit, and those a crash left behind at the next start (the window route's
+  archives older than an hour, links never followed — `discardLeftoverBackups`).
 - **Dictation: the microphone opens for a press, and the sound stays with the core (UR49).**
   `preload` — the isolated world — refuses the request without a live user gesture
   (`navigator.userActivation`); main then lets the microphone out for one stream within ten

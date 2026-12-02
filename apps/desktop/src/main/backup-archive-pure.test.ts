@@ -1,13 +1,21 @@
 // Which archive the main process copies out (task T90). Runs on a temporary folder made for
 // the test; nothing outside it is touched.
 
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { checkBackupArchive } from './backup-archive-pure'
+import { checkBackupArchive, discardLeftoverBackups } from './backup-archive-pure'
 
 const NAME = 'hermes-backup-2026-11-23-120000-abcd1234.zip'
 let home = ''
@@ -104,5 +112,51 @@ describe('checkBackupArchive', () => {
     expect(
       (await checkBackupArchive(home, join(home, 'backups', 'hermes-backup-dir.zip'))).ok
     ).toBe(false)
+  })
+})
+
+describe('archives left by a crash (stage 5 security review)', () => {
+  const HOUR = 60 * 60_000
+  const now = Date.now()
+  const age = (path: string, ms: number): void => {
+    const at = new Date(now - ms)
+    utimesSync(path, at, at)
+  }
+
+  it('removes only old archives of the window backup route, in the backups folders', async () => {
+    const own = join(home, 'backups', NAME)
+    const profiles = join(home, 'profiles', 'engineer', 'backups', NAME)
+    const fresh = join(home, 'backups', 'hermes-backup-2026-12-02-100000-0123abcd.zip')
+    const cli = join(home, 'backups', 'hermes-backup-2026-12-01-100000.zip')
+    const preUpdate = join(home, 'backups', 'pre-update-2026-12-01.zip')
+    const nested = join(home, 'backups', 'config', NAME)
+    const elsewhere = join(home, NAME)
+    mkdirSync(join(home, 'backups', 'config'))
+    for (const path of [fresh, cli, preUpdate, nested, elsewhere]) writeFileSync(path, 'zip')
+    for (const path of [own, profiles, cli, preUpdate, nested, elsewhere]) age(path, 2 * HOUR)
+    age(fresh, 5 * 60_000)
+
+    const removed = await discardLeftoverBackups(home, now)
+
+    expect(removed.sort()).toEqual([own, profiles].sort())
+    expect(existsSync(own)).toBe(false)
+    expect(existsSync(profiles)).toBe(false)
+    for (const kept of [fresh, cli, preUpdate, nested, elsewhere])
+      expect(existsSync(kept)).toBe(true)
+    expect(existsSync(join(outside, NAME))).toBe(true)
+  })
+
+  it('never follows a link out of the profile', async () => {
+    rmSync(join(home, 'profiles', 'engineer', 'backups'), { recursive: true, force: true })
+    symlinkSync(outside, join(home, 'profiles', 'engineer', 'backups'), 'junction')
+    age(join(outside, NAME), 2 * HOUR)
+
+    await discardLeftoverBackups(home, now)
+
+    expect(existsSync(join(outside, NAME))).toBe(true)
+  })
+
+  it('is quiet about a home without backups', async () => {
+    expect(await discardLeftoverBackups(join(home, 'missing'), now)).toEqual([])
   })
 })

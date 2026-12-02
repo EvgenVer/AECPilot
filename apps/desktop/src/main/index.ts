@@ -417,6 +417,7 @@ import {
 import type { ScanReportEnvelope } from '../shared/ipc'
 import { mainT } from './i18n'
 import { LocalEmbeddings, localKeyEnvSync, localTargetSync } from './local-embeddings'
+import { discardLeftoverBackups } from './backup-archive-pure'
 import { Dictation, dictationInstalled, holdVoiceConfig } from './dictation'
 import { isDictationUpload, requestProfile } from './dictation-pure'
 import {
@@ -7398,6 +7399,18 @@ app
       void syncLocalEmbeddings().catch((error: unknown) =>
         console.error('aecpilot: local embeddings start FAIL', error)
       )
+    }
+
+    // Stage 5 security review: an unsaved backup (keys in clear text) that a crash left in
+    // the profile goes at the next start; the core elsewhere keeps its own files.
+    if (process.env.AEC_SMOKE !== '1' && remoteTarget() === undefined) {
+      void loadServeModule()
+        .then(({ HERMES_HOME_DIR }) => discardLeftoverBackups(HERMES_HOME_DIR, Date.now()))
+        .then((removed) => {
+          if (removed.length > 0)
+            console.log(`aecpilot: removed ${removed.length} leftover backup(s)`)
+        })
+        .catch((error: unknown) => console.error('aecpilot: leftover backups FAIL', error))
     }
 
     // AEC_SMOKE: fast UI-only smoke test — skip the hermes backend entirely.
