@@ -21,6 +21,7 @@ import { useAecT } from '../../shared/i18n'
 
 import { gfmTableInputPlugin } from './gfm-table-input'
 import { decodeText } from './text-decode'
+import { splitFrontmatter } from './frontmatter-pure'
 import { citationLinkPlugin } from './citation-link-plugin'
 import { imageTitlePlugin, vaultLinkPlugin } from './vault-link-plugin'
 import { ViewerHeader } from './ViewerHeader'
@@ -81,6 +82,11 @@ export function MarkdownEditor(): React.JSX.Element | null {
      *  с сырым файлом нельзя, сериализация нормализует разметку, и каждый
      *  уход с вкладки выглядел бы правкой. */
     let onDisk = ''
+
+    /** Full review 2026-12-02 (H6): the file's YAML header, kept out of the editor (it has no
+     *  frontmatter plugin and turned the header into a rule and a heading) and put back
+     *  verbatim in front of everything the editor returns. */
+    let header = ''
 
     /** Сырой текст файла, каким его последний раз прочитал или записал этот
      *  редактор. Событие о своей же записи сравнивается с ним и пропускается. */
@@ -211,7 +217,9 @@ export function MarkdownEditor(): React.JSX.Element | null {
       editor = await Editor.make()
         .config((ctx) => {
           ctx.set(rootCtx, host)
-          ctx.set(defaultValueCtx, decodeText(read.bytes).text)
+          const split = splitFrontmatter(decodeText(read.bytes).text)
+          header = split.header
+          ctx.set(defaultValueCtx, split.body)
           // Маркер списка «-», как пишут люди и агент; их умолчание «*»
           // переписывало бы каждый список файла при первом же сохранении (D-95).
           ctx.update(remarkStringifyOptionsCtx, (options) => ({ ...options, bullet: '-' as const }))
@@ -220,13 +228,14 @@ export function MarkdownEditor(): React.JSX.Element | null {
             if (previous === undefined) return
             // Текст совпал с диском — поставлен с диска (T74) или правку
             // отменили (Ctrl+Z): записывать нечего, и прежняя запись отменяется.
-            if (unescapeWikiLinks(markdown) === onDisk) {
+            const text = header + unescapeWikiLinks(markdown)
+            if (text === onDisk) {
               pending.current = null
               if (timer) clearTimeout(timer)
               setSaving('clean')
               return
             }
-            pending.current = { rel, text: unescapeWikiLinks(markdown) }
+            pending.current = { rel, text }
             setSaving('dirty')
             if (timer) clearTimeout(timer)
             // Пока открыт вопрос «чья версия», набор не пишется на диск.
@@ -254,10 +263,12 @@ export function MarkdownEditor(): React.JSX.Element | null {
         return
       }
       const live = editor
-      readLive = () => unescapeWikiLinks(live.action(getMarkdown()))
+      readLive = () => header + unescapeWikiLinks(live.action(getMarkdown()))
       onDisk = readLive()
       showOnDisk = (text: string) => {
-        live.action(replaceAll(text))
+        const split = splitFrontmatter(text)
+        header = split.header
+        live.action(replaceAll(split.body))
         onDisk = readLive?.() ?? text
       }
       setState({ token: request.token })

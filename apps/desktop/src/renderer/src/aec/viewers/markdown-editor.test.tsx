@@ -90,6 +90,27 @@ describe('редактор markdown', () => {
     expect(document.querySelector('.ProseMirror')).toBeTruthy()
   })
 
+  test('шапка YAML страницы вики не попадает в редактор и не переписывается (H6)', async () => {
+    readDocument.mockResolvedValue({
+      bytes: bytesOf('---\ntitle: Кабельный журнал\ntags: [kr, cable]\n---\n\n# Кабельный журнал\n'),
+      name: 'страница.md',
+      ok: true,
+      path: 'C:/p/страница.md',
+      size: 10
+    })
+    openDocument({ locator: {}, relPath: 'wiki/страница.md' })
+    show()
+
+    await waitFor(() => expect(screen.getByText('Кабельный журнал')).toBeTruthy(), EDITOR_UP)
+    const editor = document.querySelector('.ProseMirror')
+    expect(editor?.querySelector('hr')).toBeNull()
+    expect(editor?.textContent).not.toContain('tags:')
+    cleanup()
+    // Уход без правки ничего не пишет: шапка + тело совпали с диском.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(writeVaultFile).not.toHaveBeenCalled()
+  })
+
   test('файл источника этим редактором не открывается', () => {
     // Источники read-only (SPEC UR2, AC6): редактор для них не поднимается
     // вовсе, а не «поднимается и не сохраняет».
