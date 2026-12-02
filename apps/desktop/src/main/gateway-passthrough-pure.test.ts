@@ -25,6 +25,10 @@ describe('checkRpcCall', () => {
     expect(() => checkRpcCall('model.save_key')).toThrow(/rule R2/)
   })
 
+  it('refuses the core shell: the window never runs commands (full review H1)', () => {
+    expect(() => checkRpcCall('shell.exec')).toThrow(/rule R2/)
+  })
+
   it('refuses anything that is not shaped like a method name', () => {
     expect(() => checkRpcCall('')).toThrow(/non-empty string/)
     expect(() => checkRpcCall(42)).toThrow(/non-empty string/)
@@ -122,6 +126,28 @@ describe('checkRestCall', () => {
   it('refuses the raw config.yaml write — it would carry any key as plain text (review T54)', () => {
     expect(() => checkRestCall('PUT', '/api/config/raw')).toThrow(/not available/)
     expect(checkRestCall('GET', '/api/config/raw').method).toBe('GET')
+  })
+
+  it('refuses the core file writes with a local core, keeps them for a remote one (H1)', () => {
+    for (const [verb, route] of [
+      ['POST', '/api/fs/write-text'],
+      ['DELETE', '/api/files'],
+      ['POST', '/api/files/upload'],
+      ['POST', '/api/files/mkdir']
+    ]) {
+      expect(() => checkRestCall(verb, route)).toThrow(/not available/)
+      expect(checkRestCall(verb, route, { remoteCore: true }).path).toBe(route)
+    }
+    expect(() => checkRestCall('POST', '/api/ops/import', { remoteCore: true })).toThrow(
+      /not available/
+    )
+  })
+
+  it('refuses the core self-update from the window (M6)', () => {
+    expect(() => checkRestCall('POST', '/api/hermes/update')).toThrow(/not available/)
+    expect(() => checkRestCall('POST', '/api/hermes/update', { remoteCore: true })).toThrow(
+      /not available/
+    )
   })
 
   it('refuses the plaintext secret-read route (rule R2)', () => {

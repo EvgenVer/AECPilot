@@ -36,7 +36,10 @@ export const DENIED_RPC_METHODS: readonly string[] = [
   'voice.record',
   'voice.tts',
   'wake.start',
-  'wake.feed'
+  'wake.feed',
+  // Full review 2026-12-02 (H1): runs a string with `shell=True` past every path check of
+  // the main process. Nothing of ours or the donor's window calls it.
+  'shell.exec'
 ]
 
 /** Actions of a method the renderer may never ask for (core 0.23.0, task T52).
@@ -74,7 +77,23 @@ export const DENIED_REST_ROUTES: readonly { method: string; path: string }[] = [
   { method: 'GET', path: '/api/ops/backup/download' },
   { method: 'GET', path: '/api/ops/backup/chunk' },
   { method: 'POST', path: '/api/ops/transfer/chunk' },
-  { method: 'POST', path: '/api/ops/transfer/restore' }
+  { method: 'POST', path: '/api/ops/transfer/restore' },
+  // Full review 2026-12-02 (H1): the same move's undo — restores an archive over the agent.
+  { method: 'POST', path: '/api/ops/import' },
+  // Full review 2026-12-02 (M6): the core's self-update pulls and installs code from the
+  // network past our pinned core; updates come only with our installer.
+  { method: 'POST', path: '/api/hermes/update' }
+]
+
+/** Routes denied while the core runs on this machine (full review 2026-12-02, H1): the core's
+ *  file writes and deletes know nothing of our project and source fences. The donor calls them
+ *  only for a remote core (`desktop-fs.ts`: «Local writes go through the hardened Electron
+ *  IPC»), where the files are that machine's own. */
+export const LOCAL_CORE_DENIED_REST_ROUTES: readonly { method: string; path: string }[] = [
+  { method: 'POST', path: '/api/fs/write-text' },
+  { method: 'DELETE', path: '/api/files' },
+  { method: 'POST', path: '/api/files/upload' },
+  { method: 'POST', path: '/api/files/mkdir' }
 ]
 // --8<-- [end:denied_methods]
 
@@ -607,7 +626,11 @@ function markText(
  * path to forward. The path is required to be under `/api/` and free of `..`:
  * not a trust boundary (everything on that host is the same local core), but
  * it keeps the channel to the surface this adapter is documented to carry. */
-export function checkRestCall(method: unknown, path: unknown): { method: string; path: string } {
+export function checkRestCall(
+  method: unknown,
+  path: unknown,
+  options: { remoteCore?: boolean } = {}
+): { method: string; path: string } {
   if (typeof path !== 'string' || !path.startsWith('/api/')) {
     throw new Error(`gateway REST: path must start with "/api/": ${String(path)}`)
   }
@@ -618,7 +641,10 @@ export function checkRestCall(method: unknown, path: unknown): { method: string;
   }
 
   const route = canonicalRoute(path)
-  if (DENIED_REST_ROUTES.some((d) => d.method === normalized && d.path === route)) {
+  const denied = options.remoteCore
+    ? DENIED_REST_ROUTES
+    : [...DENIED_REST_ROUTES, ...LOCAL_CORE_DENIED_REST_ROUTES]
+  if (denied.some((d) => d.method === normalized && d.path === route)) {
     throw new Error(
       `gateway REST: ${normalized} ${route} is not available to the renderer (rule R2)`
     )

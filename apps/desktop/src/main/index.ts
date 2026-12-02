@@ -4215,7 +4215,9 @@ ipcMain.handle(
     _event,
     payload: { path?: unknown; method?: unknown; body?: unknown; timeoutMs?: unknown }
   ) => {
-    const { method, path } = checkRestCall(payload?.method, payload?.path)
+    const { method, path } = checkRestCall(payload?.method, payload?.path, {
+      remoteCore: filesAreRemote()
+    })
 
     // Задача 3E.2. Ключ, введённый в ИХ панели настроек инструментов, обязан
     // лечь в наше шифрованное хранилище, а не в `.env` профиля открытым
