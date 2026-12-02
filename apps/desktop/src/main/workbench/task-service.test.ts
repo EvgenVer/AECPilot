@@ -246,6 +246,18 @@ describe('TaskService', () => {
     await reopened.close()
   })
 
+  it("a person's edit between two of the agent's changes is a conflict to ask about (full review M11)", async () => {
+    const service = await open()
+    const a = await service.create({ title: 'А' }, HUMAN)
+    await service.update(a.id, { status: 'in-progress' }, AGENT)
+    await service.update(a.id, { description: 'написал человек' }, HUMAN)
+    await service.update(a.id, { priority: 'high' }, AGENT)
+
+    const plan = await service.planUndo('req-1')
+    expect(plan.conflicts.map((one) => one.label)).toHaveLength(1)
+    await service.close()
+  })
+
   it('never writes outside tasks/ for a planted id (stage 5 security review)', async () => {
     // A task file from a synced or shared project, or the agent's own file tools, can
     // carry any id. Undoing the agent's removal used to rebuild the file name from it.

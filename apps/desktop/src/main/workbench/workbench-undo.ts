@@ -71,7 +71,7 @@ export function planUndo(
   request: string,
   labels: UndoLabels
 ): UndoStep[] {
-  const steps = new Map<string, UndoStep & { last: number }>()
+  const steps = new Map<string, UndoStep & { first: number; last: number }>()
   entries.forEach((entry, index) => {
     if (!ofRequest(entry, request)) return
     const key = keyOf(entry)
@@ -88,6 +88,7 @@ export function planUndo(
         after: entry.after,
         conflict: false,
         label: labelOf(entry, labels),
+        first: index,
         last: index
       })
     }
@@ -97,12 +98,16 @@ export function planUndo(
     const later = entries.slice(step.last + 1).filter((entry) => keyOf(entry) === key)
     // Already put back by an earlier undo of this request: nothing left to do.
     if (later.some((entry) => undoing(entry, request))) done.add(key)
-    step.conflict = later.some((entry) => !ofRequest(entry, request) && !undoing(entry, request))
+    // Full review 2026-12-02 (M11): the undo puts back the state before the request's FIRST
+    // change, so a person's write anywhere after that one — between two of the agent's
+    // changes too — is lost by it, and is a conflict to ask about.
+    const since = entries.slice(step.first + 1).filter((entry) => keyOf(entry) === key)
+    step.conflict = since.some((entry) => !ofRequest(entry, request) && !undoing(entry, request))
   }
   // An object the request created and then deleted again needs nothing.
   return [...steps.entries()]
     .filter(([key, step]) => !done.has(key) && !(step.before === null && step.after === null))
-    .map(([, { last: _last, ...step }]) => step)
+    .map(([, { first: _first, last: _last, ...step }]) => step)
 }
 
 /** The agent's requests that changed something, newest first. */
