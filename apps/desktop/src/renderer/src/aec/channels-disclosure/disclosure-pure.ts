@@ -22,7 +22,17 @@ export function channelBeingEnabled(request: {
   method?: string
   body?: unknown
 }): null | string {
-  if ((request.method ?? 'GET').toUpperCase() !== 'PUT') return null
+  const method = (request.method ?? 'GET').toUpperCase()
+  // Full review 2026-12-02 (M7, owner's decision): the Telegram QR setup ends with this
+  // call, which writes the bot token and turns the channel on in one step — the same door,
+  // so the same question first.
+  if (
+    method === 'POST' &&
+    /^\/api\/messaging\/telegram\/onboarding\/[^/?#]+\/apply(?:[?#].*)?$/.test(request.path)
+  ) {
+    return 'telegram'
+  }
+  if (method !== 'PUT') return null
 
   const match = /^\/api\/messaging\/platforms\/([^/?#]+)$/.exec(request.path)
   if (!match) return null

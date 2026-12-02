@@ -25,6 +25,22 @@ describe('channelBeingEnabled', () => {
     ).toBe('telegram')
   })
 
+  test('настройка Telegram по QR — тот же вопрос до включения (ревью M7, решение владельца)', () => {
+    expect(
+      channelBeingEnabled({
+        path: '/api/messaging/telegram/onboarding/abc123/apply',
+        method: 'POST'
+      })
+    ).toBe('telegram')
+    // Начало настройки и опрос её состояния ничего не включают.
+    expect(
+      channelBeingEnabled({ path: '/api/messaging/telegram/onboarding', method: 'POST' })
+    ).toBeNull()
+    expect(
+      channelBeingEnabled({ path: '/api/messaging/telegram/onboarding/abc123', method: 'GET' })
+    ).toBeNull()
+  })
+
   test('выключение не перехватывается — предупреждать не о чем', () => {
     expect(
       channelBeingEnabled({
