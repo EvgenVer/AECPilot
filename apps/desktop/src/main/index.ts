@@ -7383,7 +7383,12 @@ registerMediaScheme()
 
 // Задача T32: сервер на машине один. Второй запуск (ярлык поверх задачи при входе в
 // систему) выходит сразу — второй шлюз упёрся бы в занятый порт.
-if (currentRole() === 'server' && !app.requestSingleInstanceLock()) app.exit(0)
+//
+// Full review 2026-12-02 (H3): the same lock in every role. The first window appears only
+// after the core is up (up to 75 s), and a second launch in that time stopped the first
+// one's gateway on the shared profile and took over its task-service port. The lock is per
+// `userData`, so the AC11 server and client installed into two folders do not collide.
+if (!app.requestSingleInstanceLock()) app.exit(0)
 
 app
   .whenReady()
@@ -7653,6 +7658,10 @@ app
       log: (message) => console.warn(message)
     })
     void minimizeToTray.start()
+
+    // H3: a second launch raises this window. Registered only now — before the first
+    // window, raising would create it while the core is still starting.
+    app.on('second-instance', () => raiseMainWindow())
 
     createWindow()
     console.log('aecpilot: window created')
