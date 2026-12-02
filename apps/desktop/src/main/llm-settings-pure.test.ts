@@ -9,6 +9,7 @@ import {
   envVarIsDefined,
   isApprovalMode,
   isCredentialEnvVarName,
+  isStorableKeyName,
   mergeApprovalsModeIntoConfigYaml,
   mergeModelIntoConfigYaml,
   migrateProviderKeys,
@@ -467,5 +468,39 @@ describe('withProviderKeyNames', () => {
 
   it('без ключей списка нет', () => {
     expect(withProviderKeyNames({})).toEqual({})
+  })
+})
+
+describe('isStorableKeyName (full review M8)', () => {
+  it('refuses the variables that steer a shell, git, curl or the gateway', () => {
+    for (const name of [
+      'BASH_ENV',
+      'ENV',
+      'GIT_SSH_COMMAND',
+      'GIT_CONFIG_PARAMETERS',
+      'HTTP_PROXY',
+      'HTTPS_PROXY',
+      'ALL_PROXY',
+      'CURL_CA_BUNDLE',
+      'PERL5OPT',
+      'RUBYOPT',
+      'GATEWAY_ALLOW_ALL_USERS',
+      'HERMES_YOLO_MODE',
+      'HERMES_DASHBOARD_SESSION_TOKEN'
+    ]) {
+      expect(isStorableKeyName(name), name).toBe(false)
+    }
+  })
+
+  it('keeps real provider keys, the core’s own included', () => {
+    for (const name of [
+      'OPENAI_API_KEY',
+      'GITHUB_TOKEN',
+      'HERMES_CUSTOM_API_KEY',
+      'HERMES_LANGFUSE_SECRET_KEY',
+      'TELEGRAM_BOT_TOKEN'
+    ]) {
+      expect(isStorableKeyName(name), name).toBe(true)
+    }
   })
 })

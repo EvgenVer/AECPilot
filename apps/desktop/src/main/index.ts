@@ -4209,6 +4209,16 @@ async function captureCredentialWrite(write: {
     // Удалённое ядро: `.env` его профиля не на этой машине, проверять нечего.
   }
 
+  // Full review 2026-12-02 (M8): the same checks as `keys:save`. Without them a reserved
+  // name was answered «saved» while the start filtered it out, and the key silently did
+  // nothing.
+  if (write.action === 'store' && !isStorableKeyName(write.envVar)) {
+    throw new Error(mainT('providerKey.reservedName', write.envVar))
+  }
+  if (write.action === 'store' && !isStorableKeyValue(write.value)) {
+    throw new Error(mainT('providerKey.invalidValue'))
+  }
+
   // Строка в `.env` профиля СИЛЬНЕЕ окружения (`get_env_value_prefer_dotenv` в
   // ядре), поэтому сохранить поверх неё значит сохранить в никуда.
   if (write.action === 'store' && profileDir && keyEnvVarStatus(profileDir, write.envVar)) {

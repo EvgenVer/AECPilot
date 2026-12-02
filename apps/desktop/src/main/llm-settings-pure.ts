@@ -269,7 +269,24 @@ const RESERVED_KEY_NAMES = new Set([
   'HERMES_HOME',
   'HERMES_GATEWAY_LOCK_DIR',
   'HERMES_DASHBOARD_SESSION_TOKEN',
-  'HERMES_TUI_CHECKPOINTS'
+  'HERMES_TUI_CHECKPOINTS',
+  // Full review 2026-12-02 (M8): what a shell, git, curl or another interpreter the agent
+  // runs reads at start — `BASH_ENV` is a script every non-interactive bash runs.
+  'BASH_ENV',
+  'ENV',
+  'SHELL',
+  'SHELLOPTS',
+  'BASHOPTS',
+  'PROMPT_COMMAND',
+  'IFS',
+  'CDPATH',
+  'GLOBIGNORE',
+  'PS4',
+  'NO_PROXY',
+  'SSL_CERT_DIR',
+  'JAVA_TOOL_OPTIONS',
+  '_JAVA_OPTIONS',
+  'GCONV_PATH'
 ])
 const RESERVED_KEY_PREFIXES = [
   'PYTHON',
@@ -282,8 +299,19 @@ const RESERVED_KEY_PREFIXES = [
   'AEC_',
   'MEM0',
   'UV_',
-  'PIP_'
+  'PIP_',
+  // M8: git's hooks into commands (`GIT_SSH_COMMAND`, `GIT_CONFIG_*`), curl's and the
+  // interpreters' start options, and the gateway's own settings.
+  'GIT_',
+  'CURL_',
+  'PERL',
+  'RUBY',
+  'GATEWAY_'
 ]
+
+/** M8: names the core reads to steer itself rather than to sign in. Its real keys under
+ *  this prefix (`HERMES_CUSTOM_API_KEY`, `HERMES_LANGFUSE_SECRET_KEY`) end like a key. */
+const HERMES_KEY_SUFFIX = /_(?:API_KEY|KEY|TOKEN|SECRET|PASSWORD)$/
 
 /** Имя, под которым ключ провайдера можно СОХРАНИТЬ: имя переменной с ключом и не
  *  переменная, управляющая самим процессом ядра. */
@@ -291,7 +319,9 @@ export function isStorableKeyName(value: unknown): value is string {
   return (
     isCredentialEnvVarName(value) &&
     !RESERVED_KEY_NAMES.has(value) &&
-    !RESERVED_KEY_PREFIXES.some((prefix) => value.startsWith(prefix))
+    !RESERVED_KEY_PREFIXES.some((prefix) => value.startsWith(prefix)) &&
+    !value.endsWith('_PROXY') &&
+    (!value.startsWith('HERMES_') || HERMES_KEY_SUFFIX.test(value))
   )
 }
 

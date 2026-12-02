@@ -428,6 +428,10 @@ const ru = {
     'Уберите строку из .env и повторите.',
   'providerKey.noSafeStorage':
     'safeStorage недоступен на этой машине — ключ не сохранён (в открытом виде не пишем)',
+  'providerKey.reservedName': (envVar: string) =>
+    `${envVar} — не имя ключа: эта переменная управляет программами на машине, ` +
+    'и ключ под таким именем не сохраняется.',
+  'providerKey.invalidValue': 'Значение ключа не подходит: пустое, слишком длинное или с переводом строки.',
   'connection.noMachine': 'Не указана машина, к которой подключаться',
   'connection.tunnelNoConnect': 'Туннель поднялся, но подключение не состоялось',
   'connection.badAddress': 'Адрес не похож на адрес сервера',
@@ -951,6 +955,10 @@ const en: Catalog = {
     'Remove the line from .env and try again.',
   'providerKey.noSafeStorage':
     'safeStorage is unavailable on this machine — the key was not saved (we do not write it in plain text)',
+  'providerKey.reservedName': (envVar) =>
+    `${envVar} is not a key name: this variable steers programs on the machine, ` +
+    'and a key is not saved under it.',
+  'providerKey.invalidValue': 'The key value does not fit: empty, too long or with a line break.',
   'connection.noMachine': 'No machine to connect to is specified',
   'connection.tunnelNoConnect': 'The tunnel is up, but the connection failed',
   'connection.badAddress': 'The address does not look like a server address',
