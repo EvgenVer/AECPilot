@@ -498,8 +498,18 @@ export class GatewayBridge {
   }
 
   private dispatch(event: DonorGatewayEvent): void {
-    for (const handler of this.handlers.get(event.type) ?? []) handler(event)
-    for (const handler of this.handlers.get(ANY) ?? []) handler(event)
+    // Full review L22: one subscriber that throws (ours or the donor's) must not
+    // keep the event from the rest.
+    for (const handler of [
+      ...(this.handlers.get(event.type) ?? []),
+      ...(this.handlers.get(ANY) ?? [])
+    ]) {
+      try {
+        handler(event)
+      } catch (error) {
+        console.error(`[gateway] a subscriber of ${event.type} failed:`, error)
+      }
+    }
   }
 }
 

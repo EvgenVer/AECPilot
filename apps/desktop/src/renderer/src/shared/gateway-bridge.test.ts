@@ -122,6 +122,24 @@ describe('GatewayBridge', () => {
     expect(any).toHaveBeenCalledTimes(2)
   })
 
+  it('a subscriber that throws does not stop the others (full review L22)', () => {
+    const warn = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const after = vi.fn()
+    const any = vi.fn()
+    bridge.on('message.delta', () => {
+      throw new Error('broken handler')
+    })
+    bridge.on('message.delta', after)
+    bridge.onAny(any)
+
+    stub.emitEvent(event('message.delta'))
+
+    expect(after).toHaveBeenCalledTimes(1)
+    expect(any).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
   it('stops delivering after unsubscribe', () => {
     const handler = vi.fn()
     const off = bridge.on('message.delta', handler)
