@@ -250,6 +250,12 @@ export function llamaServerEnv(base: NodeJS.ProcessEnv, apiKey: string): NodeJS.
   return { ...base, LLAMA_API_KEY: apiKey }
 }
 
+/** Review of the L1 fix: the answer to a request without the key that shows the engine
+ *  checks it. Anything else — a 200 with vectors, a 500 — means the key is not enforced. */
+export function keyRefusal(status: number): boolean {
+  return status === 401 || status === 403
+}
+
 /** Minutes to embed `chunks` fragments, rounded up; never «0». */
 export function embedMinutes(chunks: number, gpu: boolean): number {
   const seconds = chunks / (gpu ? MEASURED_SPEED.gpu : MEASURED_SPEED.cpu)

@@ -51,6 +51,7 @@ import {
   isGpuBackend,
   llamaServerArgs,
   llamaServerEnv,
+  keyRefusal,
   localBaseUrl,
   LOCAL_KEY_ENV,
   localModelsDir,
@@ -508,6 +509,9 @@ export class LocalEmbeddings {
     })
     try {
       await waitHealthy(port, child, () => spawnError)
+      // Review of the L1 fix: a build that ignored LLAMA_API_KEY would serve every local
+      // program without a word. A request without the key must be refused.
+      if (!(await keyRequired(port, model.id))) throw new Error(mainT('local.keyIgnored'))
     } catch (error: unknown) {
       this.stop()
       const tail = this.stderrTail.trim().split(/\r?\n/).slice(-3).join(' ')
@@ -719,6 +723,21 @@ async function healthy(port: number): Promise<boolean> {
       signal: AbortSignal.timeout(3000)
     })
     return response.ok
+  } catch {
+    return false
+  }
+}
+
+/** Whether the engine refuses an embeddings request that carries no key. */
+async function keyRequired(port: number, alias: string): Promise<boolean> {
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/v1/embeddings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: alias, input: 'key check' }),
+      signal: AbortSignal.timeout(10_000)
+    })
+    return keyRefusal(response.status)
   } catch {
     return false
   }

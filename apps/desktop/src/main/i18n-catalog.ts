@@ -513,6 +513,8 @@ const ru = {
   'local.engineMissing': 'движок llama.cpp не установлен — нажмите «Скачать»',
   'local.modelMissing': (path: string) => `файл модели не найден: ${path}`,
   'local.startFailed': (detail: string) => `локальная модель не запустилась: ${detail}`,
+  'local.keyIgnored':
+    'движок локальной модели отвечает без ключа — он остановлен, чтобы им не пользовались чужие программы',
   'local.downloadFailed': (detail: string) => `загрузка не удалась: ${detail}`,
   'local.checksum':
     'скачанный файл не совпал с контрольной суммой — загрузка удалена, попробуйте ещё раз',
@@ -1045,6 +1047,8 @@ const en: Catalog = {
   'local.engineMissing': 'the llama.cpp engine is not installed — press “Download”',
   'local.modelMissing': (path) => `model file not found: ${path}`,
   'local.startFailed': (detail) => `the local model did not start: ${detail}`,
+  'local.keyIgnored':
+    'the local model engine answers without its key — it was stopped so other programs cannot use it',
   'local.downloadFailed': (detail) => `download failed: ${detail}`,
   'local.checksum': 'the downloaded file did not match its checksum — it was removed, try again',
   'local.notGguf': 'choose a model file in the .gguf format',

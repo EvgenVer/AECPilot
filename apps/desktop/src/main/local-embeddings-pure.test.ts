@@ -12,6 +12,7 @@ import {
   isGpuBackend,
   llamaServerArgs,
   llamaServerEnv,
+  keyRefusal,
   localModelsDir,
   modelFileIn,
   modelIdForFile,
@@ -29,6 +30,14 @@ describe('local embeddings (T83)', () => {
   it('starts the engine with its key: a web page cannot use the server (stage 5 review)', () => {
     const key = 'a'.repeat(64)
     expect(llamaServerEnv({ PATH: 'p' }, key)).toEqual({ PATH: 'p', LLAMA_API_KEY: key })
+  })
+
+  // Review of the L1 fix: the start checks that a request without the key is refused.
+  it('takes only a refusal as proof that the key is enforced', () => {
+    expect(keyRefusal(401)).toBe(true)
+    expect(keyRefusal(403)).toBe(true)
+    expect(keyRefusal(200)).toBe(false)
+    expect(keyRefusal(500)).toBe(false)
   })
 
   it('keeps the key off the command line, where any process could read it (L1)', () => {
