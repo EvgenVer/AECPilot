@@ -27,6 +27,7 @@ import { StopGraphRun } from '../index-graph/StopGraphRun'
 import type { GraphAddState } from '../../../../shared/ipc'
 
 import { $graphTarget, closeGraphAdd } from './graph-add-store'
+import { followState } from '../follow-state'
 
 const IDLE: GraphAddState = {
   error: null,
@@ -48,12 +49,15 @@ export function GraphAddDialog(): React.JSX.Element | null {
   const [mine, setMine] = useState(false)
 
   useEffect(() => {
-    void window.aecpilot.getGraphAddState().then(setRun)
-    return window.aecpilot.onGraphAddState((next) => {
-      setRun(next)
-      // Конец прогона меняет каждое число индикатора индекса.
-      if (!next.running) void queryClient.invalidateQueries({ queryKey: ['aec', 'index-status'] })
-    })
+    return followState(
+      window.aecpilot.getGraphAddState,
+      window.aecpilot.onGraphAddState,
+      setRun,
+      (next) => {
+        // Конец прогона меняет каждое число индикатора индекса.
+        if (!next.running) void queryClient.invalidateQueries({ queryKey: ['aec', 'index-status'] })
+      }
+    )
   }, [queryClient])
 
   const preview = useQuery({

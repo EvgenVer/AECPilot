@@ -31,6 +31,7 @@ import {
   type GuideStep,
   type GuideStepId
 } from './onboarding-pure'
+import { followState } from '../follow-state'
 
 const IDLE_INGEST: IngestState = {
   error: null,
@@ -143,12 +144,15 @@ function Guide({
   useEffect(() => $dataProviders.listen(() => void recheck()), [recheck])
 
   useEffect(() => {
-    void window.aecpilot.getIngestState().then(setIngest)
-    return window.aecpilot.onIngestState((next) => {
-      setIngest(next)
-      if (!next.running)
-        void queryClient.invalidateQueries({ queryKey: ['aec', 'onboarding', 'index'] })
-    })
+    return followState(
+      window.aecpilot.getIngestState,
+      window.aecpilot.onIngestState,
+      setIngest,
+      (next) => {
+        if (!next.running)
+          void queryClient.invalidateQueries({ queryKey: ['aec', 'onboarding', 'index'] })
+      }
+    )
   }, [queryClient])
 
   const sourceCount = sources.data?.length ?? 0

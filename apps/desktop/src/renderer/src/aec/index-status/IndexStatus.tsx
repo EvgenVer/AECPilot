@@ -22,6 +22,7 @@ import type { GraphAddState, IngestFileRow, IngestState, RunFailure } from '../.
 import { $dataProviders, openDataProviders } from '../data-providers/store'
 import { openIndexPage } from '../workspace-pages'
 import { errorCodeKey, InventoryTree } from './InventoryTree'
+import { followState } from '../follow-state'
 
 const IDLE: IngestState = {
   error: null,
@@ -96,21 +97,27 @@ function useIndexState(): {
   // The state arrives by event, not by polling: an ingest is minutes long and
   // a poll either lags behind it or hammers a python process for nothing.
   useEffect(() => {
-    void window.aecpilot.getIngestState().then(setIngest)
-    return window.aecpilot.onIngestState((next) => {
-      setIngest(next)
-      // A finished run changes every number in the indicator (and, after a
-      // rebuild, the model the index was built with — same query-key prefix).
-      if (!next.running) void queryClient.invalidateQueries({ queryKey: ['aec', 'index-status'] })
-    })
+    return followState(
+      window.aecpilot.getIngestState,
+      window.aecpilot.onIngestState,
+      setIngest,
+      (next) => {
+        // A finished run changes every number in the indicator (and, after a
+        // rebuild, the model the index was built with — same query-key prefix).
+        if (!next.running) void queryClient.invalidateQueries({ queryKey: ['aec', 'index-status'] })
+      }
+    )
   }, [queryClient])
 
   useEffect(() => {
-    void window.aecpilot.getGraphAddState().then(setGraph)
-    return window.aecpilot.onGraphAddState((next) => {
-      setGraph(next)
-      if (!next.running) void queryClient.invalidateQueries({ queryKey: ['aec', 'index-status'] })
-    })
+    return followState(
+      window.aecpilot.getGraphAddState,
+      window.aecpilot.onGraphAddState,
+      setGraph,
+      (next) => {
+        if (!next.running) void queryClient.invalidateQueries({ queryKey: ['aec', 'index-status'] })
+      }
+    )
   }, [queryClient])
 
   return {

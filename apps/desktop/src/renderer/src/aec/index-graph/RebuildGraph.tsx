@@ -13,6 +13,7 @@ import type { GraphAddState, GraphPreview } from '../../../../shared/ipc'
 import { forecastVerdict } from '../explorer/GraphAddDialog'
 import { graphRunText, graphStoppedText } from './graph-run-text'
 import { StopGraphRun } from './StopGraphRun'
+import { followState } from '../follow-state'
 
 type Step =
   | { kind: 'idle' }
@@ -28,12 +29,15 @@ export function RebuildGraph(): React.JSX.Element {
   const [step, setStep] = useState<Step>({ kind: 'idle' })
 
   useEffect(() => {
-    void window.aecpilot.getGraphAddState().then(setRun)
-    return window.aecpilot.onGraphAddState((next) => {
-      setRun(next)
-      // Конец прогона — новый граф: вкладка перечитывает его вместе с индикатором.
-      if (!next.running) void queryClient.invalidateQueries({ queryKey: ['aec', 'index-status'] })
-    })
+    return followState(
+      window.aecpilot.getGraphAddState,
+      window.aecpilot.onGraphAddState,
+      setRun,
+      (next) => {
+        // Конец прогона — новый граф: вкладка перечитывает его вместе с индикатором.
+        if (!next.running) void queryClient.invalidateQueries({ queryKey: ['aec', 'index-status'] })
+      }
+    )
   }, [queryClient])
 
   const measure = async (): Promise<void> => {
