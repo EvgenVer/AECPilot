@@ -247,6 +247,26 @@ describe('TaskService', () => {
     await reopened.close()
   })
 
+  it('undoing a deletion never writes outside tasks/ from a tampered journal (full review L15)', async () => {
+    const service = await open()
+    const task = await service.create({ title: 'Узел' }, HUMAN)
+    await service.remove(task.id, AGENT)
+    await service.close()
+    const file = path.join(vault, JOURNAL_FILE)
+    writeFileSync(
+      file,
+      readFileSync(file, 'utf8').replace(
+        /"filePath":"tasks\/[^"]+"/g,
+        JSON.stringify('filePath') + ':' + JSON.stringify('tasks/a\\..\\..\\notes\\x.md')
+      )
+    )
+    const reopened = await open()
+    await reopened.undoAgentRequest(AGENT.request, HUMAN, { overwrite: [] })
+    await reopened.close()
+    expect(existsSync(path.join(vault, 'notes', 'x.md'))).toBe(false)
+    expect(taskFiles()).toHaveLength(1)
+  })
+
   it("drops the person's edits older than the agent's oldest request (full review L14)", async () => {
     const service = await open()
     const task = await service.create({ title: 'Узел' }, HUMAN)

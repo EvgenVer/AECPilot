@@ -38,6 +38,7 @@ import {
   type Person
 } from './people-board'
 import {
+  isSafeTaskId,
   newProjectTask,
   parseTaskFile,
   serializeTaskFile,
@@ -564,6 +565,8 @@ export class TaskService {
   ): Promise<string[]> {
     const current = this.tasks.get(id)
     if (!before) return current ? this.removeNow(id, actor) : []
+    // L15: the id comes from the journal file, which anyone with the folder can edit.
+    if (!isSafeTaskId(id) || before.id !== id) return []
     if (current) {
       const entry = await this.fresh(current)
       const task: ProjectTask = { ...clone(before), filePath: entry.file, updatedAt: this.now() }
@@ -696,6 +699,9 @@ export class TaskService {
   }
 
   private isTaskFile(rel: string): boolean {
+    // Full review 2026-12-02 (L15): `tasks/a\..\..\notes\x.md` is two parts by `/` and
+    // lands outside `tasks/` on Windows; a backslash or a colon is never in our names.
+    if (/[\\:]/.test(rel)) return false
     const parts = rel.split('/')
     return (
       parts.length === 2 &&
