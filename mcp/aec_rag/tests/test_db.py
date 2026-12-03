@@ -44,3 +44,22 @@ def test_a_search_reads_while_a_scan_holds_its_write_transaction(tmp_path):
     assert reader.execute("SELECT count(*) FROM files").fetchone()[0] == 0
     writer.commit()
     assert reader.execute("SELECT count(*) FROM files").fetchone()[0] == 1
+
+
+def test_a_network_folder_keeps_the_rollback_journal(tmp_path, monkeypatch):
+    """Review of the L29 fix: SQLite's WAL needs shared memory between the processes, which
+    a network file system does not give — a project on a shared drive would get
+    «disk I/O error» or a damaged index. There the index keeps the rollback journal."""
+    from aec_rag import db
+
+    monkeypatch.setattr(db, "on_network_drive", lambda path: True)
+    conn = open_index(tmp_path / "index.db")
+
+    assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
+
+
+def test_a_local_folder_is_not_a_network_drive(tmp_path):
+    from aec_rag.db import on_network_drive
+
+    assert on_network_drive(tmp_path / "index.db") is False
+    assert on_network_drive("\\\\server\\share\\project\\.aecpilot\\index.db") is True

@@ -7,6 +7,7 @@ table — a stub in this task, populated with extracted text in task 2.9.
 
 from __future__ import annotations
 
+import os
 import sqlite3
 from pathlib import Path
 
@@ -108,6 +109,24 @@ CREATE TABLE IF NOT EXISTS file_errors (
 """
 
 
+_DRIVE_REMOTE = 4  # GetDriveTypeW: a mapped network drive
+
+
+def on_network_drive(path: Path | str) -> bool:
+    """True for a UNC path (`\\\\server\\share\\…`) or a drive Windows reports as remote."""
+    text = str(path)
+    if text.startswith(("\\\\", "//")):
+        return True
+    if os.name != "nt":
+        return False
+    drive = os.path.splitdrive(os.path.abspath(text))[0]
+    if not drive:
+        return False
+    import ctypes
+
+    return ctypes.windll.kernel32.GetDriveTypeW(f"{drive}\\") == _DRIVE_REMOTE
+
+
 def open_index(path: Path | str) -> sqlite3.Connection:
     """Open (creating if needed) the index.db at ``path``, ensuring its schema.
 
@@ -135,7 +154,10 @@ def open_index(path: Path | str) -> sqlite3.Connection:
     # rollback journal `rag_query` waited out its busy timeout and failed with
     # «database is locked». WAL lets readers see the last commit meanwhile (the
     # graph store next to it is in WAL already). The mode is kept in the file.
-    conn.execute("PRAGMA journal_mode=WAL")
+    # Review of that fix: WAL needs memory shared between the processes, which a network
+    # file system does not give (sqlite.org/wal.html) — a project on a shared drive keeps
+    # the rollback journal and the old wait.
+    conn.execute(f"PRAGMA journal_mode={'DELETE' if on_network_drive(path) else 'WAL'}")
     conn.executescript(_SCHEMA)
     conn.commit()
     return conn
