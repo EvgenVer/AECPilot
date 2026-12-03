@@ -93,7 +93,9 @@ export async function handOverToAgent(
   if (running.has(task.id)) return
   const statuses = new Set(svc.getBoard().columns.map((column) => column.id))
   if (!runner) {
-    await note(svc, task.id, labels.notStarted('no gateway'), { kind: 'human' })
+    // Full review 2026-12-02 (L16): the caller does not wait for this, so a failed write
+    // is logged here rather than left as an unhandled rejection.
+    await note(svc, task.id, labels.notStarted('no gateway'), { kind: 'human' }).catch(logFailure)
     return
   }
   let finished = false
@@ -130,20 +132,24 @@ export async function handOverToAgent(
     AGENT_TURN_LIMIT_MS
   )
   limit.timer.unref?.()
+  let started: Awaited<ReturnType<AgentSessionRunner['start']>>
   try {
-    const started = await runner.start(agentTaskPrompt(task, files, labels), end)
-    actor = { kind: 'agent', request: started.request.id, text: started.request.text }
-    if (statuses.has(WORKING_STATUS) && svc.get(task.id)?.status !== WORKING_STATUS) {
-      await svc.update(task.id, { status: WORKING_STATUS }, actor)
-    }
-    if (early.end) await finish(early.end, actor)
+    started = await runner.start(agentTaskPrompt(task, files, labels), end)
   } catch (error) {
     running.delete(task.id)
     clearTimeout(limit.timer)
     finished = true
     const message = error instanceof Error ? error.message : String(error)
     await note(svc, task.id, labels.notStarted(message), { kind: 'human' }).catch(logFailure)
+    return
   }
+  // L16: the chat has started, so the agent is working whatever happens to the status
+  // below; a failed status change must not mark the task «не начато» and drop the result.
+  actor = { kind: 'agent', request: started.request.id, text: started.request.text }
+  if (statuses.has(WORKING_STATUS) && svc.get(task.id)?.status !== WORKING_STATUS) {
+    await svc.update(task.id, { status: WORKING_STATUS }, actor).catch(logFailure)
+  }
+  if (early.end) await finish(early.end, actor).catch(logFailure)
 }
 
 function cut(text: string): string {

@@ -168,6 +168,24 @@ describe('the assignee «агент»', () => {
     expect(service.get(task.id)?.comments[1].text).toContain('шлюз недоступен')
   })
 
+  it('a status change that fails after the chat started still takes the result (full review L16)', async () => {
+    const task = await service.create({ title: 'Расчёт', assignees: ['agent'] }, HUMAN)
+    const update = service.update.bind(service)
+    let failOnce = true
+    service.update = (async (...args: Parameters<typeof update>) => {
+      if (failOnce && args[1].status === 'in-progress') {
+        failOnce = false
+        throw new Error('disk busy')
+      }
+      return update(...args)
+    }) as typeof update
+    await handOverToAgent(service, task, [], runner, LABELS)
+    expect(service.get(task.id)?.comments ?? []).toHaveLength(0)
+
+    ends[0]({ status: 'complete', text: 'Готово' })
+    await expect.poll(() => service.get(task.id)?.comments.at(-1)?.text).toBe('Готово')
+  })
+
   it('an answer before start returns is not lost', async () => {
     const quick: AgentSessionRunner = {
       start: async (_text, onEnd) => {
