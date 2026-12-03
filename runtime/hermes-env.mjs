@@ -249,6 +249,7 @@ const PROFILE_SAFE_ENTRIES = new Set([
   "contract-snapshot.mjs",
   "donor-report.mjs",
   "vendor-donor.mjs",
+  "donor-env.mjs",
   "untrusted-tools.mjs",
   "mcp-fresh.mjs",
 ]);

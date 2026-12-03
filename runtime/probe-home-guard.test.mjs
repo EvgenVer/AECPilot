@@ -49,7 +49,7 @@ describe('probeHomeRefusal', () => {
   })
 
   it('lets setup, reset and the scripts that never touch the profile run', () => {
-    for (const name of ['setup.mjs', 'reset-clean.mjs', 'parity-registry.mjs', 'vendor-donor.mjs']) {
+    for (const name of ['setup.mjs', 'reset-clean.mjs', 'parity-registry.mjs', 'vendor-donor.mjs', 'donor-env.mjs']) {
       expect(probeHomeRefusal(path.join(RUNTIME, name), OWNER, OWNER), name).toBeNull()
     }
     expect(
