@@ -107,7 +107,8 @@ export function isInside(roots: ProjectRoots, absPath: string): boolean {
  *  (the index, `project.json` with the sources list). Windows ignores trailing dots and
  *  spaces in a name, and an 8.3 short name (`AECPIL~1`) reaches the same folder; a caller
  *  that holds a REAL path (`realpath` expands short names) is exact, and the lexical
- *  check also refuses any short-name segment. */
+ *  check also refuses `.aecpilot`'s own short name (an ordinary `КР~2.pdf` passes — review
+ *  of the M1 fix). */
 export function isInServiceFolder(roots: ProjectRoots, absPath: string): boolean {
   return rootList(roots).some((root) => {
     if (!root) return false
@@ -117,6 +118,6 @@ export function isInServiceFolder(roots: ProjectRoots, absPath: string): boolean
       .split(/[\\/]/)[0]
       .replace(/[. ]+$/, '')
       .toLowerCase()
-    return first === '.aecpilot' || /^[^~]{1,6}~\d+(?:\.[^.]{0,3})?$/.test(first)
+    return first === '.aecpilot' || /^aecpil~\d+$/.test(first)
   })
 }

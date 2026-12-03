@@ -300,14 +300,15 @@ function namesBackupArchive(value: string): boolean {
   if (/hermes-backup-/i.test(value)) return true
   // Full review 2026-12-02 (M2): Windows resolves `backups.`, `backups ` and
   // `backups::$INDEX_ALLOCATION` to the same folder, and an 8.3 short name (`HERMES~1.ZIP`)
-  // to the same archive. Each segment is read the way Windows reads it, and a short name is
-  // refused outright: nothing the window sends needs one.
+  // to the same archive. Each segment is read the way Windows reads it. Review of that fix:
+  // only the short names of `backups` (`BACKUP~1`) and of the core's archives (`HERMES~1.ZIP`)
+  // are refused — a project folder `ЖК~1` is not a backup.
   return value.split(/[\\/]+/).some((raw) => {
     const part = raw
       .split(':')[0]
       .trim()
       .replace(/[. ]+$/, '')
-    return /^backups$/i.test(part) || /^[^~]{1,6}~\d+(?:\.[^.]{0,3})?$/.test(part)
+    return /^backups$/i.test(part) || /^(?:backup~\d+|hermes~\d+(?:\.zip)?)$/i.test(part)
   })
 }
 

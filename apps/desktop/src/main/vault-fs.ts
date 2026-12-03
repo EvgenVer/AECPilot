@@ -114,8 +114,10 @@ function isWithinRealRoot(realRoot: string, absPath: string): boolean {
   return rel.split(/[\\/]/)[0].toLowerCase() !== '.aecpilot'
 }
 
-/** An 8.3 short name such as `AECPIL~1` or `PROJEC~2.JSO`. */
-const SHORT_NAME_RE = /^[^~]{1,6}~\d+(?:\.[^.]{0,3})?$/
+/** The 8.3 short name Windows gives `.aecpilot` (`AECPIL~1`). Review of the M1 fix: only
+ *  this one is refused by name — an ordinary `КР~2.pdf` is a file of the project; any other
+ *  short name is expanded by the real-path check below wherever the entry exists. */
+const SHORT_NAME_RE = /^aecpil~\d+$/
 
 /** Resolves `rel` (a client-supplied relative path, `/` or `\`-separated)
  * against `vaultPath`, rejecting any escape attempt (see module doc for the

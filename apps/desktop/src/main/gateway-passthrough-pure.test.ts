@@ -687,6 +687,16 @@ describe('the window never reads a backup archive through the file routes (T90 r
     }
   })
 
+  // Review of the M2 fix: a tilde in an ordinary folder or file name is not a backup.
+  it('lets ordinary names with a tilde through', () => {
+    for (const value of [String.raw`D:\Проекты\ЖК~1\план.pdf`, String.raw`D:\Проект\КР~2.pdf`]) {
+      expect(
+        () => guardBackupArchiveAccess(`/api/fs/download?path=${q(value)}`, undefined),
+        value
+      ).not.toThrow()
+    }
+  })
+
   it('lets starting a backup, reading its status and ordinary files through', () => {
     expect(() => guardBackupArchiveAccess('/api/ops/backup', {})).not.toThrow()
     expect(() =>

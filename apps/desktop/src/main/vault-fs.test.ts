@@ -90,6 +90,14 @@ describe('resolveVaultRel — traversal attempts', () => {
     }
     expect(() => resolveVaultRel(VAULT, 'Отчёт~2 по проекту/заметка.md')).not.toThrow()
   })
+
+  // Review of the M1 fix: ordinary names with a tilde at the project root are not the
+  // service folder; the real-path check expands a short name wherever the file exists.
+  it('lets an ordinary name with a tilde at the root through', () => {
+    for (const rel of ['notes~1.md', 'КР~2.pdf', 'ЖК~1/заметка.md']) {
+      expect(() => resolveVaultRel(VAULT, rel), rel).not.toThrow()
+    }
+  })
 })
 
 describe('resolveVaultRel — boundary safety (component, not string-prefix, based)', () => {
