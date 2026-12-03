@@ -176,6 +176,9 @@ export interface SshStartResult {
  */
 export async function startSshTunnel(target: SshTarget): Promise<SshStartResult> {
   await stopSshTunnel()
+  // Review of the L3 fix: a stop (or another start, which stops first) that comes while the
+  // port is picked moves the generation on, and this start gives up instead of spawning.
+  const generation = tunnelGeneration
 
   const token = randomBytes(24).toString('hex')
 
@@ -186,8 +189,9 @@ export async function startSshTunnel(target: SshTarget): Promise<SshStartResult>
     return { ok: false, sshError: 'unknown', error: describe(error) }
   }
 
-  // Another start or a stop may have come while the port was picked.
-  await stopSshTunnel()
+  if (generation !== tunnelGeneration) {
+    return { ok: false, sshError: 'unknown', error: mainT('ssh.superseded') }
+  }
   const proc = deps.spawnSsh(sshArgs(target, localPort, SSH_REMOTE_PORT))
   pending = proc
 
@@ -329,7 +333,11 @@ async function stopForwards(): Promise<void> {
   await Promise.all(open.map(({ proc }) => killTunnel(proc)))
 }
 
+/** Moves on with every stop: a start that began before it does not spawn after it. */
+let tunnelGeneration = 0
+
 export async function stopSshTunnel(): Promise<void> {
+  tunnelGeneration += 1
   await stopForwards()
   const waiting = pending
   pending = undefined

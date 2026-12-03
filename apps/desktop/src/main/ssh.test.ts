@@ -76,7 +76,12 @@ let freePorts: number[] = []
 let script: Array<() => void> = []
 let clock = 0
 
-function setup(options: { probe?: (url: string) => Promise<boolean> } = {}): void {
+function setup(
+  options: {
+    probe?: (url: string) => Promise<boolean>
+    freePort?: () => Promise<number>
+  } = {}
+): void {
   spawned = []
   args = []
   script = []
@@ -90,7 +95,7 @@ function setup(options: { probe?: (url: string) => Promise<boolean> } = {}): voi
       return proc as unknown as ChildProcess
     },
     probe: options.probe ?? (async () => probeAnswers.shift() ?? false),
-    freePort: async () => freePorts.shift() ?? 45123,
+    freePort: options.freePort ?? (async () => freePorts.shift() ?? 45123),
     // Время идёт от ожидания — иначе тест на «не дождались» шёл бы 45 секунд.
     // Здесь же разыгрывается сценарий: что происходит на той стороне, пока мы
     // ждём.
@@ -165,6 +170,29 @@ describe('успешное подключение', () => {
     expect(result.ok).toBe(false)
     expect(spawned[0].killed.length).toBeGreaterThan(0)
     expect(activeSshTunnel()).toBeUndefined()
+  })
+
+  // Review of the L3 fix: a stop that came while the free port was picked was lost — the
+  // start went on and spawned ssh anyway.
+  it('остановка во время выбора порта не запускает ssh', async () => {
+    let release: (port: number) => void = () => {}
+    let picking: () => void = () => {}
+    const asked = new Promise<void>((resolve) => (picking = resolve))
+    setup({
+      freePort: () =>
+        new Promise<number>((resolve) => {
+          release = resolve
+          picking()
+        })
+    })
+    const started = startSshTunnel(TARGET)
+    await asked
+    await stopSshTunnel()
+    release(45123)
+    const result = await started
+
+    expect(result.ok).toBe(false)
+    expect(spawned).toHaveLength(0)
   })
 
   it('два подключения разом оставляют одну сессию', async () => {
