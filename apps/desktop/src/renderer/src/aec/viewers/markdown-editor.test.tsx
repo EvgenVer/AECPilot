@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { $notifications, clearNotifications } from '../../donor/store/notifications'
 import { AecI18nProvider } from '../../shared/i18n'
 
 import { MarkdownEditor, minePath } from './MarkdownEditor'
@@ -93,7 +94,9 @@ describe('редактор markdown', () => {
 
   test('шапка YAML страницы вики не попадает в редактор и не переписывается (H6)', async () => {
     readDocument.mockResolvedValue({
-      bytes: bytesOf('---\ntitle: Кабельный журнал\ntags: [kr, cable]\n---\n\n# Кабельный журнал\n'),
+      bytes: bytesOf(
+        '---\ntitle: Кабельный журнал\ntags: [kr, cable]\n---\n\n# Кабельный журнал\n'
+      ),
       name: 'страница.md',
       ok: true,
       path: 'C:/p/страница.md',
@@ -203,6 +206,33 @@ describe('редактор markdown', () => {
     )
     expect(readDocument).toHaveBeenCalledWith('media/схема.png')
   })
+})
+
+// Full review 2026-12-02 (L18): the write on leaving the tab failed — the person is told,
+// with the file's path, instead of the edit vanishing silently.
+test('несохранённое при уходе не записалось — уведомление с путём', async () => {
+  clearNotifications()
+  writeVaultFile.mockResolvedValue({ ok: false, error: 'диск занят' })
+  openDocument({ locator: {}, relPath: 'wiki/страница.md' })
+  show()
+  await waitFor(() => expect(screen.getByText('Кабельный журнал')).toBeTruthy(), EDITOR_UP)
+
+  // ProseMirror reads DOM changes through its MutationObserver: an edit without the
+  // `beforeinput` events jsdom lacks.
+  const paragraph = [...document.querySelectorAll('.ProseMirror p')].find((one) =>
+    one.textContent?.includes('текст страницы')
+  )
+  const node = paragraph?.firstChild as Text
+  node.data = 'текст страницы с правкой'
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  cleanup()
+
+  await waitFor(() => expect(writeVaultFile).toHaveBeenCalled(), EDITOR_UP)
+  await waitFor(() =>
+    expect(
+      $notifications.get().some((one) => `${one.title} ${one.message}`.includes('wiki/страница.md'))
+    ).toBe(true)
+  )
 })
 
 // Ревью T84: вкладку закрыли при открытом вопросе «чья версия» — своя правка

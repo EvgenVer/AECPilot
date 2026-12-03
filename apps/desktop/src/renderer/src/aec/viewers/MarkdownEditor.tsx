@@ -17,7 +17,9 @@ import type { Editor as MilkdownEditor } from '@milkdown/kit/core'
 import { useStore } from '@nanostores/react'
 import { useEffect, useRef, useState } from 'react'
 
+import { notify } from '../../donor/store/notifications'
 import { useAecT } from '../../shared/i18n'
+import { aecT } from '../../shared/i18n/aec-translate'
 
 import { gfmTableInputPlugin } from './gfm-table-input'
 import { decodeText } from './text-decode'
@@ -158,6 +160,12 @@ export function MarkdownEditor(): React.JSX.Element | null {
       const result = await window.aecpilot.writeVaultFile(work.rel, work.text, vault ?? undefined)
       if (result.ok) onDisk = work.text
       if (!unmounting) setSaving(result.ok ? 'saved' : { error: result.error })
+      // Full review L18: the tab is gone, so its status line can no longer say it.
+      else if (!result.ok) lostOnLeave(work.rel, result.error)
+    }
+
+    const lostOnLeave = (rel: string, error: string): void => {
+      notify({ kind: 'error', title: aecT('viewer.leftUnsaved', rel), message: error })
     }
 
     /** Ушли с вкладки, не решив, чья версия: файл агента не трогается, своя
@@ -173,7 +181,8 @@ export function MarkdownEditor(): React.JSX.Element | null {
         slash > 0 ? copy.slice(0, slash) : undefined,
         copy.slice(slash + 1)
       )
-      await window.aecpilot.writeVaultFile(copy, mine)
+      const result = await window.aecpilot.writeVaultFile(copy, mine)
+      if (!result.ok) lostOnLeave(copy, result.error)
     }
 
     /** Вкладку закрывают — в `save` уже нельзя трогать состояние компонента. */
