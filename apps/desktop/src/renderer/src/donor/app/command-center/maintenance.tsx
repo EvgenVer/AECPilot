@@ -6,6 +6,7 @@
  * Edits:
  *   [3] dropped the Backup row — the backup to a file lives in Settings ▸ Backup (SPEC UR57,
  *       task T90); this row wrote an archive with the keys in clear that the window cannot save
+ * (no other edits)
  */
 import { useCallback, useEffect, useState } from 'react'
 

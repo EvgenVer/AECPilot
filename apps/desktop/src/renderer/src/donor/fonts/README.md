@@ -1,7 +1,7 @@
 # donor/fonts
 
-Binary assets copied from `apps/desktop/src/fonts/` at `DONOR_SHA`
-(`3c27eb6234bf91b8ceee9e9071591b31e9b148cb`, `v2026.8.3`). They carry no
+Binary assets copied from `apps/desktop/src/fonts/` at `DONOR_SHA`; byte for byte
+the same at `caafe5389ae585ef77387a962aee05b1bcf17029` (`v0.23.3`, checked 2026-12-03). They carry no
 provenance header for the obvious reason — this file is the header for all of
 them. `donor/styles.css` loads them by relative path, so they must keep these
 names.

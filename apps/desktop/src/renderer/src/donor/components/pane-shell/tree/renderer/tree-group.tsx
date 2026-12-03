@@ -7,7 +7,6 @@
  *   [5] their product name in user-visible strings → ours (SPEC C12)
  * (no other edits)
  */
-
 /**
  * Group node renderer — a ZONE: header strip (tabs when stacked, minimize
  * chevron) + the active pane's content, resolved from the contribution

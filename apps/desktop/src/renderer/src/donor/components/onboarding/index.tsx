@@ -11,7 +11,12 @@
  *       OAuth list (Nous Portal last); the key form shows no featured row either
  *       (their NOUS_FALLBACK constant is not kept; FeaturedProviderRow stays
  *       imported for that branch, which no longer has a provider to show);
- *       the OpenAI key row named 'OpenAI-API' (owner decision 2026-10-07, D-188)
+ *       the OpenAI key row named 'OpenAI-API' (owner decision 2026-10-07, D-188).
+ *       Beyond constants and order this touches two lines of the picker: the
+ *       disclosure is always on (`collapsible = true`, their rule keyed it to a
+ *       featured provider that no longer exists) and the ChatGPT row is drawn as
+ *       a plain `ProviderRow`, not their featured card (full review 2026-12-02,
+ *       L25: recorded, not reverted — reverting would bring back D-174)
  * (no other edits)
  */
 import type { ModelOptionProvider } from '@hermes/shared'

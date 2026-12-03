@@ -9,7 +9,7 @@ re-copy instead of a merge.
   (`node runtime/donor-env.mjs` verifies the on-disk tree against it).
 - Read source: `runtime/.hermes-src/apps/desktop/src/**`.
 - Policy: `docs/plan-details.md` § «Слой донора — как именно берётся их код»; the hard rules
-  are restated in `AGENTS.md` § Conventions.
+  are restated in `AGENTS.md` § Project rules.
 
 ## Layout
 
@@ -26,7 +26,7 @@ of their own: `apps/shared/src` (their `@hermes/shared` package) lands in
 ours at `renderer/src/electron/<name>.ts`. Only renderer-safe modules (types,
 constants, pure helpers) may be taken from the electron root.
 
-Since 0.23.0 three of their files reach a root by a RELATIVE path that our
+Since 0.23.0 four of their imports reach a root by a RELATIVE path that our
 mirror cannot reproduce. Each is answered outside the zone, never by editing
 the importer:
 
@@ -40,7 +40,23 @@ the importer:
   (`allowArbitraryExtensions`);
 - `./src/lib/playback-source-cache` (`vitest.setup.ts`, which sits at THEIR app
   root) — an exact-match alias to `lib/playback-source-cache.ts`, so the setup
-  clears the same module instance the code fills.
+  clears the same module instance the code fills;
+- `./src/test/jsdom` (`vitest.setup.ts` again) — an exact-match alias to the
+  vendored `test/jsdom.ts`. A re-export stub of ours used to sit at
+  `donor/src/test/jsdom.ts`, inside the zone; it went with the full review of
+  2026-12-02 (L25).
+
+## Files that cannot carry a header
+
+A font, a data line file or a license text has no comment syntax a header could
+use, so it is recorded here. Each is copied byte for byte from
+`apps/desktop/src/<same path>` at `DONOR_SHA`, with no edits (checked with `cmp`
+on 2026-12-03):
+
+- `components/chat/intro-copy.jsonl` — the lines of their chat intro;
+- `debug/README.md` — their note on the debug helpers next to it;
+- `plugins/hermes-bots/LICENSE` — the license of their bots plugin;
+- `fonts/*.woff2` — see `fonts/README.md`.
 
 ## Provenance header — required on every file
 

@@ -9,7 +9,6 @@
  *   [3] dropped `browser.use_real_profile` from the Browser section — SPEC HX36 (owner decision 2026-11-23)
  * (no other edits)
  */
-
 import { REASONING_EFFORTS } from '@hermes/shared'
 
 import {

@@ -85,6 +85,9 @@ export const donorAliases = {
     here,
     'src/renderer/src/donor/lib/playback-source-cache.ts'
   ),
+  // Same for `./src/test/jsdom` (full review L25): the vendored helper is `test/jsdom.ts`
+  // in the zone; a stub of ours at `donor/src/test/` used to bridge the path.
+  './src/test/jsdom': path.resolve(here, 'src/renderer/src/donor/test/jsdom.ts'),
   '../../../../../shared/src/catalog-curation.json': path.resolve(
     here,
     'src/renderer/src/donor/hermes-shared/catalog-curation.json'

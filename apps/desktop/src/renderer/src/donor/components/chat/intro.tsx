@@ -7,7 +7,6 @@
  *   [5] their product name in user-visible strings → ours (SPEC C12)
  * (no other edits)
  */
-
 import { useState } from 'react'
 
 import { useI18n } from '@/i18n'

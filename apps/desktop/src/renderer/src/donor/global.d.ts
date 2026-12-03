@@ -4,10 +4,9 @@
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
- *   [4] dropped the pop-out pet overlay IPC block and its types (HX1)
+ *   [3] dropped the pop-out pet overlay IPC block and its types (HX1)
  * (no other edits)
  */
-
 import type { GatewayWsUrlResult } from '@hermes/shared'
 import type { HermesSkin } from '@hermes/shared/skin'
 import type { TranslucencyState } from '@hermes/shared/translucency'

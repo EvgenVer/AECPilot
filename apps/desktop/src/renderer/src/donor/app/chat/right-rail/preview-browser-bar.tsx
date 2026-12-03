@@ -5,6 +5,7 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] removed the saved-login key button (preview vault) — SPEC HX24
+ * (no other edits)
  */
 /**
  * BROWSER BAR: back / forward / reload / address / pop-out (or pop-in) for a

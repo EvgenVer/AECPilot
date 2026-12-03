@@ -7,7 +7,6 @@
  *   [5] their product name in user-visible strings → ours (SPEC C12)
  * (no other edits)
  */
-
 import {
   type ConnectionState,
   type GatewayEvent,

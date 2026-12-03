@@ -7,7 +7,6 @@
  *   [3] dropped the plugin `socket` capability (HX5 + SPEC C9)
  * (no other edits)
  */
-
 /**
  * The plugin authoring contract. A plugin is a file that default-exports a
  * `HermesPlugin`; it never touches the registry directly — it receives a

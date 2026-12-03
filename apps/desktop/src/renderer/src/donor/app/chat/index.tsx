@@ -7,7 +7,6 @@
  *   [3] removed the pet surface (HX1)
  * (no other edits)
  */
-
 import { type AppendMessage, AssistantRuntimeProvider, type ThreadMessage } from '@assistant-ui/react'
 import { useStore } from '@nanostores/react'
 import type { ReadableAtom } from 'nanostores'

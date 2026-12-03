@@ -15,8 +15,8 @@
  *       (`aec/viewers/DocumentLink`) before the preview branches; a file outside
  *       the project falls back to their `PreviewAttachment` inside that
  *       component. Web pages, HTML and images keep their branches unchanged.
+ * (no other edits)
  */
-
 'use client'
 
 import { TextMessagePartProvider, useMessagePartText } from '@assistant-ui/react'

@@ -12,7 +12,6 @@
  *       (`shared/i18n/en.ts`, `ru.ts`), not here
  * (no other edits)
  */
-
 import { useStore } from '@nanostores/react'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'

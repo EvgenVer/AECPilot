@@ -5,6 +5,7 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] removed the real-profile browser sign-in toggle — SPEC HX36 (owner decision 2026-11-23)
+ * (no other edits)
  */
 import { compactNumber } from '@hermes/shared'
 import { useNavigate } from 'react-router'

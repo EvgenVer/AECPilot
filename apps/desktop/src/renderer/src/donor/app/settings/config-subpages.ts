@@ -5,6 +5,7 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] dropped the browser real-profile subpage — SPEC HX36 (owner decision 2026-11-23)
+ * (no other edits)
  */
 interface ConfigSubpageDefinition {
   id: string

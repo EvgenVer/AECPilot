@@ -14,6 +14,7 @@
  *       through the gateway) → `hermes backup` by REST plus our `saveBackupOut`
  *       bridge: the main process copies the archive to the place the person picks
  *       (SPEC UR57, task T90)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { useMemo, useState } from 'react'

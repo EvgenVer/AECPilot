@@ -7,7 +7,6 @@
  *   [4] dropped the 'Collapse' @font-face (their brand package is not installed)
  * (no other edits)
  */
-
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
 @import 'tw-shimmer';

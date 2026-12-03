@@ -7,7 +7,6 @@
  *   [3] removed `revealEnvVar` — plaintext credential read-back (R2)
  * (no other edits)
  */
-
 import type {
   AppHandoffStatus,
   ConfigSchemaResponse,
