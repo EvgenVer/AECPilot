@@ -93,6 +93,51 @@
     Pop $R0
   FunctionEnd
 
+  ; ── Full review 2026-12-02, L33 (owner's decision): no install into a foreign folder ──
+  ; The uninstaller removes our top-level names (plugins, resources, skills, runtime,
+  ; locales…) whole. Installed into `D:\Work` (a silent `/D=` gets no `\AECPilot`), it
+  ; would merge with `D:\Work\plugins` and later delete it. A folder is ours when it is
+  ; empty, holds an installation (install-mode.txt or our uninstaller), or holds only
+  ; `data` (left by an uninstall that kept the person's data).
+  LangString aecForeignFolder 1033 "$INSTDIR already holds other files. AECPilot installs only into an empty folder or over its own installation, because uninstalling removes its folders whole. Choose another folder, for example $INSTDIR\AECPilot."
+  LangString aecForeignFolder 1049 "В папке $INSTDIR уже есть другие файлы. AECPilot ставится только в пустую папку или поверх своей установки: при удалении его папки удаляются целиком. Выберите другую папку, например $INSTDIR\AECPilot."
+
+  ; $R9 = "1" when $INSTDIR is a non-empty folder that is not ours.
+  Function aecCheckFolder
+    Push $R0
+    Push $R1
+    StrCpy $R9 ""
+    ${if} ${FileExists} "$INSTDIR\*.*"
+    ${andIfNot} ${FileExists} "$INSTDIR\install-mode.txt"
+    ${andIfNot} ${FileExists} "$INSTDIR\Uninstall AECPilot.exe"
+      ClearErrors
+      FindFirst $R0 $R1 "$INSTDIR\*.*"
+      ${doWhile} $R1 != ""
+        ${if} $R1 != "."
+        ${andIf} $R1 != ".."
+        ${andIf} $R1 != "data"
+          StrCpy $R9 "1"
+          ${break}
+        ${endif}
+        FindNext $R0 $R1
+      ${loop}
+      FindClose $R0
+    ${endif}
+    Pop $R1
+    Pop $R0
+  FunctionEnd
+
+  ; A silent install has no page to go back to: it stops with exit code 2.
+  !macro customInit
+    ${if} ${Silent}
+      Call aecCheckFolder
+      ${if} $R9 == "1"
+        SetErrorLevel 2
+        Quit
+      ${endif}
+    ${endif}
+  !macroend
+
   !macro customPageAfterChangeDir
     Page custom aecModePage aecModePageLeave
   !macroend
@@ -119,6 +164,11 @@
   FunctionEnd
 
   Function aecModePageLeave
+    Call aecCheckFolder
+    ${if} $R9 == "1"
+      MessageBox MB_OK|MB_ICONEXCLAMATION "$(aecForeignFolder)"
+      Abort
+    ${endif}
     ${NSD_GetState} $aecServerBox $0
     ${NSD_GetState} $aecClientBox $1
     ${if} $0 == ${BST_CHECKED}
@@ -297,6 +347,8 @@
     nextProject:
       Call un.aecReadIndexLocation
       StrCmp $R4 "" closeList
+      Call un.aecIndexPathOk
+      StrCmp $R5 "1" 0 nextProject
       ${NSD_LB_AddString} $1 "$R4\.aecpilot"
       StrCpy $2 "1"
       Goto nextProject
@@ -319,6 +371,32 @@
     ${NSD_GetState} $aecIndexBox $aecDeleteIndexes
   FunctionEnd
 
+  ; Full review 2026-12-02, L34: a line of index-locations.txt is trusted only as an
+  ; absolute path (`X:\…` or `\\server\…`; a relative one would resolve against the
+  ; uninstaller's own folder), and `.aecpilot` is removed only when it is a real folder,
+  ; not a junction or link that `RMDir /r` could follow elsewhere.
+  ; in: $R4 = project path; out: $R5 = "1" when its .aecpilot may go
+  Function un.aecIndexPathOk
+    Push $R6
+    Push $R7
+    StrCpy $R5 ""
+    StrCpy $R6 $R4 2 1
+    StrCpy $R7 $R4 2
+    ${if} $R6 == ":\"
+    ${orIf} $R7 == "\\"
+      System::Call 'kernel32::GetFileAttributesW(w "$R4\.aecpilot") i .R6'
+      ; -1 = missing; 0x10 = a folder; 0x400 = a reparse point (junction, symlink).
+      ${if} $R6 <> -1
+        IntOp $R7 $R6 & 0x410
+        ${if} $R7 = 16
+          StrCpy $R5 "1"
+        ${endif}
+      ${endif}
+    ${endif}
+    Pop $R7
+    Pop $R6
+  FunctionEnd
+
   Function un.aecRemoveIndexes
     Push $R3
     Push $R4
@@ -329,6 +407,8 @@
     next:
       Call un.aecReadIndexLocation
       StrCmp $R4 "" close
+      Call un.aecIndexPathOk
+      StrCmp $R5 "1" 0 next
       DetailPrint "$R4\.aecpilot"
       RMDir /r "$R4\.aecpilot"
       Goto next
