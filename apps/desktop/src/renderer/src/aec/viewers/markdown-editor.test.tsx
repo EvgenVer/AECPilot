@@ -9,7 +9,7 @@ import { closeAllDocuments, openDocument } from './viewer-store'
 
 // The first test pays for loading the editor; on a loaded machine (the full run beside
 // e2e and installers, 2026-12-02) that took over the default 1 s once.
-const EDITOR_UP = { timeout: 10_000 }
+const EDITOR_UP = { timeout: 30_000 }
 
 /**
  * Задача 4.5. Проверяется, что редактор действительно поднимается на нашем
@@ -90,7 +90,9 @@ describe('редактор markdown', () => {
     // подъём редактора отработали.
     await waitFor(() => expect(screen.getByText('Кабельный журнал')).toBeTruthy(), EDITOR_UP)
     expect(document.querySelector('.ProseMirror')).toBeTruthy()
-  })
+    // The first test pays for loading Milkdown: the full run of 2026-12-03 took over the
+    // group's 30 s here once, alone it is ~2 s.
+  }, 60_000)
 
   test('шапка YAML страницы вики не попадает в редактор и не переписывается (H6)', async () => {
     readDocument.mockResolvedValue({

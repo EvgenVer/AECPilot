@@ -106,6 +106,9 @@ const HEAVY_DONOR = [
 // Список именной: файл попадает сюда, когда замерено, что он истекает под нагрузкой.
 const NODE_GATES = [
   'src/main/sheet-read.test.ts',
+  // Full review L10 (2026-12-03): also parses a real workbook; timed out at 15 s in the
+  // full run, 0.3 s alone.
+  'src/main/sheet-limits-pure.test.ts',
   'src/renderer/src/shared/donor-members.test.ts',
   'src/renderer/src/shared/donor-rest-verbs.test.ts',
   'src/renderer/src/shared/i18n/no-hermes-literals.test.ts',
