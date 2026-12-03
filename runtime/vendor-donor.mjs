@@ -63,12 +63,17 @@ function locate(rel) {
   };
 }
 
+const HEADER_IN_FILE = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".css"]);
+
 function vendor(rel) {
   const { from, to, source } = locate(rel);
   if (!fs.existsSync(from)) throw new Error(`not in the donor tree: ${rel}`);
 
   fs.mkdirSync(path.dirname(to), { recursive: true });
-  if (to.endsWith(".json")) {
+  // Full review 2026-12-02 (M14): only text that can carry a comment gets the header in
+  // front. Anything else — JSON, pictures, fonts — lands byte-identical with the header in a
+  // sidecar; a picture read as UTF-8 and written back with a text header was broken.
+  if (!HEADER_IN_FILE.has(path.extname(to).toLowerCase())) {
     // JSON cannot carry a comment. The file lands byte-identical and the same
     // header goes to a `<name>.json.provenance` sidecar, which is what
     // donor-report.mjs then reads as the vendored entry (README, «Provenance
