@@ -29,6 +29,11 @@ interface Entry {
 const watches = new Map<string, Entry>()
 let counter = 0
 
+/** Full review 2026-12-02 (L7): one `destroyed` listener per window, not one per watch,
+ *  and at most this many watches per window — the oldest goes first. */
+export const MAX_WATCHES_PER_WINDOW = 32
+const guardedWindows = new Set<number>()
+
 /** Начинает слежение за файлом и возвращает то, чего ждёт их панель.
  *
  * Наблюдатель ставится на ПАПКУ файла (почему — в `sameFile`), `persistent:
@@ -58,20 +63,33 @@ export function startPreviewWatch(absPath: string, sender: WebContents): Preview
   watcher.on('error', () => stopPreviewWatch(id))
 
   watches.set(id, { watcher, webContentsId: sender.id })
+  const own = [...watches].filter(([, entry]) => entry.webContentsId === sender.id)
+  for (const [oldest] of own.slice(0, Math.max(0, own.length - MAX_WATCHES_PER_WINDOW))) {
+    stopPreviewWatch(oldest)
+  }
 
   // Страховка на случай, когда окно закрылось, не успев снять слежение: их
   // панель снимает его в размонтировании, а закрытое окно размонтирования не
   // делает.
-  sender.once('destroyed', () => stopPreviewWatchesFor(sender.id))
+  if (!guardedWindows.has(sender.id)) {
+    guardedWindows.add(sender.id)
+    const windowId = sender.id
+    sender.once('destroyed', () => {
+      guardedWindows.delete(windowId)
+      stopPreviewWatchesFor(windowId)
+    })
+  }
 
   return { id, path: absPath }
 }
 
-/** Снимает слежение. `false` — такого наблюдателя нет (уже снят или не наш). */
-export function stopPreviewWatch(id: string): boolean {
+/** Снимает слежение. `false` — такого наблюдателя нет (уже снят или не наш).
+ *  `webContentsId` — окно, которое просит: чужое слежение оно не снимает (L7). */
+export function stopPreviewWatch(id: string, webContentsId?: number): boolean {
   const entry = watches.get(id)
 
   if (!entry) return false
+  if (webContentsId !== undefined && entry.webContentsId !== webContentsId) return false
 
   watches.delete(id)
   try {

@@ -16,6 +16,7 @@ import type { WebContents } from 'electron'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import {
+  MAX_WATCHES_PER_WINDOW,
   previewWatchCount,
   startPreviewWatch,
   stopPreviewWatch,
@@ -188,5 +189,39 @@ describe('stopPreviewWatch', () => {
     window.destroy()
 
     expect(previewWatchCount()).toBe(before)
+  })
+
+  // Full review 2026-12-02 (L7).
+  it('одно окно держит не больше предела наблюдателей и один слушатель закрытия', () => {
+    const file = join(dir, 'отчёт.html')
+    fs.writeFileSync(file, 'один', 'utf-8')
+    const window = fakeWindow(7) // an id no other test used: its listener is new
+    let listeners = 0
+    const once = window.sender.once.bind(window.sender)
+    ;(window.sender as unknown as { once: typeof once }).once = ((
+      event: string,
+      handler: () => void
+    ) => {
+      listeners += 1
+      return once(event as 'destroyed', handler)
+    }) as typeof once
+
+    for (let index = 0; index < MAX_WATCHES_PER_WINDOW + 5; index += 1) {
+      startPreviewWatch(file, window.sender)
+    }
+
+    expect(previewWatchCount()).toBe(MAX_WATCHES_PER_WINDOW)
+    expect(listeners).toBe(1)
+    window.destroy()
+    expect(previewWatchCount()).toBe(0)
+  })
+
+  it('чужое окно не снимает слежение другого', () => {
+    const file = join(dir, 'отчёт.html')
+    fs.writeFileSync(file, 'один', 'utf-8')
+    const { id } = startPreviewWatch(file, fakeWindow(1).sender)
+
+    expect(stopPreviewWatch(id, 2)).toBe(false)
+    expect(stopPreviewWatch(id, 1)).toBe(true)
   })
 })

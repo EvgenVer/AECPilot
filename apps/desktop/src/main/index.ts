@@ -2838,8 +2838,8 @@ ipcMain.handle('preview:read-dir', async (_event, value: unknown) => {
   }
 })
 
-ipcMain.handle('preview:stop-watch', (_event, id: unknown) =>
-  typeof id === 'string' ? stopPreviewWatch(id) : false
+ipcMain.handle('preview:stop-watch', (event, id: unknown) =>
+  typeof id === 'string' ? stopPreviewWatch(id, event.sender.id) : false
 )
 
 /** Тестовая ручка: сколько наблюдателей живо. Нужна e2e «повторное открытие их
