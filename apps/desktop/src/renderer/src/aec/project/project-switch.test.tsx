@@ -12,13 +12,14 @@ afterEach(() => {
 
 describe('project switch', () => {
   it('closes every document tab of the previous project', () => {
-    let opened: ((project: { name: string; vaultPath: string }) => void) | null = null
+    type Listener = (project: { name: string; vaultPath: string }) => void
+    const listener: { opened: Listener | null } = { opened: null }
     Object.defineProperty(window, 'aecpilot', {
       configurable: true,
       value: {
         getCurrentProject: vi.fn().mockResolvedValue(null),
-        onProjectOpened: (cb: typeof opened) => {
-          opened = cb
+        onProjectOpened: (cb: Listener) => {
+          listener.opened = cb
           return () => undefined
         }
       }
@@ -27,7 +28,7 @@ describe('project switch', () => {
     openDocument({ locator: {}, relPath: 'wiki/index.md' })
     expect($tabs.get()).toHaveLength(1)
 
-    opened?.({ name: 'Б', vaultPath: 'D:/Б' })
+    listener.opened?.({ name: 'Б', vaultPath: 'D:/Б' })
 
     expect($tabs.get()).toHaveLength(0)
   })
