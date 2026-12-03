@@ -55,6 +55,18 @@ function renderInstalledEntries(entries, uninstallerName) {
   // `nsis.uninstallerIcon` is set (T115); without it the folder outlived the uninstall (T64).
   lines.push(`  Delete ${inInstdir('uninstallerIcon.ico')}`)
   lines.push('!macroend', '')
+  // Full review 2026-12-02 (M21): what is still there after the removal. A file held by
+  // another process (an antivirus, a detached core) is not removed, and an update that
+  // went on would leave the old version mixed with the new one. `$R0` is the first
+  // entry left, or empty. The uninstaller and its icon are not checked: the template
+  // runs the uninstaller in place when its temporary copy cannot start.
+  lines.push('!macro aecInstalledEntriesLeft', '  StrCpy $R0 ""')
+  for (const entry of [...sorted].reverse()) {
+    const target = inInstdir(entry.name)
+    const probe = entry.dir ? `${target.slice(0, -1)}\\*.*"` : target
+    lines.push(`  IfFileExists ${probe} 0 +2`, `  StrCpy $R0 ${target}`)
+  }
+  lines.push('!macroend', '')
   return lines.join('\r\n')
 }
 

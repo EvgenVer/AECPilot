@@ -19,6 +19,39 @@ const { renderInstalledEntries, writeInstalledEntries } = createRequire(import.m
 
 const UNINSTALLER = 'Uninstall AECPilot.exe'
 
+// Full review 2026-12-02 (M21): an update whose old file is held open stops instead of
+// installing the new version on top of what was left.
+describe('the update stops on a file left behind', () => {
+  it('checks every removed entry, folders by their contents', () => {
+    const body = renderInstalledEntries(
+      [
+        { name: 'runtime', dir: true },
+        { name: 'AECPilot.exe', dir: false }
+      ],
+      UNINSTALLER
+    ).split('\r\n')
+    const start = body.indexOf('!macro aecInstalledEntriesLeft')
+    expect(start).toBeGreaterThan(0)
+    const check = body.slice(start)
+    expect(check).toContain('  IfFileExists "$INSTDIR\\runtime\\*.*" 0 +2')
+    expect(check).toContain('  StrCpy $R0 "$INSTDIR\\runtime"')
+    expect(check).toContain('  IfFileExists "$INSTDIR\\AECPilot.exe" 0 +2')
+    expect(check.join('\n')).not.toContain('Uninstall AECPilot.exe')
+  })
+
+  it('the uninstaller quits with an error on an update when something is left', () => {
+    const nsh = readFileSync(join(__dirname, '..', '..', 'build', 'installer.nsh'), 'utf-8')
+    const macro = nsh.slice(nsh.indexOf('!macro customRemoveFiles'))
+    const update = macro.slice(macro.indexOf('!insertmacro aecInstalledEntriesLeft'))
+    expect(macro.indexOf('Call un.aecRemoveProgram')).toBeLessThan(
+      macro.indexOf('!insertmacro aecInstalledEntriesLeft')
+    )
+    expect(update.slice(0, 300)).toMatch(/SetErrorLevel 2\s+Quit/)
+    expect(nsh).toMatch(/LangString aecUpdateFileBusy 1033 /)
+    expect(nsh).toMatch(/LangString aecUpdateFileBusy 1049 /)
+  })
+})
+
 describe('renderInstalledEntries', () => {
   it('removes folders recursively and files one by one, then the uninstaller', () => {
     const text = renderInstalledEntries(

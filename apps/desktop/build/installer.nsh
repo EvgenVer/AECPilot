@@ -237,6 +237,8 @@
   LangString aecUnDeleteIndexes 1049 "Удалить индексы проектов: папку .aecpilot (индекс и настройки проекта) в каждом проекте ниже. Документы останутся."
   LangString aecUnNoProjects 1033 "(no projects were opened in this installation)"
   LangString aecUnNoProjects 1049 "(в этой установке проекты не открывались)"
+  LangString aecUpdateFileBusy 1033 "The update cannot replace $R0: another program is using it. Close AECPilot (also the server in the tray) and run the installer again. Your data in $INSTDIR\data is untouched."
+  LangString aecUpdateFileBusy 1049 "Обновление не может заменить $R0: файл занят другой программой. Закройте AECPilot (и сервер в трее) и запустите установщик ещё раз. Ваши данные в $INSTDIR\data не тронуты."
 
   Var aecDeleteData
   Var aecDeleteIndexes
@@ -366,6 +368,18 @@
       ${endif}
     ${endif}
     Call un.aecRemoveProgram
+    ; Full review 2026-12-02 (M21): an update stops when a file of the old version is
+    ; held open, instead of installing the new version on top of what was left. The
+    ; installer that started this uninstaller sees the error code and stops too.
+    ${if} ${isUpdated}
+      !insertmacro aecInstalledEntriesLeft
+      ${if} $R0 != ""
+        DetailPrint "File is busy, aborting: $R0"
+        MessageBox MB_OK|MB_ICONSTOP "$(aecUpdateFileBusy)" /SD IDOK
+        SetErrorLevel 2
+        Quit
+      ${endif}
+    ${endif}
     ${ifNot} ${isUpdated}
       ${if} $aecDeleteData == ${BST_CHECKED}
         RMDir /r "$INSTDIR\data"
