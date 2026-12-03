@@ -150,3 +150,6 @@ def test_only_the_requested_scanned_pages_are_recognised(tmp_path, monkeypatch):
 
     assert asked == [3, 4]
     assert "текст 3" in text and "текст 4" in text
+    # Review of the M16 fix: the header names only the unrecognised pages of the range read;
+    # the 96 pages outside it were never asked for.
+    assert "не распознаны страницы" not in text

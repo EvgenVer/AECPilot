@@ -70,8 +70,10 @@ def extract_text(path: Path, pages: list[int] | None = None) -> str:
     if suffix == ".pdf":
         shown = f", показаны {wanted[0]}–{wanted[1]}" if wanted else ""
         header.append(f"PDF: {page_count} стр.{shown}")
-    if parsed.pending_pages:
-        header.append("не распознаны страницы: " + ", ".join(str(p) for p in parsed.pending_pages))
+    # Review of the M16 fix: only the pages of the range read — the rest were never asked for.
+    pending = [p for p in parsed.pending_pages if wanted is None or wanted[0] <= p <= wanted[1]]
+    if pending:
+        header.append("не распознаны страницы: " + ", ".join(str(p) for p in pending))
 
     text = "\n\n".join(([" · ".join(header)] if header else []) + parts)
     if len(text) > EXTRACT_MAX_CHARS:
