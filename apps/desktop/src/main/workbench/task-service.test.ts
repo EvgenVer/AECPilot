@@ -199,9 +199,10 @@ describe('TaskService', () => {
       { customFields: { 'a\n---\nb': 1 } }
     ]
     for (const patch of bad) {
-      await expect(service.update(a.id, patch as never, AGENT), JSON.stringify(patch)).rejects.toThrow(
-        'invalid'
-      )
+      await expect(
+        service.update(a.id, patch as never, AGENT),
+        JSON.stringify(patch)
+      ).rejects.toThrow('invalid')
     }
     await expect(service.create({ title: 'Б', due: 'завтра' } as never, AGENT)).rejects.toThrow(
       'invalid'

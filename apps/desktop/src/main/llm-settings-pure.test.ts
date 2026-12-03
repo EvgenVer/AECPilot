@@ -10,11 +10,9 @@ import {
   isApprovalMode,
   isCredentialEnvVarName,
   isStorableKeyName,
-  mergeApprovalsModeIntoConfigYaml,
   mergeModelIntoConfigYaml,
   migrateProviderKeys,
-  parseApprovalsMode,
-  validateSaveLlmSettingsPayload
+  parseApprovalsMode
 } from './llm-settings-pure'
 
 describe('provider keys (task 1.6.B2.5)', () => {
@@ -255,61 +253,6 @@ describe('envVarIsDefined', () => {
   })
 })
 
-describe('validateSaveLlmSettingsPayload', () => {
-  it('accepts an empty object (all fields omitted)', () => {
-    const result = validateSaveLlmSettingsPayload({})
-    expect(result).toEqual({
-      ok: true,
-      payload: { model: undefined, baseUrl: undefined, key: undefined }
-    })
-  })
-
-  it('accepts a fully-populated payload', () => {
-    const result = validateSaveLlmSettingsPayload({
-      model: 'gpt-5',
-      baseUrl: 'https://example.com/v1',
-      key: 'sk-new-key'
-    })
-    expect(result).toEqual({
-      ok: true,
-      payload: { model: 'gpt-5', baseUrl: 'https://example.com/v1', key: 'sk-new-key' }
-    })
-  })
-
-  it('accepts key: null as a clear instruction', () => {
-    const result = validateSaveLlmSettingsPayload({ key: null })
-    expect(result).toEqual({
-      ok: true,
-      payload: { model: undefined, baseUrl: undefined, key: null }
-    })
-  })
-
-  it('rejects a non-object payload', () => {
-    const result = validateSaveLlmSettingsPayload('not-an-object')
-    expect(result.ok).toBe(false)
-  })
-
-  it('rejects null', () => {
-    const result = validateSaveLlmSettingsPayload(null)
-    expect(result.ok).toBe(false)
-  })
-
-  it('rejects a non-string model', () => {
-    const result = validateSaveLlmSettingsPayload({ model: 42 })
-    expect(result).toEqual({ ok: false, error: 'model must be a string' })
-  })
-
-  it('rejects a non-string baseUrl', () => {
-    const result = validateSaveLlmSettingsPayload({ baseUrl: 42 })
-    expect(result).toEqual({ ok: false, error: 'baseUrl must be a string' })
-  })
-
-  it('rejects a key that is neither string nor null', () => {
-    const result = validateSaveLlmSettingsPayload({ key: 42 })
-    expect(result).toEqual({ ok: false, error: 'key must be a string, null, or omitted' })
-  })
-})
-
 describe('isApprovalMode', () => {
   it('accepts the three whitelisted modes', () => {
     expect(isApprovalMode('manual')).toBe(true)
@@ -372,85 +315,6 @@ describe('parseApprovalsMode', () => {
 
   it('reads the block header with a trailing comment (approvals:  # human approvals)', () => {
     expect(parseApprovalsMode('approvals:  # human approvals\n  mode: "smart"\n')).toBe('smart')
-  })
-})
-
-describe('mergeApprovalsModeIntoConfigYaml', () => {
-  const WITH_APPROVALS = `model:\n  default: "gpt-5-mini"\napprovals:\n  mode: "manual"\n  timeout: 30\n`
-
-  it('updates an existing mode: line in place, preserving the timeout sibling', () => {
-    const result = mergeApprovalsModeIntoConfigYaml(WITH_APPROVALS, 'smart')
-
-    expect(result.changed).toBe(true)
-    expect(result.unexpectedStructure).toBe(false)
-    expect(result.text).toContain('mode: "smart"')
-    expect(result.text).toContain('timeout: 30')
-    expect(result.text).toContain('default: "gpt-5-mini"')
-    expect((result.text.match(/mode:/g) ?? []).length).toBe(1)
-  })
-
-  it('appends a new approvals: block with the exact shape when absent', () => {
-    const original = 'model:\n  default: "gpt-5-mini"\n'
-    const result = mergeApprovalsModeIntoConfigYaml(original, 'smart')
-
-    expect(result.changed).toBe(true)
-    expect(result.unexpectedStructure).toBe(false)
-    expect(result.text).toBe(`${original}approvals:\n  mode: "smart"\n`)
-  })
-
-  it('appends a new block with a separating newline when the file lacks a trailing one', () => {
-    const original = 'model:\n  default: "gpt-5-mini"'
-    const result = mergeApprovalsModeIntoConfigYaml(original, 'off')
-
-    expect(result.text).toBe(`${original}\napprovals:\n  mode: "off"\n`)
-  })
-
-  it('is idempotent: changed is false and text is untouched when the mode already matches', () => {
-    const result = mergeApprovalsModeIntoConfigYaml(WITH_APPROVALS, 'manual')
-
-    expect(result.changed).toBe(false)
-    expect(result.unexpectedStructure).toBe(false)
-    expect(result.text).toBe(WITH_APPROVALS)
-  })
-
-  it('is idempotent when the block is absent and the requested mode is the default (manual)', () => {
-    const original = 'model:\n  default: "gpt-5-mini"\n'
-    const result = mergeApprovalsModeIntoConfigYaml(original, 'manual')
-
-    expect(result.changed).toBe(false)
-    expect(result.text).toBe(original)
-  })
-
-  it('preserves the rest of the file byte-for-byte outside the approvals: block', () => {
-    const result = mergeApprovalsModeIntoConfigYaml(WITH_APPROVALS, 'off')
-
-    expect(result.text).toContain('model:\n  default: "gpt-5-mini"\n')
-  })
-
-  it('flags unexpectedStructure and leaves input unchanged for a scalar approvals: off', () => {
-    const scalar = 'model:\n  default: "gpt-5-mini"\napprovals: off\n'
-    const result = mergeApprovalsModeIntoConfigYaml(scalar, 'smart')
-
-    expect(result.changed).toBe(false)
-    expect(result.unexpectedStructure).toBe(true)
-    expect(result.text).toBe(scalar)
-  })
-
-  it('updates mode: in place under a block header with a trailing comment, preserving the header', () => {
-    const withComment =
-      'model:\n  default: "gpt-5-mini"\napprovals:  # human approvals\n  mode: "manual"\n'
-    const result = mergeApprovalsModeIntoConfigYaml(withComment, 'off')
-
-    expect(result.changed).toBe(true)
-    expect(result.unexpectedStructure).toBe(false)
-    expect(result.text).toContain('approvals:  # human approvals\n')
-    expect(result.text).toContain('mode: "off"')
-  })
-
-  it('quotes the written value via JSON.stringify', () => {
-    const result = mergeApprovalsModeIntoConfigYaml('model:\n  default: "x"\n', 'off')
-    const line = result.text.split('\n').find((l) => /^\s*mode:/.test(l))
-    expect(line).toBe(`  mode: ${JSON.stringify('off')}`)
   })
 })
 

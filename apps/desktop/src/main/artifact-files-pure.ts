@@ -28,20 +28,6 @@ export function primaryRoot(roots: ProjectRoots): string | undefined {
 export type ArtifactPathResult =
   { ok: true; absPath: string; insideProject: boolean } | { ok: false; error: string }
 
-/** Extensions the preview will decode. Deliberately shorter than the
- * heuristic's image list: `svg` is markup with script capability and is NOT
- * previewed, even though it is listed as an image elsewhere. */
-const PREVIEWABLE_RE = /\.(?:png|jpe?g|gif|webp|bmp)$/i
-
-const MIME_BY_EXT: Record<string, string> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  webp: 'image/webp',
-  bmp: 'image/bmp'
-}
-
 /** Turns a `file://` URL into a plain path, leaving anything else alone. */
 function stripFileScheme(value: string): string {
   if (!/^file:\/\//i.test(value)) return value
@@ -127,27 +113,10 @@ export function isInServiceFolder(roots: ProjectRoots, absPath: string): boolean
     if (!root) return false
     const rel = relative(resolve(root), absPath)
     if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return false
-    const first = rel.split(/[\\/]/)[0].replace(/[. ]+$/, '').toLowerCase()
+    const first = rel
+      .split(/[\\/]/)[0]
+      .replace(/[. ]+$/, '')
+      .toLowerCase()
     return first === '.aecpilot' || /^[^~]{1,6}~\d+(?:\.[^.]{0,3})?$/.test(first)
   })
-}
-
-export function isPreviewableImage(absPath: string): boolean {
-  return PREVIEWABLE_RE.test(absPath)
-}
-
-export function imageMime(absPath: string): string {
-  const ext = absPath.split('.').pop()?.toLowerCase() ?? ''
-  return MIME_BY_EXT[ext] ?? 'application/octet-stream'
-}
-
-/** The cap on a previewed image, in bytes.
- *
- * A data-URL crosses the IPC boundary as one string and lands in the renderer's
- * heap base64-encoded — a third bigger than the file. 12 MB covers any
- * screenshot or drawing export; a 200 MB scan is not something to inline. */
-export const PREVIEW_MAX_BYTES = 12 * 1024 * 1024
-
-export function previewOutsideProjectError(): string {
-  return mainT('preview.outsideProject')
 }

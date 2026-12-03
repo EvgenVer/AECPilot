@@ -2,7 +2,6 @@ import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import type { AecpilotApi } from '../shared/ipc'
 
 const api: AecpilotApi = {
-  showWelcome: process.env.AEC_SHOW_WELCOME === '1',
   getGatewayState: () => ipcRenderer.invoke('gateway:get-state'),
   getGatewayReady: () => ipcRenderer.invoke('gateway:get-ready'),
   // --8<-- [start:gateway_api]
@@ -71,7 +70,6 @@ const api: AecpilotApi = {
   sshResolveHost: (alias) => ipcRenderer.invoke('connection:ssh-resolve', alias),
   openHud: (request) => ipcRenderer.invoke('hud:open', request),
   closeHud: () => ipcRenderer.invoke('hud:close'),
-  getHudState: () => ipcRenderer.invoke('hud:get-state'),
   setHudIgnoreMouse: (ignore) => ipcRenderer.send('hud:ignore-mouse', ignore),
   beginHudMove: () => ipcRenderer.send('hud:begin-move'),
   endHudMove: () => ipcRenderer.send('hud:end-move'),
@@ -272,23 +270,12 @@ const api: AecpilotApi = {
     ipcRenderer.on('power:resume', listener)
     return () => ipcRenderer.removeListener('power:resume', listener)
   },
-  completeSlash: (text) => ipcRenderer.invoke('chat:complete-slash', text),
-  completePath: (word) => ipcRenderer.invoke('chat:complete-path', word),
   selectPaths: (options) => ipcRenderer.invoke('dialog:select-paths', options),
   pickAttachments: () => ipcRenderer.invoke('attach:pick'),
   pasteAttachment: () => ipcRenderer.invoke('attach:paste'),
-  detachAttachment: (path) => ipcRenderer.invoke('attach:detach', path),
-  dispatchGoal: (action) => ipcRenderer.invoke('goal:dispatch', action),
   getModelOptions: (refresh) => ipcRenderer.invoke('model:options', refresh === true),
-  setModelConfig: (key, value, confirmExpensive) =>
-    ipcRenderer.invoke('model:set-config', { key, value, confirmExpensive }),
   listSessions: () => ipcRenderer.invoke('sessions:list'),
   newSession: () => ipcRenderer.invoke('sessions:new'),
-  switchSession: (id) => ipcRenderer.invoke('sessions:switch', id),
-  getLlmSettings: () => ipcRenderer.invoke('settings:get'),
-  saveLlmSettings: (payload) => ipcRenderer.invoke('settings:save', payload),
-  getApprovalsMode: () => ipcRenderer.invoke('approvals:get-mode'),
-  setApprovalsMode: (mode) => ipcRenderer.invoke('approvals:set-mode', mode),
   saveAttachmentImage: (bytes, extension) =>
     ipcRenderer.invoke('attachments:save-image', { bytes, extension }),
   readAttachmentDataUrl: (path) => ipcRenderer.invoke('attachments:read-data-url', { path }),
@@ -411,43 +398,20 @@ const api: AecpilotApi = {
   deleteVaultEntry: (rel) => ipcRenderer.invoke('vault:delete', { rel }),
   showVaultEntryInExplorer: (rel) => ipcRenderer.invoke('vault:show-in-explorer', { rel }),
   getVaultEntryPath: (rel) => ipcRenderer.invoke('vault:get-entry-path', { rel }),
-  getAgentConfig: (key) => ipcRenderer.invoke('agent-config:get', key),
-  setAgentConfig: (key, value) => ipcRenderer.invoke('agent-config:set', { key, value }),
-  getConfigSummary: () => ipcRenderer.invoke('config:show'),
-  listToolsets: () => ipcRenderer.invoke('tools:list'),
-  configureToolsets: (action, names) => ipcRenderer.invoke('tools:configure', { action, names }),
-  listPlugins: () => ipcRenderer.invoke('plugins:list'),
-  togglePlugin: (payload) => ipcRenderer.invoke('plugins:toggle', payload),
-  killProcess: (payload) => ipcRenderer.invoke('processes:kill', payload),
   checkRuntime: () => ipcRenderer.invoke('setup:runtime-check'),
-  listSkills: () => ipcRenderer.invoke('skills:list'),
-  reloadSkills: () => ipcRenderer.invoke('skills:reload'),
   toggleSkill: (payload) => ipcRenderer.invoke('skills:toggle', payload),
   getLearningNode: (id) => ipcRenderer.invoke('learning:detail', id),
   editLearningNode: (payload) => ipcRenderer.invoke('learning:edit', payload),
   deleteLearningNode: (payload) => ipcRenderer.invoke('learning:delete', payload),
-  getLearningGraph: () => ipcRenderer.invoke('learning:graph'),
   getCuratorStatus: () => ipcRenderer.invoke('curator:status'),
-  dispatchLearn: (topic) => ipcRenderer.invoke('learn:dispatch', topic),
   getProjectSettings: () => ipcRenderer.invoke('project:get-settings'),
   updateProjectSettings: (patch) => ipcRenderer.invoke('project:update-settings', patch),
   listMcpServers: () => ipcRenderer.invoke('mcp:list'),
   setMcpServerEnabled: (payload) => ipcRenderer.invoke('mcp:set-enabled', payload),
-  addMcpServer: (payload) => ipcRenderer.invoke('mcp:add', payload),
-  removeMcpServer: (payload) => ipcRenderer.invoke('mcp:remove', payload),
   testMcpServer: (name) => ipcRenderer.invoke('mcp:test', { name }),
-  reloadMcpServers: (confirm) => ipcRenderer.invoke('mcp:reload', { confirm }),
-  listActiveSessions: () => ipcRenderer.invoke('sessions:list-active'),
   getSessionMessages: (storedId) => ipcRenderer.invoke('sessions:messages', storedId),
-  statArtifact: (value) => ipcRenderer.invoke('artifacts:stat', value),
-  revealArtifact: (value) => ipcRenderer.invoke('artifacts:reveal', value),
   revealPath: (value) => ipcRenderer.invoke('shell:reveal-path', value),
   locateDocument: (target, baseDir) => ipcRenderer.invoke('document:locate', { target, baseDir }),
-  previewArtifact: (value) => ipcRenderer.invoke('artifacts:preview', value),
-  getContextBreakdown: () => ipcRenderer.invoke('session:context-breakdown'),
-  getCommandCatalog: () => ipcRenderer.invoke('commands:catalog'),
-  dispatchCommand: (name, arg) => ipcRenderer.invoke('commands:dispatch', { name, arg }),
-  setYolo: (enabled) => ipcRenderer.invoke('yolo:set', enabled),
   listProfiles: () => ipcRenderer.invoke('profiles:list'),
   createProfile: (name) => ipcRenderer.invoke('profiles:create', { name }),
   deleteProfile: (payload) => ipcRenderer.invoke('profiles:delete', payload),
@@ -459,11 +423,6 @@ const api: AecpilotApi = {
   restoreCheckpoint: (payload) => ipcRenderer.invoke('rollback:restore', payload),
   getScanState: () => ipcRenderer.invoke('scan:get-state'),
   triggerScan: () => ipcRenderer.invoke('scan:trigger'),
-  onScanState: (cb) => {
-    const listener = (_event: Electron.IpcRendererEvent, scanning: boolean): void => cb(scanning)
-    ipcRenderer.on('scan:state', listener)
-    return () => ipcRenderer.removeListener('scan:state', listener)
-  },
   onScanReport: (cb) => {
     const listener = (_event: Electron.IpcRendererEvent, report: Parameters<typeof cb>[0]): void =>
       cb(report)

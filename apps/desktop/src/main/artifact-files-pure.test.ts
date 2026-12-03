@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { resolve } from 'node:path'
-import { imageMime, isInside, isPreviewableImage, resolveArtifactPath } from './artifact-files-pure'
+import { isInside, resolveArtifactPath } from './artifact-files-pure'
 
 const ROOT = resolve('D:/proj/vault')
 
@@ -94,27 +94,5 @@ describe('isInside', () => {
 
   it('is false with no project open', () => {
     expect(isInside(undefined, resolve(ROOT, 'a.md'))).toBe(false)
-  })
-})
-
-describe('isPreviewableImage', () => {
-  it('accepts raster formats', () => {
-    expect(isPreviewableImage('D:/a/plan.PNG')).toBe(true)
-    expect(isPreviewableImage('D:/a/photo.jpeg')).toBe(true)
-  })
-
-  // SVG is markup with script capability. It counts as an image in the list
-  // and is still not decoded into the window.
-  it('rejects svg and non-images', () => {
-    expect(isPreviewableImage('D:/a/scheme.svg')).toBe(false)
-    expect(isPreviewableImage('D:/a/report.pdf')).toBe(false)
-  })
-})
-
-describe('imageMime', () => {
-  it('maps the extension, falling back to a byte stream', () => {
-    expect(imageMime('a.jpg')).toBe('image/jpeg')
-    expect(imageMime('a.webp')).toBe('image/webp')
-    expect(imageMime('a.unknown')).toBe('application/octet-stream')
   })
 })

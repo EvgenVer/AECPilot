@@ -303,7 +303,10 @@ function namesBackupArchive(value: string): boolean {
   // to the same archive. Each segment is read the way Windows reads it, and a short name is
   // refused outright: nothing the window sends needs one.
   return value.split(/[\\/]+/).some((raw) => {
-    const part = raw.split(':')[0].trim().replace(/[. ]+$/, '')
+    const part = raw
+      .split(':')[0]
+      .trim()
+      .replace(/[. ]+$/, '')
     return /^backups$/i.test(part) || /^[^~]{1,6}~\d+(?:\.[^.]{0,3})?$/.test(part)
   })
 }

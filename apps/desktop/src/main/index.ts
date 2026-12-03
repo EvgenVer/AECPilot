@@ -86,7 +86,6 @@ import { planSelectPaths, type SelectPathsRequest } from './select-paths-pure'
 import { claimCue, type ClaimState } from './ambient-claim-pure'
 import {
   closeHud,
-  hudState,
   beginHudMove,
   endHudMove,
   moveHudBy,
@@ -185,16 +184,9 @@ import {
 import { parseKeepAwakeMode } from './keep-awake-pure'
 import { applyZoom, installZoomShortcuts, setZoomPercent, zoomPercent } from './zoom'
 import { levelForPercent } from './zoom-pure'
-import {
-  imageMime,
-  isInside,
-  isPreviewableImage,
-  PREVIEW_MAX_BYTES,
-  previewOutsideProjectError,
-  resolveArtifactPath
-} from './artifact-files-pure'
+import { isInside, resolveArtifactPath } from './artifact-files-pure'
 import { hermesRest, type RestTarget } from './hermes-rest'
-import { readRemoteDataUrl, readRemoteDocument, statRemoteFile } from './remote-files'
+import { readRemoteDocument } from './remote-files'
 import { configureRoster, listRoster } from './roster'
 import {
   mergeActiveWork,
@@ -244,12 +236,10 @@ import type {
   GraphAddState,
   GraphScopeKind,
   IngestState,
-  LearningGraph,
   McpLiveStatus,
   McpServerSummary,
   MemoryFactsAnswer,
-  ProjectSource,
-  SkillRow
+  ProjectSource
 } from '../shared/ipc'
 import { classifyAttachment, IMAGE_DIALOG_EXTENSIONS } from '../shared/attachments'
 import { GatewayClient, type GatewayDial } from '../shared/gateway/client'
@@ -303,23 +293,17 @@ import type {
 } from '../shared/gateway/types'
 import {
   buildProviderKeyEnv,
-  encryptKey,
   isEncryptionAvailable,
   keyEnvVarStatus,
   loadLlmSettings,
-  saveLlmSettings,
   setProviderKey,
   storedProviderKeyNames
 } from './llm-settings'
 import {
-  isApprovalMode,
   isCredentialEnvVarName,
   isStorableKeyName,
   isStorableKeyValue,
-  mergeApprovalsModeIntoConfigYaml,
   mergeModelIntoConfigYaml,
-  parseApprovalsMode,
-  validateSaveLlmSettingsPayload,
   withProviderKeyNames
 } from './llm-settings-pure'
 import {
@@ -2511,70 +2495,6 @@ ipcMain.handle('shell:open-external', async (_event, payload: unknown) => {
 // the explorer this app already ships offers reveal, not launch. A LINK
 // artifact opens through `shell:open-external`, which validates the scheme.
 
-ipcMain.handle('artifacts:stat', async (_event, value: unknown) => {
-  // Задача 3.13b. Артефакт — файл, который создал агент; при удалённом ядре он
-  // лежит там же, где агент работал. Проверять его наличие здесь бессмысленно:
-  // ответ был бы про чужой диск.
-  if (filesAreRemote()) {
-    const path = typeof value === 'string' ? value : ''
-    if (path === '') return { ok: false, error: mainT('common.emptyPath') }
-    const info = await statRemoteFile(restTarget(), path)
-    return {
-      ok: true,
-      exists: info.exists,
-      isFile: info.isFile,
-      size: info.size,
-      // «Внутри проекта» — понятие этой машины; на той стороне проекта в нашем
-      // смысле нет, и притворяться, что есть, значило бы обещать проверку,
-      // которой не делается.
-      insideProject: false,
-      previewable: info.exists && info.isFile && isPreviewableImage(path)
-    }
-  }
-
-  const resolved = resolveArtifactPath(projectFenceRoots(currentProject?.vaultPath), value)
-  if (!resolved.ok) return { ok: false, error: resolved.error }
-  try {
-    const info = await fs.promises.stat(resolved.absPath)
-    return {
-      ok: true,
-      exists: true,
-      isFile: info.isFile(),
-      size: info.size,
-      insideProject: resolved.insideProject,
-      previewable: resolved.insideProject && info.isFile() && isPreviewableImage(resolved.absPath)
-    }
-  } catch {
-    // A missing file is an ANSWER here, not a failure: the tab marks the row
-    // rather than hiding it, so the user learns the agent's file is gone.
-    return {
-      ok: true,
-      exists: false,
-      isFile: false,
-      size: 0,
-      insideProject: resolved.insideProject,
-      previewable: false
-    }
-  }
-})
-
-ipcMain.handle('artifacts:reveal', async (_event, value: unknown) => {
-  // «Показать в проводнике» при удалённом ядре не значит ничего: проводник
-  // открылся бы на ЭТОЙ машине, где файла нет. Решение 3.13a — выключить и
-  // объяснить, а не открывать пустую папку.
-  if (filesAreRemote()) return { ok: false, error: filesLiveOnCoreMachine() }
-
-  const resolved = resolveArtifactPath(projectFenceRoots(currentProject?.vaultPath), value)
-  if (!resolved.ok) return { ok: false, error: resolved.error }
-  try {
-    await fs.promises.stat(resolved.absPath)
-  } catch {
-    return { ok: false, error: mainT('preview.fileGone') }
-  }
-  shell.showItemInFolder(resolved.absPath)
-  return { ok: true }
-})
-
 // Task T72 (owner's remark 4): their `revealPath` — «Открыть содержащую папку» on
 // a file card and in their file menus. Fence in `reveal-path-pure.ts`: the
 // project and its connected source folders, checked again after `realpath`.
@@ -2630,51 +2550,6 @@ ipcMain.handle('document:locate', async (_event, payload: unknown) => {
     if (real) located = locateDocument(real, roots, sources)
   }
   return located ? { ok: true, ...located } : { ok: false, error: mainT('document.outside') }
-})
-
-ipcMain.handle('artifacts:preview', async (_event, value: unknown) => {
-  if (filesAreRemote()) {
-    const path = typeof value === 'string' ? value : ''
-    if (path === '') return { ok: false, error: mainT('common.emptyPath') }
-    if (!isPreviewableImage(path)) {
-      return { ok: false, error: mainT('preview.rasterOnly') }
-    }
-    // Размер ограничивает ядро (`_FS_DATA_URL_MAX_BYTES`), и его отказ приходит
-    // сюда словами — своего предела мы не заводим: два предела на одну картинку
-    // разошлись бы при первом же обновлении ядра.
-    return readRemoteDataUrl(restTarget(), path)
-  }
-
-  const resolved = resolveArtifactPath(projectFenceRoots(currentProject?.vaultPath), value)
-  if (!resolved.ok) return { ok: false, error: resolved.error }
-  if (!resolved.insideProject) return { ok: false, error: previewOutsideProjectError() }
-  if (!isPreviewableImage(resolved.absPath)) {
-    return { ok: false, error: mainT('preview.rasterOnly') }
-  }
-  try {
-    // The containment check above is lexical; `realpath` closes the symlink
-    // hole — a link inside the vault pointing anywhere on disk would otherwise
-    // read those bytes into the window. Same layering as `vault-fs.ts`.
-    const realPath = await fs.promises.realpath(resolved.absPath)
-    if (!isInside(projectFenceRoots(currentProject?.vaultPath), realPath)) {
-      return { ok: false, error: previewOutsideProjectError() }
-    }
-    const info = await fs.promises.stat(realPath)
-    if (!info.isFile()) return { ok: false, error: mainT('common.notAFile') }
-    if (info.size > PREVIEW_MAX_BYTES) {
-      return {
-        ok: false,
-        error: mainT('preview.imageTooLarge', Math.round(PREVIEW_MAX_BYTES / (1024 * 1024)))
-      }
-    }
-    const bytes = await fs.promises.readFile(realPath)
-    return { ok: true, dataUrl: `data:${imageMime(realPath)};base64,${bytes.toString('base64')}` }
-  } catch (error: unknown) {
-    return {
-      ok: false,
-      error: mainT('preview.readFailed', error instanceof Error ? error.message : String(error))
-    }
-  }
 })
 
 // Задача 3E.25 (SPEC UR22, замечание D-75). Их панель перерисовывается сама,
@@ -2964,20 +2839,6 @@ ipcMain.handle('power:keep-awake', (_event, value: unknown) => {
   return { enabled: setKeepAwakeMode(mode) }
 })
 
-// Slash-command completions for the composer (task 1.6.8). Read-only and
-// best-effort by design: this fires on every keystroke after "/", so a
-// disconnected gateway or a slow answer must degrade to "no suggestions"
-// rather than surface an error over the composer.
-ipcMain.handle('chat:complete-slash', async (_event, text: unknown) => {
-  if (typeof text !== 'string' || !gateway) return { items: [] }
-  try {
-    return await gateway.request('complete.slash', { text })
-  } catch (error: unknown) {
-    console.error('aecpilot: complete.slash failed', error)
-    return { items: [] }
-  }
-})
-
 // --- Attachments (task 1.6.A4) ---------------------------------------------
 // The list itself lives in the gateway session; these calls only add to and
 // remove from it, and report the count back so the composer mirrors the truth
@@ -3046,34 +2907,6 @@ ipcMain.handle('attach:paste', async (): Promise<AttachOutcome> => {
   }
 })
 
-ipcMain.handle('attach:detach', async (_event, path: unknown): Promise<{ count: number }> => {
-  if (typeof path !== 'string' || !gateway) return { count: 0 }
-  const activeSessionId = await ensureSession()
-  try {
-    const result = await gateway.request('image.detach', { session_id: activeSessionId, path })
-    return { count: result.count }
-  } catch (error: unknown) {
-    console.error('aecpilot: image.detach failed', error)
-    return { count: 0 }
-  }
-})
-
-// `@`-reference completions (task 1.6.A3). Same best-effort contract as the
-// slash completions above, and for the same reason. `session_id` is what binds
-// the search to the open project's directory — their `_completion_cwd` reads
-// the session's cwd, so without it the listing would come from whatever
-// directory the gateway process happens to be in.
-ipcMain.handle('chat:complete-path', async (_event, word: unknown) => {
-  if (typeof word !== 'string' || !gateway) return { items: [] }
-  try {
-    const activeSessionId = await ensureSession()
-    return await gateway.request('complete.path', { word, session_id: activeSessionId })
-  } catch (error: unknown) {
-    console.error('aecpilot: complete.path failed', error)
-    return { items: [] }
-  }
-})
-
 // --- Model / effort / fast picker (task 1.6.9) -----------------------------
 // The catalogue. `refresh` is passed through only when the renderer explicitly
 // asks for it: their handler treats it as "re-fetch every provider's live
@@ -3099,64 +2932,6 @@ ipcMain.handle('model:options', async (_event, refresh: unknown) => {
     include_unconfigured: true,
     ...(refresh === true ? { refresh: true } : {})
   })
-})
-
-// The three `config.set` keys this app writes. The allowlist is the point:
-// `config.set` also reaches yolo, approvals and display settings, and the
-// composer must not become a way to reach those by passing a different key.
-const PICKER_CONFIG_KEYS = ['model', 'reasoning', 'fast'] as const
-type PickerConfigKey = (typeof PICKER_CONFIG_KEYS)[number]
-function isPickerConfigKey(value: unknown): value is PickerConfigKey {
-  return typeof value === 'string' && (PICKER_CONFIG_KEYS as readonly string[]).includes(value)
-}
-
-ipcMain.handle('model:set-config', async (_event, payload: unknown) => {
-  if (!gateway) throw new Error('no gateway connection')
-  const { key, value, confirmExpensive } =
-    typeof payload === 'object' && payload !== null
-      ? (payload as { key?: unknown; value?: unknown; confirmExpensive?: unknown })
-      : {}
-  if (!isPickerConfigKey(key)) throw new Error('invalid config key')
-  if (typeof value !== 'string') throw new Error('invalid config value')
-  const activeSessionId = await ensureSession()
-  return gateway.request('config.set', {
-    key,
-    value,
-    session_id: activeSessionId,
-    ...(key === 'model' && confirmExpensive === true ? { confirm_expensive_model: true } : {})
-  })
-})
-
-// --- The standing goal (task 1.6.A5) ---------------------------------------
-// Only the four read/control actions. Setting a goal is NOT here: `/goal
-// <text>` returns a `send` directive their side expects to be submitted as a
-// user turn, which is what typing `/goal …` in the composer already does. A
-// second path to it would be a second, divergent implementation of the same
-// thing.
-const GOAL_ACTIONS = ['status', 'pause', 'resume', 'clear'] as const
-type GoalAction = (typeof GOAL_ACTIONS)[number]
-function isGoalAction(value: unknown): value is GoalAction {
-  return typeof value === 'string' && (GOAL_ACTIONS as readonly string[]).includes(value)
-}
-
-ipcMain.handle('goal:dispatch', async (_event, action: unknown) => {
-  if (!isGoalAction(action)) throw new Error('invalid goal action')
-  // Best-effort like the slash completions: the badge polls this, and a
-  // gateway that is down or has no goals module must leave the chat alone
-  // rather than raise over it.
-  if (!gateway) return { output: '' }
-  try {
-    const activeSessionId = await ensureSession()
-    const result = await gateway.request('command.dispatch', {
-      name: 'goal',
-      arg: action,
-      session_id: activeSessionId
-    })
-    return { output: result.output ?? '' }
-  } catch (error: unknown) {
-    console.error('aecpilot: goal dispatch failed', error)
-    return { output: '' }
-  }
 })
 
 // --- Checkpoints / rollback (task 1.6.C2) ----------------------------------
@@ -3254,10 +3029,6 @@ ipcMain.handle('rollback:restore', async (_event, payload: unknown) => {
 //   - reload, node detail and the two mutations stay on RPC, which is where
 //     they work.
 
-ipcMain.handle('skills:list', async () => {
-  return hermesRest<SkillRow[]>(restTarget(), '/api/skills')
-})
-
 // Enabling/disabling one skill (task 1.6.B3.17, owner decision 2026-07-31).
 //
 // Over REST, and that is the whole reason this exists: decision B3-2 said "do
@@ -3286,17 +3057,6 @@ ipcMain.handle('skills:toggle', async (_event, payload: unknown) => {
     }
   }
   return result
-})
-
-ipcMain.handle('skills:reload', async () => {
-  if (!gateway) throw new Error('no gateway connection')
-  const result = await gateway.request('skills.reload', {})
-  const inner = result.result ?? {}
-  return {
-    added: (inner.added ?? []).map((item) => item.name ?? '').filter((name) => name !== ''),
-    removed: (inner.removed ?? []).map((item) => item.name ?? '').filter((name) => name !== ''),
-    total: typeof inner.total === 'number' ? inner.total : 0
-  }
 })
 
 function isLearningNodeId(value: unknown): value is string {
@@ -3334,27 +3094,8 @@ ipcMain.handle('learning:delete', async (_event, payload: unknown) => {
   return gateway.request('learning.delete', { id })
 })
 
-ipcMain.handle('learning:graph', async () => {
-  return hermesRest<LearningGraph>(restTarget(), '/api/learning/graph')
-})
-
 ipcMain.handle('curator:status', async () => {
   return hermesRest<CuratorStatus>(restTarget(), '/api/curator')
-})
-
-// `/learn <тема>` — the same dispatch path the composer uses for `/goal`. The
-// answer is returned verbatim: deciding what to do with a `type` other than
-// `send` belongs to the caller, and quietly submitting an unexpected shape as
-// a user turn is exactly the failure to avoid.
-ipcMain.handle('learn:dispatch', async (_event, topic: unknown) => {
-  if (!gateway) throw new Error('no gateway connection')
-  if (typeof topic !== 'string' || topic.trim() === '') throw new Error('invalid topic')
-  const activeSessionId = await ensureSession()
-  return gateway.request('command.dispatch', {
-    name: 'learn',
-    arg: topic,
-    session_id: activeSessionId
-  })
 })
 
 // --- Our own settings that live in the project (tasks 1.6.B2.17–B2.19) -----
@@ -3507,33 +3248,6 @@ ipcMain.handle('mcp:set-enabled', async (_event, payload: unknown) => {
   return result
 })
 
-ipcMain.handle('mcp:add', async (_event, payload: unknown) => {
-  const body = (payload ?? {}) as Record<string, unknown>
-  if (typeof body.name !== 'string' || body.name.trim() === '') {
-    throw new Error('invalid server name')
-  }
-  if (typeof body.url !== 'string' && typeof body.command !== 'string') {
-    throw new Error('server needs a url or a command')
-  }
-  const created = await hermesRest(restTarget(), '/api/mcp/servers', { method: 'POST', body })
-  await reloadMcp()
-  return created
-})
-
-// DESTRUCTIVE: removes the server's configuration entirely (their DELETE has
-// no undo, and the env map goes with it). `confirmed` is checked here, not
-// only in the renderer — same rule as `rollback:restore`.
-ipcMain.handle('mcp:remove', async (_event, payload: unknown) => {
-  const { name, confirmed } = (payload ?? {}) as { name?: unknown; confirmed?: unknown }
-  if (confirmed !== true) throw new Error('removing an MCP server requires explicit confirmation')
-  if (typeof name !== 'string' || name.trim() === '') throw new Error('invalid server name')
-  const result = await hermesRest(restTarget(), `/api/mcp/servers/${encodeURIComponent(name)}`, {
-    method: 'DELETE'
-  })
-  await reloadMcp()
-  return result
-})
-
 ipcMain.handle('mcp:test', async (_event, payload: unknown) => {
   const { name } = (payload ?? {}) as { name?: unknown }
   if (typeof name !== 'string' || name.trim() === '') throw new Error('invalid server name')
@@ -3546,157 +3260,10 @@ ipcMain.handle('mcp:test', async (_event, payload: unknown) => {
   })
 })
 
-// "Перечитать серверы". The first call goes WITHOUT `confirm` on purpose: their
-// handler answers `confirm_required` with the warning about invalidating the
-// prompt cache, and the user should see that warning rather than have this app
-// suppress it. The `always` option (which silences the warning forever in
-// their config) is not offered.
-ipcMain.handle('mcp:reload', async (_event, payload: unknown) => {
-  if (!gateway) throw new Error('no gateway connection')
-  const { confirm } = (payload ?? {}) as { confirm?: unknown }
-  const activeSessionId = await ensureSession()
-  return gateway.request(
-    'reload.mcp',
-    {
-      session_id: activeSessionId,
-      ...(confirm === true ? { confirm: true } : {})
-    },
-    RELOAD_MCP_TIMEOUT_MS
-  )
-})
-
 // --- Settings screen: agent behaviour, toolsets, plugins, processes --------
 // (batch 2 / 2a, task 1.6.B2.2). Contracts read off the installed gateway's
 // `tui_gateway/server.py`; see shared/gateway/types.ts for the per-method
 // notes and error codes.
-
-// The `config.get`/`config.set` keys the SETTINGS screen may reach. Two
-// allowlists exist on purpose (this one and PICKER_CONFIG_KEYS above): the
-// composer must not be able to rewrite the system prompt, and this screen must
-// not be able to switch the model behind the picker's back. `full` — which
-// answers with the entire config.yaml, api key and all — is reachable from
-// neither.
-const AGENT_CONFIG_READ_KEYS = ['reasoning', 'fast', 'busy', 'prompt'] as const
-type AgentConfigReadKey = (typeof AGENT_CONFIG_READ_KEYS)[number]
-const AGENT_CONFIG_WRITE_KEYS = ['reasoning', 'fast', 'busy', 'prompt', 'verbose'] as const
-type AgentConfigWriteKey = (typeof AGENT_CONFIG_WRITE_KEYS)[number]
-
-function isAgentConfigReadKey(value: unknown): value is AgentConfigReadKey {
-  return typeof value === 'string' && (AGENT_CONFIG_READ_KEYS as readonly string[]).includes(value)
-}
-function isAgentConfigWriteKey(value: unknown): value is AgentConfigWriteKey {
-  return typeof value === 'string' && (AGENT_CONFIG_WRITE_KEYS as readonly string[]).includes(value)
-}
-
-ipcMain.handle('agent-config:get', async (_event, key: unknown) => {
-  if (!gateway) throw new Error('no gateway connection')
-  if (!isAgentConfigReadKey(key)) throw new Error('invalid config key')
-  const activeSessionId = await ensureSession()
-  return gateway.request('config.get', { key, session_id: activeSessionId })
-})
-
-ipcMain.handle('agent-config:set', async (_event, payload: unknown) => {
-  if (!gateway) throw new Error('no gateway connection')
-  const { key, value } = (payload ?? {}) as { key?: unknown; value?: unknown }
-  if (!isAgentConfigWriteKey(key)) throw new Error('invalid config key')
-  if (typeof value !== 'string') throw new Error('invalid config value')
-  const activeSessionId = await ensureSession()
-  return gateway.request('config.set', { key, value, session_id: activeSessionId })
-})
-
-// `config.show`, not `config.get {key:'full'}` — their handler masks the API
-// key (`****last4`) and pre-renders the sections. Asking for the full config
-// and formatting it here would put an unmasked key in the renderer for the
-// sake of the same three sections.
-ipcMain.handle('config:show', async () => {
-  if (!gateway) throw new Error('no gateway connection')
-  return gateway.request('config.show', {})
-})
-
-ipcMain.handle('tools:list', async () => {
-  if (!gateway) throw new Error('no gateway connection')
-  const activeSessionId = await ensureSession()
-  return gateway.request('tools.list', { session_id: activeSessionId })
-})
-
-ipcMain.handle('tools:configure', async (_event, payload: unknown) => {
-  if (!gateway) throw new Error('no gateway connection')
-  const { action, names } = (payload ?? {}) as { action?: unknown; names?: unknown }
-  if (action !== 'enable' && action !== 'disable') throw new Error('invalid tools action')
-  if (!Array.isArray(names) || names.some((name) => typeof name !== 'string')) {
-    throw new Error('invalid toolset names')
-  }
-  if (names.length === 0) throw new Error('no toolsets given')
-  const activeSessionId = await ensureSession()
-  return gateway.request('tools.configure', {
-    action,
-    names: names as string[],
-    session_id: activeSessionId
-  })
-})
-
-ipcMain.handle('plugins:list', async () => {
-  if (!gateway) throw new Error('no gateway connection')
-  const result = await gateway.request('plugins.manage', { action: 'list' })
-  return {
-    plugins: Array.isArray(result.plugins) ? result.plugins : [],
-    userCount: typeof result.user_count === 'number' ? result.user_count : 0,
-    bundledCount: typeof result.bundled_count === 'number' ? result.bundled_count : 0
-  }
-})
-
-// Enabling a NON-bundled plugin runs third-party code inside the gateway
-// process, so it takes an explicit confirmation — and the check is here, not
-// in the renderer: `source` is re-read from the gateway's own list rather than
-// trusted from the caller, so a renderer bug cannot mislabel a user plugin as
-// bundled to skip the gate. Disabling never needs confirmation (it only ever
-// removes capability).
-ipcMain.handle('plugins:toggle', async (_event, payload: unknown) => {
-  if (!gateway) throw new Error('no gateway connection')
-  const { name, enable, confirmed } = (payload ?? {}) as {
-    name?: unknown
-    enable?: unknown
-    confirmed?: unknown
-  }
-  if (typeof name !== 'string' || name.trim() === '') throw new Error('invalid plugin name')
-  if (typeof enable !== 'boolean') throw new Error('invalid plugin state')
-
-  if (enable) {
-    const listing = await gateway.request('plugins.manage', { action: 'list' })
-    const row = (listing.plugins ?? []).find((plugin) => plugin.name === name)
-    if (row && row.source !== 'bundled' && confirmed !== true) {
-      throw new Error('enabling a user plugin requires explicit confirmation')
-    }
-  }
-
-  const result = await gateway.request('plugins.manage', { action: 'toggle', name, enable })
-  return {
-    ok: result.ok === true,
-    unchanged: result.unchanged === true,
-    plugin: result.plugin ?? null
-  }
-})
-
-// Stops one process. `confirmed` is checked here for the same reason as
-// `rollback:restore`: the confirmation step must not be skippable from the
-// renderer. There is no "stop everything" channel — `process.stop` is
-// `kill_all()` across every session of the gateway (decision R8).
-ipcMain.handle('processes:kill', async (_event, payload: unknown) => {
-  if (!gateway) throw new Error('no gateway connection')
-  const { processId, confirmed } = (payload ?? {}) as {
-    processId?: unknown
-    confirmed?: unknown
-  }
-  if (confirmed !== true) throw new Error('process.kill requires explicit confirmation')
-  if (typeof processId !== 'string' || processId.trim() === '') {
-    throw new Error('invalid process id')
-  }
-  const activeSessionId = await ensureSession()
-  return gateway.request('process.kill', {
-    session_id: activeSessionId,
-    process_id: processId
-  })
-})
 
 // Never rejects on a provider problem: "no usable credentials" IS the answer
 // this screen exists to show.
@@ -3764,19 +3331,6 @@ async function newSession(): Promise<{ sessionId: string }> {
 
 ipcMain.handle('sessions:new', async () => newSession())
 
-ipcMain.handle('sessions:switch', async (_event, id: string) => {
-  if (!gateway) throw new Error('gateway is not connected')
-  if (typeof id !== 'string' || id.length === 0) throw new Error('invalid session id')
-  const result = await gateway.request('session.resume', {
-    session_id: id,
-    ...(sessionProfile ? { profile: sessionProfile } : {})
-  })
-  sessionId = result.session_id
-  sessionEpoch += 1
-  ensureSessionPromise = undefined
-  return { sessionId: result.session_id, messages: result.messages ?? [] }
-})
-
 // --- Sessions, details, palette, YOLO: batch 5 ------------------------------
 // Contract: docs/history/specs/agent-sessions.md. The one rule that runs through all of it:
 // a LIVE sid and a STORED id are different things (see `LiveSessionId` /
@@ -3787,12 +3341,6 @@ ipcMain.handle('sessions:switch', async (_event, id: string) => {
  * session THIS window is attached to (task 1.6.B5.9). A different question from
  * `sessions:list`, which reads the database — hence a separate channel rather
  * than a flag on that one. */
-ipcMain.handle('sessions:list-active', async () => {
-  if (!gateway) throw new Error('gateway is not connected')
-  return gateway.request('session.active_list', {
-    ...(sessionId ? { current_session_id: sessionId } : {})
-  })
-})
 
 // The transcript of a STORED session (task 1.6.B7.3, the artifacts tab).
 //
@@ -3819,27 +3367,6 @@ ipcMain.handle('sessions:messages', async (_event, storedId: unknown) => {
     { query: { limit: '500' } }
   )
   return { messages: Array.isArray(result.messages) ? result.messages : [] }
-})
-
-ipcMain.handle('session:context-breakdown', async () => {
-  if (!gateway) throw new Error('gateway is not connected')
-  return gateway.request('session.context_breakdown', { session_id: await ensureSession() })
-})
-
-ipcMain.handle('commands:catalog', async () => {
-  if (!gateway) throw new Error('gateway is not connected')
-  return gateway.request('commands.catalog', {})
-})
-
-ipcMain.handle('commands:dispatch', async (_event, payload: unknown) => {
-  if (!gateway) throw new Error('gateway is not connected')
-  const { name, arg } = (payload ?? {}) as { name?: unknown; arg?: unknown }
-  if (typeof name !== 'string' || name.trim() === '') throw new Error('invalid command name')
-  return gateway.request('command.dispatch', {
-    name: name.trim(),
-    arg: typeof arg === 'string' ? arg : '',
-    session_id: await ensureSession()
-  })
 })
 
 // The YOLO zap (tasks 1.6.B5.21/B5.22). Two guarantees live here rather than in
@@ -3982,17 +3509,6 @@ export function stopRosterSnapshotPolling(): void {
   clearInterval(rosterSnapshotTimer)
   rosterSnapshotTimer = undefined
 }
-
-ipcMain.handle('yolo:set', async (_event, enabled: unknown) => {
-  if (!gateway) throw new Error('gateway is not connected')
-  if (typeof enabled !== 'boolean') throw new Error('invalid yolo flag')
-  if (!sessionId) throw new Error(mainT('yolo.noLiveSession'))
-  return gateway.request('config.set', {
-    key: 'yolo',
-    value: enabled ? '1' : '0',
-    session_id: sessionId
-  })
-})
 
 // ── Задача 3E.11. Служебная механика окна (UR35) ───────────────────────────
 //
@@ -4320,41 +3836,6 @@ ipcMain.handle(
     }
   }
 )
-
-ipcMain.handle('settings:get', async () => {
-  const settings = loadLlmSettings()
-  let envOverridesKey = false
-  try {
-    const { HERMES_HOME_DIR } = await loadServeModule()
-    envOverridesKey = keyEnvVarStatus(HERMES_HOME_DIR)
-  } catch (error: unknown) {
-    console.error('aecpilot: could not check profile .env for a key override', error)
-  }
-  return {
-    model: settings.model,
-    baseUrl: settings.baseUrl,
-    hasKey: Boolean(settings.encryptedKey),
-    encryptionAvailable: isEncryptionAvailable(),
-    envOverridesKey
-  }
-})
-
-ipcMain.handle('settings:save', async (_event, payload: unknown) => {
-  const validated = validateSaveLlmSettingsPayload(payload)
-  if (!validated.ok) throw new Error(validated.error)
-  const { model, baseUrl, key } = validated.payload
-
-  const current = loadLlmSettings()
-  const next = {
-    model: model !== undefined ? model : current.model,
-    baseUrl: baseUrl !== undefined ? baseUrl : current.baseUrl,
-    encryptedKey:
-      key === null ? undefined : key !== undefined ? encryptKey(key) : current.encryptedKey
-  }
-  saveLlmSettings(next)
-
-  return restartBackend(next)
-})
 
 /**
  * Переподключается к тому ядру, которое выбрано сейчас (задача 3.12).
@@ -5174,45 +4655,6 @@ ipcMain.handle('memory:set-autowrite', async (_event, enabled: unknown) => {
   }
 })
 
-ipcMain.handle('approvals:get-mode', async () => {
-  try {
-    const { HERMES_HOME_DIR } = await loadServeModule()
-    const text = readFileSync(join(HERMES_HOME_DIR, 'config.yaml'), 'utf-8')
-    return { mode: parseApprovalsMode(text) }
-  } catch (error: unknown) {
-    console.error('aecpilot: could not read config.yaml to get the approvals mode', error)
-    return { mode: 'manual' }
-  }
-})
-
-// Task 0.17: writes the profile's config.yaml directly (no gateway RPC — the
-// gateway's `config.set {key:'yolo'}` only toggles off<->manual, not
-// 'smart'). hermes re-reads config.yaml per command (cached on
-// mtime_ns+size), so this applies live — no serve restart needed or wanted.
-ipcMain.handle('approvals:set-mode', async (_event, mode: string) => {
-  if (!isApprovalMode(mode)) throw new Error('invalid approvals mode')
-  try {
-    const { HERMES_HOME_DIR } = await loadServeModule()
-    const configPath = join(HERMES_HOME_DIR, 'config.yaml')
-    const original = readFileSync(configPath, 'utf-8')
-    const merged = mergeApprovalsModeIntoConfigYaml(original, mode)
-    if (merged.unexpectedStructure) {
-      return {
-        ok: false,
-        error: 'config.yaml has an unexpected approvals block — leaving it untouched'
-      }
-    }
-    if (merged.changed) writeFileSync(configPath, merged.text, 'utf-8')
-    return { ok: true, mode }
-  } catch (error: unknown) {
-    console.error('aecpilot: could not set the approvals mode in config.yaml', error)
-    return {
-      ok: false,
-      error: error instanceof Error ? error.message : 'could not set the approvals mode'
-    }
-  }
-})
-
 // Task 1.3: opens a native "choose folder" dialog (createDirectory: true —
 // the OS picker lets the user create a new empty folder in place) for the
 // create-project flow. Returns null on cancel.
@@ -5631,13 +5073,6 @@ ipcMain.on('hud:end-move', () => endHudMove())
 ipcMain.on('hud:move-by', (_event, delta: unknown) => moveHudBy(delta))
 ipcMain.on('hud:set-bounds', (_event, bounds: unknown) => setHudBounds(bounds))
 ipcMain.on('hud:set-session', (_event, value: unknown) => setHudSession(value))
-ipcMain.handle('hud:get-state', () => hudState())
-
-// Задача 3.14. Ещё одно окно приложения — полноценное, против того же ядра.
-ipcMain.handle('window:open', () => {
-  createWindow()
-  return { ok: true }
-})
 
 // Задача 3M.3 (решение владельца 2026-10-14). «На весь экран» у графа — полный
 // экран Windows. Включает его ОКНО по просьбе страницы, а не сама страница:

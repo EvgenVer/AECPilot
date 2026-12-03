@@ -680,8 +680,10 @@ describe('the window never reads a backup archive through the file routes (T90 r
       String.raw`C:\home\backups::$INDEX_ALLOCATION\x.zip`,
       String.raw`C:\home\BACKUP~1\x.zip`
     ]) {
-      expect(() => guardBackupArchiveAccess(`/api/fs/download?path=${q(value)}`, undefined), value)
-        .toThrow()
+      expect(
+        () => guardBackupArchiveAccess(`/api/fs/download?path=${q(value)}`, undefined),
+        value
+      ).toThrow()
     }
   })
 

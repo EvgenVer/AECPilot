@@ -20,29 +20,18 @@ import type {
   CanvasLink
 } from './workbench'
 import type {
-  CommandDispatchResult,
-  CommandsCatalogResult,
-  ConfigSetResult,
-  ConfigShowSection,
-  ContextBreakdownResult,
   GatewayConnectionState,
   GatewayEvent,
   GatewayServerRequest,
   GatewayServerResponse,
   HistoryMessage,
-  LiveSessionSummary,
   ModelOptionsResult,
-  PluginRow,
-  ProcessKillResult,
   RollbackCheckpoint,
   RollbackDiffResult,
   RollbackRestoreResult,
   RuntimeCheckResult,
   SessionSummary,
-  SlashCompletionItem,
-  StoredSessionId,
-  ToolsConfigureResult,
-  ToolsetInfo
+  StoredSessionId
 } from './gateway/types'
 
 /** One profile as this app shows it (task 1.6.B5.23) — mirrors what
@@ -1003,12 +992,6 @@ export type GatewayRpcOutcome<T> =
   { ok: true; value: T } | { ok: false; error: { message: string; code?: number; data?: unknown } }
 
 export interface AecpilotApi {
-  /** Whether to show the Welcome/"choose a project" screen instead of the
-   * workspace shell (task 1.0). Read once from `process.env.AEC_SHOW_WELCOME`
-   * at preload time — there is no project system yet (Phase 1.3/1.4), so
-   * this is a dev-only flag to preview the Welcome screen; the normal
-   * autostart-into-shell flow (and e2e) is unaffected when it's unset. */
-  showWelcome: boolean
   /** Subscribes to streamed gateway events for the active chat session.
    * Returns an unsubscribe function. */
   onChatEvent(cb: (event: GatewayEvent) => void): () => void
@@ -1066,44 +1049,6 @@ export interface AecpilotApi {
   listSessions(): Promise<{ sessions: SessionSummary[] }>
   /** Creates a brand-new session and makes it the active one. */
   newSession(): Promise<{ sessionId: string }>
-  /** Switches the active session to `id`, returning its resumed history.
-   * The gateway may hand back a different live session id than the one
-   * passed in — callers should treat the returned `sessionId` as active. */
-  switchSession(id: string): Promise<{ sessionId: string; messages: HistoryMessage[] }>
-  /** Reads the current LLM settings (task 0.15). Never carries the API key
-   * itself — only `hasKey` (whether one is stored) and `encryptionAvailable`
-   * (whether safeStorage can save one on this machine). `envOverridesKey`
-   * is true when the hermes profile's dev `.env` already assigns the
-   * provider's credential env var, which takes priority over any key saved
-   * here — the UI should warn about this. */
-  getLlmSettings(): Promise<{
-    model?: string
-    baseUrl?: string
-    hasKey: boolean
-    encryptionAvailable: boolean
-    envOverridesKey: boolean
-  }>
-  /** Saves LLM settings and restarts the hermes backend to apply them
-   * (skipped under the `AEC_GATEWAY_URL` e2e override, where `restarted` is
-   * always false). `key: string` sets a new key, `key: null` clears it,
-   * `key` omitted leaves the stored key untouched. */
-  saveLlmSettings(payload: {
-    model?: string
-    baseUrl?: string
-    key?: string | null
-  }): Promise<{ ok: boolean; restarted: boolean; error?: string }>
-  /** Reads the hermes profile's current `approvals.mode` from `config.yaml`
-   * (task 0.17). A plain file read in the main process — no gateway RPC
-   * involved — so it works the same whether or not `hermes serve` is
-   * running under this app. Falls back to `'manual'` (hermes's own default)
-   * if the file can't be read. */
-  getApprovalsMode(): Promise<{ mode: 'manual' | 'smart' | 'off' }>
-  /** Writes `mode` into the profile's `config.yaml` `approvals:` mapping.
-   * hermes re-reads config.yaml per command, so this applies live — no
-   * backend restart is triggered or needed. */
-  setApprovalsMode(
-    mode: 'manual' | 'smart' | 'off'
-  ): Promise<{ ok: boolean; mode?: string; error?: string }>
   /** Opens a native "choose folder" dialog for the create-project flow (task
    * 1.3). The dialog allows creating a new folder. Returns `null` if the
    * user cancels. */
@@ -1484,7 +1429,6 @@ export interface AecpilotApi {
     ok: boolean
   }>
   closeHud(): Promise<{ ok: boolean }>
-  getHudState(): Promise<{ open: boolean; sessionId: null | string }>
   setHudIgnoreMouse(ignore: boolean): void
   /** Полосу взяли за композер: главный процесс снимает, где курсор
    * относительно её угла (задача 3.24, D-100). */
@@ -1757,11 +1701,6 @@ export interface AecpilotApi {
   workbenchTheme(): Promise<WorkbenchTheme | null>
   onWorkbenchTheme(cb: (theme: WorkbenchTheme) => void): () => void
   onExternalOpenFailed(cb: (payload: { url: string; message?: string }) => void): () => void
-  /** Slash-command completions for what is being typed (task 1.6.8). Never
-   * rejects: a disconnected gateway or a failed call comes back as an empty
-   * list, because this runs on every keystroke and must not put an error over
-   * the composer. */
-  completeSlash(text: string): Promise<{ items: SlashCompletionItem[] }>
   /** Native path picker behind the donor's `hermesDesktop.selectPaths`
    * (task 3.17): their composer adds files and folders to the agent's context
    * with it. The dialog runs in main for the same reason `pickAttachments`
@@ -1785,29 +1724,10 @@ export interface AecpilotApi {
   /** Attaches the image in the OS clipboard, if there is one. A refusal
    * ("нет картинки") comes back as `ok: false`, not as a rejection. */
   pasteAttachment(): Promise<AttachmentOutcome>
-  detachAttachment(path: string): Promise<{ count: number }>
-  /** Completions for an `@`-reference being typed (task 1.6.A3). Never
-   * rejects, for the same reason as `completeSlash`: it runs per keystroke. */
-  completePath(word: string): Promise<{ items: SlashCompletionItem[] }>
-  /** Reads or controls the standing goal (task 1.6.A5). Never rejects: the
-   * badge polls this, and a gateway without the goals module must not put an
-   * error over the chat — it comes back as an empty `output`, which reads as
-   * "no goal". Setting a goal is not here: `/goal <text>` in the composer is
-   * the one way in. */
-  dispatchGoal(action: 'status' | 'pause' | 'resume' | 'clear'): Promise<{ output: string }>
   /** The provider/model catalogue for the composer's picker (task 1.6.9).
    * `refresh` re-fetches every provider's live list and probes custom
    * endpoints — slow, so it is only for an explicit "обновить". */
   getModelOptions(refresh?: boolean): Promise<ModelOptionsResult>
-  /** Applies one of the three picker settings (task 1.6.9). `model` and
-   * `reasoning` are per-session on their side; `fast` also writes their global
-   * `agent.service_tier`. Rejects during an in-flight turn (their guard), so
-   * callers must surface the failure rather than assume it took. */
-  setModelConfig(
-    key: 'model' | 'reasoning' | 'fast',
-    value: string,
-    confirmExpensive?: boolean
-  ): Promise<ConfigSetResult>
   /** Resolves a connected source's entry to its absolute path (task 1.5.5)
    * — backs "Копировать путь": the renderer copies the returned `path` to
    * the clipboard itself, never concatenating `rootPath`/`rel` on its own
@@ -2069,10 +1989,6 @@ export interface AecpilotApi {
    * is *requested*, not once it completes — watch `onScanState`/
    * `onScanReport` for the outcome. */
   triggerScan(): Promise<{ ok: boolean; error?: string }>
-  /** Subscribes to "a scan started/finished" state changes (task 1.14) — the
-   * UI's minimal "идёт сканирование" indicator. Returns an unsubscribe
-   * function. */
-  onScanState(cb: (scanning: boolean) => void): () => void
   /** Subscribes to completed scan reports (task 1.14), each tagged with the
    * vault it was scanned against (`ScanReportEnvelope`, task 1.15 fix-
    * iteration 1) — a late report from a project the user has since switched
@@ -2090,45 +2006,6 @@ export interface AecpilotApi {
   // `****last4` mask produced by the gateway, and the presence/absence of an
   // env var name are the whole vocabulary — see `getProviderKeys`.
 
-  /** Reads one agent-behaviour setting (task 1.6.B2.13). The four readable
-   * keys are the four this app writes; the gateway's own `full` key (which
-   * would answer with the entire config.yaml, api key included) is not
-   * reachable from here by construction. */
-  getAgentConfig(
-    key: 'reasoning' | 'fast' | 'busy' | 'prompt'
-  ): Promise<{ value?: string; display?: string; prompt?: string }>
-  /** Writes one agent-behaviour setting. Rejects for any key outside the four
-   * above — in particular for `model`, which belongs to the composer's picker,
-   * and for their TUI-only display keys (decision R6). */
-  setAgentConfig(
-    key: 'reasoning' | 'fast' | 'busy' | 'prompt' | 'verbose',
-    value: string
-  ): Promise<ConfigSetResult>
-  /** The read-only "как настроено" summary (task 1.6.B2.15). The sections
-   * arrive pre-rendered and pre-masked from the gateway; this app adds
-   * nothing, precisely so that no unmasked config ever has to be fetched. */
-  getConfigSummary(): Promise<{ sections: ConfigShowSection[] }>
-  /** Toolsets with their tool names and current enabled state (task 1.6.B2.6). */
-  listToolsets(): Promise<{ toolsets: ToolsetInfo[] }>
-  /** Enables/disables whole toolsets (task 1.6.B2.7). The three outcome lists
-   * in the result mean different things and must not be merged — see
-   * `ToolsConfigureResult`. */
-  configureToolsets(action: 'enable' | 'disable', names: string[]): Promise<ToolsConfigureResult>
-  /** Installed plugins with activation state (task 1.6.B2a.2). */
-  listPlugins(): Promise<{ plugins: PluginRow[]; userCount: number; bundledCount: number }>
-  /** Turns one plugin on/off (task 1.6.B2a.3). `confirmed` is required when
-   * enabling a plugin whose `source` is not `bundled`: that is third-party
-   * code being switched on inside the gateway process, and main refuses the
-   * call without it. `unchanged: true` means it was already in that state. */
-  togglePlugin(payload: {
-    name: string
-    enable: boolean
-    confirmed?: boolean
-  }): Promise<{ ok: boolean; unchanged: boolean; plugin: PluginRow | null }>
-  /** Stops one background process of the current session (task 1.6.B2a.5).
-   * `confirmed` is checked in main. `status` distinguishes `killed` /
-   * `already_exited` / `not_found`, all of which resolve rather than reject. */
-  killProcess(payload: { processId: string; confirmed: true }): Promise<ProcessKillResult>
   /** "Would a prompt sent right now reach a model?" (task 1.6.B2.4). Never
    * rejects on a provider problem — that is the answer, not an error. */
   checkRuntime(): Promise<RuntimeCheckResult>
@@ -2147,12 +2024,6 @@ export interface AecpilotApi {
   }>
   // --- Skills and learning, batch 3 (contract: docs/history/specs/agent-skills.md) -----
 
-  /** Installed skills with description, category and enabled state (task
-   * 1.6.B3.3). Over REST because the RPC answers with bare names. */
-  listSkills(): Promise<SkillRow[]>
-  /** Re-scans the skill directories (task 1.6.B3.4). Returns what changed —
-   * added/removed names and the new total. */
-  reloadSkills(): Promise<{ added: string[]; removed: string[]; total: number }>
   /** Turns one skill on or off (task 1.6.B3.17). Writes their own
    * `skills.disabled` through `PUT /api/skills/toggle` — not by editing
    * config.yaml, which rule R3 forbids and which the earlier decision assumed
@@ -2182,17 +2053,9 @@ export interface AecpilotApi {
     id: string
     confirmed: true
   }): Promise<{ ok: boolean; message?: string }>
-  /** The learning graph (task 1.6.B3.10). Over REST because the RPC that was
-   * meant for this (`learning.frames`) raises on Windows — see the note in
-   * shared/gateway/types.ts. */
-  getLearningGraph(): Promise<LearningGraph>
   /** Curator state (task 1.6.B3.9). Over REST because `command.dispatch
    * {name:'curator'}` answers 4018 — measured. */
   getCuratorStatus(): Promise<CuratorStatus>
-  /** `/learn <тема>` from the UI (task 1.6.B3.13). Returns their dispatch
-   * result verbatim: `{type:'send', message}` is a prompt to submit as a
-   * normal turn, anything else is not sent anywhere. */
-  dispatchLearn(topic: string): Promise<{ type?: string; message?: string; output?: string }>
 
   /** The open project's own settings (tasks 1.6.B2.17–B2.19, extended by
    * 5.14): wiki language, scan interval, embedding model, extraction language.
@@ -2222,26 +2085,9 @@ export interface AecpilotApi {
    * which the change would sit in config.yaml unnoticed by the running
    * process. */
   setMcpServerEnabled(payload: { name: string; enabled: boolean }): Promise<unknown>
-  /** Adds a server. Their core validates the command/args and refuses a
-   * suspicious configuration with a 400 — that refusal is a security decision
-   * and is shown as such, not as a crash. */
-  addMcpServer(payload: {
-    name: string
-    url?: string
-    command?: string
-    args?: string[]
-    env?: Record<string, string>
-  }): Promise<unknown>
-  /** DESTRUCTIVE — deletes the server's configuration, env map included.
-   * `confirmed` is verified in main. */
-  removeMcpServer(payload: { name: string; confirmed: true }): Promise<unknown>
   /** Connects to the server, lists its tools, disconnects. Slow by nature
    * (60 s budget) — the row shows a "проверяю" state meanwhile. */
   testMcpServer(name: string): Promise<{ ok: boolean; error?: string; tools?: unknown[] }>
-  /** Re-reads every MCP server. Called first WITHOUT `confirm` so the
-   * gateway's own "this invalidates the prompt cache" warning reaches the
-   * user; repeat with `confirm: true` after they agree. */
-  reloadMcpServers(confirm?: boolean): Promise<{ status: string; message?: string }>
   // --- Sessions, details, palette, YOLO, profiles: batch 5 ------------------
   // Contract: docs/history/specs/agent-sessions.md. Every call below is opened deliberately
   // by the user, so a failure is shown rather than swallowed.
@@ -2251,10 +2097,6 @@ export interface AecpilotApi {
   // parameter named `storedId` addresses a database row, `liveId` addresses a
   // session this gateway process is holding open right now.
 
-  /** Live sessions of the gateway process (task 1.6.B5.9) — a different
-   * question from `listSessions`, which reads the database. `current` marks the
-   * one this window is attached to. */
-  listActiveSessions(): Promise<{ sessions: LiveSessionSummary[] }>
   /** The raw transcript of a STORED session (task 1.6.B7.3). Over REST, and
    * both halves of the reason are measured: `session.history` resolves a LIVE
    * sid and answers 4001 for a stored id, and even when it does answer it has
@@ -2273,23 +2115,6 @@ export interface AecpilotApi {
   // `decideExternalLink`'s allow-list. A LINK artifact goes through
   // `openExternalLink`.
 
-  /** Whether the artifact is on disk and where it sits relative to the
-   * project. A missing file resolves as `{ok: true, exists: false}` — an
-   * answer, not a failure: the row is marked rather than hidden. */
-  statArtifact(value: string): Promise<
-    | {
-        ok: true
-        exists: boolean
-        isFile: boolean
-        size: number
-        insideProject: boolean
-        previewable: boolean
-      }
-    | { ok: false; error: string }
-  >
-  /** Highlights the file in the OS file manager. Allowed outside the project;
-   * refused when the file is gone, with an explanation. */
-  revealArtifact(value: string): Promise<{ ok: true } | { ok: false; error: string }>
   /** Task T72: their `revealPath`. Shows the file in the OS file manager —
    * only inside the project or a connected source folder (symlinks resolved);
    * anything else is refused with an explanation. */
@@ -2301,25 +2126,6 @@ export interface AecpilotApi {
     target: string,
     baseDir?: string
   ): Promise<{ ok: true; relPath: string; sourceId?: string } | { ok: false; error: string }>
-  /** Reads a raster image into a data-URL. Inside the project only (symlinks
-   * resolved), size-capped, and `svg` is excluded on purpose — it is markup
-   * with script capability. */
-  previewArtifact(
-    value: string
-  ): Promise<{ ok: true; dataUrl: string } | { ok: false; error: string }>
-  /** What is filling the context window (task 1.6.B5.12). Their `color` field
-   * is ignored — see `ContextBreakdownCategory`. */
-  getContextBreakdown(): Promise<ContextBreakdownResult>
-  /** The slash-command registry behind the palette (task 1.6.B5.18). */
-  getCommandCatalog(): Promise<CommandsCatalogResult>
-  /** Runs one command by name (task 1.6.B5.19). The five `type`s mean five
-   * different things and an unknown one is reported, never guessed. */
-  dispatchCommand(name: string, arg: string): Promise<CommandDispatchResult>
-  /** Approval bypass for the CURRENT session only (task 1.6.B5.21/B5.22).
-   * There is no way to reach their global scope from here — `setYolo` sends no
-   * `scope`, so `approvals.mode` in config.yaml is never touched and the app's
-   * own approvals selector stays the only owner of the persistent setting. */
-  setYolo(enabled: boolean): Promise<ConfigSetResult>
   /** Profiles (task 1.6.B5.23) — the batch's one REST surface (owner decision
    * B5-1=C, allowed by rule R1: the gateway has no `profile.*` methods at all).
    *

@@ -78,7 +78,7 @@ export function loadLlmSettings(): LlmSettings {
 
 /** Persists `next` to the app's settings file via a temp-file + rename, so a
  * crash mid-write can never leave a half-written/corrupt settings file. */
-export function saveLlmSettings(next: LlmSettings): void {
+function saveLlmSettings(next: LlmSettings): void {
   const target = settingsPath()
   mkdirSync(dirname(target), { recursive: true })
   const tmpPath = `${target}.tmp-${process.pid}-${Date.now()}`
@@ -109,14 +109,6 @@ export function getDecryptedKey(): string | undefined {
   } catch {
     return undefined
   }
-}
-
-/** Encrypts `key` for storage in `LlmSettings.encryptedKey`. Returns
- * `undefined` (meaning "don't store a key") when `safeStorage` encryption is
- * unavailable on this machine. */
-export function encryptKey(key: string): string | undefined {
-  if (!safeStorage.isEncryptionAvailable()) return undefined
-  return safeStorage.encryptString(key).toString('base64')
 }
 
 /** Checks whether `envVar` (default: `PROVIDER_API_KEY_ENV_VAR`) is *assigned*

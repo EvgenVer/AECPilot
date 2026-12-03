@@ -11,7 +11,7 @@ vi.mock('./hermes-rest', () => ({
   hermesRest: (...args: unknown[]) => rest(...args)
 }))
 
-const { readRemoteDataUrl, readRemoteDocument, statRemoteFile } = await import('./remote-files')
+const { readRemoteDocument } = await import('./remote-files')
 
 const TARGET = { host: '', port: 0, token: 't', baseUrl: 'https://core.example.org' }
 
@@ -73,68 +73,5 @@ describe('чтение документа с машины ядра', () => {
     rest.mockResolvedValue({ dataUrl: 'не адрес' })
 
     expect((await readRemoteDocument(TARGET, '/x')).ok).toBe(false)
-  })
-})
-
-describe('картинка для предпросмотра', () => {
-  it('отдаётся как есть — окну не нужно знать, откуда она', async () => {
-    const url = dataUrl('image/png', 'PNG')
-    rest.mockResolvedValue({ dataUrl: url })
-
-    expect(await readRemoteDataUrl(TARGET, '/srv/plan.png')).toEqual({ ok: true, dataUrl: url })
-  })
-
-  it('мусор вместо картинки — отказ', async () => {
-    rest.mockResolvedValue({ dataUrl: '' })
-
-    expect((await readRemoteDataUrl(TARGET, '/srv/plan.png')).ok).toBe(false)
-  })
-})
-
-describe('есть ли файл на машине ядра', () => {
-  it('есть — с размером', async () => {
-    rest.mockResolvedValue({ byteSize: 4096 })
-
-    expect(await statRemoteFile(TARGET, '/srv/отчёт.md')).toEqual({
-      exists: true,
-      isFile: true,
-      size: 4096
-    })
-  })
-
-  it('слишком велик — это ЕСТЬ, а не «нет файла»', async () => {
-    rest.mockImplementation(async () => {
-      throw new Error('hermes REST 413: File too large')
-    })
-
-    expect(await statRemoteFile(TARGET, '/srv/огромный.bin')).toEqual({
-      exists: true,
-      isFile: true,
-      size: 0
-    })
-  })
-
-  it('папка — есть, но не файл', async () => {
-    rest.mockImplementation(async () => {
-      throw new Error('Path points to a directory')
-    })
-
-    expect(await statRemoteFile(TARGET, '/srv/папка')).toEqual({
-      exists: true,
-      isFile: false,
-      size: 0
-    })
-  })
-
-  it('нет — значит нет', async () => {
-    rest.mockImplementation(async () => {
-      throw new Error('hermes REST 404: Not Found')
-    })
-
-    expect(await statRemoteFile(TARGET, '/srv/нет.txt')).toEqual({
-      exists: false,
-      isFile: false,
-      size: 0
-    })
   })
 })

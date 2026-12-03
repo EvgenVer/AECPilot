@@ -81,7 +81,11 @@ describe('resolveVaultRel — traversal attempts', () => {
   })
 
   it('rejects the 8.3 short name and the trailing-dot spelling of .aecpilot (full review M1)', () => {
-    for (const rel of ['AECPIL~1\\project.json', 'aecpil~1/project.json', '.aecpilot.\\project.json']) {
+    for (const rel of [
+      'AECPIL~1\\project.json',
+      'aecpil~1/project.json',
+      '.aecpilot.\\project.json'
+    ]) {
       expect(() => resolveVaultRel(VAULT, rel), rel).toThrow(PathOutsideVaultError)
     }
     expect(() => resolveVaultRel(VAULT, 'Отчёт~2 по проекту/заметка.md')).not.toThrow()

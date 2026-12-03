@@ -93,7 +93,6 @@ export function isApprovalMode(value: unknown): value is ApprovalMode {
 }
 
 const APPROVALS_SECTION_RE = /^approvals:\s*(#.*)?$/
-const APPROVALS_SCALAR_RE = /^approvals:\s*[^#\s]/
 
 /** Extracts the raw scalar text of a `mode:` line (tolerating single/double
  * quotes and a trailing inline comment) and normalizes it the way hermes'
@@ -145,72 +144,6 @@ export function parseApprovalsMode(yamlText: string): ApprovalMode {
   if (lower === 'true') return 'manual'
   if (lower === 'false') return 'off'
   return 'manual'
-}
-
-export interface MergeApprovalsModeResult {
-  text: string
-  changed: boolean
-  /** True only when `approvals:` exists but is a scalar (not a mapping),
-   * e.g. `approvals: off` — genuinely unparseable by this line-based
-   * transform. Callers should leave the file untouched and surface an
-   * error rather than risk corrupting it. */
-  unexpectedStructure: boolean
-}
-
-/** Merges `mode` into the `approvals:` mapping of a hermes `config.yaml`
- * text, preserving every other key (e.g. `timeout`) and all comments. If the
- * `approvals:` mapping doesn't exist yet, a new block is appended at the end
- * of the file (unlike `mergeModelIntoConfigYaml`, which requires the
- * `model:` mapping to already exist). The value is always written quoted
- * (`mode: "smart"`) to sidestep the YAML 1.1 bare-boolean-word pitfall
- * (`off`/`no`/`on`/`yes` parsing as booleans). `changed` is false when the
- * effective mode (per `parseApprovalsMode`) already matches. */
-export function mergeApprovalsModeIntoConfigYaml(
-  yamlText: string,
-  mode: ApprovalMode
-): MergeApprovalsModeResult {
-  const lines = yamlText.split('\n')
-  if (lines.some((line) => APPROVALS_SCALAR_RE.test(line))) {
-    return { text: yamlText, changed: false, unexpectedStructure: true }
-  }
-
-  if (parseApprovalsMode(yamlText) === mode) {
-    return { text: yamlText, changed: false, unexpectedStructure: false }
-  }
-
-  const sectionStart = lines.findIndex((line) => APPROVALS_SECTION_RE.test(line))
-  if (sectionStart === -1) {
-    const separator = yamlText === '' || yamlText.endsWith('\n') ? '' : '\n'
-    const block = `approvals:\n  mode: ${JSON.stringify(mode)}\n`
-    return { text: `${yamlText}${separator}${block}`, changed: true, unexpectedStructure: false }
-  }
-
-  let sectionEnd = lines.length
-  for (let i = sectionStart + 1; i < lines.length; i++) {
-    if (TOP_LEVEL_LINE_RE.test(lines[i])) {
-      sectionEnd = i
-      break
-    }
-  }
-
-  const sectionLines = lines.slice(sectionStart + 1, sectionEnd)
-  let modeSet = false
-  const nextSectionLines = sectionLines.map((line) => {
-    if (/^\s*mode:/.test(line)) {
-      modeSet = true
-      return `  mode: ${JSON.stringify(mode)}`
-    }
-    return line
-  })
-  if (!modeSet) nextSectionLines.unshift(`  mode: ${JSON.stringify(mode)}`)
-
-  const nextLines = [
-    ...lines.slice(0, sectionStart + 1),
-    ...nextSectionLines,
-    ...lines.slice(sectionEnd)
-  ]
-
-  return { text: nextLines.join('\n'), changed: true, unexpectedStructure: false }
 }
 
 /** Checks whether `envVarName` is *assigned* on some line of `.env`-style
@@ -402,38 +335,4 @@ export const PROVIDER_KEY_NAMES_ENV = 'AEC_PROVIDER_KEY_NAMES'
 export function withProviderKeyNames(keyEnv: Record<string, string>): Record<string, string> {
   const names = Object.keys(keyEnv).sort()
   return names.length === 0 ? keyEnv : { ...keyEnv, [PROVIDER_KEY_NAMES_ENV]: names.join(',') }
-}
-
-/** Payload accepted by the `settings:save` IPC handler. `key: string` sets a
- * new key, `key: null` clears it, `key: undefined` (or omitted) leaves it
- * untouched. Validated here at the IPC boundary before anything touches
- * safeStorage or the filesystem. */
-export interface SaveLlmSettingsPayload {
-  model?: string
-  baseUrl?: string
-  key?: string | null
-}
-
-/** Type-boundary validator for the `settings:save` IPC payload. Returns the
- * payload narrowed to `SaveLlmSettingsPayload` on success, or an error
- * message on the first invalid field. */
-export function validateSaveLlmSettingsPayload(
-  value: unknown
-): { ok: true; payload: SaveLlmSettingsPayload } | { ok: false; error: string } {
-  if (typeof value !== 'object' || value === null) {
-    return { ok: false, error: 'settings payload must be an object' }
-  }
-  const { model, baseUrl, key } = value as Record<string, unknown>
-
-  if (model !== undefined && typeof model !== 'string') {
-    return { ok: false, error: 'model must be a string' }
-  }
-  if (baseUrl !== undefined && typeof baseUrl !== 'string') {
-    return { ok: false, error: 'baseUrl must be a string' }
-  }
-  if (key !== undefined && key !== null && typeof key !== 'string') {
-    return { ok: false, error: 'key must be a string, null, or omitted' }
-  }
-
-  return { ok: true, payload: { model, baseUrl, key } }
 }

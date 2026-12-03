@@ -24,7 +24,11 @@
 
 import { app, dialog, session, BrowserWindow, type WebContents } from 'electron'
 
-import { decidePreviewNavigation, describeNavigation, previewFileAllowed } from './preview-nav-policy'
+import {
+  decidePreviewNavigation,
+  describeNavigation,
+  previewFileAllowed
+} from './preview-nav-policy'
 import { admitPreviewGuestPartition, isPreviewPartition } from './preview-guest-activity'
 import { applyPermissionPolicy } from './permission-policy'
 import { mainT } from './i18n'

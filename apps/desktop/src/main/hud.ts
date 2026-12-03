@@ -45,7 +45,7 @@ let hud: BrowserWindow | undefined
 let sessionId: null | string = null
 let notify: ((state: HudState) => void) | undefined
 
-export function hudState(): HudState {
+function hudState(): HudState {
   return { open: hud !== undefined && !hud.isDestroyed(), sessionId }
 }
 
