@@ -23,3 +23,24 @@ def test_files_fts_virtual_table_is_queryable(tmp_path):
     row = conn.execute("SELECT rowid FROM files_fts WHERE files_fts MATCH 'hello'").fetchone()
 
     assert row == (1,)
+
+
+def test_a_search_reads_while_a_scan_holds_its_write_transaction(tmp_path):
+    """Full review 2026-12-02 (L29): a scan keeps one write transaction for its whole
+    pass; in the rollback journal a reader waited out its busy timeout and got
+    «database is locked». In WAL the reader sees the last committed state at once."""
+    path = tmp_path / "index.db"
+    writer = open_index(path)
+    reader = open_index(path)
+    reader.execute("PRAGMA busy_timeout = 0")
+
+    # A long pass whose changes spill to the file holds this lock.
+    writer.execute("BEGIN EXCLUSIVE")
+    writer.execute(
+        "INSERT INTO files (source_id, rel_path, status, indexed_at)"
+        " VALUES ('s', 'a.pdf', 'ok', '2026-12-03')"
+    )
+
+    assert reader.execute("SELECT count(*) FROM files").fetchone()[0] == 0
+    writer.commit()
+    assert reader.execute("SELECT count(*) FROM files").fetchone()[0] == 1

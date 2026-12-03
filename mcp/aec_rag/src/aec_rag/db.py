@@ -131,6 +131,11 @@ def open_index(path: Path | str) -> sqlite3.Connection:
     from aec_rag.vectors import load_extension
 
     load_extension(conn)
+    # Full review L29: a scan holds one write transaction for its whole pass; in the
+    # rollback journal `rag_query` waited out its busy timeout and failed with
+    # «database is locked». WAL lets readers see the last commit meanwhile (the
+    # graph store next to it is in WAL already). The mode is kept in the file.
+    conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(_SCHEMA)
     conn.commit()
     return conn

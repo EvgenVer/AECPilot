@@ -24,6 +24,7 @@ import asyncio
 import contextlib
 import re
 import sqlite3
+import threading
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -104,6 +105,9 @@ class RagServer:
         self.project_json = Path(project_json)
         self.vault = self.project_json.parent.parent
         self._conn: sqlite3.Connection | None = None
+        # Full review L29: sync tool bodies run on worker threads (mcp 2.0), so two
+        # first calls could each open a connection; one is kept, under this lock.
+        self._conn_lock = threading.Lock()
         self._index: LightRAG | None = None
         self._embedder: Any | None = None
         self._embedder_model = ""
@@ -117,6 +121,10 @@ class RagServer:
         return all_roots(self.project_json)
 
     def db(self) -> sqlite3.Connection:
+        with self._conn_lock:
+            return self._open_db()
+
+    def _open_db(self) -> sqlite3.Connection:
         if self._conn is None:
             # `check_same_thread=False` is set in `open_db` itself — mcp 2.0 really
             # does run a sync tool body on a worker thread (measured, 3.B0б), and
