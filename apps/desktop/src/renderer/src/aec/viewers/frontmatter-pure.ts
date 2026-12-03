@@ -5,9 +5,10 @@
 
 // A header opens on the very first line with `---` and closes with a line of `---` or `...`
 // (the YAML document end the agent's skill and Obsidian both accept). The blank lines after
-// it stay with it, so the body the editor returns does not lose them.
+// it stay with it, so the body the editor returns does not lose them. An empty header
+// (`---` right after `---`) is one too (review of the H6 fix).
 const FRONTMATTER =
-  /^(?:\uFEFF)?---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)(?:[ \t]*\r?\n)*/
+  /^(?:\uFEFF)?---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?(?:---|\.\.\.)[ \t]*(?:\r?\n|$)(?:[ \t]*\r?\n)*/
 
 export function splitFrontmatter(text: string): { header: string; body: string } {
   const match = FRONTMATTER.exec(text)
