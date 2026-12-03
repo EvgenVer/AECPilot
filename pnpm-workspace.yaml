@@ -11,7 +11,8 @@ overrides:
   mermaid: '>=11.16.1'
   # Task T20.13 (owner decision 2026-10-16, item 18): two IN_PLACE DOM XSS
   # advisories fixed in 3.4.16. Capped at the major mermaid already asks for.
-  dompurify: '^3.4.16'
+  # Audit before the 0.2.0 rebuild (2026-12-03): SAFE_FOR_TEMPLATES bypass, fixed in 3.4.18.
+  dompurify: '^3.4.18'
   # Task 4D-17. Both are patch bumps inside the major their parents already
   # depend on, so nobody's range is being forced open. `brace-expansion` rides
   # in on exceljs (three separate majors: archiver's glob chain, readdir-glob,
@@ -46,6 +47,9 @@ overrides:
   postcss@8: '^8.5.23'
   undici@7: '^7.29.1'
   js-yaml@4: '^4.3.2'
+  # Audit before the 0.2.0 rebuild (2026-12-03): electron-builder's own tar (build-time
+  # only); the one advisory fixed inside 7.x (non-finite PAX size) is fixed in 7.5.24.
+  tar@7: '^7.5.24'
   # Task T22 (electron-builder 26.17.0, build-time only): its tree brought undici 6
   # (node-gyp under @electron/rebuild) with three advisories fixed in 6.28.1, and
   # the newer brace-expansion/js-yaml advisories above reached it too. sprintf-js
@@ -231,6 +235,20 @@ auditConfig:
     # дороге get-windows > node-pre-gyp / node-gyp — тот же довод и те же поводы снять.
     - GHSA-xm6h-2993-3ch9
     - GHSA-9hmx-4f52-v64x
+    # Тот же аудит: tar@7 самого electron-builder (только сборка, app-builder-lib просит
+    # ^7.5.7, и его последняя версия 26.18.0 — тоже). Распаковывает он только то, что
+    # скачивает себе сам (Electron, NSIS), а не входные данные пользователя; исправления —
+    # только в tar 8, то есть форсированный мажор под сборщиком установщика.
+    # СНИМАТЬ: electron-builder перейдёт на tar 8.
+    - GHSA-25mm-r35j-6hgm
+    - GHSA-jmj2-9c5q-vw73
+    - GHSA-6wwr-g865-f46r
+    - GHSA-4pf9-5fpx-xmr6
+    - GHSA-3wwj-8j6r-q339
+    - GHSA-98v3-7xjr-fg83
+    - GHSA-rgjp-p5j7-w36x
+    - GHSA-p96f-8xj2-g85p
+    - GHSA-72fp-85cc-g945
 
 # Задача 3E.8 (UR30, отменённые HX7 и HX12). Обе нативные и обе обязаны
 # выполнить свой скрипт установки — иначе в пакете не окажется двоичного
