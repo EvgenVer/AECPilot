@@ -211,15 +211,14 @@ export function downloadedModelId(repo: string, repoPath: string): string {
 }
 
 /** The engine command line — what the T83 bench measured, plus the alias the
- *  index asks for, the layers on the GPU when the build has one, and the key. With
- *  `--api-key` the engine still answers `/health` without it (checked on the T83
- *  build: health 200, embeddings 401 without the key, 200 with it). */
+ *  index asks for and the layers on the GPU when the build has one. The key is in the
+ *  environment (`llamaServerEnv`); with it the engine still answers `/health` without it
+ *  (checked on the T83 build: health 200, embeddings 401 without the key, 200 with it). */
 export function llamaServerArgs(input: {
   modelPath: string
   alias: string
   port: number
   gpu: boolean
-  apiKey: string
 }): string[] {
   const window = String(LOCAL_CONTEXT_TOKENS)
   return [
@@ -240,10 +239,15 @@ export function llamaServerArgs(input: {
     window,
     '-np',
     '1',
-    '--api-key',
-    input.apiKey,
     ...(input.gpu ? ['-ngl', '99'] : [])
   ]
+}
+
+/** The engine's environment: the key goes in `LLAMA_API_KEY` (the env form of
+ *  `--api-key`), not on the command line, where every process on the machine could read
+ *  it (full review 2026-12-02, L1). */
+export function llamaServerEnv(base: NodeJS.ProcessEnv, apiKey: string): NodeJS.ProcessEnv {
+  return { ...base, LLAMA_API_KEY: apiKey }
 }
 
 /** Minutes to embed `chunks` fragments, rounded up; never «0». */

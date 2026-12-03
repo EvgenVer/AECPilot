@@ -49,6 +49,7 @@ import {
   isGgufPath,
   isGpuBackend,
   llamaServerArgs,
+  llamaServerEnv,
   localBaseUrl,
   LOCAL_KEY_ENV,
   localModelsDir,
@@ -471,10 +472,14 @@ export class LocalEmbeddings {
         modelPath: model.path,
         alias: model.id,
         port,
-        gpu: isGpuBackend(engine.backend),
-        apiKey: key
+        gpu: isGpuBackend(engine.backend)
       }),
-      { cwd: dirname(engine.binary), windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] }
+      {
+        cwd: dirname(engine.binary),
+        env: llamaServerEnv(process.env, key),
+        windowsHide: true,
+        stdio: ['ignore', 'ignore', 'pipe']
+      }
     )
     // Without a listener a failed spawn is an uncaught exception in the main process.
     let spawnError: Error | null = null
