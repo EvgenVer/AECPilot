@@ -411,6 +411,38 @@ def settle(out: Path) -> int:
     return subprocess.run([str(python), "-I", str(script), str(out)]).returncode
 
 
+def pinned_sha() -> str:
+    """HERMES_SHA as runtime/hermes-env.mjs pins it."""
+    import re
+
+    text = (RUNTIME / "hermes-env.mjs").read_text(encoding="utf-8")
+    found = re.search(r'^export const HERMES_SHA = "([0-9a-f]{40})";', text, re.M)
+    if not found:
+        raise ValueError("HERMES_SHA not found in runtime/hermes-env.mjs")
+    return found.group(1)
+
+
+def pin_refusal(ref: str) -> str | None:
+    """Why the core checkout cannot be staged, or None (full review 2026-12-02, M22).
+
+    The snapshot is taken from `.hermes-src` at `ref`; a checkout moved off the pin
+    would put another core into the installer than the one the app was tested on.
+    """
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "--verify", f"{ref}^{{commit}}"],
+        cwd=CORE_SRC,
+        text=True,
+        encoding="utf-8",
+    ).strip()
+    pinned = pinned_sha()
+    if revision != pinned:
+        return (
+            f"refusing: runtime/.hermes-src at {ref} is {revision}, the pin is {pinned}; "
+            "run node runtime/setup.mjs"
+        )
+    return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", required=True)
@@ -421,6 +453,10 @@ def main() -> int:
     if args.child:
         sys.path.insert(0, str(CORE_SRC))
         return child(args)
+    refusal = pin_refusal(args.ref)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 2
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     clear_previous(out)

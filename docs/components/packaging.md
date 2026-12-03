@@ -59,8 +59,15 @@ PowerPoint, PDF для навыка `microsoft-office`) в своей папке
 требует сети. Серверы запускаются как `python -s -m aec_rag` и т. п.
 
 `runtime/payload/payload-versions.json` записывает версии обоих payload (у ядра — и
-библиотек документов, `core.documents`); `setup.mjs`
-сверяет с ним хеши после сборки.
+библиотек документов, `core.documents`); `setup.mjs` после подготовки payload
+записывает их хеши и печатает расхождение версий с записью.
+
+Сборка установщика (`dist:win`, `dist:dir`) сначала запускает `dist:payload`: освежает
+копию MCP-серверов (`mcp-fresh.mjs`) и останавливается, если версии payload разошлись с
+записью (`payload-hashes.mjs versions --check`). `afterPack` прерывает сборку, если в
+упакованной программе нет `runtime/core/manifest.json` или
+`runtime/mcp/python/python.exe`, а `stage_core.py` отказывается готовить ядро, если
+`runtime/.hermes-src` стоит не на закреплённом `HERMES_SHA`.
 
 ### Что попадает в установщик
 

@@ -96,6 +96,10 @@ function runtimeModules(roots) {
   return copies
 }
 
+/** Files every installer must carry: the core payload's manifest and the MCP servers'
+ *  interpreter (full review 2026-12-02, M22). */
+const PAYLOAD_LANDMARKS = ['runtime/core/manifest.json', 'runtime/mcp/python/python.exe']
+
 /** Our `.mjs` layer and the data it reads at run time — not the dev tooling. */
 const RUNTIME_FILTER = [
   '*.mjs',
@@ -182,6 +186,16 @@ module.exports = {
     if (missing.length > 0) {
       throw new Error(
         `out/main asks for packages the packed app does not carry: ${missing.join(', ')} (T64)`
+      )
+    }
+    // Full review 2026-12-02 (M22): a staging that failed half-way used to give a "full"
+    // installer without the core or without the MCP servers' interpreter.
+    const absent = PAYLOAD_LANDMARKS.filter(
+      (rel) => !fs.existsSync(path.join(context.appOutDir, ...rel.split('/')))
+    )
+    if (absent.length > 0) {
+      throw new Error(
+        `the packed app has no ${absent.join(', ')} — run node runtime/setup.mjs (M22)`
       )
     }
     const license = fs.readFileSync(path.join(context.appOutDir, 'LICENSE.txt'), 'utf-8')
