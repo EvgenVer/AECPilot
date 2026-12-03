@@ -49,6 +49,12 @@ describe('workbook size limits', () => {
     expect(sheetTooBig(zipDeclaring([1000]))).toBeNull()
   })
 
+  // Review of the L10 fix: a ZIP64 marker (0xFFFFFFFF) passed as «unreadable», and exceljs
+  // then unpacked whatever the book held.
+  it('refuses a book whose directory uses ZIP64 sizes', () => {
+    expect(sheetTooBig(zipDeclaring([0xffffffff]))).toBe('unpacked')
+  })
+
   it('refuses a file past the packed cap without reading it', () => {
     expect(sheetTooBig(new Uint8Array(MAX_SHEET_FILE_BYTES + 1))).toBe('file')
   })
