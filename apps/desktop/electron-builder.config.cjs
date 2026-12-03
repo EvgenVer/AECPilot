@@ -97,10 +97,9 @@ function runtimeModules(roots) {
 }
 
 const { RUNTIME_MODULES } = require('./runtime-modules.cjs')
-
-/** Files every installer must carry: the core payload's manifest and the MCP servers'
- *  interpreter (full review 2026-12-02, M22). */
-const PAYLOAD_LANDMARKS = ['runtime/core/manifest.json', 'runtime/mcp/python/python.exe']
+// Files every installer must carry: the core payload's manifest and the MCP servers'
+// interpreter (full review 2026-12-02, M22).
+const { absentLandmarks } = require('./payload-landmarks.cjs')
 
 /** Our `.mjs` layer and the data it reads at run time — not the dev tooling: the
  *  modules are listed by name (`runtime-modules.cjs`, full review L31). */
@@ -190,9 +189,7 @@ module.exports = {
     }
     // Full review 2026-12-02 (M22): a staging that failed half-way used to give a "full"
     // installer without the core or without the MCP servers' interpreter.
-    const absent = PAYLOAD_LANDMARKS.filter(
-      (rel) => !fs.existsSync(path.join(context.appOutDir, ...rel.split('/')))
-    )
+    const absent = absentLandmarks(context.appOutDir)
     if (absent.length > 0) {
       throw new Error(
         `the packed app has no ${absent.join(', ')} — run node runtime/setup.mjs (M22)`
