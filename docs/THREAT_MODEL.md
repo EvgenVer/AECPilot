@@ -21,8 +21,11 @@ an arbitrary-file read next to a preserved `mtime`. Ranking starts here.
    scope lives only in its description does not have one.
 2. **The renderer is not trusted with a path, nor with consent.** The window is where
    somebody else's documents get rendered. "The window said so" is not evidence that a
-   human chose anything: main issues a capability after a native dialog *it* opened, and
-   consumes that capability on use (`apps/desktop/src/main/picked-paths.ts`, task 4D-11).
+   human chose anything: main issues a capability after a native dialog *it* opened
+   (`apps/desktop/src/main/picked-paths.ts`, task 4D-11). The capability is not consumed:
+   it holds for the rest of the run, for the 16 most recent picks, because the person
+   saves the file they picked more than once and reopens it in the preview. It names one
+   path; the window cannot widen it.
    A `confirmed: true` from the renderer is not consent, for the same reason a path from
    the renderer is not a choice. This does not weaken `contextIsolation`/`sandbox`/CSP —
    it is what remains true after they hold.
