@@ -477,3 +477,35 @@ def test_write_page_accepts_the_wiki_layout(tmp_path: Path, rel: str) -> None:
     checkpoint_pages(tmp_path)
 
     assert write_page(tmp_path, rel, "текст")["written"] is True
+
+
+def test_pages_written_at_once_are_all_recorded(tmp_path: Path) -> None:
+    """Review of the H8 fix: sync tools run on worker threads, and the record of written
+    pages was a read-modify-write through one fixed temp file — two writes at once lost a
+    record or failed on the shared temp file after the page was already written."""
+    import json
+    import threading
+
+    from aec_rag.wiki import WRITTEN_FILE, write_page
+
+    init_wiki(tmp_path)
+    names = [f"wiki/entities/П{i}.md" for i in range(24)]
+    start = threading.Barrier(len(names))
+    errors: list[BaseException] = []
+
+    def write(name: str) -> None:
+        start.wait()
+        try:
+            write_page(tmp_path, name, f"страница {name}")
+        except BaseException as error:  # noqa: BLE001 - the test reports every failure
+            errors.append(error)
+
+    threads = [threading.Thread(target=write, args=(name,)) for name in names]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert errors == []
+    recorded = json.loads((tmp_path / WRITTEN_FILE).read_text(encoding="utf-8"))
+    assert len(recorded) == len(names)

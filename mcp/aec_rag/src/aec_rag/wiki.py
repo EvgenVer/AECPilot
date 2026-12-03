@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import sqlite3
+import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -404,9 +405,14 @@ def _read_json(path: Path) -> dict[str, str]:
     return value if isinstance(value, dict) else {}
 
 
+#: Review of the H8 fix: sync tools run on worker threads, so the read-modify-write of the
+#: two records goes under one lock, and each write has a temp file of its own.
+_RECORD_LOCK = threading.RLock()
+
+
 def _write_json(path: Path, value: dict[str, str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f"{path.name}.tmp")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
     tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(path)
 
@@ -433,7 +439,11 @@ def checkpoint_pages(vault: Path) -> dict[str, str]:
     and only while they still hold what it wrote — a page the person edited stays theirs.
     The very first checkpoint, with no record at all, takes every page as the agent's: the
     skill calls it right after building a fresh wiki."""
-    vault = Path(vault)
+    with _RECORD_LOCK:
+        return _checkpoint_pages(Path(vault))
+
+
+def _checkpoint_pages(vault: Path) -> dict[str, str]:
     state_path = vault / STATE_FILE
     if not state_path.exists():
         state = {
@@ -601,9 +611,10 @@ def write_page(vault: Path, rel: str, text: str) -> dict[str, object]:
     target.write_text(text, encoding="utf-8", newline="\n")
     # H8: remember what was written, so the checkpoint takes only this page as the agent's.
     written_path = vault / WRITTEN_FILE
-    written = _keyed(_read_json(written_path))
-    written[key] = _page_digest(target)
-    _write_json(written_path, written)
+    with _RECORD_LOCK:
+        written = _keyed(_read_json(written_path))
+        written[key] = _page_digest(target)
+        _write_json(written_path, written)
     return {"path": rel, "written": True}
 
 
