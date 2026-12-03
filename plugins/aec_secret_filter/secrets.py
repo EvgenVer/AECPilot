@@ -33,6 +33,15 @@ _PATTERNS: list[tuple[re.Pattern, str]] = [
     # здесь почти не бывает.
     (re.compile(r"\bsk-[A-Za-z0-9_-]{16,}"), "openai_key"),
     (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}"), "github_token"),
+    (re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}"), "github_token"),
+    # Провайдеры, которые продукт поддерживает (ревью 2026-12-02, M17): xAI, Tavily,
+    # Groq, ElevenLabs (`sk_` с подчёркиванием — не OpenAI).
+    (
+        re.compile(
+            r"\b(?:xai-[A-Za-z0-9]{20,}|tvly-[A-Za-z0-9_-]{20,}|gsk_[A-Za-z0-9]{20,}|sk_[A-Za-z0-9]{20,})"
+        ),
+        "provider_key",
+    ),
     (re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}"), "slack_token"),
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "aws_access_key"),
     (re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"), "google_api_key"),
@@ -70,7 +79,7 @@ _PATTERNS: list[tuple[re.Pattern, str]] = [
     (
         re.compile(
             r"(?i)\b(?:пароль|password|passwd|api[\s_-]?key|apikey|secret|token|токен|"
-            r"ключ\s+доступа|access[\s_-]?key|client[\s_-]?secret)\b"
+            r"ключ(?:\s+доступа|\s+API)?|API[\s-]?ключ|access[\s_-]?key|client[\s_-]?secret)\b"
             r"[^.!?\n]{0,40}?"
             r"(?:\s*[:=]\s*|\s[—–-]\s|\s+(?:это|is)\s+)"
             r"[\"']?(?=[^\s\"']*[A-Za-z])(?=[^\s\"']*\d)[^\s\"']{8,}"

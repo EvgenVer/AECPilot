@@ -54,6 +54,20 @@ SECRETS = [
         "labelled_secret",
     ),
     ("ключ доступа через тире", "ключ доступа для выгрузки — a1b2c3d4e5f6", "labelled_secret"),
+    # Full review 2026-12-02 (M17): keys of providers the product supports, and the most
+    # natural Russian labels, passed the filter.
+    ("ключ xAI", "запомни ключ xai-A1b2C3d4E5f6G7h8I9j0K1l2M3n4", "provider_key"),
+    ("ключ Tavily", "поиск: tvly-dev-A1b2C3d4E5f6G7h8I9j0K1l2", "provider_key"),
+    ("ключ Groq", "gsk_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6", "provider_key"),
+    ("ключ ElevenLabs", "голос: sk_a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6", "provider_key"),
+    (
+        "токен GitHub нового вида",
+        "github_pat_11ABCDEFG0A1b2C3d4E5f6_G7h8I9j0K1l2M3n4",
+        "github_token",
+    ),
+    ("ключ API с названием", "ключ API: Qwerty12345678", "labelled_secret"),
+    ("API-ключ с названием", "API-ключ xAI: Qwerty12345678", "labelled_secret"),
+    ("просто ключ с названием", "ключ = a1b2c3d4e5f6g7", "labelled_secret"),
 ]
 
 
@@ -79,6 +93,8 @@ INNOCENT = [
     ("название и тире без значения", "пароль от почты — его знает только бухгалтерия"),
     ("название и разделитель, значение словом", "api_key это обычная строка из консоли"),
     ("значение без букв", "ключ доступа к воротам — 12345678"),
+    ("ключевой узел", "ключевой узел схемы — ЩР1 на отметке 3.600"),
+    ("ключ без значения", "ключ API выдаёт заказчик, у нас его нет"),
 ]
 
 
