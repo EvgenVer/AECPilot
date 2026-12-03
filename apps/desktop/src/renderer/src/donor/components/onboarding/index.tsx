@@ -4,19 +4,10 @@
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
- *   [3] registered our RecommendedKeyRow (aec/onboarding) at the top of the picker
  *   [6] provider-picker defaults (owner decision 2026-10-06, D-174): no featured
- *       OAuth provider (FEATURED_ID ''), the ChatGPT subscription second as a plain
- *       row, everything else behind the disclosure with the key rows ahead of the
- *       OAuth list (Nous Portal last); the key form shows no featured row either
- *       (their NOUS_FALLBACK constant is not kept; FeaturedProviderRow stays
- *       imported for that branch, which no longer has a provider to show);
- *       the OpenAI key row named 'OpenAI-API' (owner decision 2026-10-07, D-188).
- *       Beyond constants and order this touches two lines of the picker: the
- *       disclosure is always on (`collapsible = true`, their rule keyed it to a
- *       featured provider that no longer exists) and the ChatGPT row is drawn as
- *       a plain `ProviderRow`, not their featured card (full review 2026-12-02,
- *       L25: recorded, not reverted — reverting would bring back D-174)
+ *       OAuth provider (FEATURED_ID ''), read by «Settings → Providers» here and by our
+ *       first-run picker (`aec/onboarding/OnboardingOverlay.tsx`), which replaces this
+ *       file's overlay in the registration table
  * (no other edits)
  */
 import type { ModelOptionProvider } from '@hermes/shared'
@@ -59,7 +50,6 @@ import {
 } from '@/store/onboarding'
 import { $onboardingSurfaces, onboardingSurfaceActive } from '@/store/onboarding-presence'
 import type { OAuthProvider } from '@/types/hermes'
-import { RecommendedKeyRow } from '../../../aec/onboarding/RecommendedKeyRow'
 
 import { DocsLink, FlowPanel, Status } from './flow'
 import { FreeTierSetupNotice } from './free-tier-setup-notice'
@@ -121,12 +111,7 @@ const API_KEY_OPTIONS: ApiKeyOption[] = [
   },
   {
     id: 'openai',
-    // EDIT [6]: у них 'OpenAI'. Их `saveOnboardingApiKey` ищет провайдера ядра по
-    // надписи строки (`label.toLowerCase()`), а ядро зовёт его 'openai-api':
-    // совпадения не было, бралась первая строка списка (Nous, без моделей), и
-    // окно закрывалось без шага выбора модели (D-188, решение владельца
-    // 2026-10-07 — надпись «OpenAI-API»).
-    name: 'OpenAI-API',
+    name: 'OpenAI',
     envKey: 'OPENAI_API_KEY',
     docsUrl: 'https://platform.openai.com/api-keys'
   },
@@ -612,11 +597,21 @@ function Header() {
 }
 
 // EDIT [6]: у них здесь 'nous' — Nous Portal с пометкой «Рекомендуется» над
-// всеми. Решение владельца 2026-10-06 (D-174): рекомендуем OpenAI по ключу
-// (наша `RecommendedKeyRow`), следом подписка ChatGPT, Nous — в конце списка.
-// Пустой id снимает выделенную строку и в «Настройки → Провайдеры».
+// всеми. Решение владельца 2026-10-06 (D-174): выделенной строки нет.
 export const FEATURED_ID = ''
-const TOP_OAUTH_ID = 'openai-codex'
+
+// Stand-in for the Nous row when the OAuth provider list could not be read
+// (it failed or came back empty, which drops the picker onto the key form).
+// Starting sign-in only needs the id; the backend's start reply decides the flow.
+const NOUS_FALLBACK: OAuthProvider = {
+  cli_command: 'hermes auth add nous',
+  docs_url: 'https://portal.nousresearch.com',
+  flow: 'device_code',
+  id: FEATURED_ID,
+  name: 'Nous Portal',
+  status: { logged_in: false }
+}
+
 const SHOW_ALL_KEY = 'hermes-onboarding-show-all-v1'
 
 const readShowAll = () => {
@@ -679,13 +674,14 @@ export function Picker({ ctx }: { ctx: OnboardingContext }) {
     return <Status>{t.onboarding.lookingUpProviders}</Status>
   }
 
-  // EDIT [6]: наверху — наша строка OpenAI и подписка ChatGPT обычной строкой;
-  // остальное всегда под «Другие провайдеры», строки ключей перед OAuth, чтобы
-  // Nous Portal (последний в PROVIDER_ORDER) замыкал список.
-  const featured = ordered.find(p => p.id === TOP_OAUTH_ID) ?? null
-  const rest = featured ? ordered.filter(p => p.id !== TOP_OAUTH_ID) : ordered
-  const collapsible = true
-  const showRest = showAll
+  const featured = ordered.find(p => p.id === FEATURED_ID) ?? null
+  const rest = featured ? ordered.filter(p => p.id !== FEATURED_ID) : ordered
+  // Collapse the secondary providers behind a disclosure whenever Nous Portal
+  // is present to anchor the choice — otherwise show the full list. The
+  // Fireworks/OpenRouter key rows always live behind the disclosure, so the
+  // toggle is warranted even when there are no other OAuth providers.
+  const collapsible = Boolean(featured)
+  const showRest = !collapsible || showAll
 
   // "Run models locally" leaves the picker for Settings -> Providers ->
   // Local Models, where install/download live. First-run: persist the skip
@@ -705,8 +701,7 @@ export function Picker({ ctx }: { ctx: OnboardingContext }) {
   return (
     <div className="grid gap-2">
       <div className="grid max-h-[60dvh] gap-2 overflow-y-auto p-1">
-        <RecommendedKeyRow onClick={() => openKeyForm('OPENAI_API_KEY')} />
-        {featured ? <ProviderRow onSelect={select} provider={featured} /> : null}
+        {featured ? <FeaturedProviderRow onSelect={select} provider={featured} /> : null}
         {/* The no-account path: everything runs on this machine. Shipped
             behind the --local launch flag. (Fireworks moved into the
             expanded list on main.) */}
@@ -716,10 +711,10 @@ export function Picker({ ctx }: { ctx: OnboardingContext }) {
             {/* Fireworks leads the expanded list, matching CANONICAL_PROVIDERS
                 (Nous → Fireworks), but stays hidden until the user opens it. */}
             <FireworksProviderRow onClick={() => openKeyForm('FIREWORKS_API_KEY')} />
-            <OpenRouterProviderRow onClick={() => openKeyForm('OPENROUTER_API_KEY')} />
             {rest.map(p => (
               <ProviderRow key={p.id} onSelect={select} provider={p} />
             ))}
+            <OpenRouterProviderRow onClick={() => openKeyForm('OPENROUTER_API_KEY')} />
           </>
         ) : null}
       </div>
@@ -770,9 +765,7 @@ function KeyFormStep({
   onSelect: (provider: OAuthProvider) => void
   providers: OAuthProvider[]
 }) {
-  // EDIT [6]: their fallback put Nous Portal over the key form when the OAuth list could not be
-  // read; with no featured provider (FEATURED_ID '', D-174) there is no row to fall back to.
-  const nous = localEndpoint ? null : (providers.find(p => p.id === FEATURED_ID) ?? null)
+  const nous = localEndpoint ? null : (providers.find(p => p.id === FEATURED_ID) ?? NOUS_FALLBACK)
 
   return (
     <div className="grid gap-3">

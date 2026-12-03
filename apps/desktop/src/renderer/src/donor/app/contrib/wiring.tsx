@@ -24,6 +24,9 @@
  *   [3] the session-import view (`SessionImportView`) is not mounted — SPEC
  *       HX30 (owner decision 2026-10-15)
  *   [3] the real-profile preview sign-in sync is not mounted — SPEC HX36 (owner decision 2026-11-23)
+ *   [3] the first-run provider picker registered is ours
+ *       (`aec/onboarding/OnboardingOverlay.tsx`, the owner's provider order D-174/D-188)
+ *       instead of `@/components/onboarding`'s (review of the L25 fix, 2026-12-03)
  * (no other edits)
  */
 /**
@@ -49,7 +52,7 @@ import { ExternalOpenFailedDialog } from '@/components/external-open-failed-dial
 import { FindBar } from '@/components/find-bar'
 import { GatewayConnectingOverlay } from '@/components/gateway-connecting-overlay'
 import { NotificationStack } from '@/components/notifications'
-import { DesktopOnboardingOverlay } from '@/components/onboarding'
+import { DesktopOnboardingOverlay } from '../../../aec/onboarding/OnboardingOverlay'
 import { $newSessionTabAction, registerPaneCloser } from '@/components/pane-shell/tree/store'
 import { setWorkspaceScope } from '@/components/pane-shell/workspace-scope'
 import { RemoteDisplayBanner } from '@/components/remote-display-banner'

@@ -35,10 +35,7 @@ describe('порядок провайдеров в окне «Настроим �
 // строка (Nous, без моделей) и шаг выбора модели пропадал.
 describe('строка ключа OpenAI в окне первого запуска', () => {
   it('надпись совпадает с именем провайдера в ядре', () => {
-    const source = readFileSync(
-      resolve(__dirname, '../../donor/components/onboarding/index.tsx'),
-      'utf-8'
-    )
+    const source = readFileSync(resolve(__dirname, 'OnboardingOverlay.tsx'), 'utf-8')
     const row = /id: 'openai',[\s\S]*?name: '([^']+)',\s*envKey: 'OPENAI_API_KEY'/.exec(source)
     expect(row?.[1].toLowerCase()).toBe('openai-api')
   })
