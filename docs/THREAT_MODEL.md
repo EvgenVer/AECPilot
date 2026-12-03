@@ -40,7 +40,8 @@ the main process. A check on the wrong side of a boundary is decoration.
 
 ### Accepted risks — decided, not overlooked
 The first two were put to the owner on 2026-08-26 with the measurement in hand and decided
-there; the third on 2026-12-02 (full review, finding L20).
+there; the third on 2026-12-02 (full review, finding L20); the fourth follows from the
+owner's decision on H1 the same day (deny lists now, an allow list after 0.2.0).
 They are written down because an accepted risk that nobody recorded is indistinguishable
 from one nobody noticed — and the next reviewer will raise them again otherwise.
 
@@ -83,10 +84,23 @@ from one nobody noticed — and the next reviewer will raise them again otherwis
   moving these tokens into our store would mean rewriting the core's channel setup.
   What it admits: anyone who can read the profile folder (another program of the same
   Windows user, a backup copy of the profile) can act as the bot.
+- **A compromised window can still use the core features the donor's window offers
+  (review of the H1 fix, 2026-12-03).** The pass-through to the gateway refuses a list of
+  methods and routes (`DENIED_RPC_METHODS`, `DENIED_REST_ROUTES` in
+  `main/gateway-passthrough-pure.ts`); everything else a window can name, it can call. Two
+  of those are features the person uses and are therefore not on the list: `config.set`
+  with `yolo` or `approval_mode` (the approvals switch, UR11 — `off` is one of its modes)
+  and `POST /api/profiles/import` (the profile menu's «Import profile…», which takes an
+  archive path and creates a new profile beside the others, never over the open one).
+  What it admits: code running in the window — only reachable through a flaw in the window
+  itself, which shows the agent's text but runs none of it — can turn command approvals
+  off and then send a prompt, or import an archive from any path it names. Closed by the
+  allow list planned after 0.2.0 (`docs/TASKS.md`, Later), which would let these through
+  only from the controls that offer them.
 
 Revisit each when the reasoning behind it changes: a source that can be connected
 without a person picking the folder, a server gateway that listens beyond loopback, or a
-core that encrypts channel tokens itself.
+core that encrypts channel tokens itself, and the allow list for the window's calls.
 
 ### Specific notes
 - **The task tools listen on a local port (T99, decision 0025).** `aec-workbench` is an
