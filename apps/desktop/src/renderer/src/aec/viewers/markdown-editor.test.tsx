@@ -237,6 +237,34 @@ test('несохранённое при уходе не записалось —
   )
 })
 
+// Review of the full-review fixes (M13): another project was opened while the tab still held
+// an unsaved edit. The edit goes into the project it was loaded from, not into the void.
+test('правка при смене проекта записывается в свой проект', async () => {
+  const getCurrentProject = vi.fn().mockResolvedValue({ name: 'p', vaultPath: 'C:/p' })
+  window.aecpilot.getCurrentProject = getCurrentProject
+  openDocument({ locator: {}, relPath: 'wiki/страница.md' })
+  show()
+  await waitFor(() => expect(screen.getByText('Кабельный журнал')).toBeTruthy(), EDITOR_UP)
+
+  const paragraph = [...document.querySelectorAll('.ProseMirror p')].find((one) =>
+    one.textContent?.includes('текст страницы')
+  )
+  const node = paragraph?.firstChild as Text
+  node.data = 'текст страницы с правкой'
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  getCurrentProject.mockResolvedValue({ name: 'q', vaultPath: 'C:/q' })
+  readDocument.mockClear()
+  cleanup()
+
+  await waitFor(() => expect(writeVaultFile).toHaveBeenCalled(), EDITOR_UP)
+  const [rel, text, vault] = writeVaultFile.mock.calls[0]
+  expect(rel).toBe('wiki/страница.md')
+  expect(text).toContain('с правкой')
+  expect(vault).toBe('C:/p')
+  // The same relative path in the other project is another file: it is not read.
+  expect(readDocument).not.toHaveBeenCalled()
+})
+
 // Ревью T84: вкладку закрыли при открытом вопросе «чья версия» — своя правка
 // ложится копией рядом, файл агента не трогается.
 test('копия своей правки — рядом, с пометкой в имени', () => {

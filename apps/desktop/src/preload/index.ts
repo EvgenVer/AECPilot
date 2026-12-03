@@ -391,8 +391,8 @@ const api: AecpilotApi = {
     return () => ipcRenderer.removeListener('graph:add-state', listener)
   },
   getVaultTree: () => ipcRenderer.invoke('vault:tree'),
-  createVaultFile: (parentRel, name) =>
-    ipcRenderer.invoke('vault:create-file', { parentRel, name }),
+  createVaultFile: (parentRel, name, vault) =>
+    ipcRenderer.invoke('vault:create-file', { parentRel, name, vault }),
   createVaultDir: (parentRel, name) => ipcRenderer.invoke('vault:create-dir', { parentRel, name }),
   renameVaultEntry: (rel, newName) => ipcRenderer.invoke('vault:rename', { rel, newName }),
   deleteVaultEntry: (rel) => ipcRenderer.invoke('vault:delete', { rel }),

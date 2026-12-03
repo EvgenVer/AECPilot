@@ -135,8 +135,13 @@ export function MarkdownEditor(): React.JSX.Element | null {
     const save = async (): Promise<void> => {
       const work = pending.current
       if (!work || conflictOpen) return
+      // Review of the M13 fix: another project is open now, so the same relative path names
+      // another file and nothing is read. The edit still goes to disk — into the project it
+      // was loaded from (the main process writes only into a project opened in this run).
       if (await projectChanged()) {
         pending.current = null
+        const result = await window.aecpilot.writeVaultFile(work.rel, work.text, vault ?? undefined)
+        if (!result.ok) lostOnLeave(work.rel, result.error)
         return
       }
       // Ревью T84: перед записью — что сейчас на диске. Агент мог записать файл
@@ -172,16 +177,17 @@ export function MarkdownEditor(): React.JSX.Element | null {
      *  правка ложится рядом копией — потерять нельзя ни одну. */
     const keepBoth = async (mine: string): Promise<void> => {
       pending.current = null
-      if (await projectChanged()) return
       const copy = minePath(request.relPath)
       const slash = copy.lastIndexOf('/')
       // Запись в хранилище идёт только в существующий файл — копию заводим.
       // Уже есть (закрывали так раньше) — заводить не нужно, пишем поверх неё.
+      // Both go to the project the tab was loaded from, even when another is open now.
       await window.aecpilot.createVaultFile(
         slash > 0 ? copy.slice(0, slash) : undefined,
-        copy.slice(slash + 1)
+        copy.slice(slash + 1),
+        vault ?? undefined
       )
-      const result = await window.aecpilot.writeVaultFile(copy, mine)
+      const result = await window.aecpilot.writeVaultFile(copy, mine, vault ?? undefined)
       if (!result.ok) lostOnLeave(copy, result.error)
     }
 

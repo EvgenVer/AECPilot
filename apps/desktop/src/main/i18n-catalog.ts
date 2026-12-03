@@ -279,7 +279,7 @@ const ru = {
   'vault.symlink': 'Путь ведёт за пределы проекта через симлинк',
   'vault.serviceFolder': 'Доступ к служебной папке .aecpilot запрещён',
   'vault.projectChanged':
-    'Открыт другой проект — правка файла прежнего проекта не записана в новый',
+    'Проект, из которого открыт файл, в этом запуске не открывался — правка не записана',
   'vault.rootOperation': 'Операция над корнем vault недопустима',
   'vault.isProjectFolder': 'Это папка проекта, а не документ',
   'vault.nameEmpty': 'Имя не может быть пустым',
@@ -821,7 +821,7 @@ const en: Catalog = {
   'vault.symlink': 'The path leads outside the project through a symlink',
   'vault.serviceFolder': 'Access to the .aecpilot service folder is forbidden',
   'vault.projectChanged':
-    'Another project is open — the edit to the previous project’s file was not written into it',
+    'The project this file was opened from was not opened in this run — the edit was not written',
   'vault.rootOperation': 'This operation on the vault root is not allowed',
   'vault.isProjectFolder': 'This is a project folder, not a document',
   'vault.nameEmpty': 'The name cannot be empty',

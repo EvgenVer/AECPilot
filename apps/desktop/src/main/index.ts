@@ -405,6 +405,7 @@ import { LocalEmbeddings, localKeyEnvSync, localTargetSync } from './local-embed
 import { discardLeftoverBackups } from './backup-archive-pure'
 import { Dictation, dictationInstalled, holdVoiceConfig } from './dictation'
 import { isDictationUpload, requestProfile } from './dictation-pure'
+import { OpenedProjects } from './opened-projects-pure'
 import {
   downloadedModelId,
   LOCAL_PROVIDER,
@@ -953,6 +954,9 @@ let sessionId: string | undefined
 // project:open. Switching projects mid-session replaces this and (task 1.20)
 // abandons the active chat session — see resetActiveSessionForProjectSwitch.
 let currentProject: OpenProject | undefined
+/** Review of the M13 fix: the projects opened in this run. An editor tab's unsaved edit
+ *  outliving a project switch is written into its own project, which must be one of these. */
+const openedProjects = new OpenedProjects()
 // Bumped whenever sessions:new/sessions:switch assign sessionId directly, so
 // an in-flight ensureSession() create can detect it was superseded and must
 // not overwrite the newer sessionId with its own stale result.
@@ -5359,6 +5363,7 @@ ipcMain.handle('project:create', async (_event, payload: unknown) => {
   if (!result.ok) return result
 
   currentProject = result.project
+  openedProjects.remember(result.project.vaultPath)
   watchProjectFolder(result.project.vaultPath)
   closeWorkbenchWindows()
   void openWorkbench(result.project.vaultPath)
@@ -5460,6 +5465,7 @@ function watchProjectFolder(vaultPath: string | null): void {
  * the restore at start-up (task 3G.20, D-89), so both open a project the same way. */
 async function activateOpenedProject(project: OpenProject): Promise<void> {
   currentProject = project
+  openedProjects.remember(project.vaultPath)
   watchProjectFolder(filesAreRemote() ? null : project.vaultPath)
   // Task T98 (decision 0025): the project's tasks — not in the «server + laptop» mode.
   closeWorkbenchWindows()
@@ -6714,13 +6720,15 @@ ipcMain.handle('vault:create-file', (_event, payload: unknown) => {
   if (typeof payload !== 'object' || payload === null) {
     return { ok: false, error: 'invalid payload' }
   }
-  const { parentRel, name } = payload as Record<string, unknown>
+  const { parentRel, name, vault } = payload as Record<string, unknown>
   if (typeof name !== 'string') return { ok: false, error: 'name must be a string' }
   if (parentRel !== undefined && typeof parentRel !== 'string') {
     return { ok: false, error: 'invalid parentRel' }
   }
+  const target = openedProjects.target(vault, currentProject.vaultPath)
+  if (!target) return { ok: false, error: mainT('vault.projectChanged') }
   try {
-    createFileEntry(currentProject.vaultPath, parentRel as string | undefined, name)
+    createFileEntry(target, parentRel as string | undefined, name)
     return { ok: true }
   } catch (error: unknown) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) }
@@ -6763,16 +6771,13 @@ ipcMain.handle('vault:write-file', (_event, payload: unknown) => {
   }
   if (typeof text !== 'string') return { ok: false, error: 'text must be a string' }
   // Full review 2026-12-02 (M13): the text of one project never goes into a file of another
-  // that was opened while its tab still had an unsaved edit.
-  if (
-    typeof vault === 'string' &&
-    resolve(vault).toLowerCase() !== resolve(currentProject.vaultPath).toLowerCase()
-  ) {
-    return { ok: false, error: mainT('vault.projectChanged') }
-  }
+  // that was opened while its tab still had an unsaved edit — it goes into its own project,
+  // and only one this run opened.
+  const target = openedProjects.target(vault, currentProject.vaultPath)
+  if (!target) return { ok: false, error: mainT('vault.projectChanged') }
 
   try {
-    writeVaultFile(currentProject.vaultPath, rel, text)
+    writeVaultFile(target, rel, text)
     return { ok: true }
   } catch (error: unknown) {
     const code = (error as { code?: string }).code
