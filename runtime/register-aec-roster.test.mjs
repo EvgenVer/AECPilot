@@ -15,7 +15,25 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { profileConfigPaths, writeRosterSnapshot } from './register-aec-roster.mjs'
+import {
+  AEC_ROSTER_CALL_TIMEOUT_SECONDS,
+  profileConfigPaths,
+  writeRosterSnapshot
+} from './register-aec-roster.mjs'
+
+// Full review 2026-12-02 (M18): the core's default call timeout (300 s) dropped a
+// specialist's answer the tool itself still waited for.
+describe('call timeout', () => {
+  it("outlasts the tool's own wait for the specialist", () => {
+    const runner = fs.readFileSync(
+      path.join(import.meta.dirname, '..', 'mcp', 'aec_roster', 'src', 'aec_roster', 'runner.py'),
+      'utf-8'
+    )
+    const ask = Number(/^ASK_TIMEOUT_SECONDS = (\d+)/m.exec(runner)?.[1])
+    expect(ask).toBeGreaterThan(0)
+    expect(AEC_ROSTER_CALL_TIMEOUT_SECONDS).toBeGreaterThan(ask)
+  })
+})
 
 const made = []
 

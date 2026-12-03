@@ -50,6 +50,12 @@ export const AEC_ROSTER_ARGS = AEC_ROSTER_COMMAND.args
  * machine that has to hold it. */
 export const ROSTER_SNAPSHOT_PATH = path.join(HERMES_HOME_DIR, 'aecpilot-roster.json')
 
+/** How long the core waits for one `ask_specialist` call, in seconds. The tool itself
+ * waits up to ASK_TIMEOUT_SECONDS (600, `mcp/aec_roster/src/aec_roster/runner.py`) for
+ * the specialist's turn; the core's default of 300 dropped a slower answer while the
+ * specialist stayed "busy". Full review 2026-12-02 (M18). */
+export const AEC_ROSTER_CALL_TIMEOUT_SECONDS = 660
+
 /**
  * Every profile's config.yaml on this install: the default profile's, plus one
  * per named profile. A named profile with no config.yaml yet still gets its
@@ -93,6 +99,7 @@ export function registerAecRoster({ homeDir = HERMES_HOME_DIR, hermesBin = HERME
     const merged = mergeMcpServerIntoConfigYaml(existing, 'aec-roster', {
       command: AEC_ROSTER_BIN,
       args: [...AEC_ROSTER_ARGS, '--roster', ROSTER_SNAPSHOT_PATH, '--hermes', hermesBin, '--home', homeDir],
+      timeout: AEC_ROSTER_CALL_TIMEOUT_SECONDS,
       enabled: true
     })
     if (!merged.changed) continue
