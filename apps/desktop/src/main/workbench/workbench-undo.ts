@@ -149,7 +149,11 @@ export function journalKeepFrom(entries: readonly JournalEntry[], keep: number):
       first.set(entry.request, index)
     }
   })
-  if (first.size <= keep) return 0
+  // Full review 2026-12-02 (L14): lines older than the oldest kept request are dropped
+  // whoever wrote them. Trimming used to start only past `keep` agent requests, so in a
+  // project where the agent rarely edits tasks the person's edits (whole tasks, before
+  // and after) piled up without end; nothing reads a line older than the oldest request.
+  if (first.size === 0) return entries.length
   const starts = [...first.values()].sort((a, b) => a - b)
-  return starts[starts.length - keep]
+  return starts[Math.max(0, starts.length - keep)]
 }

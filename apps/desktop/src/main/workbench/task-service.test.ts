@@ -247,6 +247,21 @@ describe('TaskService', () => {
     await reopened.close()
   })
 
+  it("drops the person's edits older than the agent's oldest request (full review L14)", async () => {
+    const service = await open()
+    const task = await service.create({ title: 'Узел' }, HUMAN)
+    for (let i = 0; i < 5; i++) await service.update(task.id, { progress: i }, HUMAN)
+    await service.update(task.id, { progress: 50 }, { kind: 'agent', request: 'r-1', text: 'x' })
+    await service.update(task.id, { progress: 60 }, HUMAN)
+    await service.close()
+    const reopened = await open()
+    const lines = journal()
+    expect(lines[0].request).toBe('r-1')
+    expect(lines).toHaveLength(2)
+    expect((await reopened.planUndo('r-1')).changes).toBe(1)
+    await reopened.close()
+  })
+
   it("a person's edit between two of the agent's changes is a conflict to ask about (full review M11)", async () => {
     const service = await open()
     const a = await service.create({ title: 'А' }, HUMAN)
