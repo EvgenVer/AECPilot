@@ -12,11 +12,14 @@
 //
 // `.env` не читается и не трогается: ключ `GEMINI_API_KEY` на стенде уже есть.
 //
-// Запуск: node runtime/stand-provider.mjs
+// Запуск: AEC_HERMES_HOME=<копия профиля> node runtime/stand-provider.mjs — профиль берётся
+// из hermes-env.mjs, и на профиле владельца (runtime/dev-profile) скрипт отказывает
+// (полное ревью 2026-12-02, M20).
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { HERMES_HOME_DIR } from "./hermes-env.mjs";
 
 export const STAND_PROVIDER = "gemini";
 export const STAND_AGENT_MODEL = "gemini-3.8-flash";
@@ -64,7 +67,7 @@ export function standConfig(yamlText) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const file = path.join(path.dirname(fileURLToPath(import.meta.url)), "dev-profile", "config.yaml");
+  const file = path.join(HERMES_HOME_DIR, "config.yaml");
   const before = fs.readFileSync(file, "utf-8");
   const after = standConfig(before);
   if (after === before) {

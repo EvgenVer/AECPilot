@@ -30,4 +30,30 @@ describe('probeHomeRefusal', () => {
     expect(probeHomeRefusal('C:/x/runtime/setup.mjs', OWNER, OWNER)).toBeNull()
     expect(probeHomeRefusal(undefined, OWNER, OWNER)).toBeNull()
   })
+
+  // Full review 2026-12-02 (M20): scripts in runtime/ without the -probe suffix.
+  const RUNTIME = path.dirname(OWNER)
+  it('refuses every other runtime entry point on the owner profile', () => {
+    for (const name of [
+      'soul-check.mjs',
+      'aec-sources-check.mjs',
+      'gateway-smoke.mjs',
+      'tool-registry.mjs',
+      'platform-registry.mjs',
+      'stand-provider.mjs'
+    ]) {
+      expect(probeHomeRefusal(path.join(RUNTIME, name), OWNER, OWNER), name).toMatch(
+        /AEC_HERMES_HOME/
+      )
+    }
+  })
+
+  it('lets setup, reset and the scripts that never touch the profile run', () => {
+    for (const name of ['setup.mjs', 'reset-clean.mjs', 'parity-registry.mjs', 'vendor-donor.mjs']) {
+      expect(probeHomeRefusal(path.join(RUNTIME, name), OWNER, OWNER), name).toBeNull()
+    }
+    expect(
+      probeHomeRefusal(path.join(RUNTIME, 'soul-check.mjs'), path.resolve('C:/Temp/copy'), OWNER)
+    ).toBeNull()
+  })
 })

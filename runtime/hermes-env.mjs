@@ -222,13 +222,36 @@ export const HERMES_HOME_DIR = process.env.AEC_HERMES_HOME
  * Windows paths compare without letter case.
  */
 export function probeHomeRefusal(entry, home, ownerProfile) {
-  if (!entry || !/-probe\.(mjs|py)$/i.test(path.basename(entry))) return null;
+  if (!entry) return null;
+  const name = path.basename(entry);
+  const runtimeDir = path.dirname(path.resolve(ownerProfile)).toLowerCase();
+  const inRuntime = path.resolve(entry).toLowerCase().startsWith(runtimeDir + path.sep);
+  // Full review 2026-12-02 (M20): `soul-check`, `aec-sources-check`, `gateway-smoke` and
+  // the `pnpm parity` registries wrote to or started the core on the owner's profile too.
+  // Every entry point in runtime/ is refused there except the ones that set the profile
+  // up or never touch it.
+  const guarded =
+    /-probe\.(mjs|py)$/i.test(name) || (inRuntime && !PROFILE_SAFE_ENTRIES.has(name.toLowerCase()));
+  if (!guarded) return null;
   const same = path.resolve(home).toLowerCase() === path.resolve(ownerProfile).toLowerCase();
   return same
-    ? `refusing: a probe never runs on the owner's profile ${ownerProfile}; set ` +
+    ? `refusing: ${name} never runs on the owner's profile ${ownerProfile}; set ` +
         "AEC_HERMES_HOME to a temporary copy of runtime/e2e-profile"
     : null;
 }
+
+/** Entry points in runtime/ allowed on the owner's profile: setup and reset own it, the
+ *  rest never read or write it. */
+const PROFILE_SAFE_ENTRIES = new Set([
+  "setup.mjs",
+  "reset-clean.mjs",
+  "parity-registry.mjs",
+  "contract-snapshot.mjs",
+  "donor-report.mjs",
+  "vendor-donor.mjs",
+  "untrusted-tools.mjs",
+  "mcp-fresh.mjs",
+]);
 
 const PROBE_REFUSAL = probeHomeRefusal(
   process.argv[1],
