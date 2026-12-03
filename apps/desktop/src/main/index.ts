@@ -5074,6 +5074,12 @@ ipcMain.on('hud:move-by', (_event, delta: unknown) => moveHudBy(delta))
 ipcMain.on('hud:set-bounds', (_event, bounds: unknown) => setHudBounds(bounds))
 ipcMain.on('hud:set-session', (_event, value: unknown) => setHudSession(value))
 
+// Задача 3.14. Ещё одно окно приложения — полноценное, против того же ядра.
+ipcMain.handle('window:open', () => {
+  createWindow()
+  return { ok: true }
+})
+
 // Задача 3M.3 (решение владельца 2026-10-14). «На весь экран» у графа — полный
 // экран Windows. Включает его ОКНО по просьбе страницы, а не сама страница:
 // разрешение `fullscreen` для страницы (политика 3.7a) остаётся закрытым. Выход

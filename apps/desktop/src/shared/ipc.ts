@@ -1976,7 +1976,7 @@ export interface AecpilotApi {
    * scan has finished yet this session, or the project was switched since —
    * `main` resets it on every project switch). Mirrors `getGatewayState`'s
    * hydrate-on-mount pattern — a scan can start/finish before the renderer
-   * subscribes to `onScanState`/`onScanReport`. */
+   * subscribes to `onScanReport`. */
   /** Задача T34: при подключении к серверу — состояние ЕГО сканера и имя его машины. */
   getScanState(): Promise<{
     scanning: boolean
@@ -1986,7 +1986,7 @@ export interface AecpilotApi {
   /** "Сканировать сейчас" — triggers an immediate scan of the current
    * project's sources. A no-op (still `ok: true`) if a scan is already in
    * flight; `ok: false` if no project is open. Resolves as soon as the scan
-   * is *requested*, not once it completes — watch `onScanState`/
+   * is *requested*, not once it completes — watch
    * `onScanReport` for the outcome. */
   triggerScan(): Promise<{ ok: boolean; error?: string }>
   /** Subscribes to completed scan reports (task 1.14), each tagged with the
