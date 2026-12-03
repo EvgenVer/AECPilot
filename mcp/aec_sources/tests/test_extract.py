@@ -118,3 +118,35 @@ async def test_traversal_is_refused(tmp_path):
         )
 
     assert result.is_error is True
+
+
+def test_only_the_requested_scanned_pages_are_recognised(tmp_path, monkeypatch):
+    """Full review 2026-12-02 (M16): recognition is 2–11 s a page, so a range read of a long
+    scan must not recognise the whole document first."""
+    import aec_rag.parse as parse
+    from aec_rag.parse import ParsedDocument, ParsedSegment
+    from aec_sources.extract import extract_text
+
+    scan = tmp_path / "скан.pdf"
+    scan.write_bytes(b"%PDF-1.4\n")
+    segments = tuple(ParsedSegment(locator={"page": n}, markdown="") for n in range(1, 101))
+    monkeypatch.setattr(
+        parse,
+        "parse_file",
+        lambda path: ParsedDocument(
+            doctype="pdf", markdown="", segments=segments, pending_pages=tuple(range(1, 101))
+        ),
+    )
+    asked: list[int] = []
+
+    def recognize(path, pages):
+        for page in pages:
+            asked.append(page)
+            yield page, f"текст {page}"
+
+    monkeypatch.setattr(parse, "recognize_pages", recognize)
+
+    text = extract_text(scan, [3, 4])
+
+    assert asked == [3, 4]
+    assert "текст 3" in text and "текст 4" in text

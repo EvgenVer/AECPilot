@@ -415,7 +415,7 @@ def parse_file(path: Path | str, *, converter: DocumentConverter | None = None) 
     raise ParseError(f"формат {suffix or '(без расширения)'} не индексируется: {path.name}")
 
 
-def parse_whole(path: Path | str) -> ParsedDocument:
+def parse_whole(path: Path | str, pages: tuple[int, int] | None = None) -> ParsedDocument:
     """Both passes at once, for a caller that needs one file's text now.
 
     `wiki_add_raw` is that caller: a person asked for this one file, and its
@@ -425,13 +425,15 @@ def parse_whole(path: Path | str) -> ParsedDocument:
     """
     path = Path(path)
     parsed = parse_file(path)
-    if not parsed.pending_pages:
+    # Full review 2026-12-02 (M16): with ``pages`` (first, last) only the scanned pages in that
+    # range are recognised — 2–11 s a page, so a 100-page scan read for two pages ran into the
+    # core's tool timeout while recognition went on loading the processor.
+    wanted = [
+        page for page in parsed.pending_pages if pages is None or pages[0] <= page <= pages[1]
+    ]
+    if not wanted:
         return parsed
-    texts = {
-        page: text
-        for page, text in recognize_pages(path, parsed.pending_pages)
-        if isinstance(text, str)
-    }
+    texts = {page: text for page, text in recognize_pages(path, wanted) if isinstance(text, str)}
     segments = tuple(
         ParsedSegment(locator=segment.locator, markdown=texts[number])
         if (number := int(segment.locator.get("page", 0))) in texts

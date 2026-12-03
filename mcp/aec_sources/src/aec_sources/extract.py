@@ -52,7 +52,7 @@ def extract_text(path: Path, pages: list[int] | None = None) -> str:
         raise ValueError("pages applies to PDF files only")
 
     try:
-        parsed = parse_whole(path)
+        parsed = parse_whole(path, wanted)
     except ParseError as exc:
         raise ValueError(str(exc)) from exc
 
