@@ -357,6 +357,9 @@ export function renameEntry(vaultPath: string, rel: string, newName: string): vo
   if (nameError) throw new Error(nameError)
   const oldAbs = resolveVaultEntryRel(vaultPath, rel)
   const newAbs = join(dirname(oldAbs), newName)
-  if (fs.existsSync(newAbs)) throw new Error(mainT('vault.nameExists'))
+  // Full review 2026-12-02 (L9): on a case-insensitive disk the new name differing only in
+  // letter case "exists" — it is the entry itself, and the rename is what is asked.
+  const sameEntry = oldAbs !== newAbs && oldAbs.toLowerCase() === newAbs.toLowerCase()
+  if (!sameEntry && fs.existsSync(newAbs)) throw new Error(mainT('vault.nameExists'))
   fs.renameSync(oldAbs, newAbs)
 }

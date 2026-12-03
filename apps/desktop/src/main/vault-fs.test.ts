@@ -495,6 +495,12 @@ describe('renameEntry', () => {
     expect(() => renameEntry(vaultPath, 'wiki/old.md', 'bad/name')).toThrow()
   })
 
+  // Full review 2026-12-02 (L9).
+  it('renames when only the letter case changes', () => {
+    renameEntry(vaultPath, 'wiki/old.md', 'Old.md')
+    expect(fs.readdirSync(path.join(vaultPath, 'wiki'))).toEqual(['Old.md'])
+  })
+
   it('rejects renaming a path that escapes the vault', () => {
     expect(() => renameEntry(vaultPath, '..\\outside.md', 'new.md')).toThrow(PathOutsideVaultError)
   })
