@@ -3,10 +3,8 @@
 // ЗАЧЕМ ЭТО СУЩЕСТВУЕТ. У ядра есть умолчания, которые для нашего продукта
 // неверны, и правятся они одинаково: если поле уже задано — не трогать (выбор
 // человека всегда старше нашего умолчания), если секции нет — дописать.
-// Первым таким полем был голос синтеза (задача 3.7a, `speech-voice-pure.ts`),
-// вторым — слово-активатор (3.7b). Тот файл написан раньше и делает то же
-// самое для `tts.voice`; свести их в один — работа отдельной задачи, а
-// переписывать работающий и покрытый тестами код заодно с новым здесь незачем.
+// Первым таким полем был голос синтеза (задача 3.7a), вторым — слово-активатор
+// (3.7b); голос из продукта с тех пор убран, правило осталось общим.
 //
 // ПОСТРОЧНАЯ ПРАВКА, А НЕ РАЗБОР YAML. Их конфиг человек читает и правит
 // руками: там комментарии, порядок и пустые строки, которые он расставил.
@@ -21,7 +19,21 @@ export interface ConfigScalarResult {
   unexpectedStructure: boolean
 }
 
-const TOP_LEVEL_LINE = /^\S/
+/** A line that ends a section: anything at the first column except a comment. A `# …`
+ *  at the first column inside a section is still the section (full review 2026-12-02,
+ *  L2): taken for its end, it hid the keys after it, and the key written a second time
+ *  stops the core 0.22+ (strict ruamel, T20.6). */
+const TOP_LEVEL_LINE = /^[^\s#]/
+
+/** The indentation of the section's children, from its first child; two spaces when it
+ *  has none. A key written with two spaces into a four-space section breaks the file. */
+function childIndent(lines: string[], start: number, end: number): string {
+  for (let index = start + 1; index < end; index += 1) {
+    const found = /^([ \t]+)[^\s#]/.exec(lines[index])
+    if (found) return found[1]
+  }
+  return '  '
+}
 
 /**
  * Дописывает `key: value` в секцию `section`, если такого ключа там ещё нет.
@@ -75,7 +87,13 @@ export function ensureSectionScalar(
     return { text: yamlText, changed: false, unexpectedStructure: false }
   }
 
-  const next = [...lines.slice(0, start + 1), `  ${key}: ${written}`, ...body, ...lines.slice(end)]
+  const indent = childIndent(lines, start, end)
+  const next = [
+    ...lines.slice(0, start + 1),
+    `${indent}${key}: ${written}`,
+    ...body,
+    ...lines.slice(end)
+  ]
 
   return { text: next.join('\n'), changed: true, unexpectedStructure: false }
 }
@@ -110,8 +128,6 @@ export function forceSectionScalar(
 ): ConfigScalarResult {
   const sectionScalar = new RegExp(`^${section}:\\s*[^#\\s]`)
   const sectionLine = new RegExp(`^${section}:\\s*(#[^\\r]*)?\\r?$`)
-  const keyLine = new RegExp(`^  ${key}:([^\\r]*)\\r?$`)
-
   const written = typeof value === 'string' ? JSON.stringify(value) : String(value)
   const lines = yamlText.split('\n')
 
@@ -131,6 +147,8 @@ export function forceSectionScalar(
   }
 
   const eol = lines[start].endsWith('\r') ? '\r' : ''
+  const indent = childIndent(lines, start, end)
+  const keyLine = new RegExp(`^${indent}${key}:([^\\r]*)\\r?$`)
   const found: number[] = []
   for (let index = start + 1; index < end; index += 1) {
     if (keyLine.test(lines[index])) found.push(index)
@@ -140,7 +158,7 @@ export function forceSectionScalar(
     // одноимённый ниже (`stt: local: enabled:`), ничего бы не дописал.
     const inserted = [
       ...lines.slice(0, start + 1),
-      `  ${key}: ${written}${eol}`,
+      `${indent}${key}: ${written}${eol}`,
       ...lines.slice(start + 1)
     ]
     return { text: inserted.join('\n'), changed: true, unexpectedStructure: false }
@@ -153,7 +171,7 @@ export function forceSectionScalar(
   }
 
   const next = [...lines]
-  next[index] = `  ${key}: ${written}${eol}`
+  next[index] = `${indent}${key}: ${written}${eol}`
   const dropped = new Set(duplicates)
   return {
     text: next.filter((_line, at) => !dropped.has(at)).join('\n'),

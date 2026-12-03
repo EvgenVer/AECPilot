@@ -436,3 +436,25 @@ describe('поле, которое ставится всегда (wake_word.enab
     )
   })
 })
+
+// Full review 2026-12-02 (L2).
+describe('комментарий с первого столбца и отступ секции', () => {
+  it('комментарий с первого столбца внутри секции не прячет ключ после него', () => {
+    const text = 'agent:\n# note\n  max_turns: 90\nother: 1\n'
+    const result = ensureSectionScalar(text, 'agent', 'max_turns', 60)
+    expect(result.changed).toBe(false)
+    expect(result.text).toBe(text)
+    const forced = forceSectionScalar(text, 'agent', 'max_turns', 90)
+    expect(forced.text.match(/max_turns/g)).toHaveLength(1)
+  })
+
+  it('ключ ложится с отступом самой секции', () => {
+    const text = 'agent:\n    reasoning: low\n'
+    expect(ensureSectionScalar(text, 'agent', 'max_turns', 60).text).toBe(
+      'agent:\n    max_turns: 60\n    reasoning: low\n'
+    )
+    expect(forceSectionScalar(text, 'agent', 'reasoning', 'high').text).toBe(
+      'agent:\n    reasoning: "high"\n'
+    )
+  })
+})
