@@ -221,7 +221,9 @@ const TECHNICAL = new RegExp(
     'requiresHermes', // имя поля записи каталога внутри шаблона
     // Пополнение при подъёме донора на 0.23.3 (задача T86) — оба технические:
     '\\.hermes-origin\\.json', // маркер-файл установленного пакета плагина, как `.hermes-package.json`
-    'hermes gateway run' // команда их CLI в подсказке, как `hermes gateway ensure`
+    'hermes gateway run', // команда их CLI в подсказке, как `hermes gateway ensure`
+    // Перекопирование онбординга с caafe538 (ревью исправлений T121, п.5, 2026-12-03):
+    'hermes auth add nous' // команда их CLI запасной строки Nous, как `hermes gateway run`
   ].join('|')
 )
 
