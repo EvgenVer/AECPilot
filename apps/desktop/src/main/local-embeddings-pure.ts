@@ -271,7 +271,16 @@ export function isOurServerLine(commandLine: string, port: number): boolean {
   )
 }
 
-/** Image name of a process we may stop as a leftover — only our engine. */
+/** Whether a live process with the recorded owner's number is still an app like this one
+ *  (the same executable). Full review 2026-12-02 (L4): Windows reuses numbers, and a
+ *  number taken by another program kept a crashed run's server alive forever. */
+export function isOwnerImage(image: string | null, ownExecPath: string): boolean {
+  if (!image) return false
+  const own = ownExecPath.split(/[\\/]/).pop() ?? ''
+  return image.trim().toLowerCase() === own.toLowerCase()
+}
+
+/** The engine's executable name: a leftover is stopped only when it is one. */
 export function isEngineImage(name: string): boolean {
   return /^llama-server(\.exe)?$/i.test(name.trim())
 }

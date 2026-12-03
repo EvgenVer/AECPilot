@@ -7,6 +7,7 @@ import {
   embedMinutes,
   hfFileUrl,
   isEngineImage,
+  isOwnerImage,
   isOurServerLine,
   isGpuBackend,
   llamaServerArgs,
@@ -17,7 +18,6 @@ import {
   parseLocalState,
   RECOMMENDED_EMBEDDING
 } from './local-embeddings-pure'
-
 
 describe('local embeddings (T83)', () => {
   it('keeps the model out of the core models folder the chat picker lists', () => {
@@ -145,6 +145,15 @@ describe('local embeddings (T83)', () => {
         47821
       )
     ).toBe(false)
+  })
+
+  it('takes the recorded owner for alive only while it is still our app (L4)', () => {
+    const own = 'C:\\Program Files\\AECPilot\\AECPilot.exe'
+    expect(isOwnerImage('AECPilot.exe', own)).toBe(true)
+    expect(isOwnerImage('aecpilot.EXE', own)).toBe(true)
+    expect(isOwnerImage('notepad.exe', own)).toBe(false)
+    expect(isOwnerImage(null, own)).toBe(false)
+    expect(isOwnerImage('electron', '/usr/lib/electron/electron')).toBe(true)
   })
 
   it('stops only our engine as a leftover, never a process that reused the number', () => {

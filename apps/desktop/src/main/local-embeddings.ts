@@ -44,6 +44,7 @@ import {
   hfFileUrl,
   downloadedModelId,
   isEngineImage,
+  isOwnerImage,
   isOurServerLine,
   modelFileIn,
   isGgufPath,
@@ -145,6 +146,11 @@ function alive(pid: number): boolean {
     // EPERM: alive, only not ours to signal.
     return (error as NodeJS.ErrnoException).code === 'EPERM'
   }
+}
+
+/** The recorded owner is alive AND is still an app like this one (L4). */
+async function ownerAlive(pid: number): Promise<boolean> {
+  return alive(pid) && isOwnerImage(await processImage(pid), process.execPath)
 }
 
 export class LocalEmbeddings {
@@ -436,13 +442,9 @@ export class LocalEmbeddings {
     // Another app on this profile started the server and is still running (technical
     // debt 2026-11-18): use it — never stop it as a leftover nor start a second one.
     // When that app quits, the next start here (indexing runs one) starts our own.
-    if (
-      state.owner &&
-      state.owner !== process.pid &&
-      alive(state.owner) &&
-      state.port &&
-      (await healthy(state.port))
-    ) {
+    const othersAlive =
+      !!state.owner && state.owner !== process.pid && (await ownerAlive(state.owner))
+    if (othersAlive && state.port && (await healthy(state.port))) {
       this.borrowedPort = state.port
       return
     }
@@ -456,7 +458,6 @@ export class LocalEmbeddings {
     if (engine.binary && !existsSync(engine.binary)) engine = await this.engine(true)
     if (!engine.binary || !existsSync(engine.binary)) throw new Error(mainT('local.engineMissing'))
     // A server whose app is still alive is that app's, even while it is starting up.
-    const othersAlive = !!state.owner && state.owner !== process.pid && alive(state.owner)
     if (!othersAlive) await stopLeftover(state.pid, state.port)
     if (this.restartTimer) clearTimeout(this.restartTimer)
     this.restartTimer = null
