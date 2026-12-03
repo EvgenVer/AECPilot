@@ -98,9 +98,15 @@ core that encrypts channel tokens itself.
   with this port — 403, so a web page that rebinds its own name to 127.0.0.1 gets nothing.
   Another program of the same Windows user that reads the core's environment can call the
   tools — accepted: that user already owns the project files the tools change. What the
-  tools can do is bounded by the task service: files under `tasks/` only, a delete or a
-  change of more than five tasks only after the person's «Принять» in a dialog, every
-  change journaled and undoable per request.
+  tools can do is bounded by the task service: files under `tasks/` only, every change
+  journaled and undoable per request, and the person's «Принять» in a dialog before a
+  delete, one call that changes more than five tasks, moving the dates of more than five
+  tasks within one request, or undoing a request that touched more than five tasks or
+  deleted any. Status, assignee and other non-date changes are capped at five tasks per
+  call, not per request: ten calls of five ask nothing — accepted, each is journaled and
+  undone with its request (owner's decision 2026-12-02, full review L36). The encrypted
+  port and token file stays after a quit in which no gateway was running; it holds nothing
+  a live gateway still accepts.
 - **Core plugin directory is a code-execution path (R11).** Hermes loads any ESM file from
   `$HERMES_HOME/desktop-plugins/<id>/plugin.js` into its renderer with gateway RPC access,
   and the agent can write files. The directory exists whether or not we use it. We ship no
