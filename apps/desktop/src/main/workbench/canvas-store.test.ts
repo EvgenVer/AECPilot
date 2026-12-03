@@ -45,6 +45,12 @@ describe('canvases on disk', () => {
     for (const bad of ['../x', 'a/b', '', '.hidden', 'a.files', 'x.', 'a\\b']) {
       expect(isCanvasName(bad), bad).toBe(false)
     }
+    // Full review 2026-12-02 (L16a): Windows device names.
+    for (const device of ['CON', 'nul', 'Com1', 'LPT9', 'aux.схема', 'PRN ']) {
+      expect(isCanvasName(device), device).toBe(false)
+    }
+    expect(isCanvasName('Console')).toBe(true)
+    expect(isCanvasName('COM10')).toBe(true)
     expect(canvasOfPath('canvases/Схема.excalidraw')).toBe('Схема')
     expect(canvasOfPath('canvases/Схема.files/abc.png')).toBe('Схема')
     expect(canvasOfPath('tasks/a.md')).toBeNull()

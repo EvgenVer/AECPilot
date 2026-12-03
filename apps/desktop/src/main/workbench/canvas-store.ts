@@ -63,8 +63,17 @@ export function withCanvasLock<T>(
   return next
 }
 
+/** Windows device names: `CON.excalidraw` or `nul.files` opens the device, not a file
+ *  (full review 2026-12-02, L16a). Checked on the part before the first dot. */
+const DEVICE_NAME = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])$/i
+
 export function isCanvasName(name: string): boolean {
-  return NAME.test(name) && !name.endsWith('.') && !/\.(excalidraw|files)$/i.test(name)
+  return (
+    NAME.test(name) &&
+    !name.endsWith('.') &&
+    !/\.(excalidraw|files)$/i.test(name) &&
+    !DEVICE_NAME.test(name.split('.')[0].trimEnd())
+  )
 }
 
 function check(name: string): string {
