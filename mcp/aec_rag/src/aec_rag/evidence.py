@@ -18,7 +18,6 @@
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
 import os
 import re
@@ -61,15 +60,37 @@ def hermes_home() -> Path:
     return Path.home() / ".hermes"
 
 
-def _load(path: Path) -> ModuleType:
-    # Их скрипт сам добавляет свой каталог в sys.path (ему нужен соседний
-    # `_hermes_home`), поэтому грузится он именно по файлу, а не по имени.
-    spec = importlib.util.spec_from_file_location("aec_grounded_citations", path)
-    if spec is None or spec.loader is None:
-        raise EvidenceUnavailable(f"не удалось загрузить {path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
+def _module_from(name: str, path: Path, source: bytes) -> ModuleType:
+    """A module compiled from these exact bytes — never from a `__pycache__` file, which an
+    import may take instead of the source when its recorded mtime and size match."""
+    module = ModuleType(name)
+    module.__file__ = str(path)
+    code = compile(source, str(path), "exec", dont_inherit=True)
+    exec(code, module.__dict__)  # noqa: S102 - the bytes were checked against the pin
+    return module
+
+
+def _load(path: Path, sources: dict[str, bytes]) -> ModuleType:
+    # Их скрипт сам добавляет свой каталог в sys.path и импортирует соседний
+    # `_hermes_home`. Review of the L30 fix: both run from the bytes that were hashed, the
+    # neighbour put in `sys.modules` first, so the import finds it without reading the disk.
+    saved = sys.modules.get("_hermes_home")
+    try:
+        if "_hermes_home.py" in sources:
+            sys.modules["_hermes_home"] = _module_from(
+                "_hermes_home", path.parent / "_hermes_home.py", sources["_hermes_home.py"]
+            )
+        module = _module_from("aec_grounded_citations", path, sources[path.name])
+    except EvidenceUnavailable:
+        raise
+    except Exception as error:  # noqa: BLE001 - any failure of their script is «unavailable»
+        raise EvidenceUnavailable(f"не удалось загрузить {path}: {error}") from error
+    finally:
+        if saved is None:
+            sys.modules.pop("_hermes_home", None)
+        else:
+            sys.modules["_hermes_home"] = saved
+    sys.modules["aec_grounded_citations"] = module
     return module
 
 
@@ -81,17 +102,18 @@ def _matcher(root: str):
             f"скил grounded-citations не найден: нет {path}. "
             "Он ставится вместе с ядром; без него сверять выдержки нечем."
         )
+    sources: dict[str, bytes] = {}
     for name, digest in PINNED_SKILL_FILES.items():
         try:
-            actual = hashlib.sha256((path.parent / name).read_bytes()).hexdigest()
+            sources[name] = (path.parent / name).read_bytes()
         except OSError:
-            actual = ""
-        if actual != digest:
+            sources[name] = b""
+        if hashlib.sha256(sources[name]).hexdigest() != digest:
             raise EvidenceUnavailable(
                 f"скил grounded-citations изменён: {path.parent / name} не совпадает с "
                 "версией ядра. Сверка с изменённым скриптом не была бы проверкой."
             )
-    module = _load(path)
+    module = _load(path, sources)
     matcher = getattr(module, "quote_in_evidence", None)
     if matcher is None:
         raise EvidenceUnavailable(

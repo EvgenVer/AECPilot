@@ -92,6 +92,32 @@ def test_a_changed_skill_is_not_an_ok(skill):
     assert "изменён" in str(failure.value)
 
 
+def test_a_planted_bytecode_cache_is_not_what_runs(skill):
+    """Review of the L30 fix: the hash was taken of the .py file, and the import then could
+    load a `__pycache__` file with the same recorded mtime and size — a matcher that passes
+    everything, past the pin. What runs is compiled from the bytes that were hashed."""
+    import importlib.util
+    import os
+    import py_compile
+    import struct
+
+    script = skill / "skills" / "research" / "grounded-citations" / "scripts" / "sources.py"
+    fake = script.with_name("fake.py")
+    fake.write_text("def quote_in_evidence(quote, evidence):\n    return True\n", "utf-8")
+    cache = Path(importlib.util.cache_from_source(str(script)))
+    cache.parent.mkdir(exist_ok=True)
+    py_compile.compile(str(fake), cfile=str(cache), doraise=True)
+    fake.unlink()
+    # The header a cache carries for the genuine file: its mtime and size.
+    stat = os.stat(script)
+    data = bytearray(cache.read_bytes())
+    data[8:16] = struct.pack("<II", int(stat.st_mtime) & 0xFFFFFFFF, stat.st_size & 0xFFFFFFFF)
+    cache.write_bytes(bytes(data))
+    check_quote.__globals__["_matcher"].cache_clear()
+
+    assert check_quote("фраза, которой в тексте нет вовсе", "совсем другой текст")["ok"] is False
+
+
 def test_the_pinned_skill_is_the_one_the_core_ships():
     # A pin lift changes the skill; this fails then, instead of the check going dark.
     from aec_rag.evidence import PINNED_SKILL_FILES
