@@ -286,8 +286,7 @@ describe('hermes-desktop shim: zoom и themes (SPEC HX14)', () => {
     // Их путь контекстного меню внутри гостя делит `params.x` на
     // `zoom.factor()`, а обещание там читать нечем. Необъявленный член означал
     // `|| 1`, то есть деление, которого нет: при масштабе ≠ 100 % меню уезжало
-    // от места нажатия. Тем же членом пользуется наша обёртка нажатий агента
-    // (`aec/preview-scale`).
+    // от места нажатия.
     const zoomFactor = vi.fn().mockReturnValue(1.25)
     ;(globalThis as unknown as { window: unknown }).window = { aecpilot: { zoomFactor } }
 

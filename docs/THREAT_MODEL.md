@@ -39,7 +39,8 @@ places: the agent's paths are checked by the MCP tool that serves them, the rend
 the main process. A check on the wrong side of a boundary is decoration.
 
 ### Accepted risks — decided, not overlooked
-Both were put to the owner on 2026-08-26 with the measurement in hand and decided there.
+The first two were put to the owner on 2026-08-26 with the measurement in hand and decided
+there; the third on 2026-12-02 (full review, finding L20).
 They are written down because an accepted risk that nobody recorded is indistinguishable
 from one nobody noticed — and the next reviewer will raise them again otherwise.
 
@@ -72,9 +73,20 @@ from one nobody noticed — and the next reviewer will raise them again otherwis
   A plain `http://` address to a non-loopback host is accepted by the client
   (`normalizeRemoteUrl`) and would carry the token in clear text; today nothing listens
   there, because the server binds loopback only.
+- **Channel bot tokens lie in the profile's `.env` in plain text (finding L20, owner's
+  decision 2026-12-02).** Connecting Telegram, Discord or another channel — by the form or
+  by the Telegram QR — goes through the core's `PUT /api/messaging/platforms/<id>`, which
+  writes the token with its own `save_env_value`; our encrypted secret store intercepts
+  only `/api/env` (`classifyEnvWrite` in `main/gateway-passthrough-pure.ts`). C10 is about
+  model keys, which stay encrypted. Accepted: a bot token gives control of that bot, not of
+  the person's money or models, the file sits in the person's own profile folder, and
+  moving these tokens into our store would mean rewriting the core's channel setup.
+  What it admits: anyone who can read the profile folder (another program of the same
+  Windows user, a backup copy of the profile) can act as the bot.
 
-Revisit either when the reasoning behind it changes: a source that can be connected
-without a person picking the folder, or a server gateway that listens beyond loopback.
+Revisit each when the reasoning behind it changes: a source that can be connected
+without a person picking the folder, a server gateway that listens beyond loopback, or a
+core that encrypts channel tokens itself.
 
 ### Specific notes
 - **The task tools listen on a local port (T99, decision 0025).** `aec-workbench` is an
