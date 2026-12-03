@@ -62,6 +62,24 @@ def test_parse_project_config_invalid_json(tmp_path):
         parse_project_config(project_path)
 
 
+def test_parse_project_config_unreadable_file(tmp_path, monkeypatch):
+    # Full review 2026-12-02 (L28): a file in another encoding, or one another program
+    # holds, is a config error the server reports (D-153), not a crash at start.
+    project_path = tmp_path / "project.json"
+    project_path.write_bytes(b'{"sources": ["\xff\xfe"]}')
+    with pytest.raises(ProjectConfigError):
+        parse_project_config(project_path)
+
+    project_path.write_text('{"sources": []}', encoding="utf-8")
+
+    def busy(*_args, **_kwargs):
+        raise PermissionError("the file is in use")
+
+    monkeypatch.setattr(type(project_path), "read_text", busy)
+    with pytest.raises(ProjectConfigError):
+        parse_project_config(project_path)
+
+
 def test_parse_project_config_missing_sources_field(tmp_path):
     project_path = tmp_path / "project.json"
     project_path.write_text(json.dumps({"schema_version": 1, "name": "X"}), encoding="utf-8")

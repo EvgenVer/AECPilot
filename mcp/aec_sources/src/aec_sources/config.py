@@ -36,6 +36,10 @@ def parse_project_config(project_path: Path) -> list[SourceRoot]:
         data = json.loads(project_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise ProjectConfigError(f"project.json is not valid JSON: {project_path} ({exc})") from exc
+    except (UnicodeDecodeError, OSError) as exc:
+        # Full review L28: another encoding or a file another program holds is a
+        # config error the server reports (D-153), not a crash at start.
+        raise ProjectConfigError(f"project.json cannot be read: {project_path} ({exc})") from exc
 
     if not isinstance(data, dict) or "sources" not in data:
         raise ProjectConfigError(
