@@ -144,3 +144,31 @@ def test_a_rebuild_covers_what_is_already_in_the_graph_and_writes_nothing(tmp_pa
     assert preview["documents"] == 1
     assert preview["adds"] == []
     assert [entry["path"] for entry in preview["entries"]] == ["tasks/ЭОМ"]
+
+
+def test_a_source_the_app_adds_meanwhile_is_not_written_back_out(tmp_path, monkeypatch):
+    """Full review 2026-12-02 (L11): the app writes project.json too. A source it
+    added between this module's read and its write must survive the write."""
+    import aec_rag.graph_scope as graph_scope
+
+    project_json = make_vault(tmp_path)
+    real_read = graph_scope._read_project
+    calls = {"n": 0}
+
+    def read_then_app_writes(path):
+        data = real_read(path)
+        calls["n"] += 1
+        if calls["n"] == 1:
+            # The app adds a source right after our first read.
+            fresh = dict(data)
+            fresh["sources"] = [*fresh.get("sources", []), {"id": "src-new"}]
+            path.write_text(json.dumps(fresh, ensure_ascii=False), encoding="utf-8")
+        return data
+
+    monkeypatch.setattr(graph_scope, "_read_project", read_then_app_writes)
+    add_to_scope(project_json, ["tasks/ЭОМ"], {})
+
+    saved = json.loads(project_json.read_text(encoding="utf-8"))
+    assert {"id": "src-new"} in saved["sources"]
+    assert [entry["path"] for entry in saved["graph_scope"]["entries"]] == ["tasks/ЭОМ"]
+    assert [p.name for p in project_json.parent.iterdir() if p.suffix == ".tmp"] == []

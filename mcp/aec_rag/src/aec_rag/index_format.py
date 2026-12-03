@@ -63,7 +63,7 @@ def mark_current(project_json: Path | str) -> None:
     if data.get(_KEY) == INDEX_FORMAT:
         return
     data[_KEY] = INDEX_FORMAT
-    _write_project(path, data)
+    _write_project(path, data, _KEY)
 
 
 def _old_vector_files(vault: Path) -> list[Path]:

@@ -26,6 +26,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -174,7 +175,7 @@ def add_to_scope(
     entries, _added = merge_scope(read_scope(project_json), paths, kinds)
 
     data["graph_scope"] = {"entries": [entry.as_dict() for entry in entries]}
-    _write_project(project_json, data)
+    _write_project(project_json, data, "graph_scope")
     return entries
 
 
@@ -184,7 +185,7 @@ def remove_from_scope(project_json: Path | str, paths: list[str]) -> list[ScopeE
     dropped = {str(path).strip().strip("/") for path in paths}
     kept = [entry for entry in read_scope(project_json) if entry.path not in dropped]
     data["graph_scope"] = {"entries": [entry.as_dict() for entry in kept]}
-    _write_project(project_json, data)
+    _write_project(project_json, data, "graph_scope")
     return kept
 
 
@@ -200,16 +201,28 @@ def _read_project(path: Path) -> dict[str, Any]:
     return data
 
 
-def _write_project(path: Path, data: dict[str, Any]) -> None:
-    """Rewrite project.json whole, preserving every key we do not own.
+def _write_project(path: Path, data: dict[str, Any], key: str) -> None:
+    """Write ``data[key]`` into project.json, preserving every key we do not own.
 
     Written to a temporary file and renamed: the desktop app reads this file on
     every project operation, and a half-written config would take the project
     down rather than just the graph scope.
+
+    Full review 2026-12-02 (L11): the app writes this file too. The file is read
+    again right before the write and only ``key`` is taken from ``data``, so a
+    source the app added meanwhile is not written back out; the temporary name is
+    unique, so two writers never share one.
     """
-    temporary = path.with_suffix(".json.tmp")
-    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(temporary, path)
+    current = _read_project(path) if path.is_file() else {}
+    current[key] = data[key]
+    temporary = path.with_name(f"{path.name}.{os.getpid()}.{secrets.token_hex(6)}.tmp")
+    try:
+        temporary.write_text(
+            json.dumps(current, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 # --- the fact: index.db -------------------------------------------------------

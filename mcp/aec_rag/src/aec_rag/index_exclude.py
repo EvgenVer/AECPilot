@@ -137,4 +137,4 @@ def indexed_under(conn: sqlite3.Connection, source_id: str, path: str) -> list[s
 
 def _store(project_json: Path, data: dict[str, Any], entries: list[ExcludedFile]) -> None:
     data["index_exclude"] = [entry.as_dict() for entry in entries]
-    _write_project(project_json, data)
+    _write_project(project_json, data, "index_exclude")

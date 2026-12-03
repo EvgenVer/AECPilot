@@ -228,4 +228,4 @@ def forget_files(
 
 def _store(project_json: Path, data: dict[str, Any], entries: list[ProjectFile]) -> None:
     data["project_index"] = [entry.as_dict() for entry in entries]
-    _write_project(project_json, data)
+    _write_project(project_json, data, "project_index")
