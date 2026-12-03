@@ -8,14 +8,11 @@ here:
   came from — never finished prose. Prose from a tool would be a second author
   with its own tone and its own language, and its text does not decompose back
   into exact references.
-* **Indexing is two-tier** (SPECIFICATION UR24). `rag_ingest` is tier one and
-  never calls a model. The graph is tier two, opt-in, and lives behind
-  `rag_graph_add`.
-
-Ingest runs as a job because it takes minutes on a real project: the tool
-returns a `job_id` immediately and `rag_status` reports how far it got. The
-desktop app does not poll this server — it runs the same engine through
-`aec-rag ingest` and reads progress off stdout (task 2.15).
+* **Indexing is two-tier** (SPECIFICATION UR24). Tier one never calls a model; the graph
+  is tier two, opt-in, and the person's choice after a shown estimate. Both run from the
+  app (`aec-rag ingest`, progress read off stdout, task 2.15), not from the agent: since
+  the full review of 2026-12-02 (M15) `rag_ingest`, `rag_graph_add` and their `rag_job`
+  exist only for the tests that drive a project through this server (`runner_tools`).
 """
 
 from __future__ import annotations
@@ -299,8 +296,8 @@ def build_server(project_json: Path, *, runner_tools: bool = False) -> MCPServer
     @server.tool(
         description=(
             "State of the project's index: how many files are known, how many are "
-            "indexed, how many are stale, when the last ingest finished, what is in "
-            "the knowledge graph, and the jobs this server has run."
+            "indexed, how many are stale, when the last ingest finished and what is in "
+            "the knowledge graph."
         )
     )
     def rag_status() -> dict[str, Any]:
@@ -311,10 +308,11 @@ def build_server(project_json: Path, *, runner_tools: bool = False) -> MCPServer
             **stats,
             "last_ingest_at": row[0] if row else None,
             "graph": graph_summary(conn),
-            "jobs": [job.as_dict() for job in state.jobs.values()],
+            # Review of the M15 fix: only the runner tools start jobs.
+            **({"jobs": [job.as_dict() for job in state.jobs.values()]} if runner_tools else {}),
         }
 
-    @server.tool(
+    @runner_tool(
         description=("Progress events of one job, oldest first — what rag_ingest has been doing.")
     )
     def rag_job(job_id: str) -> dict[str, Any]:

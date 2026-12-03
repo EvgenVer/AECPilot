@@ -5,7 +5,7 @@
 // parser dependency), same as runtime/register-aec-sources.mjs:
 //
 //   1. `mcp_servers.aec-rag` — stdio server, `aec-rag serve --project <...>`,
-//      so the agent gets rag_ingest / rag_status / rag_query / rag_overview /
+//      so the agent gets rag_status / rag_query / rag_overview / rag_check_quote /
 //      rag_graph_* for the open project. Registered tool names carry hermes's
 //      `mcp_{server}_{tool}` prefix with hyphens sanitized, i.e.
 //      `mcp_aec_rag_rag_query`.

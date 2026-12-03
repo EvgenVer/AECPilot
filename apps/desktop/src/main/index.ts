@@ -1001,23 +1001,18 @@ const scanScheduler = new ScanScheduler<ScanReportEnvelope>(
   {
     onScanStart: () => {
       scanning = true
-      for (const win of BrowserWindow.getAllWindows()) win.webContents.send('scan:state', true)
       writeServerState()
     },
     onReport: (envelope) => {
       scanning = false
       lastScanReport = envelope
-      for (const win of BrowserWindow.getAllWindows()) {
-        win.webContents.send('scan:state', false)
-        win.webContents.send('scan:report', envelope)
-      }
+      for (const win of BrowserWindow.getAllWindows()) win.webContents.send('scan:report', envelope)
       serverLastScan = { at: new Date().toISOString(), ok: true, envelope }
       writeServerState()
     },
     onError: (error: unknown) => {
       scanning = false
       console.error('aecpilot: scan FAIL', error)
-      for (const win of BrowserWindow.getAllWindows()) win.webContents.send('scan:state', false)
       serverLastScan = {
         at: new Date().toISOString(),
         ok: false,
@@ -5513,7 +5508,7 @@ async function activateOpenedProject(project: OpenProject): Promise<void> {
 ipcMain.handle('project:get-current', () => currentProject ?? null)
 
 // Task 1.14: "сканировать сейчас" — fires an immediate scan (a no-op if one
-// is already in flight; watch scan:state/scan:report for the outcome, not
+// is already in flight; watch scan:report for the outcome, not
 // this call's resolution). `scan:get-state` mirrors gateway:get-state's
 // hydrate-on-mount pattern for the renderer's minimal "идёт сканирование"
 // indicator.

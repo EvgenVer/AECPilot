@@ -371,3 +371,19 @@ async def test_the_agent_gets_no_indexing_or_paid_graph_tools(project):
     assert "rag_graph_add" not in names
     assert "rag_ingest" not in names
     assert "rag_query" in names
+    # Review of the M15 fix: without the two tools nothing starts a job, so the agent gets
+    # no job tool and no job list either.
+    assert "rag_job" not in names
+
+
+@pytest.mark.anyio
+async def test_the_agents_status_has_no_job_list(project):
+    from aec_rag.server import build_server
+
+    project_json, _source = project
+    server = build_server(project_json)
+
+    async with connected_session(server) as client:
+        status = await call(client, "rag_status")
+
+    assert "jobs" not in status

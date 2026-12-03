@@ -139,8 +139,8 @@ def open_index(path: Path | str) -> sqlite3.Connection:
     # sync -> a pool thread, async -> the loop thread). The same connection is
     # therefore touched from more than one thread, and sqlite3's default would
     # refuse the second one. Safe here because of what the two kinds do: every
-    # writer of this database lives in an async tool body (`rag_ingest`,
-    # `rag_graph_add`, and `ingest`/`add_documents_to_graph` under them), so
+    # writer of this database lives in an async body (`ingest`/`add_documents_to_graph`,
+    # run by the app's ingest runner and, in tests, the runner tools), so
     # writes stay serialized by the single-threaded loop; the sync bodies only
     # read. On mcp 1.x every body ran on the loop and this never came up.
     conn = sqlite3.connect(str(path), check_same_thread=False)
