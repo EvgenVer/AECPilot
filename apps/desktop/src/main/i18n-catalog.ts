@@ -433,7 +433,8 @@ const ru = {
   'providerKey.reservedName': (envVar: string) =>
     `${envVar} — не имя ключа: эта переменная управляет программами на машине, ` +
     'и ключ под таким именем не сохраняется.',
-  'providerKey.invalidValue': 'Значение ключа не подходит: пустое, слишком длинное или с переводом строки.',
+  'providerKey.invalidValue':
+    'Значение ключа не подходит: пустое, слишком длинное или с переводом строки.',
   'connection.noMachine': 'Не указана машина, к которой подключаться',
   'connection.tunnelNoConnect': 'Туннель поднялся, но подключение не состоялось',
   'connection.badAddress': 'Адрес не похож на адрес сервера',
@@ -447,6 +448,7 @@ const ru = {
   'connection.saveFailed': (message: string) =>
     `Не удалось сохранить настройку подключения: ${message}`,
   'ssh.noFreePort': 'нет свободного порта',
+  'ssh.superseded': 'Подключение отменено: начато новое или подключение остановлено.',
   'ssh.coreNoAnswer':
     'Ядро на той машине не ответило вовремя. Проверьте, что путь к `hermes` верен и он там запускается.',
   'ssh.error.auth-failed':
@@ -975,6 +977,7 @@ const en: Catalog = {
     'if that is what you want.',
   'connection.saveFailed': (message) => `Could not save the connection setting: ${message}`,
   'ssh.noFreePort': 'no free port',
+  'ssh.superseded': 'The connection was cancelled: a new one started or it was stopped.',
   'ssh.coreNoAnswer':
     'The core on that machine did not respond in time. Check that the path to `hermes` is correct and that it runs there.',
   'ssh.error.auth-failed':

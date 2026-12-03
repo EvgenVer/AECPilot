@@ -107,6 +107,11 @@ export interface SshTunnel {
 
 let active: SshTunnel | undefined
 
+/** The session still waiting for the core to answer (up to 45 s). Full review 2026-12-02
+ *  (L3): only `active` was known, so a second start or a stop in that window did not see
+ *  the first process, and it stayed alive with a core on the other side. */
+let pending: ChildProcess | undefined
+
 /** Пробросы под предпросмотр: порт НА ТОЙ стороне → наш процесс и наш порт.
  * Ключ по удалённому порту, потому что переспрашивают именно про него.
  */
@@ -181,7 +186,10 @@ export async function startSshTunnel(target: SshTarget): Promise<SshStartResult>
     return { ok: false, sshError: 'unknown', error: describe(error) }
   }
 
+  // Another start or a stop may have come while the port was picked.
+  await stopSshTunnel()
   const proc = deps.spawnSsh(sshArgs(target, localPort, SSH_REMOTE_PORT))
+  pending = proc
 
   // stderr копится: разбирать его нужно ПОСЛЕ отказа, а к тому времени строка с
   // причиной уже уехала бы. Full review 2026-12-02 (M10): only its tail is kept — the
@@ -213,12 +221,20 @@ export async function startSshTunnel(target: SshTarget): Promise<SshStartResult>
   const deadline = deps.now() + READY_TIMEOUT_MS
 
   while (deps.now() < deadline) {
+    if (pending !== proc) {
+      // Superseded by a stop or a newer start, which killed (or kills) this session.
+      await killTunnel(proc)
+      return { ok: false, sshError: 'unknown', error: mainT('ssh.superseded') }
+    }
     if (exited) {
+      pending = undefined
       const sshError = classifySshError(stderr)
       return { ok: false, sshError, error: sshErrorMessage(sshError) }
     }
 
     if (await deps.probe(`${baseUrl}/api/health`)) {
+      if (pending !== proc) continue
+      pending = undefined
       active = { proc, baseUrl, token, target }
       // Сессия может умереть и потом — тогда цель обязана исчезнуть, иначе
       // запросы уйдут в закрытый порт и будут выглядеть как «ядро молчит».
@@ -234,6 +250,7 @@ export async function startSshTunnel(target: SshTarget): Promise<SshStartResult>
     await deps.wait(PROBE_INTERVAL_MS)
   }
 
+  if (pending === proc) pending = undefined
   await killTunnel(proc)
   return {
     ok: false,
@@ -314,6 +331,9 @@ async function stopForwards(): Promise<void> {
 
 export async function stopSshTunnel(): Promise<void> {
   await stopForwards()
+  const waiting = pending
+  pending = undefined
+  if (waiting) await killTunnel(waiting)
   if (!active) return
   const { proc } = active
   active = undefined

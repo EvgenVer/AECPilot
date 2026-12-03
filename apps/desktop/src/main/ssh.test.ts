@@ -156,6 +156,28 @@ describe('успешное подключение', () => {
     expect(spawned).toHaveLength(2)
   })
 
+  // Full review 2026-12-02 (L3): the first session was not known until the core answered.
+  it('остановка во время ожидания ядра закрывает и ждущую сессию', async () => {
+    probeAnswers = [false, false, false]
+    script = [() => void stopSshTunnel()]
+    const result = await startSshTunnel(TARGET)
+
+    expect(result.ok).toBe(false)
+    expect(spawned[0].killed.length).toBeGreaterThan(0)
+    expect(activeSshTunnel()).toBeUndefined()
+  })
+
+  it('два подключения разом оставляют одну сессию', async () => {
+    probeAnswers = [false, true, true]
+    const first = startSshTunnel(TARGET)
+    const second = startSshTunnel(TARGET)
+    const [a, b] = await Promise.all([first, second])
+
+    expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1)
+    const alive = spawned.filter((proc) => proc.killed.length === 0)
+    expect(alive).toHaveLength(1)
+  })
+
   it('ядро отвечает не сразу — ждём, а не сдаёмся на первой попытке', async () => {
     probeAnswers = [false, false, true]
 
