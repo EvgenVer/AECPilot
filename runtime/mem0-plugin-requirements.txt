@@ -19,3 +19,7 @@ httpx>=0.27,<1
 qdrant-client==1.19.0
 sqlalchemy==2.0.52
 posthog==7.47.2
+# grpcio comes in through qdrant-client (grpcio>=1.41) and floated: a rebuild on
+# 2026-12-03 resolved 1.86.0 against the 1.85.4 the 0.2.0 build was tested with
+# (full review 2026-12-02, payload versions check, L35).
+grpcio==1.85.4
