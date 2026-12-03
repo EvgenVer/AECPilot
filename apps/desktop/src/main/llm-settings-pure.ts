@@ -242,6 +242,22 @@ const RESERVED_KEY_PREFIXES = [
   'GATEWAY_'
 ]
 
+/** M8: the proxies every program the agent runs reads — they would send the model's and the
+ *  tools' traffic through a host of the writer's choice. A platform's own proxy
+ *  (`TELEGRAM_PROXY`) carries only that platform's traffic and is a setting the key panel
+ *  offers. */
+const GENERIC_PROXY_NAMES = new Set(['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'FTP_PROXY'])
+
+/** Review of the M8 fix: the channel settings under the `GATEWAY_` prefix the key panel
+ *  offers from the core's list (`hermes_cli/config_defaults.py`) — the bots' access policy
+ *  and the remote API server's key. The rest of the prefix (`GATEWAY_PROXY_URL` hands all
+ *  agent work to another server, `GATEWAY_RELAY_*` is the relay's identity) stays refused. */
+const GATEWAY_CHANNEL_SETTINGS = new Set([
+  'GATEWAY_ALLOW_ALL_USERS',
+  'GATEWAY_ALLOWED_USERS',
+  'GATEWAY_PROXY_KEY'
+])
+
 /** M8: names the core reads to steer itself rather than to sign in. Its real keys under
  *  this prefix (`HERMES_CUSTOM_API_KEY`, `HERMES_LANGFUSE_SECRET_KEY`) end like a key. */
 const HERMES_KEY_SUFFIX = /_(?:API_KEY|KEY|TOKEN|SECRET|PASSWORD)$/
@@ -252,8 +268,9 @@ export function isStorableKeyName(value: unknown): value is string {
   return (
     isCredentialEnvVarName(value) &&
     !RESERVED_KEY_NAMES.has(value) &&
-    !RESERVED_KEY_PREFIXES.some((prefix) => value.startsWith(prefix)) &&
-    !value.endsWith('_PROXY') &&
+    (GATEWAY_CHANNEL_SETTINGS.has(value) ||
+      !RESERVED_KEY_PREFIXES.some((prefix) => value.startsWith(prefix))) &&
+    !GENERIC_PROXY_NAMES.has(value) &&
     (!value.startsWith('HERMES_') || HERMES_KEY_SUFFIX.test(value))
   )
 }

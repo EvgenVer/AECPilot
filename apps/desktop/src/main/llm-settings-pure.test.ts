@@ -348,7 +348,9 @@ describe('isStorableKeyName (full review M8)', () => {
       'CURL_CA_BUNDLE',
       'PERL5OPT',
       'RUBYOPT',
-      'GATEWAY_ALLOW_ALL_USERS',
+      'FTP_PROXY',
+      'GATEWAY_PROXY_URL',
+      'GATEWAY_RELAY_TOKEN',
       'HERMES_YOLO_MODE',
       'HERMES_DASHBOARD_SESSION_TOKEN'
     ]) {
@@ -363,6 +365,21 @@ describe('isStorableKeyName (full review M8)', () => {
       'HERMES_CUSTOM_API_KEY',
       'HERMES_LANGFUSE_SECRET_KEY',
       'TELEGRAM_BOT_TOKEN'
+    ]) {
+      expect(isStorableKeyName(name), name).toBe(true)
+    }
+  })
+
+  // Review of the M8 fix: settings the donor's key panel offers from the core's own list
+  // (`OPTIONAL_ENV_VARS`) — a platform's proxy, the bots' access policy, the remote API
+  // server's key. Refusing them broke the Telegram proxy for people whose network blocks it.
+  it('keeps the channel settings the key panel offers', () => {
+    for (const name of [
+      'TELEGRAM_PROXY',
+      'DISCORD_PROXY',
+      'GATEWAY_ALLOW_ALL_USERS',
+      'GATEWAY_ALLOWED_USERS',
+      'GATEWAY_PROXY_KEY'
     ]) {
       expect(isStorableKeyName(name), name).toBe(true)
     }
