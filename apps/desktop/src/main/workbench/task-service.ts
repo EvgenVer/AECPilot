@@ -154,8 +154,11 @@ export function invalidTaskField(patch: Record<string, unknown>): string | null 
   if (has('archived') && typeof patch.archived !== 'boolean') return 'archived'
   if (has('customFields')) {
     const fields = patch.customFields
-    // eslint-disable-next-line no-control-regex -- a control character in a key breaks the YAML header
-    if (!isPlainObject(fields) || Object.keys(fields).some((key) => /[\u0000-\u001f\u007f]/.test(key))) {
+    // A control character in a key breaks the YAML header.
+    const badKey = (key: string): boolean =>
+      // eslint-disable-next-line no-control-regex -- matching control characters is the point
+      /[\u0000-\u001f\u007f]/.test(key)
+    if (!isPlainObject(fields) || Object.keys(fields).some(badKey)) {
       return 'customFields'
     }
   }
