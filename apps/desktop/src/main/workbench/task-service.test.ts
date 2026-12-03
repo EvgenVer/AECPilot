@@ -196,7 +196,12 @@ describe('TaskService', () => {
       { status: { evil: true } },
       { type: 'epic' },
       { timeEstimate: Number.NaN },
-      { customFields: { 'a\n---\nb': 1 } }
+      { customFields: { 'a\n---\nb': 1 } },
+      // Review of the H5 fix: nested keys reach the YAML header too, and attachments of
+      // the wrong shape made the write throw a TypeError instead of a clear refusal.
+      { customFields: { ok: { 'a\n---\nb': 1 } } },
+      { attachments: 'x' },
+      { attachments: [{ source: 'project' }] }
     ]
     for (const patch of bad) {
       await expect(
@@ -211,6 +216,11 @@ describe('TaskService', () => {
     expect((await service.update(a.id, { start: '', due: '2026-12-09' }, AGENT)).due).toBe(
       '2026-12-09'
     )
+    // The agent clears an estimate with null, as before the check.
+    await service.update(a.id, { timeEstimate: 4 }, AGENT)
+    expect(
+      (await service.update(a.id, { timeEstimate: null } as never, AGENT)).timeEstimate
+    ).toBeUndefined()
     await service.close()
   })
 

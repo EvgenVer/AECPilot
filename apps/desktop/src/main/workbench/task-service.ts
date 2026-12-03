@@ -150,20 +150,45 @@ export function invalidTaskField(patch: Record<string, unknown>): string | null 
   }
   for (const key of ['progress', 'timeEstimate']) {
     const value = patch[key]
+    // Review of the H5 fix: null clears the estimate, as it did before the check.
+    if (key === 'timeEstimate' && value === null) continue
     if (has(key) && (typeof value !== 'number' || !Number.isFinite(value))) return key
   }
   if (has('archived') && typeof patch.archived !== 'boolean') return 'archived'
+  if (has('attachments') && !isAttachmentList(patch.attachments)) return 'attachments'
   if (has('customFields')) {
     const fields = patch.customFields
-    // A control character in a key breaks the YAML header.
-    const badKey = (key: string): boolean =>
-      // eslint-disable-next-line no-control-regex -- matching control characters is the point
-      /[\u0000-\u001f\u007f]/.test(key)
-    if (!isPlainObject(fields) || Object.keys(fields).some(badKey)) {
-      return 'customFields'
-    }
+    if (!isPlainObject(fields) || !keysAreClean(fields)) return 'customFields'
   }
   return null
+}
+
+/** Review of the H5 fix: the agent's schema offers attachments; a wrong shape made the
+ *  write throw a TypeError instead of a clear refusal. */
+function isAttachmentList(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (item) =>
+        isPlainObject(item) &&
+        typeof item.source === 'string' &&
+        item.source !== '' &&
+        typeof item.path === 'string' &&
+        item.path !== ''
+    )
+  )
+}
+
+/** A control character in a key breaks the YAML header — at any depth, since the header
+ *  writes nested keys raw too (review of the H5 fix). */
+function keysAreClean(value: unknown, depth = 0): boolean {
+  if (depth > 8) return false
+  if (Array.isArray(value)) return value.every((item) => keysAreClean(item, depth + 1))
+  if (!isPlainObject(value)) return true
+  return Object.entries(value).every(
+    // eslint-disable-next-line no-control-regex -- matching control characters is the point
+    ([key, item]) => !/[\u0000-\u001f\u007f]/.test(key) && keysAreClean(item, depth + 1)
+  )
 }
 
 /** A canvas state in the journal: its elements, or null when the canvas was not there. */
@@ -734,6 +759,8 @@ export class TaskService {
     if (typeof clean.progress === 'number') {
       clean.progress = Math.min(100, Math.max(0, Math.round(clean.progress)))
     }
+    // null clears the estimate: the task holds no estimate, as one read back from its file.
+    if (clean.timeEstimate === null) clean.timeEstimate = undefined
     return clean as TaskPatch
   }
 
