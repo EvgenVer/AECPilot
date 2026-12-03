@@ -4,7 +4,8 @@ import { splitFrontmatter } from './frontmatter-pure'
 
 describe('splitFrontmatter (full review H6)', () => {
   it('cuts the YAML header off and gives it back verbatim', () => {
-    const header = '---\ntitle: Кабельный журнал\ntags: [kr, cable]\nsources:\n  - src-1/КЖ.pdf\n---\n\n'
+    const header =
+      '---\ntitle: Кабельный журнал\ntags: [kr, cable]\nsources:\n  - src-1/КЖ.pdf\n---\n\n'
     const body = '# Кабельный журнал\n\nтекст'
     expect(splitFrontmatter(header + body)).toEqual({ header, body })
     expect(splitFrontmatter(header + body).header + body).toBe(header + body)
