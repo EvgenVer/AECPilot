@@ -193,4 +193,14 @@ describe('previewFileAllowed (full review M5)', () => {
   it('leaves web addresses to the navigation rule', () => {
     expect(previewFileAllowed('https://example.com/', () => false)).toBe(true)
   })
+
+  // Review of the M5 fix: a source's root comes from project.json, which the agent can
+  // write — a root on a share would admit `file://host/...` and the sign-in hash going there.
+  it.runIf(win)('a network path loads only a file the person picked, even inside a root', () => {
+    const share = String.raw`\\nas\проекты\отчёт.html`
+    const url = pathToFileURL(share).href
+    const everywhere = (): boolean => true
+    expect(previewFileAllowed(url, everywhere, () => false)).toBe(false)
+    expect(previewFileAllowed(url, everywhere, (abs) => abs === share)).toBe(true)
+  })
 })

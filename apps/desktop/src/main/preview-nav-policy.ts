@@ -143,8 +143,14 @@ export function describeNavigation(target: string): { host: string; address: str
  *  that is not `file:` is the navigation rule's business. A `file:` address loads only a
  *  file `allowed` admits (the project, its sources, the attachments folder, a file the
  *  person picked) — never any file on the disk, and never a network path outside those
- *  roots: opening `file://host/share` sends the Windows sign-in hash to that host. */
-export function previewFileAllowed(url: string, allowed: (absPath: string) => boolean): boolean {
+ *  roots: opening `file://host/share` sends the Windows sign-in hash to that host.
+ *  Review of that fix: a source root comes from project.json, which the agent can write,
+ *  so a network path (`\\host\share\…`) loads only a file the person picked themselves. */
+export function previewFileAllowed(
+  url: string,
+  allowed: (absPath: string) => boolean,
+  picked: (absPath: string) => boolean = () => false
+): boolean {
   if (!/^file:/i.test(url)) return true
   let absPath: string
   try {
@@ -152,5 +158,6 @@ export function previewFileAllowed(url: string, allowed: (absPath: string) => bo
   } catch {
     return false
   }
+  if (/^[\\/]{2}/.test(absPath)) return picked(absPath)
   return allowed(absPath)
 }

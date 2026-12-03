@@ -25,7 +25,7 @@ import type { Session, WebContents } from 'electron'
 export const PREVIEW_GUEST_PARTITION = 'persist:hermes-preview'
 
 /** The default jar and its per-profile siblings, and nothing else. */
-export function isPreviewPartition(partition: string | undefined): boolean {
+export function isPreviewPartition(partition: string | undefined): partition is string {
   return (
     partition === PREVIEW_GUEST_PARTITION ||
     (typeof partition === 'string' && partition.startsWith(`${PREVIEW_GUEST_PARTITION}-`))

@@ -109,7 +109,10 @@ function guardNavigation(
  * Ставит надзор на каждого будущего гостя. Зовётся один раз при запуске, до
  * создания окна: `web-contents-created` не отдаёт уже созданных.
  */
-export function installPreviewGuestGuard(fileAllowed: (absPath: string) => boolean): void {
+export function installPreviewGuestGuard(
+  fileAllowed: (absPath: string) => boolean,
+  filePicked: (absPath: string) => boolean
+): void {
   // Full review 2026-12-02 (M5): a guest's first address (`src`) and a programmatic
   // `loadURL` raise no `will-navigate`, so a `file:` address is also checked on attach and on
   // every request of a preview jar — subresources included.
@@ -118,7 +121,7 @@ export function installPreviewGuestGuard(fileAllowed: (absPath: string) => boole
     if (guarded.has(jar)) return
     guarded.add(jar)
     jar.webRequest.onBeforeRequest({ urls: ['file://*/*'] }, (details, callback) => {
-      const allowed = previewFileAllowed(details.url, fileAllowed)
+      const allowed = previewFileAllowed(details.url, fileAllowed, filePicked)
       if (!allowed) console.warn(`aecpilot: preview file refused: ${details.url.slice(0, 200)}`)
       callback({ cancel: !allowed })
     })
@@ -130,7 +133,15 @@ export function installPreviewGuestGuard(fileAllowed: (absPath: string) => boole
     // (`preview-guest-activity.ts`) узнала его сеанс.
     if (contents.getType() === 'window') {
       contents.on('will-attach-webview', (attachEvent, webPreferences, params) => {
-        if (params.src && !previewFileAllowed(params.src, fileAllowed)) {
+        // Review of the M5 fix: the window attaches guests only for the preview, always on a
+        // preview jar (`previewPartitionForTab`). A guest on any other jar would skip the
+        // per-request file check below, so it is not attached at all.
+        if (!isPreviewPartition(params.partition)) {
+          console.warn(`aecpilot: webview on a non-preview partition refused`)
+          attachEvent.preventDefault()
+          return
+        }
+        if (params.src && !previewFileAllowed(params.src, fileAllowed, filePicked)) {
           console.warn(`aecpilot: preview guest refused: ${params.src.slice(0, 200)}`)
           attachEvent.preventDefault()
           return
@@ -147,9 +158,7 @@ export function installPreviewGuestGuard(fileAllowed: (absPath: string) => boole
         // Без обработчика Electron выдаёт странице любое разрешение: банка любого гостя
         // (у каждого профиля своя) получает ту же политику, что и окно.
         if (params.partition) applyPermissionPolicy(session.fromPartition(params.partition))
-        if (params.partition && isPreviewPartition(params.partition)) {
-          guardFiles(session.fromPartition(params.partition))
-        }
+        guardFiles(session.fromPartition(params.partition))
         admitPreviewGuestPartition(params.partition, (partition) =>
           session.fromPartition(partition)
         )

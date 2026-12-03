@@ -2282,9 +2282,6 @@ const f12ShortcutWindows = new Set<number>()
 let minimizeToTray: ReturnType<typeof createMinimizeToTray> | undefined
 let trayPrimary: BrowserWindow | null = null
 
-/** The main window brought to the front — from the tray and from a click on an OS
- *  notification (never another window of the app: board, Gantt, canvases, the hidden
- *  canvas helper). A main window closed to the tray is shown; none at all — a new one. */
 /** A path as it really is — links followed, 8.3 short names expanded — or the path itself
  *  when it does not exist (full review 2026-12-02, M3). */
 function realPathOrSelf(p: string): string {
@@ -2295,17 +2292,36 @@ function realPathOrSelf(p: string): string {
   }
 }
 
+/** Review of the M5 fix: a page with hundreds of images asks once per image, so the roots
+ *  are read from project.json again only when that file changed. */
+let previewRootsCache: { key: string; roots: string[] } | undefined
+
+function previewGuestRoots(vaultPath: string): string[] {
+  let stamp = 'none'
+  try {
+    stamp = String(fs.statSync(join(vaultPath, '.aecpilot', 'project.json')).mtimeMs)
+  } catch {
+    // no project.json: the fence roots alone
+  }
+  const key = `${vaultPath}\n${stamp}`
+  if (previewRootsCache?.key !== key) {
+    previewRootsCache = {
+      key,
+      roots: [
+        ...projectFenceRoots(vaultPath),
+        ...listProjectSources(vaultPath).flatMap((s) => [s.root_path, realPathOrSelf(s.root_path)])
+      ]
+    }
+  }
+  return previewRootsCache.roots
+}
+
 /** Full review 2026-12-02 (M5): which local file a preview guest may load — the open
  *  project, its sources, our attachments folder or a file the person picked — judged both
  *  as written and as it really is, so a link inside the project cannot lead out. */
 function previewGuestFileAllowed(absPath: string): boolean {
   const vaultPath = currentProject?.vaultPath
-  const roots = vaultPath
-    ? [
-        ...projectFenceRoots(vaultPath),
-        ...listProjectSources(vaultPath).flatMap((s) => [s.root_path, realPathOrSelf(s.root_path)])
-      ]
-    : []
+  const roots = vaultPath ? previewGuestRoots(vaultPath) : []
   const admitted = (candidate: string): boolean =>
     isInside(roots, candidate) ||
     isInsideAttachmentsDir(ATTACHMENTS_DIR, candidate) ||
@@ -2313,6 +2329,9 @@ function previewGuestFileAllowed(absPath: string): boolean {
   return admitted(absPath) && admitted(realPathOrSelf(absPath))
 }
 
+/** The main window brought to the front — from the tray and from a click on an OS
+ *  notification (never another window of the app: board, Gantt, canvases, the hidden
+ *  canvas helper). A main window closed to the tray is shown; none at all — a new one. */
 function raiseMainWindow(): void {
   const win = trayPrimary && !trayPrimary.isDestroyed() ? trayPrimary : createWindow()
   if (win.isMinimized()) win.restore()
@@ -7121,7 +7140,7 @@ app
     // Задача 3E.5 (риск R22): надзор за встроенной страницей ставится ДО
     // первого окна. `web-contents-created` не отдаёт уже созданных, и гость,
     // родившийся раньше подписки, ушёл бы куда угодно без вопроса.
-    installPreviewGuestGuard(previewGuestFileAllowed)
+    installPreviewGuestGuard(previewGuestFileAllowed, wasPickedByUser)
     // Задача T42.3: окно сообщает, какие его вкладки браузера ушли из виду.
     installPreviewGuestHidden()
     // Задача T42: проверка новой версии по нашему файлу версии — только уведомление.
