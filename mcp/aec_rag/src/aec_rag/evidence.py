@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -29,6 +30,15 @@ from pathlib import Path
 from types import ModuleType
 
 SKILL_SCRIPT = Path("skills") / "research" / "grounded-citations" / "scripts" / "sources.py"
+
+#: The skill's scripts as the pinned core ships them (sha256). The profile's skill
+#: folder is writable by the agent, and a matcher rewritten to pass everything would
+#: switch UR26 off silently (full review 2026-12-02, L30). A pin lift changes them:
+#: `test_the_pinned_skill_is_the_one_the_core_ships` says so against the checkout.
+PINNED_SKILL_FILES = {
+    "sources.py": "0c216e29e092faedcaa1ebae129db15dfc100465169490704b3628446db96788",
+    "_hermes_home.py": "e2fba7b30ee22afdb21e8411b6a18431da6efc9ec3ef55e2223481bf906f4376",
+}
 
 
 class EvidenceUnavailable(RuntimeError):
@@ -71,6 +81,16 @@ def _matcher(root: str):
             f"скил grounded-citations не найден: нет {path}. "
             "Он ставится вместе с ядром; без него сверять выдержки нечем."
         )
+    for name, digest in PINNED_SKILL_FILES.items():
+        try:
+            actual = hashlib.sha256((path.parent / name).read_bytes()).hexdigest()
+        except OSError:
+            actual = ""
+        if actual != digest:
+            raise EvidenceUnavailable(
+                f"скил grounded-citations изменён: {path.parent / name} не совпадает с "
+                "версией ядра. Сверка с изменённым скриптом не была бы проверкой."
+            )
     module = _load(path)
     matcher = getattr(module, "quote_in_evidence", None)
     if matcher is None:

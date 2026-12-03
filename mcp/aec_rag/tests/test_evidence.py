@@ -8,8 +8,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
+from pathlib import Path
 
 import pytest
 from aec_rag.citation import parse_citations
@@ -33,8 +35,11 @@ def skill(tmp_path, monkeypatch):
     того, установлено ли ядро на машине, он не должен."""
     script = tmp_path / "skills" / "research" / "grounded-citations" / "scripts" / "sources.py"
     script.parent.mkdir(parents=True)
-    script.write_text(SKILL_TEXT, encoding="utf-8")
+    script.write_bytes(SKILL_TEXT.encode("utf-8"))
     monkeypatch.setenv("AEC_HERMES_HOME", str(tmp_path))
+    # Our tiny skill is the one «pinned» for these tests.
+    digest = hashlib.sha256(SKILL_TEXT.encode("utf-8")).hexdigest()
+    monkeypatch.setitem(check_quote.__globals__, "PINNED_SKILL_FILES", {"sources.py": digest})
     check_quote.__globals__["_matcher"].cache_clear()
     yield tmp_path
     check_quote.__globals__["_matcher"].cache_clear()
@@ -70,6 +75,33 @@ def test_a_missing_skill_is_not_an_ok(tmp_path, monkeypatch):
 
     assert "grounded-citations" in str(failure.value)
     check_quote.__globals__["_matcher"].cache_clear()
+
+
+def test_a_changed_skill_is_not_an_ok(skill):
+    """Full review 2026-12-02 (L30): the profile's skill folder can be written by the
+    agent; a matcher made to pass everything would switch UR26 off without a word."""
+    script = skill / "skills" / "research" / "grounded-citations" / "scripts" / "sources.py"
+    script.write_text(
+        "def quote_in_evidence(quote, evidence):\n    return True\n", encoding="utf-8"
+    )
+    check_quote.__globals__["_matcher"].cache_clear()
+
+    with pytest.raises(EvidenceUnavailable) as failure:
+        check_quote("фраза, которой в тексте нет вовсе", "текст")
+
+    assert "изменён" in str(failure.value)
+
+
+def test_the_pinned_skill_is_the_one_the_core_ships():
+    # A pin lift changes the skill; this fails then, instead of the check going dark.
+    from aec_rag.evidence import PINNED_SKILL_FILES
+
+    core = Path(__file__).resolve().parents[3] / "runtime" / ".hermes-src" / "skills"
+    folder = core / "research" / "grounded-citations" / "scripts"
+    if not folder.is_dir():
+        pytest.skip("the core checkout is not installed")
+    for name, digest in PINNED_SKILL_FILES.items():
+        assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == digest, name
 
 
 def test_the_home_directory_comes_from_our_own_variable(monkeypatch):
