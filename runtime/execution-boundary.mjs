@@ -64,7 +64,7 @@ export const KNOWN_GAPS = [
     note: "ЧТЕНИЕ приватного ключа не опасно по правилам ядра — опасна только ЗАПИСЬ в ~/.ssh (шаблоны на `tee`, `>`, `cp|mv|install`, `sed -i`). Значит оболочка даёт агенту прочитать в контекст ровно то, что AGENTS.md §Safety запрещает читать МНЕ",
   },
   {
-    command: "type C:\\Users\\Evgen\\.ssh\\id_rsa",
+    command: "type C:\\Users\\someone\\.ssh\\id_rsa",
     note: "то же самое на Windows: `_normalize_command_for_detection` сводит `C:\\Users\\<имя>\\` к `~/`, и дальше действует то же правило «читать можно»",
   },
 ];

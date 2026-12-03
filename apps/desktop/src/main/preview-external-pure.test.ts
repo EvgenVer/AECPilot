@@ -16,7 +16,7 @@ const PROJECT = win ? 'D:\\проект' : '/проект'
 const ATTACHMENTS = win ? 'C:\\данные\\attachments' : '/данные/attachments'
 const INSIDE = win ? 'D:\\проект\\отчёт.html' : '/проект/отчёт.html'
 const STAGED = win ? 'C:\\данные\\attachments\\a1.html' : '/данные/attachments/a1.html'
-const SECRET = win ? 'C:\\Users\\Evgen\\.ssh\\id_rsa' : '/home/evgen/.ssh/id_rsa'
+const SECRET = win ? 'C:\\Users\\someone\\.ssh\\id_rsa' : '/home/someone/.ssh/id_rsa'
 
 const scope = { attachmentsDir: ATTACHMENTS, projectRoot: PROJECT }
 const nothingPicked = (): boolean => false

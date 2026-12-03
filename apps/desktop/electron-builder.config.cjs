@@ -96,16 +96,16 @@ function runtimeModules(roots) {
   return copies
 }
 
+const { RUNTIME_MODULES } = require('./runtime-modules.cjs')
+
 /** Files every installer must carry: the core payload's manifest and the MCP servers'
  *  interpreter (full review 2026-12-02, M22). */
 const PAYLOAD_LANDMARKS = ['runtime/core/manifest.json', 'runtime/mcp/python/python.exe']
 
-/** Our `.mjs` layer and the data it reads at run time — not the dev tooling. */
+/** Our `.mjs` layer and the data it reads at run time — not the dev tooling: the
+ *  modules are listed by name (`runtime-modules.cjs`, full review L31). */
 const RUNTIME_FILTER = [
-  '*.mjs',
-  '!*.test.mjs',
-  '!*-probe.mjs',
-  '!*-probe.py',
+  ...RUNTIME_MODULES,
   'memory-facts.py',
   'mem0-plugin-requirements.txt',
   'bin/**',
