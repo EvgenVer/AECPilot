@@ -264,6 +264,8 @@ const ru = {
   'saveOut.notAnImage': 'По этому адресу лежит не картинка — сохранять её нельзя.',
   'saveOut.imageTooLarge': 'Картинка больше 25 МБ — сохраните её через браузер.',
   'sheet.noSheets': 'В книге нет листов',
+  'sheet.fileTooBig': 'Книга больше 50 МБ — откройте её в Excel',
+  'sheet.unpackedTooBig': 'Книга распаковывается больше чем в 400 МБ — откройте её в Excel',
   'trash.failed': (message: string) => `Не удалось переместить в корзину: ${message}`,
 
   // --- Пути внутри проекта и источника ---------------------------------------
@@ -805,6 +807,8 @@ const en: Catalog = {
   'saveOut.notAnImage': 'This address does not hold an image, so it cannot be saved.',
   'saveOut.imageTooLarge': 'The image is larger than 25 MB — save it from the browser.',
   'sheet.noSheets': 'The workbook has no sheets',
+  'sheet.fileTooBig': 'The workbook is over 50 MB — open it in Excel',
+  'sheet.unpackedTooBig': 'The workbook unpacks to over 400 MB — open it in Excel',
   'trash.failed': (message) => `Could not move to the Recycle Bin: ${message}`,
 
   'path.controlChars': 'The path contains forbidden control characters',

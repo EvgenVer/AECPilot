@@ -7,8 +7,11 @@
 // Только чтение. Запись exceljs умеет, но источники read-only по SPEC UR2/AC6,
 // а редактора ячейки у нас нет — см. docs/plan-details.md §зависимости.
 
+import { readFile, stat } from 'node:fs/promises'
+
 import type { SheetData, SheetReadResult } from '../shared/ipc'
 import { mainT } from './i18n'
+import { MAX_SHEET_FILE_BYTES, sheetTooBig } from './sheet-limits-pure'
 
 /** Потолок на лист. Ведомость на сто тысяч строк существует, но переслать её в
  *  окно одним куском значит подвесить и мост, и отрисовку; а показать первые
@@ -47,13 +50,30 @@ function cellText(value: unknown): string {
 }
 
 export async function readSheets(absPath: string): Promise<SheetReadResult> {
-  return readWorkbook((workbook) => workbook.xlsx.readFile(absPath))
+  // Full review 2026-12-02 (L10): sizes are checked before exceljs, so the file is read here.
+  let bytes: Buffer
+  try {
+    if ((await stat(absPath)).size > MAX_SHEET_FILE_BYTES) return tooBig('file')
+    bytes = await readFile(absPath)
+  } catch (cause: unknown) {
+    return { error: cause instanceof Error ? cause.message : String(cause), ok: false }
+  }
+  return readSheetsFromBuffer(bytes)
+}
+
+function tooBig(reason: 'file' | 'unpacked'): SheetReadResult {
+  return {
+    error: mainT(reason === 'file' ? 'sheet.fileTooBig' : 'sheet.unpackedTooBig'),
+    ok: false
+  }
 }
 
 /** Та же книга, но из байтов: при удалённом ядре файл приходит по сети, и
  * класть его во временный ради разбора значило бы оставлять у себя копию
  * чужого документа (задача 3.13b). */
 export async function readSheetsFromBuffer(bytes: Buffer): Promise<SheetReadResult> {
+  const refusal = sheetTooBig(bytes)
+  if (refusal) return tooBig(refusal)
   // Приведение из-за собственных типов exceljs: их `Buffer` объявлен старой
   // формой, без параметра. Значение то же самое.
   return readWorkbook((workbook) => workbook.xlsx.load(bytes as unknown as ArrayBuffer))
