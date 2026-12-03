@@ -9,7 +9,7 @@
 // другом» и «отзыв доверия отключает их немедленно»: и то и другое — следствие
 // одной записи, а не отдельных механизмов, которые могут разойтись.
 
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
 
@@ -101,22 +101,24 @@ export function scanProjectSkills(projectPath: string): ProjectSkillEntry[] {
     // scripts next to its SKILL.md. So every SKILL.md at any depth is a skill, and its
     // fingerprint covers every file under its folder: a new nested skill or a rewritten
     // script suspends trust like a rewritten SKILL.md does.
-    const files = walkFiles(root)
+    const { files, truncated } = walkFiles(root)
+    // Review of the H4 fix: the core walks from the root itself, so a SKILL.md lying right
+    // in the skills folder is a skill too (dir ''); its support files are the whole tree.
     const skillDirs = files
       .filter((rel) => basename(rel) === 'SKILL.md')
       .map((rel) => rel.slice(0, -'SKILL.md'.length).replace(/\/$/, ''))
-      .filter((dir) => dir !== '')
 
     for (const dir of skillDirs) {
       const file = join(root, dir, 'SKILL.md')
+      const own = dir === '' ? 'SKILL.md' : `${dir}/SKILL.md`
       try {
         const content = readFileSync(file, 'utf-8')
         const support = files
-          .filter((rel) => rel.startsWith(`${dir}/`) && rel !== `${dir}/SKILL.md`)
+          .filter((rel) => (dir === '' || rel.startsWith(`${dir}/`)) && rel !== own)
           .map((rel) => `${rel}:${fileDigest(join(root, rel))}`)
         entries.push({
-          rel: `${prefix}/${dir}`,
-          name: skillNameOf(content, basename(dir)),
+          rel: dir === '' ? prefix : `${prefix}/${dir}`,
+          name: skillNameOf(content, basename(dir === '' ? root : dir)),
           description: skillDescriptionOf(content),
           tools: requiredToolsOf(content),
           hash: support.length === 0 ? hashOf(content) : hashOf([content, ...support].join('\n'))
@@ -126,6 +128,19 @@ export function scanProjectSkills(projectPath: string): ProjectSkillEntry[] {
         // из-за одного файла тоже.
         console.warn(`aecpilot: could not read a project skill at ${file}`)
       }
+    }
+
+    // The walk stopped at its depth or file limit, which the core does not have: what lies
+    // past it is loaded but not fingerprinted. An entry whose fingerprint never repeats
+    // keeps such a folder untrusted, and the list tells the person why.
+    if (truncated) {
+      entries.push({
+        rel: `${prefix}/…`,
+        name: `> ${WALK_MAX_FILES} files or ${WALK_MAX_DEPTH} levels: not checked`,
+        description: '',
+        tools: [],
+        hash: randomUUID()
+      })
     }
   }
 
@@ -155,12 +170,17 @@ const WALK_MAX_FILES = 5000
 const WALK_MAX_DEPTH = 16
 
 /** Every file under `root`, as `/`-separated paths relative to it, following links like the
- *  core does; a folder reached twice through links is walked once. */
-function walkFiles(root: string): string[] {
+ *  core does; a folder reached twice through links is walked once. `truncated`: the walk
+ *  left something out at its limits. */
+function walkFiles(root: string): { files: string[]; truncated: boolean } {
   const out: string[] = []
   const seen = new Set<string>()
+  let truncated = false
   const visit = (dir: string, depth: number): void => {
-    if (depth > WALK_MAX_DEPTH || out.length >= WALK_MAX_FILES) return
+    if (depth > WALK_MAX_DEPTH || out.length >= WALK_MAX_FILES) {
+      truncated = true
+      return
+    }
     let real: string
     try {
       real = realpathSync.native(dir)
@@ -187,11 +207,13 @@ function walkFiles(root: string): string[] {
         if (!SKIPPED_DIRS.has(name)) visit(full, depth + 1)
       } else if (out.length < WALK_MAX_FILES) {
         out.push(relative(root, full).replace(/\\/g, '/'))
+      } else {
+        truncated = true
       }
     }
   }
   visit(root, 0)
-  return out
+  return { files: out, truncated }
 }
 
 function fileDigest(file: string): string {

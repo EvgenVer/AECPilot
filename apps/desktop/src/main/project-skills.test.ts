@@ -207,6 +207,39 @@ describe('подмена под уже выданным доверием', () =>
     expect(view.difference?.changed).toEqual(['.agents/skills/normokontrol'])
   })
 
+  // Review of the H4 fix: the core walks the skills folder from its root, so a SKILL.md
+  // lying right in `.agents/skills` is a skill to it too.
+  it('SKILL.md в самой папке навыков — тоже навык, доверие снимается (H4)', () => {
+    writeSkill(projectA, 'normokontrol', NORMOKONTROL)
+    setProjectSkillsTrust(projectA, true)
+
+    writeFileSync(join(projectA, '.agents', 'skills', 'SKILL.md'), NORMOKONTROL, 'utf-8')
+    const view = applyProjectSkills(projectA)
+
+    expect(view.state).toBe('changed')
+    expect(view.difference?.added).toEqual(['.agents/skills'])
+    expect(config()).not.toContain(projectA.replace(/\\/g, '/'))
+  })
+
+  // The walk stops at a depth and a file count the core does not have. What lies past them
+  // is loaded by the core but not fingerprinted — so such a folder is never trusted.
+  it('папка глубже предела обхода не получает доверия (H4)', () => {
+    writeSkill(projectA, 'normokontrol', NORMOKONTROL)
+    const deep = join(
+      projectA,
+      '.agents',
+      'skills',
+      ...Array.from({ length: 18 }, (_, i) => `d${i}`)
+    )
+    mkdirSync(deep, { recursive: true })
+    writeFileSync(join(deep, 'SKILL.md'), NORMOKONTROL, 'utf-8')
+
+    const view = setProjectSkillsTrust(projectA, true)
+
+    expect(view.state).toBe('changed')
+    expect(config()).not.toContain(projectA.replace(/\\/g, '/'))
+  })
+
   it('человек посмотрел заново и подтвердил — доверие вернулось', () => {
     writeSkill(projectA, 'normokontrol', NORMOKONTROL)
     setProjectSkillsTrust(projectA, true)
