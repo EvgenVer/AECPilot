@@ -135,7 +135,10 @@ export function DocxViewer(): React.JSX.Element | null {
           // номер страницы, и слитная простыня сделала бы ссылку бесполезной.
           breakPages: true,
           className: 'docx',
-          inWrapper: true
+          inWrapper: true,
+          // Full review L24: HTML embedded in a .docx (altChunk) would land in an
+          // `<iframe srcdoc>` of our window; only the CSP stood in its way.
+          renderAltChunks: false
         })
         if (cancelled) return
         if (bodyRef.current) setPageWidth(naturalWidth(bodyRef.current))
