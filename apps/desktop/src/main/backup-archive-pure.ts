@@ -9,6 +9,7 @@
 // named `hermes-backup-….zip`, lying directly in the `backups` folder of the core's home or of
 // one of its profiles, after symlinks are resolved.
 
+import { realpathSync, statSync } from 'node:fs'
 import * as fs from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 
@@ -81,6 +82,39 @@ export async function checkBackupArchive(home: string, archive: unknown): Promis
     return { ok: false, reason: 'not found' }
   }
 
+  return { ok: true, path: realArchive }
+}
+
+/** `checkBackupArchive` for the quit, where nothing asynchronous finishes (full review
+ *  2026-12-02, L6): the same rules, synchronously. */
+export function checkBackupArchiveSync(home: string, archive: string): ArchiveCheck {
+  if (archive.length === 0 || archive.length > 1024) return { ok: false, reason: 'not a path' }
+  if (!ARCHIVE_NAME.test(basename(archive))) return { ok: false, reason: 'not a backup archive' }
+  if (/^[\\/]{2}/.test(archive) || /^[\\/]{2}/.test(home)) {
+    return { ok: false, reason: 'network or device path' }
+  }
+  if (!allowedFolder(home, dirname(resolve(archive)))) {
+    return { ok: false, reason: 'outside the backups folder' }
+  }
+  let realHome: string
+  let realArchive: string
+  try {
+    realHome = realpathSync.native(home)
+    realArchive = realpathSync.native(archive)
+  } catch {
+    return { ok: false, reason: 'not found' }
+  }
+  if (!allowedFolder(realHome, dirname(realArchive))) {
+    return { ok: false, reason: 'outside the backups folder' }
+  }
+  if (!ARCHIVE_NAME.test(basename(realArchive))) {
+    return { ok: false, reason: 'not a backup archive' }
+  }
+  try {
+    if (!statSync(realArchive).isFile()) return { ok: false, reason: 'not a file' }
+  } catch {
+    return { ok: false, reason: 'not found' }
+  }
   return { ok: true, path: realArchive }
 }
 

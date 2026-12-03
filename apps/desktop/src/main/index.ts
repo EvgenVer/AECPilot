@@ -7801,7 +7801,7 @@ app.on('will-quit', () => {
   // Задача T83: локальная модель эмбеддингов не переживает приложение.
   localEmbeddings.stop()
   // Задача T90: несохранённая резервная копия (ключи открытым текстом) не остаётся в профиле.
-  discardBackups(backupsThisRun)
+  if (knownHermesHome) discardBackups(knownHermesHome, backupsThisRun)
   unregisterQuickEntry()
   releaseKeepAwake()
   // Задача 3.12: та же причина, но на чужой машине — ядро, оставшееся там

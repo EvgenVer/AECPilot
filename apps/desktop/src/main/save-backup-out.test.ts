@@ -80,9 +80,18 @@ describe('discardBackups', () => {
     const other = join(home, 'backups', 'keep-me.zip')
     writeFileSync(other, 'x')
     const set = new Set([archive, other])
-    discardBackups(set)
+    discardBackups(home, set)
     expect(existsSync(archive)).toBe(false)
     expect(existsSync(other)).toBe(true)
     expect(set.size).toBe(0)
+  })
+
+  // Full review 2026-12-02 (L6): the name alone let a path from the core's answer delete
+  // a file of that name anywhere.
+  it('leaves an archive-named file outside the backups folder', () => {
+    const elsewhere = join(out, NAME)
+    writeFileSync(elsewhere, 'not ours')
+    discardBackups(home, new Set([elsewhere]))
+    expect(existsSync(elsewhere)).toBe(true)
   })
 })

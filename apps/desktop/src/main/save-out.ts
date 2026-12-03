@@ -15,7 +15,7 @@ import { basename, resolve } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { BrowserWindow, dialog, net, type SaveDialogOptions } from 'electron'
 
-import { checkBackupArchive } from './backup-archive-pure'
+import { checkBackupArchive, checkBackupArchiveSync } from './backup-archive-pure'
 import { isInside, resolveArtifactPath, type ProjectRoots } from './artifact-files-pure'
 import {
   classifySaveSource,
@@ -276,14 +276,12 @@ export async function saveBackupOut(
 
 /** Task T90: at quit, the archives backups of this run wrote and nobody saved are deleted from
  * the core's home — each only after the same check, never by a path alone. */
-export function discardBackups(archives: Set<string>): void {
+export function discardBackups(hermesHome: string, archives: Set<string>): void {
   for (const archive of archives) {
-    if (
-      !/^[\\/]{2}/.test(archive) &&
-      /^hermes-backup-[A-Za-z0-9-]+\.zip$/.test(basename(archive))
-    ) {
-      rmSync(archive, { force: true })
-    }
+    // Full review 2026-12-02 (L6): the full check, not the name alone — the path came
+    // from the core's answer.
+    const checked = checkBackupArchiveSync(hermesHome, archive)
+    if (checked.ok) rmSync(checked.path, { force: true })
   }
   archives.clear()
 }
