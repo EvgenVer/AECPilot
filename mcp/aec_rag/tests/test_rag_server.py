@@ -354,3 +354,20 @@ async def test_wiki_add_raw_through_the_tool(project, monkeypatch):
     assert (vault / added["path"]).is_file()
     assert refused == {"ok": False, "refused": refused["refused"]}
     assert "нужен text" in refused["refused"]
+
+
+@pytest.mark.anyio
+async def test_the_agent_gets_no_indexing_or_paid_graph_tools(project):
+    """Full review 2026-12-02 (M15, owner's decision): the graph costs money per chunk and is
+    the person's choice after an estimate; indexing runs from the app."""
+    from aec_rag.server import build_server
+
+    project_json, _source = project
+    server = build_server(project_json)
+
+    async with connected_session(server) as client:
+        names = {tool.name for tool in (await client.list_tools()).tools}
+
+    assert "rag_graph_add" not in names
+    assert "rag_ingest" not in names
+    assert "rag_query" in names

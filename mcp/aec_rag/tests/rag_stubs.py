@@ -136,7 +136,7 @@ async def stub_server(project_json, monkeypatch, llm_func=forbidden_llm):
     import aec_rag.ingest as ingest_module
     import aec_rag.server as server_module
 
-    server = build_server(project_json)
+    server = build_server(project_json, runner_tools=True)
     settings = RagSettings(embedding_model="text-embedding-3-large", embedding_dim=DIM)
     server.rag_state._index = await open_index(
         project_json.parent.parent,

@@ -90,7 +90,7 @@ async def test_index_builds_on_a_local_address_without_a_key(tmp_path, monkeypat
     project_json, source = make_project(tmp_path)
     add_scanned(project_json, source, "ТЗ.pdf", "Трансформатор ТМГ-1000 питает щит ЩС-1")
 
-    server = server_module.build_server(project_json)
+    server = server_module.build_server(project_json, runner_tools=True)
     settings = RagSettings(embedding_model="local-embed", embedding_dim=DIM)
     # The shipped embedding function (no `embedding_func=`): it is the one
     # that must reach the address without a key.

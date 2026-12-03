@@ -213,13 +213,23 @@ class RagServer:
             del job.events[: len(job.events) - MAX_EVENTS]
 
 
-def build_server(project_json: Path) -> MCPServer:
-    """Construct the aec-rag MCP server for one project."""
+def build_server(project_json: Path, *, runner_tools: bool = False) -> MCPServer:
+    """Construct the aec-rag MCP server for one project.
+
+    Full review 2026-12-02 (M15, owner's decision): ``rag_ingest`` and ``rag_graph_add`` are
+    not the agent's. The graph costs a model call per chunk and UR24 makes it the person's
+    choice after a shown estimate — the window does that; the tool had no such step. Indexing
+    runs from the app (``ingest-runner``). Both stay for the tests that drive a project
+    through this server (``runner_tools=True``).
+    """
     server = MCPServer(name="aec-rag")
     state = RagServer(project_json)
     server.rag_state = state
 
-    @server.tool(
+    def runner_tool(**options: Any):  # noqa: ANN202
+        return server.tool(**options) if runner_tools else (lambda fn: fn)
+
+    @runner_tool(
         description=(
             "Index the project's scanned documents: parse, chunk, embed. Tier one — "
             "no model is called and nothing is added to the knowledge graph. Returns a "
@@ -369,7 +379,7 @@ def build_server(project_json: Path) -> MCPServer:
             **graph_summary(conn),
         }
 
-    @server.tool(
+    @runner_tool(
         description=(
             "Add folders or files to the project's knowledge graph. Each path is "
             "'<source_id>/<relative path>'. Returns how many documents and chunks the "
