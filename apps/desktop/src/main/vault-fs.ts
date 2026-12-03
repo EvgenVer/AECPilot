@@ -14,6 +14,7 @@
 
 import * as fs from 'node:fs'
 import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
+import { writeFileAtomicSync } from './atomic-file'
 import { mainT } from './i18n'
 
 export interface VaultTreeNode {
@@ -346,7 +347,9 @@ export function writeVaultFile(vaultPath: string, rel: string, text: string): vo
   const target = resolveVaultContentRel(vaultPath, rel)
   const stat = fs.statSync(target)
   if (!stat.isFile()) throw new Error(mainT('common.notAFile'))
-  fs.writeFileSync(target, text, 'utf8')
+  // L5: whole or not at all, onto the real file a link points to (the rename would
+  // replace the link itself).
+  writeFileAtomicSync(fs.realpathSync.native(target), text)
 }
 
 export function renameEntry(vaultPath: string, rel: string, newName: string): void {

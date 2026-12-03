@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path'
 import { addRecent, parseRecentsJson, type RecentProject } from './recents-pure'
 import { installRoot } from './aec-rag-command'
 import { installedDataDir } from './data-root-pure'
+import { writeFileAtomicSync } from './atomic-file'
 import {
   addIndexLocation,
   parseIndexLocations,
@@ -69,7 +70,7 @@ function recordIndexLocation(vaultPath: string): void {
     const next = addIndexLocation(list, vaultPath)
     if (next === list) return
     mkdirSync(dirname(file), { recursive: true })
-    writeFileSync(file, serializeIndexLocations(next))
+    writeFileAtomicSync(file, serializeIndexLocations(next))
   } catch {
     // the list only serves the uninstaller's option; the project opens regardless
   }

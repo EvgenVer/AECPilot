@@ -10,9 +10,10 @@
 // одной записи, а не отдельных механизмов, которые могут разойтись.
 
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
 
+import { writeFileAtomicSync } from './atomic-file'
 import { requiredToolsOf, skillDescriptionOf, skillNameOf } from '../shared/skill-frontmatter'
 
 import {
@@ -73,7 +74,7 @@ function readTrust(): TrustRecord {
 
 function writeTrust(record: TrustRecord): void {
   try {
-    writeFileSync(trustPath(), serializeTrustFile(record), 'utf-8')
+    writeFileAtomicSync(trustPath(), serializeTrustFile(record))
   } catch (error: unknown) {
     console.error('aecpilot: could not save project skill trust', error)
   }
@@ -259,7 +260,8 @@ function writeDirs(dirs: string[]): boolean {
   if (!merged.changed) return true
 
   try {
-    writeFileSync(configPath, merged.text, 'utf-8')
+    const target = existsSync(configPath) ? realpathSync.native(configPath) : configPath
+    writeFileAtomicSync(target, merged.text)
     return true
   } catch (error: unknown) {
     console.error('aecpilot: could not write config.yaml for project skills', error)

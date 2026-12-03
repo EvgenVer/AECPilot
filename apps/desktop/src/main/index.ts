@@ -208,6 +208,7 @@ import { createMinimizeToTray, executableIcon } from './minimize-to-tray'
 import { isDevtoolsBlocked, restoreDevtoolsBlocked, setDevtoolsBlocked } from './devtools-block'
 import { installPreviewGuestGuard } from './preview-guest'
 import { preparedJournal } from './prepared-submissions'
+import { writeFileAtomicSync } from './atomic-file'
 import { saveTextFileAs } from './save-text-file'
 import { registerStreamWorkClock } from './stream-work-clock'
 import { previewPartitionForProfile } from '../renderer/src/donor/hermes-electron/preview-guest-throttle'
@@ -2750,7 +2751,8 @@ ipcMain.handle('preview:write-text', async (_event, payload: unknown) => {
     const info = await fs.promises.stat(realPath)
     if (!info.isFile()) return { ok: false, error: mainT('common.notAFile') }
 
-    await fs.promises.writeFile(realPath, value.content, 'utf8')
+    // Full review 2026-12-02 (L5): whole or not at all.
+    writeFileAtomicSync(realPath, value.content)
 
     return { ok: true, path: realPath }
   } catch (error: unknown) {

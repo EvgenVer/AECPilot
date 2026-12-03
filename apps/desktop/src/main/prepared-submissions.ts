@@ -6,15 +6,15 @@
 //
 // Adapted from Hermes Desktop (MIT) `apps/desktop/electron/prepared-submissions.ts`
 // at 2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19. Changes: their `writeSecretFileAtomic`
-// (`hardening.ts`) is replaced by `writePrivateFileAtomic` below, whose rename retries a
-// moment's lock by an antivirus (`renameWithRetry`); IPC registration lives in `index.ts`
+// (`hardening.ts`) is replaced by our `writeFileAtomicSync`
+// (`atomic-file.ts`), whose rename retries a moment's lock by an antivirus; IPC registration lives in `index.ts`
 // under our `prepared-submissions:*` channels.
 
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { randomBytes } from 'node:crypto'
+import { renameWithRetry, writeFileAtomicSync } from './atomic-file'
 
 // Match localStorage's origin isolation; destination keys additionally carry
 // connection/profile/session authority. No renderer-provided filesystem paths.
@@ -96,37 +96,9 @@ export function preparedJournal(userData: string, origin: string) {
   }
 }
 
-/** Write next to the target and rename over it: a reader sees the old journal or
- * the new one, never half of either. Owner-only mode where the OS honours it. */
+/** Owner-only where the OS honours it (`atomic-file.ts`). */
 function writePrivateFileAtomic(file: string, text: string): void {
-  const temp = `${file}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`
-  try {
-    fs.writeFileSync(temp, text, { encoding: 'utf8', mode: 0o600 })
-    renameWithRetry(temp, file)
-  } catch (error) {
-    fs.rmSync(temp, { force: true })
-    throw error
-  }
+  writeFileAtomicSync(file, text, { mode: 0o600 })
 }
 
-/** Codes Windows gives a rename over a file an antivirus or the search indexer holds open
- *  for a moment. The journal write is synchronous, so the pause is synchronous too. */
-const TRANSIENT_RENAME = new Set(['EPERM', 'EBUSY', 'EACCES'])
-const RENAME_DELAYS_MS = [20, 50, 100, 200]
-
-export function renameWithRetry(
-  from: string,
-  to: string,
-  rename: (from: string, to: string) => void = fs.renameSync
-): void {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      rename(from, to)
-      return
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code ?? ''
-      if (!TRANSIENT_RENAME.has(code) || attempt >= RENAME_DELAYS_MS.length) throw error
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_DELAYS_MS[attempt])
-    }
-  }
-}
+export { renameWithRetry }
