@@ -65,6 +65,10 @@ CORE_SRC = RUNTIME / ".hermes-src"
 TOOLS = ("python", "uv", "node", "npm", "git", "ripgrep", "chromium")
 EXTRAS = ("mcp", "ddgs", "stt-whisper")
 MEM0_REQUIREMENTS = RUNTIME / "mem0-plugin-requirements.txt"
+# Full review 2026-12-02 (L35): what Mem0 adds and the patched `av` are installed from
+# hash-pinned locks made by `lock_mem0.py`, like the MCP payload, not re-resolved from PyPI.
+MEM0_LOCK = RUNTIME / "mem0-plugin-lock.txt"
+AV_LOCK = RUNTIME / "av-lock.txt"
 EXCLUDED_PACKAGES = ("pillow-heif",)
 # The core pins `av` to a release PyPI yanked; the fixed one is named once, in
 # `runtime/uv-overrides.txt`, and the payload takes it from there (task T59).
@@ -99,63 +103,61 @@ def _uv(store_dir: Path, facts) -> Path:
     return get_package("uv").binary(store_dir / facts.get("uv")["entry"], current_target())
 
 
+def lock_refusal(lock: Path, header: str) -> str | None:
+    """Why `lock` cannot be installed: missing, or made from other requirements or
+    another core pin than now (its first line, written by `lock_mem0.py`)."""
+    if not lock.is_file():
+        return f"{lock.name} is missing: run runtime/payload/lock_mem0.py"
+    first = lock.read_text(encoding="utf-8").splitlines()[0]
+    if first != header:
+        return f"{lock.name} is stale ({first!r}): run runtime/payload/lock_mem0.py"
+    return None
+
+
 def add_mem0_and_exclusions(repo_dir: Path, venv_dir: Path, uv: Path) -> None:
-    """Mem0's requirements constrained to the core lock, then the exclusions."""
+    """Mem0's packages from the hash-pinned lock (resolved against the core lock by
+    `lock_mem0.py`), then the exclusions and the patched `av`."""
     import shutil
 
+    from lock_mem0 import lock_header
+
+    header = lock_header(MEM0_REQUIREMENTS)
+    for lock in (MEM0_LOCK, AV_LOCK):
+        refusal = lock_refusal(lock, header)
+        if refusal:
+            raise SystemExit(refusal)
+    patched_av(repo_dir)  # still stops when the core's lock moved past the yanked release
     python = venv_dir / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     work = venv_dir.parent
-    constraints = work / "core-constraints.txt"
-    requirements = work / "mem0-requirements.txt"
-    subprocess.run(
-        [
-            str(uv),
-            "export",
-            "--frozen",
-            "--no-dev",
-            "--no-hashes",
-            "--no-emit-project",
-            "--quiet",
-            *[arg for extra in EXTRAS for arg in ("--extra", extra)],
-            "--output-file",
-            str(constraints),
-        ],
-        cwd=repo_dir,
-        check=True,
-        stdout=subprocess.DEVNULL,
-    )
-    shutil.copyfile(MEM0_REQUIREMENTS, requirements)
+    copies = [work / MEM0_LOCK.name, work / AV_LOCK.name]
+    for source, copy in zip((MEM0_LOCK, AV_LOCK), copies, strict=True):
+        shutil.copyfile(source, copy)
     try:
         # File names relative to `cwd`: uv splits these option values at whitespace, and
         # the repository lives under `D:\my program\…` (measured, task 3.B5 — setup.mjs).
         subprocess.run(
             [
-                str(uv),
-                "pip",
-                "install",
-                "--python",
-                str(python),
-                "--constraint",
-                constraints.name,
-                "-r",
-                requirements.name,
+                *(str(uv), "pip", "install", "--require-hashes"),
+                *("--python", str(python), "-r", copies[0].name),
+            ],
+            cwd=work,
+            check=True,
+        )
+        subprocess.run(
+            [str(uv), "pip", "uninstall", "--python", str(python), *EXCLUDED_PACKAGES],
+            check=True,
+        )
+        subprocess.run(
+            [
+                *(str(uv), "pip", "install", "--no-config", "--no-deps", "--require-hashes"),
+                *("--python", str(python), "-r", copies[1].name),
             ],
             cwd=work,
             check=True,
         )
     finally:
-        constraints.unlink(missing_ok=True)
-        requirements.unlink(missing_ok=True)
-    subprocess.run(
-        [str(uv), "pip", "uninstall", "--python", str(python), *EXCLUDED_PACKAGES], check=True
-    )
-    subprocess.run(
-        [
-            *(str(uv), "pip", "install", "--no-config", "--no-deps"),
-            *("--python", str(python), patched_av(repo_dir)),
-        ],
-        check=True,
-    )
+        for copy in copies:
+            copy.unlink(missing_ok=True)
     site = venv_dir / ("Lib/site-packages" if os.name == "nt" else "lib/python3/site-packages")
     for name in EXCLUDED_FILES:
         (site / name).unlink()

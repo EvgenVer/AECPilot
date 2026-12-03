@@ -44,6 +44,15 @@ flowchart LR
 колесе есть GPL-части — решение [0024](../decisions/0024-dictation-delivery.md).
 Снимок кода ядра — `git archive` закреплённого коммита, без правок.
 
+Зависимости Mem0 и исправленный `av` ставятся из замков с хешами
+(`runtime/mem0-plugin-lock.txt`, `runtime/av-lock.txt`, флаг `--require-hashes`), как и
+payload MCP, а не разрешаются заново из PyPI при каждой сборке (полное ревью 2026-12-02,
+L35). Замки пишет `runtime/payload/lock_mem0.py`: разрешение `mem0-plugin-requirements.txt`
+в рамках замка ядра под Windows x64 и Python 3.14. Первая строка замка называет хеш файла
+требований и SHA ядра, из которых он сделан; `stage_core.py` отказывается ставить
+устаревший замок. После правки `mem0-plugin-requirements.txt` или подъёма пина замок
+пересобирают этим скриптом.
+
 **Библиотеки документов** (`runtime/payload/docs_env.py`, решение
 [0019](../decisions/0019-documents-environment.md)) — третья часть payload ядра,
 `runtime/core/docs-env/`: дополнения ядра `documents` и `documents-pdf` (Word, Excel,
@@ -77,8 +86,12 @@ PowerPoint, PDF для навыка `microsoft-office`) в своей папке
 
 `runtime/` кладётся **рядом** с `AECPilot.exe` (`extraFiles`, а не ресурсами), поэтому
 главный процесс и `runtime/hermes-env.mjs` находят его одинаково в рабочей копии и в
-установке. Из `runtime/` берутся только модули `.mjs`, шлюз команд, шаблоны, демо-данные и
-оба payload; зонды, тесты и профили остаются за бортом (`RUNTIME_FILTER`). Из
+установке. Из `runtime/` берутся двенадцать модулей `.mjs`, которые программа исполняет
+(`apps/desktop/runtime-modules.cjs`), шлюз команд, шаблоны, демо-данные и оба payload;
+скрипты разработки (`setup.mjs`, `reset-clean.mjs`, сверки контрактов), зонды, тесты и
+профили остаются за бортом (`RUNTIME_FILTER`, полное ревью L31). Список модулей тест
+`runtime-modules.test.ts` выводит из импортов главного процесса, так что новый модуль не
+забудется. Из
 `node_modules` в `app.asar` идут только два пакета, которые главный процесс грузит во время
 работы (`exceljs`, `get-windows`), — остальное уже внутри сборки: пакеты окна — в сборке
 окна, пакеты главного процесса (`yaml`, MCP SDK службы задач) — в его собственной. Список
