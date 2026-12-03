@@ -13,12 +13,16 @@
 
 import fs from 'node:fs'
 
+import { isAtomicTempName } from './atomic-file'
+
 export const VAULT_CHANGE_DEBOUNCE_MS = 300
 
 /** Whether a vault-relative path (with `/`) is worth telling the window about. */
 export function isWatchedVaultPath(rel: string): boolean {
   if (rel === '') return false
   const first = rel.split('/')[0].toLowerCase()
+  // Review of the L5 fix: a save's temporary file lives for a moment next to the note.
+  if (isAtomicTempName(rel)) return false
   return first !== '.aecpilot' && first !== '.git' && first !== 'node_modules'
 }
 

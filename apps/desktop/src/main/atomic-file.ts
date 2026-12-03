@@ -31,23 +31,46 @@ export function renameWithRetry(
   }
 }
 
+/** The temporary file name `writeFileAtomicSync` uses: `<file>.<pid>.<12 hex>.tmp`. The
+ *  project folder's watcher leaves these out (review of the L5 fix). */
+const TEMP_NAME = /\.\d+\.[0-9a-f]{12}\.tmp$/
+
+export function isAtomicTempName(name: string): boolean {
+  return TEMP_NAME.test(name)
+}
+
 /** `data` into `file` through a temporary file and a rename. `mode` applies where the OS
- *  honours it (owner-only for private files). */
+ *  honours it (owner-only for private files). `inPlaceWhenHeld`: when the rename still fails
+ *  because another program holds the file open without delete sharing (Word, an editor),
+ *  write it in place as before L5 — for a person's note, saved beats whole. `rename` is for
+ *  tests. */
 export function writeFileAtomicSync(
   file: string,
   data: string | Uint8Array,
-  options: { mode?: number } = {}
+  options: {
+    mode?: number
+    inPlaceWhenHeld?: boolean
+    rename?: (from: string, to: string) => void
+  } = {}
 ): void {
   const temp = `${file}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`
-  try {
+  const write = (target: string): void => {
     if (typeof data === 'string') {
-      fs.writeFileSync(temp, data, { encoding: 'utf8', mode: options.mode })
+      fs.writeFileSync(target, data, { encoding: 'utf8', mode: options.mode })
     } else {
-      fs.writeFileSync(temp, data, { mode: options.mode })
+      fs.writeFileSync(target, data, { mode: options.mode })
     }
-    renameWithRetry(temp, file)
+  }
+  try {
+    write(temp)
+    renameWithRetry(temp, file, options.rename)
   } catch (error) {
     fs.rmSync(temp, { force: true })
+    const code = (error as NodeJS.ErrnoException).code ?? ''
+    if (options.inPlaceWhenHeld && TRANSIENT_RENAME.has(code)) {
+      write(file)
+      return
+    }
     throw error
   }
 }

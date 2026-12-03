@@ -7,7 +7,7 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { writeFileAtomicSync } from './atomic-file'
+import { isAtomicTempName, writeFileAtomicSync } from './atomic-file'
 
 let dir = ''
 
@@ -41,5 +41,29 @@ describe('writeFileAtomicSync', () => {
     vi.restoreAllMocks()
     expect(readFileSync(file, 'utf-8')).toBe('model: old\n')
     expect(readdirSync(dir)).toEqual(['config.yaml'])
+  })
+
+  // Review of the L5 fix: a note another program holds open without delete sharing cannot
+  // be renamed over, and before the fix it was written in place. A note asks for that
+  // fallback; the person's text is saved rather than refused.
+  it('a note held open by another program is written in place', () => {
+    const file = join(dir, 'заметка.md')
+    writeFileSync(file, 'старое')
+    const held = (): void => {
+      throw Object.assign(new Error('held'), { code: 'EPERM' })
+    }
+    expect(() => writeFileAtomicSync(file, 'новое', { rename: held })).toThrow(/held/)
+    expect(readFileSync(file, 'utf-8')).toBe('старое')
+    writeFileAtomicSync(file, 'новое', { rename: held, inPlaceWhenHeld: true })
+    expect(readFileSync(file, 'utf-8')).toBe('новое')
+    expect(readdirSync(dir)).toEqual(['заметка.md'])
+  })
+})
+
+describe('isAtomicTempName', () => {
+  it('names the temporary files this module writes, nothing else', () => {
+    expect(isAtomicTempName('заметка.md.1234.a1b2c3d4e5f6.tmp')).toBe(true)
+    expect(isAtomicTempName('отчёт.tmp')).toBe(false)
+    expect(isAtomicTempName('заметка.md')).toBe(false)
   })
 })

@@ -85,3 +85,11 @@ describe('isWatchedVaultPath', () => {
     expect(isWatchedVaultPath('')).toBe(false)
   })
 })
+
+// Review of the L5 fix: a save goes through a temporary file next to the note; the window
+// is not told about it.
+describe('isWatchedVaultPath and the temporary file of a save', () => {
+  it('drops the temporary file of an atomic write', () => {
+    expect(isWatchedVaultPath('wiki/ТП-1.md.4321.0a1b2c3d4e5f.tmp')).toBe(false)
+  })
+})

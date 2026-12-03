@@ -351,7 +351,7 @@ export function writeVaultFile(vaultPath: string, rel: string, text: string): vo
   if (!stat.isFile()) throw new Error(mainT('common.notAFile'))
   // L5: whole or not at all, onto the real file a link points to (the rename would
   // replace the link itself).
-  writeFileAtomicSync(fs.realpathSync.native(target), text)
+  writeFileAtomicSync(fs.realpathSync.native(target), text, { inPlaceWhenHeld: true })
 }
 
 export function renameEntry(vaultPath: string, rel: string, newName: string): void {
