@@ -98,6 +98,9 @@ export async function helperJob<T>(job: HelperJob): Promise<T> {
     const timer = setTimeout(() => {
       pending.delete(token)
       reject(new Error(`the canvas helper did not finish ${job.kind}`))
+      // Full review 2026-12-02 (L13): a hung helper is replaced, not kept — otherwise
+      // every later job waited out the same timeout until the app restarted.
+      if (helper === win) closeCanvasHelper()
     }, JOB_TIMEOUT_MS)
     pending.set(token, { resolve: resolve as (value: unknown) => void, reject, timer })
     win.webContents.send('canvas-helper:job', token, job)
