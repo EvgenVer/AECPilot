@@ -72,7 +72,7 @@ function tooBig(reason: 'file' | 'unpacked'): SheetReadResult {
  * класть его во временный ради разбора значило бы оставлять у себя копию
  * чужого документа (задача 3.13b). */
 export async function readSheetsFromBuffer(bytes: Buffer): Promise<SheetReadResult> {
-  const refusal = sheetTooBig(bytes)
+  const refusal = await sheetTooBig(bytes)
   if (refusal) return tooBig(refusal)
   // Приведение из-за собственных типов exceljs: их `Buffer` объявлен старой
   // формой, без параметра. Значение то же самое.
