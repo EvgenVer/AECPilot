@@ -140,6 +140,10 @@ def chunk_text(conn, citation) -> str:
     целиком тоже адрес (и якорь, которого формат не поддерживает, уже снят
     `sanitize_locator`, решение D-25). Тогда сверяем по всему файлу: выдержка,
     которой нет нигде в документе, выдумана независимо от страницы.
+
+    Место названо, но такого в файле нет (`#p999` у двухстраничного PDF) — это
+    неверная ссылка, а не «весь файл»: доказательства нет (полное ревью
+    2026-12-02, L27).
     """
     rows = conn.execute(
         "SELECT locator, text FROM chunks WHERE source_id = ? AND rel_path = ?",
@@ -149,7 +153,9 @@ def chunk_text(conn, citation) -> str:
         return ""
     wanted = dict(citation.locator or {})
     matching = [text for stored, text in rows if _locator_matches(json.loads(stored), wanted)]
-    return "\n".join(matching or [text for _, text in rows])
+    if not wanted:
+        return "\n".join(text for _, text in rows)
+    return "\n".join(matching)
 
 
 def _locator_matches(stored: dict, wanted: dict) -> bool:

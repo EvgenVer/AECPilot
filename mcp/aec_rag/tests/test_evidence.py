@@ -118,6 +118,21 @@ def test_a_citation_without_a_page_is_checked_against_the_whole_file():
     assert "250 кВт" in chunk_text(conn, citation)
 
 
+def test_a_page_the_file_does_not_have_yields_no_evidence():
+    # Full review 2026-12-02 (L27): «#p999» in a two-page file is a wrong place, not
+    # «the whole file»; checking the quote against every page would pass it.
+    conn = _db(
+        [
+            ("project", "ТЗ.pdf", json.dumps({"page": 11}), "На одиннадцатой странице."),
+            ("project", "ТЗ.pdf", json.dumps({"page": 12}), "Мощность 250 кВт."),
+        ]
+    )
+
+    citation = parse_citations("[src: project/ТЗ.pdf#p999]")[0]
+
+    assert chunk_text(conn, citation) == ""
+
+
 def test_a_citation_that_points_nowhere_yields_no_evidence():
     conn = _db([("project", "ТЗ.pdf", json.dumps({}), "текст")])
 
