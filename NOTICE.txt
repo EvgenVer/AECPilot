@@ -17,6 +17,3 @@ Data. The program sends none of your documents or data to the author. Requests t
 providers go only to the providers you choose, under their terms.
 Программа не передаёт ваши документы и данные автору. Запросы к поставщикам моделей ИИ уходят
 только тем поставщикам, которых вы выбрали, и на их условиях.
-
-Releases up to and including 0.1.0 remain under the license they were published with.
-Выпуски до 0.1.0 включительно остаются на тех условиях, с которыми были опубликованы.
