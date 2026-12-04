@@ -27,6 +27,7 @@ import { makeId } from '../../shared/vendor/dotpm/types'
 import type { TaskPatch, WorkbenchChange } from '../../shared/workbench'
 import { taskFileName } from '../../shared/vendor/dotpm/yaml-task'
 
+import { renameWithRetryAsync } from '../atomic-file'
 import { isPlanDate } from './plan-pure'
 import {
   defaultBoard,
@@ -806,7 +807,7 @@ export class TaskService {
     const temp = path.join(path.dirname(target), `.${path.basename(target)}.${randomUUID()}.tmp`)
     await fs.writeFile(temp, content, 'utf8')
     try {
-      await fs.rename(temp, target)
+      await renameWithRetryAsync(temp, target)
     } catch (error) {
       await fs.rm(temp, { force: true })
       throw error

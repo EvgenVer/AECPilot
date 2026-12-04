@@ -3,12 +3,12 @@
 // recents-pure.ts for the file-format/merge logic, tested independently.
 
 import { app } from 'electron'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { addRecent, parseRecentsJson, type RecentProject } from './recents-pure'
 import { installRoot } from './aec-rag-command'
 import { installedDataDir } from './data-root-pure'
-import { writeFileAtomicSync } from './atomic-file'
+import { renameWithRetry, writeFileAtomicSync } from './atomic-file'
 import {
   addIndexLocation,
   parseIndexLocations,
@@ -46,7 +46,7 @@ export function recordRecent(entry: RecentProject): RecentProject[] {
   const tmpPath = `${target}.tmp-${process.pid}-${Date.now()}`
   writeFileSync(tmpPath, JSON.stringify(next, null, 2), 'utf-8')
   try {
-    renameSync(tmpPath, target)
+    renameWithRetry(tmpPath, target)
   } catch (error: unknown) {
     rmSync(tmpPath, { force: true })
     throw error

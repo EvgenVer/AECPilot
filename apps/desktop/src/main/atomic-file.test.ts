@@ -7,7 +7,7 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { isAtomicTempName, writeFileAtomicSync } from './atomic-file'
+import { isAtomicTempName, renameWithRetryAsync, writeFileAtomicSync } from './atomic-file'
 
 let dir = ''
 
@@ -65,5 +65,41 @@ describe('isAtomicTempName', () => {
     expect(isAtomicTempName('заметка.md.1234.a1b2c3d4e5f6.tmp')).toBe(true)
     expect(isAtomicTempName('отчёт.tmp')).toBe(false)
     expect(isAtomicTempName('заметка.md')).toBe(false)
+  })
+})
+
+// Release check of 0.2.0 (2026-12-03): the board's, the journal's and the canvases' writes
+// renamed once, so an antivirus holding the fresh file for a moment lost the agent's result
+// (EPERM in agent-assignee.test.ts under load).
+describe('renameWithRetryAsync', () => {
+  const held = (code: string): NodeJS.ErrnoException =>
+    Object.assign(new Error(code), { code }) as NodeJS.ErrnoException
+
+  it('waits out a file held for a moment', async () => {
+    let calls = 0
+    await renameWithRetryAsync('a', 'b', async () => {
+      calls += 1
+      if (calls < 3) throw held('EPERM')
+    })
+    expect(calls).toBe(3)
+  })
+
+  it('gives up on a file held for good, and at once on another error', async () => {
+    let calls = 0
+    await expect(
+      renameWithRetryAsync('a', 'b', async () => {
+        calls += 1
+        throw held('EBUSY')
+      })
+    ).rejects.toThrow('EBUSY')
+    expect(calls).toBeGreaterThan(3)
+    calls = 0
+    await expect(
+      renameWithRetryAsync('a', 'b', async () => {
+        calls += 1
+        throw held('ENOENT')
+      })
+    ).rejects.toThrow('ENOENT')
+    expect(calls).toBe(1)
   })
 })

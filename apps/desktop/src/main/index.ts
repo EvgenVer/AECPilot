@@ -20,7 +20,6 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   unlinkSync,
   writeFileSync
@@ -200,7 +199,7 @@ import { createMinimizeToTray, executableIcon } from './minimize-to-tray'
 import { isDevtoolsBlocked, restoreDevtoolsBlocked, setDevtoolsBlocked } from './devtools-block'
 import { installPreviewGuestGuard } from './preview-guest'
 import { preparedJournal } from './prepared-submissions'
-import { writeFileAtomicSync } from './atomic-file'
+import { renameWithRetry, writeFileAtomicSync } from './atomic-file'
 import { saveTextFileAs } from './save-text-file'
 import { registerStreamWorkClock } from './stream-work-clock'
 import { previewPartitionForProfile } from '../renderer/src/donor/hermes-electron/preview-guest-throttle'
@@ -1083,7 +1082,7 @@ function writeServerState(): void {
   const target = join(currentProject.vaultPath, '.aecpilot', SERVER_STATE_FILE)
   try {
     writeFileSync(`${target}.tmp`, serializeServerState(state), 'utf-8')
-    renameSync(`${target}.tmp`, target)
+    renameWithRetry(`${target}.tmp`, target)
   } catch (error: unknown) {
     console.error('aecpilot: could not write the server state', error)
   }

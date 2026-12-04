@@ -9,7 +9,6 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   statfsSync,
   statSync,
@@ -32,6 +31,7 @@ import {
   parseDictationMarker,
   type DictationMarker
 } from './dictation-pure'
+import { renameWithRetry } from './atomic-file'
 import { mainT } from './i18n'
 import { downloadFile, type CorePython } from './local-embeddings'
 
@@ -57,7 +57,7 @@ function replaceFile(path: string, text: string): void {
   const next = `${path}.aec-${process.pid}.tmp`
   try {
     writeFileSync(next, text, 'utf-8')
-    renameSync(next, path)
+    renameWithRetry(next, path)
   } finally {
     rmSync(next, { force: true })
   }

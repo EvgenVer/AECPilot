@@ -31,6 +31,25 @@ export function renameWithRetry(
   }
 }
 
+/** `renameWithRetry` for the asynchronous writers: the board's tasks, its journal and the
+ *  canvases (release check of 0.2.0, 2026-12-03). */
+export async function renameWithRetryAsync(
+  from: string,
+  to: string,
+  rename: (from: string, to: string) => Promise<void> = fs.promises.rename
+): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rename(from, to)
+      return
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code ?? ''
+      if (!TRANSIENT_RENAME.has(code) || attempt >= RENAME_DELAYS_MS.length) throw error
+      await new Promise((resolve) => setTimeout(resolve, RENAME_DELAYS_MS[attempt]))
+    }
+  }
+}
+
 /** The temporary file name `writeFileAtomicSync` uses: `<file>.<pid>.<12 hex>.tmp`. The
  *  project folder's watcher leaves these out (review of the L5 fix). */
 const TEMP_NAME = /\.\d+\.[0-9a-f]{12}\.tmp$/

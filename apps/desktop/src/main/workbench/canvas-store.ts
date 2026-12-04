@@ -11,7 +11,7 @@
 
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import type {
@@ -22,6 +22,7 @@ import type {
   CanvasSourceLink
 } from '../../shared/workbench'
 
+import { renameWithRetryAsync } from '../atomic-file'
 import { attachmentPath, attachmentRoot, type SourceRoot } from './attachments-pure'
 
 export const CANVAS_DIR = 'canvases'
@@ -97,7 +98,7 @@ async function atomicWrite(file: string, data: string | Buffer): Promise<void> {
   const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`
   await writeFile(tmp, data)
   try {
-    await rename(tmp, file)
+    await renameWithRetryAsync(tmp, file)
   } catch (error) {
     await rm(tmp, { force: true })
     throw error

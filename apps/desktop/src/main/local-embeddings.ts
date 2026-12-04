@@ -20,7 +20,6 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   statSync,
   writeFileSync
@@ -36,6 +35,7 @@ import type {
   LocalModelFile,
   LocalModelSearchHit
 } from '../shared/ipc'
+import { renameWithRetry } from './atomic-file'
 import { mainT } from './i18n'
 import {
   BENCH_CORPUS_CHUNKS,
@@ -700,7 +700,7 @@ async function verifyAndPlace(part: string, dest: string, sha256: string | null)
       throw new Error(mainT('local.checksum'))
     }
   }
-  renameSync(part, dest)
+  renameWithRetry(part, dest)
 }
 
 async function pickPort(preferred: number): Promise<number> {

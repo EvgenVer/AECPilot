@@ -12,8 +12,9 @@
 
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, Tray } from 'electron'
 import type { NativeImage } from 'electron'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { renameWithRetry } from './atomic-file'
 import { mainT, onUiLanguageChange } from './i18n'
 
 export interface MinimizeToTrayStatus {
@@ -153,7 +154,7 @@ export function createMinimizeToTray(options: Options) {
     const operation = pending.then(() => {
       mkdirSync(dirname(options.preferencesPath), { recursive: true })
       writeFileSync(`${options.preferencesPath}.tmp`, JSON.stringify({ enabled: on }), 'utf8')
-      renameSync(`${options.preferencesPath}.tmp`, options.preferencesPath)
+      renameWithRetry(`${options.preferencesPath}.tmp`, options.preferencesPath)
       return apply(on)
     })
     pending = operation.catch(() => undefined)

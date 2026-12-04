@@ -18,7 +18,7 @@
 //   plaintext into the profile `.env` — forbidden by the task brief.
 
 import { app, safeStorage } from 'electron'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import {
   buildProviderEnv,
@@ -26,6 +26,7 @@ import {
   migrateProviderKeys,
   type ProviderKeyMap
 } from './llm-settings-pure'
+import { renameWithRetry } from './atomic-file'
 
 // Confirmed from hermes_cli/auth.py's PROVIDER_REGISTRY["openai-api"]
 // (pinned hermes 0.18.0): api_key_env_vars=("OPENAI_API_KEY",),
@@ -83,7 +84,7 @@ function saveLlmSettings(next: LlmSettings): void {
   mkdirSync(dirname(target), { recursive: true })
   const tmpPath = `${target}.tmp-${process.pid}-${Date.now()}`
   writeFileSync(tmpPath, JSON.stringify(next, null, 2), 'utf-8')
-  renameSync(tmpPath, target)
+  renameWithRetry(tmpPath, target)
 }
 
 /** Whether `safeStorage` encryption is available on this machine/session.

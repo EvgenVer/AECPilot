@@ -9,7 +9,7 @@
 // stay in main/index.ts and recents.ts) so this can be unit-tested directly,
 // the same way task 1.2's vault-generator.ts is.
 
-import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import * as fsp from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -25,6 +25,7 @@ import {
   validateProjectConfig
 } from '../project/project-config'
 import { validateNewSource } from '../project/source-validation'
+import { renameWithRetry } from './atomic-file'
 import { buildSourceTree, isSourceAvailable, type SourceTreeNode } from './source-tree'
 import { mainT } from './i18n'
 
@@ -274,7 +275,7 @@ function writeProjectConfigFile(vaultPath: string, config: ProjectConfig): void 
     `${JSON.stringify({ ...readRawConfig(configPath), ...config }, null, 2)}\n`
   )
   try {
-    renameSync(tempPath, configPath)
+    renameWithRetry(tempPath, configPath)
   } catch (error: unknown) {
     unlinkSync(tempPath)
     throw error
