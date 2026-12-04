@@ -19,25 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Notes (not part of the license terms) / Примечания (не часть условий лицензии)
-
-Third-party components. The program includes components by other authors, distributed
-under their own licenses: see THIRD-PARTY-NOTICES.txt in the program folder.
-Сторонние компоненты. В программу входят компоненты других авторов; они распространяются по
-своим лицензиям — см. THIRD-PARTY-NOTICES.txt в папке программы.
-
-AI output. The agent's answers and the results of document processing are produced by an
-artificial intelligence model: check them before relying on them in design decisions.
-Ответы агента и результаты обработки документов готовит модель искусственного интеллекта:
-проверяйте их перед использованием в проектных решениях.
-
-Data. The program sends none of your documents or data to the author. Requests to AI model
-providers go only to the providers you choose, under their terms.
-Программа не передаёт ваши документы и данные автору. Запросы к поставщикам моделей ИИ уходят
-только тем поставщикам, которых вы выбрали, и на их условиях.
-
-Releases up to and including 0.1.0 remain under the license they were published with.
-Выпуски до 0.1.0 включительно остаются на тех условиях, с которыми были опубликованы.

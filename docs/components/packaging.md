@@ -160,6 +160,7 @@ PowerPoint, PDF для навыка `microsoft-office`) в своей папке
 | `apps/desktop/installed-entries.cjs`, `third-party-notices.cjs` | список файлов для удаления, лицензии сторонних компонентов |
 | `apps/desktop/src/main/install-mode.ts`, `data-root-pure.ts` | режим установки и папка `data` в работающей программе |
 | `LICENSE.txt` | лицензия продукта ([решение 0015](../decisions/0015-licensing.md)) |
+| `NOTICE.txt` | примечания к лицензии: сторонние компоненты, ответы ИИ, данные; не условия лицензии |
 
 ## Данные
 

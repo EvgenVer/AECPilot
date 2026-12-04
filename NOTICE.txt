@@ -1,0 +1,22 @@
+AECPilot — notes that go with the license / примечания к лицензии
+
+The license itself is LICENSE.txt (MIT). These notes are not part of its terms.
+Сама лицензия — LICENSE.txt (MIT). Эти примечания не входят в её условия.
+
+Third-party components. The program includes components by other authors, distributed
+under their own licenses: see THIRD-PARTY-NOTICES.txt in the program folder.
+Сторонние компоненты. В программу входят компоненты других авторов; они распространяются по
+своим лицензиям — см. THIRD-PARTY-NOTICES.txt в папке программы.
+
+AI output. The agent's answers and the results of document processing are produced by an
+artificial intelligence model: check them before relying on them in design decisions.
+Ответы агента и результаты обработки документов готовит модель искусственного интеллекта:
+проверяйте их перед использованием в проектных решениях.
+
+Data. The program sends none of your documents or data to the author. Requests to AI model
+providers go only to the providers you choose, under their terms.
+Программа не передаёт ваши документы и данные автору. Запросы к поставщикам моделей ИИ уходят
+только тем поставщикам, которых вы выбрали, и на их условиях.
+
+Releases up to and including 0.1.0 remain under the license they were published with.
+Выпуски до 0.1.0 включительно остаются на тех условиях, с которыми были опубликованы.

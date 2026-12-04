@@ -141,7 +141,8 @@ Hermes через его шлюз; индекс, источники и зада�
 
 AECPilot — открытая программа под лицензией [MIT](LICENSE.txt): ею можно пользоваться,
 копировать, менять и распространять, сохраняя уведомление об авторстве. Сторонние компоненты
-распространяются по своим лицензиям — `THIRD-PARTY-NOTICES.txt` в папке программы. Выпуски
+распространяются по своим лицензиям — `THIRD-PARTY-NOTICES.txt` в папке программы; примечания
+о данных и ответах ИИ — [NOTICE.txt](NOTICE.txt). Выпуски
 до 0.1.0 включительно остаются на прежних условиях.
 
 ---
@@ -185,5 +186,6 @@ indexing when embeddings are in the cloud.
 once everything works. Do not unpack over the old folder.
 
 **License.** [MIT](LICENSE.txt). Third-party components keep their own licenses — see
-`THIRD-PARTY-NOTICES.txt` in the program folder. Releases up to and including 0.1.0 remain
+`THIRD-PARTY-NOTICES.txt` in the program folder; notes on data and AI output are in
+[NOTICE.txt](NOTICE.txt). Releases up to and including 0.1.0 remain
 under the terms they were published with.

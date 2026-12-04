@@ -165,6 +165,9 @@ module.exports = {
   extraFiles: [
     // T43.2 (SPEC A8): the program's own license, next to THIRD-PARTY-NOTICES.txt.
     { from: path.join(repo, 'LICENSE.txt'), to: 'LICENSE.txt' },
+    // The notes that went with the license (third parties, AI output, data); out of
+    // LICENSE.txt so GitHub reads it as MIT (owner, 2026-12-04).
+    { from: path.join(repo, 'NOTICE.txt'), to: 'NOTICE.txt' },
     { from: path.join(repo, 'runtime'), to: 'runtime', filter: RUNTIME_FILTER },
     { from: path.join(repo, 'skills'), to: 'skills', filter: ['**/*', '!**/__pycache__/**'] },
     {
