@@ -2,7 +2,7 @@
 
 - Date: 2026-08-17 (интервью: SSH-туннель, сервер на Windows, один пользователь); 2026-10-16
   (сервер — `AECPilot.exe --server` без окна); 2026-10-19 (постоянный токен)
-- Status: accepted
+- Status: accepted; постоянный токен и `serve` заменены входом по SSH-билетам в версии 0.3 — [0030](0030-v0-3-runtime.md)
 - Approved by: owner
 
 ## Context

@@ -58,6 +58,7 @@ nav = [
       "decisions/0027-lira-separate-server.md",
       "decisions/0028-delivery-0-2-mit.md",
       "decisions/0029-core-1-0-3.md",
+      "decisions/0030-v0-3-runtime.md",
     ] },
   ] },
   "operations.md",

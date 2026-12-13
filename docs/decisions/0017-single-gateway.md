@@ -1,7 +1,7 @@
 # 0017 — Один шлюз ядра, как у Hermes
 
 - Date: 2026-11-08 (замер T50 и интервью владельца)
-- Status: accepted (заменяет [0011](0011-schedule-tick-in-main.md); уточняет
+- Status: accepted; в версии 0.3 шлюз живёт с главным процессом (трей), сервер — без `serve` — [0030](0030-v0-3-runtime.md) (заменяет [0011](0011-schedule-tick-in-main.md); уточняет
   [0008](0008-server-client-profiles.md))
 - Approved by: owner
 
