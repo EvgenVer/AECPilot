@@ -57,7 +57,7 @@ nav = [
       "decisions/0026-index-on-disk.md",
       "decisions/0027-lira-separate-server.md",
       "decisions/0028-delivery-0-2-mit.md",
-      "decisions/0029-core-1-0-2.md",
+      "decisions/0029-core-1-0-3.md",
     ] },
   ] },
   "operations.md",
