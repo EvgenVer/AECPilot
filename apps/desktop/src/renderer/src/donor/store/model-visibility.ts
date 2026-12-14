@@ -1,13 +1,14 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/model-visibility.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import type { ModelOptionProvider } from '@hermes/shared'
 import { atom } from 'nanostores'
 
+import { CONTEXT_VARIANT_SUFFIX } from '@/lib/context-variant'
 import { persistString, storedString } from '@/lib/storage'
 
 const STORAGE_KEY = 'hermes.desktop.visible-models'
@@ -38,16 +39,23 @@ export const emptyProviderSentinelKey = (provider: string): string =>
 /** Check whether a stored key is a provider-hidden sentinel. */
 export const isProviderSentinel = (key: string): boolean => key.endsWith('::')
 
-/** A model and its optional `…-fast` sibling, collapsed into one logical row.
- *  `id` is the canonical (base) model; `fastId` is the fast variant if present. */
+/** A model and its optional `…-fast` / `…-900k` siblings, collapsed into one logical row.
+ *  `id` is the canonical (base) model; `fastId` is the fast variant, `contextId` the
+ *  large-context variant, when present. */
 export interface ModelFamily {
+  contextId?: string | null
   fastId: string | null
   id: string
 }
 
-/** Collapse a provider's model list so a base model and its `…-fast` variant
- *  become a single family (one row, one toggle). Order is preserved by the
- *  base model's position. A `…-fast` model with no base stands on its own. */
+/** Every model id the family row stands for (base first). */
+export function familyModelIds(family: ModelFamily): string[] {
+  return [family.id, family.fastId, family.contextId].filter((id): id is string => Boolean(id))
+}
+
+/** Collapse a provider's model list so a base model and its `…-fast` / `…-900k`
+ *  variants become a single family (one row, the variants as option toggles). Order
+ *  is preserved by the base model's position. A variant with no base stands on its own. */
 export function collapseModelFamilies(models: readonly string[]): ModelFamily[] {
   const present = new Set(models)
   const families: ModelFamily[] = []
@@ -63,18 +71,24 @@ export function collapseModelFamilies(models: readonly string[]): ModelFamily[] 
       continue
     }
 
+    if (model.toLowerCase().endsWith(CONTEXT_VARIANT_SUFFIX) && present.has(model.slice(0, -CONTEXT_VARIANT_SUFFIX.length))) {
+      // Represented by its base entry — the base attaches it as `contextId`.
+      continue
+    }
+
     if (/-\d{8}$/.test(model) && present.has(model.replace(/-\d{8}$/, ''))) {
       // A date-pinned snapshot superseded by its rolling alias — drop the dupe.
       continue
     }
 
-    const fastId = `${model}-fast`
-    const hasFast = present.has(fastId)
-    families.push({ fastId: hasFast ? fastId : null, id: model })
-    consumed.add(model)
+    const fastId = present.has(`${model}-fast`) ? `${model}-fast` : null
+    const contextId = present.has(`${model}${CONTEXT_VARIANT_SUFFIX}`) ? `${model}${CONTEXT_VARIANT_SUFFIX}` : null
+    families.push(contextId ? { contextId, fastId, id: model } : { fastId, id: model })
 
-    if (hasFast) {
-      consumed.add(fastId)
+    for (const id of [model, fastId, contextId]) {
+      if (id) {
+        consumed.add(id)
+      }
     }
   }
 
@@ -265,6 +279,8 @@ export function resolveVisibleKeys(
   for (const provider of providers) {
     const providerPrefix = `${provider.slug}::`
 
+    foldSiblingKeys(provider, next)
+
     if (stored.has(emptyProviderSentinelKey(provider.slug))) {
       continue
     }
@@ -279,6 +295,18 @@ export function resolveVisibleKeys(
   }
 
   return next
+}
+
+/** A `…-900k` row the user kept visible before it folded into its base row counts as the base's
+ *  key, so the picker and Edit Models read and edit one choice (the next save drops the old key). */
+function foldSiblingKeys(provider: ModelOptionProvider, keys: Set<string>): void {
+  for (const family of collapseModelFamilies(provider.models ?? [])) {
+    const siblingKey = family.contextId ? modelVisibilityKey(provider.slug, family.contextId) : null
+
+    if (siblingKey && keys.delete(siblingKey)) {
+      keys.add(modelVisibilityKey(provider.slug, family.id))
+    }
+  }
 }
 
 /** Resolve which keys are currently visible for DISPLAY: the resolved working

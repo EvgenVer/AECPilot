@@ -1,25 +1,30 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/mcp/use-mcp-probes.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 
 import { type ProfileScope, testMcpServer } from '@/hermes'
-import { PROBE_TTL_MS, probeCache, probeKey, serverFingerprint } from '@/lib/mcp-probe-cache'
+import { freshProbe, probeCache, probeKey, serverFingerprint } from '@/lib/mcp-probe-cache'
 import { type McpServerEntry, type McpServers, serverEnabled } from '@/lib/mcp-servers'
 import { countEnabledTools } from '@/lib/mcp-tool-filter'
 
 import { loadMcpUsage, okProbe, type Probe, serverCost, type ServerCost } from './mcp-status'
+
+export interface ProbeOptions {
+  refresh?: boolean
+  useCache?: boolean
+}
 
 export interface McpProbes {
   costFor: (name: string, entry: McpServerEntry) => ServerCost
   probes: Record<string, Probe>
   resetForProfileSwitch: () => void
   retainProbes: (entries: McpServers, prevServers: McpServers) => void
-  runProbe: (name: string) => Promise<void>
+  runProbe: (name: string, options?: ProbeOptions) => Promise<void>
   setProbe: (name: string, value: Probe) => void
   toolCounts: Record<string, { on: number; total: number }>
   usageByServer: Record<string, number>
@@ -27,6 +32,7 @@ export interface McpProbes {
 
 export interface UseMcpProbesOptions {
   appProfile: ProfileScope
+  pluginServers?: readonly { enabled: boolean; name: string }[]
   profile?: ProfileScope
   profileEpoch: RefObject<number>
   scopeProfileKey: string
@@ -35,6 +41,7 @@ export interface UseMcpProbesOptions {
 
 export function useMcpProbes({
   appProfile,
+  pluginServers = [],
   profile,
   profileEpoch,
   scopeProfileKey,
@@ -50,13 +57,24 @@ export function useMcpProbes({
     setProbes(current => ({ ...current, [serverName]: value }))
   }
 
-  const runProbe = async (serverName: string) => {
+  const runProbe = async (serverName: string, options?: ProbeOptions) => {
     const epoch = profileEpoch.current
     const key = probeKey(serverName, servers[serverName], scopeProfileKey)
+
+    if (options?.useCache && !options.refresh) {
+      const cached = freshProbe(key)
+
+      if (cached) {
+        setProbes(current => ({ ...current, [serverName]: cached }))
+
+        return
+      }
+    }
+
     setProbes(current => ({ ...current, [serverName]: 'probing' }))
 
     try {
-      const result = await testMcpServer(serverName, profile ?? undefined)
+      const result = await testMcpServer(serverName, profile ?? undefined, options)
 
       if (profileEpoch.current !== epoch) {
         return
@@ -81,16 +99,17 @@ export function useMcpProbes({
         continue
       }
 
-      const cached = probeCache.get(probeKey(serverName, server, scopeProfileKey))
-
-      if (cached && Date.now() - cached.at < PROBE_TTL_MS) {
-        setProbes(current => ({ ...current, [serverName]: cached.result }))
-      } else {
-        void runProbe(serverName)
+      void runProbe(serverName, { useCache: true })
+    }
+    for (const pluginServer of pluginServers) {
+      if (!pluginServer.enabled || probesRef.current[pluginServer.name] !== undefined) {
+        continue
       }
+
+      void runProbe(pluginServer.name, { useCache: true })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [servers])
+  }, [pluginServers, servers])
 
   useEffect(() => {
     const epoch = profileEpoch.current

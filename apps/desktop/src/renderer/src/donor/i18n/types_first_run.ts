@@ -1,13 +1,32 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/types_first_run.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 /** First-run onboarding: the setup_beat cards and their receipts, Skip setup, the local-model offer
  *  at the end, and the Settings row that runs it again. */
 export interface FirstRunCopy {
+  guide: {
+    title: string
+    resume: string
+    upgradeRequired: string
+    intro: string
+    appearance: string
+    model: string
+    ready: string
+    providerNeeded: string
+    freeModel: string
+    freeUnavailable: string
+    providers: string
+    finish: string
+    skip: string
+    back: string
+    check: string
+    checking: string
+    privacy: string
+  }
   /** Receipt labels, one per beat. */
   beats: {
     name: string

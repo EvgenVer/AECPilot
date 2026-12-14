@@ -1,0 +1,36 @@
+/**
+ * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
+ * Source:  apps/desktop/src/i18n/zh-hant_update_wait.ts
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
+ * Edits: none
+ */
+export const zhHantUpdateWait = {
+  preflightHeading: (count: number) => `目前有 ${count} 項活躍工作正在執行`,
+  preflightBody: '進行中的工作不會被自動中斷。現在開始更新會等待這些工作完成後再重新啟動。',
+  preflightErrorHeading: '無法檢查活躍工作',
+  retryCheck: '重新檢查',
+  updateWhenIdle: '閒置時更新',
+  waitingTitle: '正在等待活躍工作完成',
+  waitingBody: '進行中的工作不會被中斷。這些工作完成後，更新會自動繼續。',
+  waitingCountdown: (remaining: string) => `等待視窗：剩餘 ${remaining}`,
+  waitingForAnswer: '等待你的回覆',
+  openChat: '開啟對話',
+  continueInBackground: '在背景繼續',
+  cancelUpdate: '取消更新',
+  cancelling: '正在取消…',
+  cancelUnavailable: '更新已開始套用，無法再取消。',
+  forceAction: '停止活躍工作並立即更新',
+  forceConfirmTitle: '停止活躍工作並立即更新？',
+  forceConfirmBody: (count: number) => `這將中斷 ${count} 項執行中的工作，讓後端立即重新啟動。`,
+  forceConfirmAction: '停止並立即更新',
+  forcing: '正在停止活躍工作…',
+  keepWaiting: '繼續等待',
+  pillHint: (count: number) => (count > 0 ? `等待中 · ${count}` : '等待中'),
+  pillTooltip: (count: number) => `後端更新正在等待 ${count} 項活躍工作完成 — 點擊檢視`,
+  kindChat: '活躍對話',
+  kindRoutine: '執行中的例行工作',
+  kindSubagent: '子代理',
+  kindProcess: '背景指令',
+  kindWork: '活躍工作'
+}

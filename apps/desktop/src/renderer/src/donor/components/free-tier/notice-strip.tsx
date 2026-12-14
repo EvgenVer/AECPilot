@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/free-tier/notice-strip.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -67,6 +67,7 @@ export function FreeTierNoticeStrip() {
 
   return (
     <StatusRow
+      className="status-notice-row"
       leading={<Codicon aria-hidden className="text-(--ui-text-tertiary)" name="account" size="0.8rem" />}
       trailing={
         <>

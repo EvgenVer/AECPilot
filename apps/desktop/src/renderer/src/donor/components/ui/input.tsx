@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/ui/input.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -43,6 +43,8 @@ function Input({ className, containerClassName, prefix, suffix, size, type, ...p
         'selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-xs file:font-medium file:text-foreground',
         className
       )}
+      data-field={grouped ? 'bare' : undefined}
+      data-field-size={grouped ? undefined : (size ?? 'default')}
       data-slot="input"
       spellCheck={false}
       type={type}
@@ -64,6 +66,7 @@ function Input({ className, containerClassName, prefix, suffix, size, type, ...p
         props.disabled && 'cursor-not-allowed opacity-50',
         containerClassName
       )}
+      data-field-size={size ?? 'default'}
       data-slot="input-group"
     >
       {prefix != null && (

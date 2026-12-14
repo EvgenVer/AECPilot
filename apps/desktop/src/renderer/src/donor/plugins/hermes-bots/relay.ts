@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/relay.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -300,7 +300,7 @@ function peerCount(connections: RelayConnection[]): number {
 
 /** Human label per connection id, from the registry — the only place that has one.
  *  A `host.profileRoutes()` route carries identity alone, so without this the roster a
- *  peer gateway shows its bots ("@chii on 127-0-0-1-9119", tools/bot_mode_probe.py) and
+ *  peer gateway shows its bots ("@chii on 127-0-0-1-9119", bots/roster_probe.py) and
  *  its refusal text name machines by raw connection id. A build with no registry rejects
  *  the call, and ids stay. */
 async function connectionLabels(): Promise<Map<string, string>> {
@@ -806,9 +806,43 @@ function scheduleRelayPushDrain() {
   }, RELAY_PUSH_DEBOUNCE_MS)
 }
 
+function isRelayedBrowserSecondaryWindow(): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return false
+  }
+
+  const globals = window as Window & {
+    __HERMES_AUTH_REQUIRED__?: boolean
+    __HERMES_UI_SURFACE__?: string
+    hermesDesktop?: unknown
+  }
+
+  const isBrowserHost =
+    document.documentElement?.dataset?.hermesDesktopHost === 'browser' ||
+    (!globals.hermesDesktop && (globals.__HERMES_AUTH_REQUIRED__ === true || globals.__HERMES_UI_SURFACE__ === 'webapp'))
+
+  if (!isBrowserHost) {
+    return false
+  }
+
+  const params = new URLSearchParams(window.location.search)
+  const connectionId = params.get('connectionId')?.trim()
+
+  return params.get('win') === 'secondary' && Boolean(connectionId && connectionId !== 'local')
+}
+
 export function startBotRelay() {
   relay.disposed = false
   relay.rosterClearedFor = null
+
+  // A relayed Webapp session pop-out tab connects only to its pinned gateway
+  // through the hub's /api/relay/<id> proxy and must not start the hub-wide
+  // cross-connection bot relay (which dials the hub's local /api/ws). Native
+  // Electron secondary windows still run the relay so closing the main window
+  // does not halt cross-machine bot delivery in surviving pop-outs.
+  if (isRelayedBrowserSecondaryWindow()) {
+    return
+  }
 
   // Source-shape test harnesses evaluate plugin.js without DOM timers —
   // the relay only runs where a real event loop exists.

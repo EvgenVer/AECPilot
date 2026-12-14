@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/ui/field.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -29,15 +29,18 @@ export function Field({
   optionalLabel?: string
 }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-1.5" data-slot="field">
       <label
         className="flex items-baseline gap-2 text-xs font-medium text-foreground"
+        data-slot="field-label"
         htmlFor={htmlFor}
         id={htmlFor ? `${htmlFor}-label` : undefined}
       >
         {label}
         {optional && optionalLabel && (
-          <span className="text-[0.65rem] font-normal text-muted-foreground">{optionalLabel}</span>
+          <span className="text-[0.65rem] font-normal text-muted-foreground" data-slot="field-optional">
+            {optionalLabel}
+          </span>
         )}
       </label>
       {children}
@@ -47,6 +50,11 @@ export function Field({
 
 export function FieldHint({ children, error }: { children: ReactNode; error?: boolean }) {
   return (
-    <p className={cn('text-[0.66rem] leading-4', error ? 'text-destructive' : 'text-muted-foreground')}>{children}</p>
+    <p
+      className={cn('text-[0.66rem] leading-4', error ? 'text-destructive' : 'text-muted-foreground')}
+      data-slot="field-hint"
+    >
+      {children}
+    </p>
   )
 }

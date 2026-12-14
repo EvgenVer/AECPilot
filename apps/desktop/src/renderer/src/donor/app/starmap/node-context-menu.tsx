@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/starmap/node-context-menu.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -129,7 +129,14 @@ export function NodeContextMenu({ onClose, onNodeRemoved, target }: NodeContextM
                 does: Radix positions against it like a real trigger and flips or
                 shifts the menu back inside the viewport near the window edges,
                 so the destructive row can never be clipped off-window. */}
-            <span aria-hidden style={{ left: target.x, position: 'fixed', top: target.y }} />
+            <span
+              aria-hidden
+              style={{
+                left: `calc(${target.x}px / var(--browser-ui-scale, 1))`,
+                position: 'fixed',
+                top: `calc(${target.y}px / var(--browser-ui-scale, 1))`
+              }}
+            />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" onCloseAutoFocus={e => e.preventDefault()} side="bottom">
             <DropdownMenuLabel className="truncate text-[0.68rem] font-normal text-muted-foreground">

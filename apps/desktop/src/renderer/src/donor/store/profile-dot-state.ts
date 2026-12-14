@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/profile-dot-state.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -53,6 +53,7 @@ import { $activeConnectionId } from './connections'
 import { $fleetRoster } from './fleet-roster'
 import { $profiles, normalizeProfileKey } from './profile'
 import { $cronSessions, $messagingSessions, $sessions, sessionMatchesStoredId, sessionPinId } from './session'
+import { $sessionsWaitingOnCard, sessionNeedsInput } from './session-card-wait'
 import { $sessionDotStateById } from './session-dot-state'
 import { $sessionStates, runtimeSessionOwner } from './session-states'
 import { $unreadFinishedMarkers } from './session-unread'
@@ -125,7 +126,8 @@ export const $profileDotStateByScope = computed(
     $unreadFinishedMarkers,
     $profiles,
     $fleetRoster,
-    $activeConnectionId
+    $activeConnectionId,
+    $sessionsWaitingOnCard
   ],
   (dots, states, sessions, messaging, cron, markers, profiles, roster, activeConnectionId) => {
     const tallies = new Map<string, Tally>()
@@ -192,7 +194,9 @@ export const $profileDotStateByScope = computed(
     }
 
     for (const [runtimeId, state] of Object.entries(states)) {
-      if (!state || (!state.busy && !state.needsInput)) {
+      const needsInput = sessionNeedsInput(state, runtimeId)
+
+      if (!state || (!state.busy && !needsInput)) {
         continue
       }
 
@@ -213,7 +217,7 @@ export const $profileDotStateByScope = computed(
           ? profileDotScopeKey(null, owner)
           : profileDotScopeKey(owner.connectionId, owner.profile)
 
-      claimRow(scope, state.needsInput ? 'needs-input' : 'working')
+      claimRow(scope, needsInput ? 'needs-input' : 'working')
     }
 
     // Pass 3: persisted unread markers with no loaded row — the sessions of a

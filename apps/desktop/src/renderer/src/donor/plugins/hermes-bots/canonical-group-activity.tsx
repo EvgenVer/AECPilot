@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/canonical-group-activity.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -44,7 +44,8 @@ const PHASE: Partial<Record<MemberStatus['kind'], string>> = { working: 'working
 const statusOf = (statuses: Map<string, MemberStatus>, member: CanonicalRoomMember): MemberStatus =>
   statuses.get(member.member_id) ?? { kind: 'idle' }
 
-export function CanonicalGroupRoster({ members = [], label, labels, statuses, peerBadges }: {
+export function CanonicalGroupRoster({ connectionId, members = [], label, labels, statuses, peerBadges }: {
+  connectionId?: string
   members?: CanonicalRoomMember[]; label: string; labels: RoomStatusLabels & { lead: string }; statuses: Map<string, MemberStatus>
   peerBadges?: ReadonlyMap<string, string | undefined>
 }) {
@@ -54,7 +55,7 @@ export function CanonicalGroupRoster({ members = [], label, labels, statuses, pe
     {members.map(member => {
       const status = statusOf(statuses, member)
 
-      return <MemberStatusChip avatar={<RoomBotAvatar name={avatarName(member)} size={18} />}
+      return <MemberStatusChip avatar={<RoomBotAvatar connectionId={connectionId} member={member} name={avatarName(member)} size={18} />}
         badge={[(member as { lead?: unknown }).lead && labels.lead, peerBadges?.get(member.member_id)].filter(Boolean).join(' · ') || undefined} key={member.member_id}
         labels={labels} name={canonicalMemberName(member)} phase={PHASE[status.kind] ?? 'idle'} status={status} />
     })}
@@ -62,14 +63,15 @@ export function CanonicalGroupRoster({ members = [], label, labels, statuses, pe
 }
 
 /** A typing-style row per working member at the end of the transcript. */
-export function CanonicalGroupTyping({ members = [], labels, statuses }: {
+export function CanonicalGroupTyping({ connectionId, members = [], labels, statuses }: {
+  connectionId?: string
   members?: CanonicalRoomMember[]; labels: RoomStatusLabels; statuses: Map<string, MemberStatus>
 }) {
   return <>{members.map(member => {
     const status = statusOf(statuses, member)
 
     return isBusyStatus(status)
-      ? <RoomTypingRow avatar={<RoomBotAvatar name={avatarName(member)} size={ROOM_AVATAR_SIZE} />} key={member.member_id} labels={labels}
+      ? <RoomTypingRow avatar={<RoomBotAvatar connectionId={connectionId} member={member} name={avatarName(member)} size={ROOM_AVATAR_SIZE} />} key={member.member_id} labels={labels}
         name={canonicalMemberName(member)} status={status} />
       : null
   })}</>
@@ -196,7 +198,7 @@ export function CanonicalGroupNotices({ readError, error, journalError, notice, 
   onRefresh: () => void
   onJournalReload: () => void
 }) {
-  return <div className="px-4"><div className="mx-auto w-full max-w-3xl">
+  return <div className="px-4"><div className="mx-auto w-full max-w-[var(--portal-conversation-column,48rem)]" data-room-notices="">
     {readError && <div className="py-1.5 text-xs text-destructive" role="alert">{readError}<Button onClick={onRefresh}>{labels.refresh}</Button></div>}
     {error && <div className="py-1.5 text-xs text-destructive" role="alert">{error}</div>}
     {journalError && <div className="py-1.5 text-xs text-destructive" role="alert">

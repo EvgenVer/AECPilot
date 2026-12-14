@@ -1,18 +1,38 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/chat-bar-parts.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [3] no popped-out pet overlay to defer to (`store/pet-overlay`, HX1); the
+ *       in-window pet flag stays and is never set
+ * (no other edits)
  */
+import { useStore } from '@nanostores/react'
+
+import { COMPOSER_HEART_CONFIG, HeartField } from '@/components/chat/vibe-hearts'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
+import { cn } from '@/lib/utils'
+import { $petActive } from '@/store/pet'
+
+import { COMPOSER_FADE_BACKGROUND } from './composer-utils'
+
+interface ComposerDockGlowProps {
+  dockProximity: number
+  dragging: boolean
+  poppedOut: boolean
+}
 
 /**
  * Radial dock-target glow shown while a popped-out composer is dragged.
  * Intensity tracks how close the composer is to the dock (1 = peak).
  */
-export function ComposerDockGlow({ dockProximity }: { dockProximity: number }) {
+export function ComposerDockGlow({ dockProximity, dragging, poppedOut }: ComposerDockGlowProps) {
+  if (!dragging || !poppedOut) {
+    return null
+  }
+
   return (
     <div
       aria-hidden
@@ -32,6 +52,44 @@ export function ComposerDockGlow({ dockProximity }: { dockProximity: number }) {
         opacity: `calc(${0.1 + dockProximity * 0.57} * var(--dock-glow-scale, 1))`
       }}
     />
+  )
+}
+
+interface ComposerPopoutChromeProps {
+  dragging: boolean
+  onToggle: () => void
+  popoutAllowed: boolean
+  poppedOut: boolean
+}
+
+/** The fade and grab margin sit behind the surface, never over its controls. */
+export function ComposerPopoutChrome({
+  dragging,
+  onToggle,
+  popoutAllowed,
+  poppedOut
+}: ComposerPopoutChromeProps) {
+  return (
+    <>
+      {!poppedOut && (
+        <div
+          className="pointer-events-none absolute inset-0 rounded-[inherit]"
+          data-slot="composer-backdrop-fade"
+          style={{ background: COMPOSER_FADE_BACKGROUND }}
+        />
+      )}
+      {/* The surface's z-4 leaves only its transparent margin draggable.
+          Hover hatching and opacity are owned by styles.css. */}
+      {popoutAllowed && (
+        <div
+          aria-hidden
+          className={cn('pointer-events-auto absolute inset-0', dragging ? 'cursor-grabbing' : 'cursor-grab')}
+          data-dragging={dragging ? '' : undefined}
+          data-slot="composer-drag-region"
+          onDoubleClick={onToggle}
+        />
+      )}
+    </>
   )
 }
 
@@ -56,5 +114,23 @@ export function QueuedEditBanner({ onExit }: { onExit: (action: 'cancel' | 'save
         </Button>
       </div>
     </div>
+  )
+}
+
+// Vibe hearts rise from the composer only when no pet is out (else they play
+// on the pet). Keep the pet subscriptions with this reaction-event surface.
+export function ComposerHeartField() {
+  const petActive = useStore($petActive)
+
+  if (petActive) {
+    return null
+  }
+
+  return (
+    <HeartField
+      className="absolute inset-x-0 z-30"
+      config={COMPOSER_HEART_CONFIG}
+      style={{ top: 0, bottom: 'calc(var(--composer-measured-height) + 0.25rem)' }}
+    />
   )
 }

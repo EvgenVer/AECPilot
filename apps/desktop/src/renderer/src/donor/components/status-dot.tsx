@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/status-dot.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -15,7 +15,7 @@ export type StatusTone = 'good' | 'muted' | 'warn' | 'bad'
 const TONE_BG: Record<StatusTone, string> = {
   good: 'bg-primary',
   muted: 'bg-muted-foreground/40',
-  warn: 'bg-amber-500',
+  warn: 'bg-ds-warning',
   bad: 'bg-destructive'
 }
 
@@ -28,6 +28,8 @@ export const StatusDot = memo(function StatusDot({ className, tone, ...props }: 
     <span
       aria-hidden="true"
       className={cn('inline-block size-1.5 rounded-full', TONE_BG[tone], className)}
+      data-slot="status-dot"
+      data-tone={tone}
       {...props}
     />
   )

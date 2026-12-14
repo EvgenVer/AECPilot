@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/chat/vibe-hearts.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] hearts no longer route to the pet (HX1) — composer placement only
@@ -10,6 +10,7 @@
 import { type CSSProperties } from 'react'
 
 import { createParticleEmitter, ParticleField, type ParticleFieldConfig } from '@/components/particles/particle-field'
+import { $portalShell } from '@/store/shell-variant'
 import { $vibeHeartsEnabled } from '@/store/vibe-hearts-enabled'
 
 /**
@@ -67,6 +68,11 @@ export const playVibeHearts = (count?: number) => emitter.burst(count)
  * placement left and this is a straight play.
  */
 export const burstVibeHearts = (count?: number) => {
+  // The portal redesign dropped vibe hearts: no chat, stream or pet caller fires them there.
+  if ($portalShell.get()) {
+    return
+  }
+
   if (!$vibeHeartsEnabled.get()) {
     return
   }

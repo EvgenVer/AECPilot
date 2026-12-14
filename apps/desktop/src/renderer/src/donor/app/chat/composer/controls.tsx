@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/controls.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in the wake-word fallback → ours (SPEC C12)
@@ -15,6 +15,8 @@
  * (no other edits)
  */
 import { useStore } from '@nanostores/react'
+import type { ReadableAtom } from 'nanostores'
+import type { MutableRefObject } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
@@ -26,15 +28,25 @@ import { Ear, EarOff, iconSize, Layers3, Loader2, Square } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { recordAction } from '@/store/desktop-metrics'
 import { $hudMode, closeHud, resetHudLayout } from '@/store/hud'
+import { $signUpRequired } from '@/store/visitor-access'
 import { $wakeWord, toggleWakeWord } from '@/store/wake-word'
 
+import { ComposerSignUpLink } from '../../discovery/sign-up-link'
+
+import {
+  type CompactControlsSheetState,
+  ComposerCompactControlsSheet,
+  ComposerCompactControlsTrigger
+} from './compact-controls-sheet'
 import { ACTIVE_ICON_BTN, GHOST_ICON_BTN, PRIMARY_ICON_BTN } from './control-classes'
 import { ModelPill } from './model-pill'
+import { sendButtonDisabled } from './paused-reply'
 import { ReasoningPill } from './reasoning-pill'
 import type { ChatBarState, VoiceStatus } from './types'
 import { VoiceFan } from './voice-fan'
 import { VoiceMenu } from './voice-menu'
-
+import { VoiceSpeechFailureNotice } from './voice-speech-failure-notice'
+import { ComposerWorkspaceControls } from './workspace-controls'
 // Re-exported: `context-menu.tsx` and other row neighbours have always reached
 // for these here, and the row is where they read as belonging.
 export { ACTIVE_ICON_BTN, GHOST_ICON_BTN, ICON_BTN, PRIMARY_ICON_BTN } from './control-classes'
@@ -60,6 +72,8 @@ export function ComposerControls({
   hasComposerPayload,
   hideModelPill = false,
   minimal = false,
+  redesigned = false,
+  sendWhileDisabled,
   state,
   voiceStatus,
   onDictate,
@@ -69,7 +83,7 @@ export function ComposerControls({
   busy: boolean
   busyAction: 'interrupt' | 'steer' | 'queue' | 'stop'
   canSubmit: boolean
-  /** A card parked on the session takes typed text as its answer, so queueing that text would leave the card waiting. */
+  /** A waiting setup card takes typed text as its answer rather than queueing it. */
   cardWaiting?: boolean
   compactModelPill?: boolean
   disabled: boolean
@@ -77,6 +91,9 @@ export function ComposerControls({
   hasComposerPayload: boolean
   hideModelPill?: boolean
   minimal?: boolean
+  redesigned?: boolean
+  /** Send stays usable while `disabled`: a send now is held in the queue (a reply paused for its continuation). */
+  sendWhileDisabled?: boolean
   state: ChatBarState
   voiceStatus: VoiceStatus
   onDictate: () => void
@@ -87,17 +104,9 @@ export function ComposerControls({
   const c = t.composer
   const hudMode = useStore($hudMode)
 
-  // EDIT [3]: их большая кнопка «начать голосовой разговор» стояла ЗДЕСЬ —
-  // главной кнопкой пустого композера, на месте «отправить». Разговор снят
-  // (HX19), поэтому главная кнопка всегда одна и та же: отправить или
-  // остановить.
-  // Steer is just send: a payload keeps the Send affordance mid-turn (it answers
-  // a waiting card). Stop only when the composer is empty and a turn is running.
-  const showStop = busy && !hasComposerPayload
-
+  // EDIT [3]: the voice-conversation pill took the whole row here while a conversation
+  // ran — the conversation is gone (SPEC HX19), so the row is always the composer's.
   const showQueueButton = queueButtonVisible(busy, busyAction, hasComposerPayload, cardWaiting)
-
-  // A waiting card takes the draft as its answer through Send, whatever the busy action.
   const sendLabel = composerSendLabel(busy && !cardWaiting, busyAction, c)
 
   // The HUD is a Spotlight bar a few hundred pixels wide, so the four separate
@@ -106,7 +115,7 @@ export function ComposerControls({
   // same reason — same controls, same state, different budget. Below that
   // even the menu goes: at `minimal` the row is the send button and nothing
   // else, which is the one thing that must survive every width.
-  const foldedVoice = hudMode || foldVoice
+  const foldedVoice = redesigned || hudMode || foldVoice
 
   // EDIT [3]: без `autoSpeak` и разговора (SPEC HX19) — в веере и меню осталась диктовка.
   const voiceControls = foldedVoice ? (
@@ -122,18 +131,25 @@ export function ComposerControls({
 
   return (
     <div
-      className={cn('flex min-w-0 shrink items-center gap-(--composer-control-gap)', browserHost && 'justify-end')}
+      className={cn(
+        'flex min-w-0 shrink items-center gap-(--composer-control-gap)',
+        browserHost && 'justify-end',
+        redesigned && 'w-full flex-wrap'
+      )}
+      data-slot={redesigned ? 'composer-footer-controls' : undefined}
       style={{ flexWrap: browserHost && minimal ? 'wrap' : undefined }}
     >
-      {minimal ? null : (
+      {minimal && !redesigned ? null : (
         <>
-          {hideModelPill ? null : (
+          {/* The redesign lifts the model to its own row; the HUD is one bar, so it stays here. */}
+          {(redesigned && !hudMode) || hideModelPill ? null : (
             <>
               <ModelPill compact={compactModelPill} disabled={disabled} model={state.model} />
               {compactModelPill ? null : <ReasoningPill disabled={disabled} model={state.model} />}
             </>
           )}
           {voiceControls}
+          {redesigned && <span className="min-w-0 flex-1" />}
         </>
       )}
       {renderSteerButton(busy, busyAction, onSteer, disabled, c.steer)}
@@ -153,31 +169,15 @@ export function ComposerControls({
           </Button>
         </Tip>
       ) : null}
-      <Tip
-        label={
-          showStop ? (
-            <TipKeybindLabel actionId="composer.send" text={c.stop} />
-          ) : (
-            <TipKeybindLabel actionId="composer.send" text={sendLabel} />
-          )
-        }
-        placement="control"
-      >
-        <Button
-          aria-label={showStop ? c.stop : sendLabel}
-          className={PRIMARY_ICON_BTN}
-          disabled={disabled || !canSubmit}
-          onClick={() => recordAction(showStop ? 'composer.cancel' : 'composer.send', 'click')}
-          onMouseDown={keepEditorFocus}
-          type="submit"
-        >
-          {showStop ? (
-            <span className="block size-2.5 rounded-[0.1875rem] bg-current" />
-          ) : (
-            <Codicon name="arrow-up" size="0.875rem" />
-          )}
-        </Button>
-      </Tip>
+      <ComposerPrimaryAction
+        busy={busy}
+        canSubmit={canSubmit}
+        disabled={disabled}
+        hasComposerPayload={hasComposerPayload}
+        redesigned={redesigned}
+        sendLabel={sendLabel}
+        sendWhileDisabled={sendWhileDisabled}
+      />
       {/* The way out of HUD mode, riding the controls row rather than floating
           above the bar. The old chip lived in a 26px transparent strip reserved
           over the composer (--hud-chip-strip), which under glass is bare
@@ -190,8 +190,154 @@ export function ComposerControls({
   )
 }
 
-// Queue is the secondary mid-turn action: never while the primary button already queues or stops, and
-// never while a card waits (its Send answers the card).
+interface ComposerPrimaryActionProps {
+  busy: boolean
+  canSubmit: boolean
+  disabled: boolean
+  hasComposerPayload: boolean
+  redesigned: boolean
+  sendLabel: string
+  sendWhileDisabled?: boolean
+}
+
+/** An active turn stops only with no payload. */
+function ComposerPrimaryAction({
+  busy,
+  canSubmit,
+  disabled,
+  hasComposerPayload,
+  redesigned,
+  sendLabel,
+  sendWhileDisabled
+}: ComposerPrimaryActionProps) {
+  const { t } = useI18n()
+
+  // EDIT [3]: their big "start voice chat" button stood HERE — the primary button of an
+  // empty classic composer, in place of Send. The conversation is gone (SPEC HX19), so the
+  // primary button is always Send or Stop.
+
+  const showStop = busy && !hasComposerPayload
+  const label = showStop ? t.composer.stop : sendLabel
+
+  return (
+    <Tip label={<TipKeybindLabel actionId="composer.send" text={label} />} placement="control">
+      <Button
+        aria-label={label}
+        className={redesigned ? 'composer-send-label' : PRIMARY_ICON_BTN}
+        disabled={sendButtonDisabled(disabled, canSubmit, sendWhileDisabled)}
+        onClick={() => recordAction(showStop ? 'composer.cancel' : 'composer.send', 'click')}
+        onMouseDown={keepEditorFocus}
+        size={redesigned ? 'sm' : undefined}
+        type="submit"
+        variant={redesigned ? 'ghost' : undefined}
+      >
+        {redesigned && <span className="min-w-0 truncate">{label}</span>}
+        {showStop ? (
+          <span className="block size-2.5 rounded-[0.1875rem] bg-current" />
+        ) : (
+          <Codicon name={redesigned ? 'newline' : 'arrow-up'} size={redesigned ? '1rem' : '0.875rem'} />
+        )}
+      </Button>
+    </Tip>
+  )
+}
+
+interface ComposerModelRowProps {
+  busy?: boolean
+  clearDraft?: () => void
+  compactSheet?: CompactControlsSheetState
+  cwd?: null | string
+  disabled: boolean
+  draftRef?: MutableRefObject<string>
+  guidedChat?: boolean
+  model: ChatBarState['model']
+  onChangeCwd?: (cwd: string, sessionId?: string) => Promise<void>
+  profile?: null | string
+  redesigned: boolean
+  sessionId?: null | string
+}
+
+/** The redesigned composer puts project/approval on the left and model/effort on the right above
+ *  the editor. On compact viewports (< 640px), those four nowrap pills fold into one slim summary
+ *  trigger opening the touch-friendly controls sheet. A visitor who must sign up has no model or
+ *  workspace controls yet. */
+export function ComposerModelRow({
+  busy = false,
+  clearDraft,
+  compactSheet,
+  cwd,
+  disabled,
+  draftRef,
+  guidedChat = false,
+  model,
+  onChangeCwd,
+  profile,
+  redesigned,
+  sessionId
+}: ComposerModelRowProps) {
+  const signUpRequired = useStore($signUpRequired)
+
+  if (!redesigned) {
+    return null
+  }
+
+  if (compactSheet?.enabled && !signUpRequired) {
+    return (
+      <div className="flex min-w-0 items-center" data-slot="composer-model-row">
+        <ComposerCompactControlsTrigger
+          cwd={cwd}
+          disabled={disabled}
+          model={model}
+          onOpen={compactSheet.openSheet}
+          profile={profile}
+        />
+        <ComposerCompactControlsSheet
+          active={compactSheet.enabled}
+          busy={busy}
+          clearDraft={clearDraft}
+          cwd={cwd}
+          disabled={disabled}
+          draftRef={draftRef}
+          guidedChat={guidedChat}
+          model={model}
+          onChangeCwd={onChangeCwd}
+          onCloseAutoFocus={compactSheet.handleCloseAutoFocus}
+          onOpenChange={compactSheet.setOpen}
+          onRequestOpen={compactSheet.openSheet}
+          open={compactSheet.open}
+          profile={profile}
+          sessionId={sessionId}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1" data-slot="composer-model-row">
+      {!signUpRequired && (
+        <ComposerWorkspaceControls
+          busy={busy}
+          cwd={cwd}
+          disabled={disabled}
+          onChangeCwd={onChangeCwd}
+          profile={profile}
+          sessionId={sessionId}
+        />
+      )}
+      <span className="min-w-0 flex-1" />
+      {signUpRequired ? (
+        <ComposerSignUpLink />
+      ) : (
+        <>
+          <ModelPill disabled={disabled} model={model} />
+          <ReasoningPill disabled={disabled} model={model} />
+        </>
+      )}
+    </div>
+  )
+}
+
+// Queue is secondary mid-turn: never while the primary button queues/stops or a setup card waits.
 function queueButtonVisible(
   busy: boolean,
   busyAction: 'interrupt' | 'steer' | 'queue' | 'stop',
@@ -269,10 +415,6 @@ function HudWindowButtons() {
 // EDIT [3]: таблички непрерывного разговора (микрофон, уровень, «закончить»)
 // здесь больше нет — сам разговор снят, SPEC HX19. Вместе с ней ушёл и её
 // индикатор уровня громкости.
-
-// EDIT [3]: переключатель «читать все ответы вслух» — SPEC HX19: он говорит без
-// решения человека по каждому ответу. Кнопка «прочитать вслух» у отдельного
-// ответа осталась на своём месте, в `assistant-message.tsx`.
 
 // "Hey Hermes" wake-word toggle. ALWAYS rendered — the ear never hides. A
 // user must always be able to click it to turn passive listening on; if the

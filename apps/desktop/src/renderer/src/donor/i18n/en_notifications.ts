@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/en_notifications.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -33,6 +33,10 @@ export const enNotifications = {
       label: 'Background task finished',
       description: 'A backgrounded terminal command completed.'
     },
+    inbox: {
+      label: 'Scheduled job results',
+      description: 'A scheduled job finished and its result is in the Inbox.'
+    },
     credits: {
       label: 'Credit alerts',
       description: 'Credit access is paused or restored.'
@@ -53,6 +57,15 @@ export const enNotifications = {
       insecure: 'Needs HTTPS, such as Tailscale serve. Over plain HTTP the tab title still flashes.',
       unsupported: 'This browser cannot show notifications. The tab title still flashes.'
     }
+  },
+  phonePresence: {
+    title: 'This computer for phone notifications',
+    description: 'What this window tells Hermes about you being here. A phone notification plugin decides what to do with it.',
+    unsupported: 'Phone notifications are not affected by activity on this backend.',
+    disconnected: 'Not connected.',
+    watchingComputer: (time: string) => `While a conversation is open in this window, Hermes is told when you last used this computer. Last input ${time} ago.`,
+    watchingWindow: (time: string) => `While a conversation is open in this window, Hermes is told when you last used this window. Last input ${time} ago.`,
+    watchingWindowNoInput: 'While a conversation is open in this window, Hermes is told when you last used this window. No input seen yet.'
   },
   test: 'Send test notification',
   testTitle: 'Hermes',

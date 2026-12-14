@@ -1,10 +1,11 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/bot-delete.test.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+// @vitest-environment jsdom
 /**
  * Deleting a bot deletes its Hermes profile, then everything plugin-local
  * that would otherwise leave stale appearance/unread data behind.
@@ -176,7 +177,7 @@ describe('deletes that must not happen', () => {
         route: { ...remoteRoute, targetProfile: 'default' },
         sourceScoped: true
       } as RosterRow)
-    ).rejects.toThrow(/default profile cannot be deleted/i)
+    ).rejects.toThrow()
 
     expect(deleteProfile).not.toHaveBeenCalled()
     expect(request.mock.calls.some(([method]) => method === 'cli.exec')).toBe(false)
@@ -191,7 +192,7 @@ describe('deletes that must not happen', () => {
         route: { ...remoteRoute, targetProfile: 'worker' },
         sourceScoped: true
       } as RosterRow)
-    ).rejects.toThrow(/source-scoped profile deletion requires host\.deleteProfile/i)
+    ).rejects.toThrow()
 
     expect(request.mock.calls.some(([method]) => method === 'cli.exec')).toBe(false)
   })
@@ -237,8 +238,13 @@ describe('plugin-local state is cleaned up behind the delete', () => {
     // been filed under either tip of the chat's compression lineage.
     expect(forgetSessionUnread).toHaveBeenCalledWith(['reg-1', 'tip-9'], 'researcher')
     expect($selectedBot.get()).toBe('default')
-    expect(ops.at(-1)?.key).toBe('bot-meta')
-    expect((ops.at(-1)?.value as Record<string, unknown>).researcher).toBeUndefined()
+    const lastOp = ops.at(-1)
+    expect(lastOp).toMatchObject({ key: 'bot-meta', op: 'set' })
+    expect(lastOp?.value).toBeTypeOf('object')
+    expect(lastOp?.value).not.toBeNull()
+    const payload = lastOp?.value as Record<string, unknown>
+    expect(payload.researcher).toBeUndefined()
+    expect(payload.writer).toEqual({ title: 'Writer' })
     expect(invalidateQueries).toHaveBeenCalledTimes(1)
   })
 

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/directive-actions.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -24,6 +24,7 @@ import { DIRECTIVE_ACTIONS, type DirectiveAction } from '@/components/assistant-
 import { composerFloatingPill } from '@/components/chat/composer-dock'
 import { Codicon } from '@/components/ui/codicon'
 import { useI18n } from '@/i18n'
+import { layoutRect, onBrowserZoomSettled } from '@/lib/browser-zoom'
 import { wantsNativeBrowser } from '@/lib/external-link'
 import { cn } from '@/lib/utils'
 
@@ -58,7 +59,7 @@ function anchorFor(chip: HTMLElement): Anchor | null {
     return null
   }
 
-  const rect = chip.getBoundingClientRect()
+  const rect = layoutRect(chip)
 
   return { action, chip, left: rect.left, top: rect.top, value }
 }
@@ -122,8 +123,10 @@ export function ComposerDirectiveActions({ editorRef }: { editorRef: RefObject<H
     document.addEventListener('pointerout', onPointerOut)
     window.addEventListener('scroll', reanchor, true)
     window.addEventListener('resize', reanchor)
+    const unsubscribeZoom = onBrowserZoomSettled(reanchor)
 
     return () => {
+      unsubscribeZoom()
       document.removeEventListener('pointerover', onPointerOver)
       document.removeEventListener('pointerout', onPointerOut)
       window.removeEventListener('scroll', reanchor, true)

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/connector-tool.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -292,7 +292,7 @@ export function useConnectorFocusHandoff(
 
   // The ref holds what the last frame said, for comparison only: nothing renders from it, so it
   // cannot lag a render the way a mirrored atom would.
-  // eslint-disable-next-line no-restricted-syntax
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref
   useEffect(() => {
     const previous = seen.current
     seen.current = new Map(targets.map(target => [target.name, target.state]))

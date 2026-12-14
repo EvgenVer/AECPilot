@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/host-capabilities.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -56,8 +56,13 @@ export const HOST_CAPABILITIES = Object.freeze({
   originScopedPrefs: 'browser',
   /** The profile rail shows its squares (drag, hold-to-recolor) instead of always condensing. */
   profileRailSquares: 'native',
+  /** A terminal opens on a URL or Cloud gateway's own host terminal (the Webapp's tabs reach saved
+   *  gateways through its relay instead). */
+  remoteHostTerminals: 'native',
   /** A failed terminal spawn arms a retry (the shell runs on the server). */
   retryTerminalSpawn: 'browser',
+  /** Preview file watches poll the gateway host instead of the local OS filesystem. */
+  serverBackedPreviewWatch: 'browser',
   /** The roster names profiles this one gateway does not serve. */
   servedProfileRoster: 'browser',
   /** The connection is the serving origin's, and its primary is the profile it launched as. */
@@ -74,6 +79,8 @@ export const HOST_CAPABILITIES = Object.freeze({
   touchSizedControls: 'browser',
   /** A session token may ride a URL (plugin socket, file download link). */
   urlTokenAuth: 'native',
+  /** A remote agent may run commands on this computer (Settings ▸ Your computer); Electron main is its authority. */
+  userDeviceExecution: 'native',
   /** This machine can serve the Webapp (Settings → Web access). */
   webAccessHost: 'native',
   /** User-facing copy names the Webapp. */

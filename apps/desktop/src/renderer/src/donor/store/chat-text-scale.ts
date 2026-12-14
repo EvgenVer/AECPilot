@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/chat-text-scale.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -29,6 +29,8 @@ export function setChatTextScale(value: number): void {
 if (typeof window !== 'undefined') {
   $chatTextScale.subscribe(value => {
     document.documentElement.style.setProperty('--chat-text-scale', String(value / 100))
+    // Relative to the Default preset: the redesign draws its Figma sizes at Default.
+    document.documentElement.style.setProperty('--chat-text-scale-relative', String(value / DEFAULT_CHAT_TEXT_SCALE))
     persistString(KEY, value === DEFAULT_CHAT_TEXT_SCALE ? null : String(value))
   })
 }

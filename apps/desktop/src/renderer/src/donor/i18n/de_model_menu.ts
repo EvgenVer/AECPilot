@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/de_model_menu.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -35,6 +35,10 @@ export const deModelMenu = {
   modelResets: (time: string) => `wieder ab ${time}`,
   modelLimitedTip: (time: string) =>
     `Dieses Modell hat sein eigenes Limit erreicht und ist ab ${time} wieder verfügbar. Andere Modelle hier funktionieren weiterhin.`,
+  allowanceUsed: (percent: string) => `${percent} % verbraucht`,
+  allowanceRemaining: (percent: string) => `${percent} % übrig`,
+  modelShares: 'Nutzungsanteil je Modell',
+  usageUnavailable: 'Nutzung vorübergehend nicht verfügbar',
   usageLeft: (percent: number, time: null | string) =>
     time ? `${percent} % übrig · zurückgesetzt ${time}` : `${percent} % übrig`,
   poolAccounts: (count: number) => `${count} ${count === 1 ? 'Konto' : 'Konten'}`,

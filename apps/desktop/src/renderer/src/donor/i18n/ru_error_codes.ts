@@ -1,16 +1,17 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ru_error_codes.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import type { Translations } from './types'
+import type { DataPolicyErrorCopy } from './types_data_policy'
 
 type ThreadCopy = Translations['assistant']['thread']
 
 // The error card's per-code title and body (lib/error-surface-copy.ts), keyed by error_surface.code.
-export const ruErrorCodes: Partial<ThreadCopy['errorCodes']> = {
+const ruErrorCodes: Partial<ThreadCopy['errorCodes']> = {
   cron_session_read_only: {
     title: 'Этот чат относится к запланированной задаче',
     body: 'Он только выполняет эту задачу, поэтому ваше сообщение не было выполнено. Начните новый чат, чтобы отправить его.'
@@ -40,6 +41,21 @@ export const ruErrorCodes: Partial<ThreadCopy['errorCodes']> = {
   },
   usage_window: {
     title: 'Включённый объём исчерпан',
-    body: 'Включённый объём вашего плана исчерпан до сброса. Пополните кредиты в /topup, чтобы продолжить.'
+    body: 'Включённый объём вашего плана исчерпан до сброса. Пополните кредиты в /billing topup, чтобы продолжить.'
+  },
+  data_policy_denied: {
+    title: 'Этому чату нужна модель, которая не обучается на ваших данных',
+    body: (provider, model) =>
+      `В этом чате есть результат из подключённого приложения. ${model || 'Эта модель'} у ${provider} может обучаться на ваших данных, поэтому Hermes его не отправил. Выберите модель, которая этого не делает, или начните новый чат.`
+  }
+}
+
+export const ruErrorCard: Pick<ThreadCopy, keyof DataPolicyErrorCopy> & { errorCodes: typeof ruErrorCodes } = {
+  errorCodes: ruErrorCodes,
+  errorUpgradePlan: 'Повысить тариф',
+  errorChooseCompressionModel: 'Выбрать модель для сжатия',
+  errorDataPolicyFreeModel: {
+    title: 'Бесплатные модели не могут прочитать этот чат',
+    body: 'В этом чате есть результат из подключённого приложения, а бесплатные модели могут обучаться на ваших данных. Повысьте тариф, чтобы использовать модель, которая этого не делает, или начните новый чат без этого результата.'
   }
 }

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ar_desktop_commands.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -35,6 +35,7 @@ export const arDesktopCommands = {
   historyYou: 'أنت',
   historyHermes: 'Hermes',
   saveUsage: 'الاستخدام: /save [json|md|html] [filename] [redact]',
+  backupUsage: 'الاستخدام: /backup export [profile] | /backup import — يعمل /backup snapshot في الطرفية',
   saveLegacyRefused:
     'لم يتم الحفظ: لا تستطيع هذه البوابة تصدير نسخة منقّحة أو باسم محدد أو بغير JSON. حدّث البوابة، أو شغّل /save دون خيارات لكتابة JSON خام على مضيف البوابة.',
   savedOnHost: (path: string) => `تم الحفظ على مضيف البوابة: ${path}`,

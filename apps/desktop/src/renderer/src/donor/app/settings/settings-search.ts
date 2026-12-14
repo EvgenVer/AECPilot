@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/settings-search.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -16,7 +16,7 @@ import { prettyName, sectionFieldEntries, voiceFieldVisible } from './helpers'
 import { settingsSubpageForTarget } from './subpages'
 import type { DesktopConfigSection, SettingsView } from './types'
 
-export type CredentialSettingsView = 'settings' | 'tools'
+export type CredentialSettingsView = 'custom' | 'settings' | 'tools'
 
 export interface SettingsSearchTarget {
   subpage?: string
@@ -45,6 +45,7 @@ interface ConfigSearchCopy {
 }
 
 interface CredentialSearchCopy {
+  custom: string
   settings: string
   tools: string
 }
@@ -60,6 +61,10 @@ export function credentialSettingsView(info: EnvVarInfo): CredentialSettingsView
 
   if (info.category === 'setting' || info.category === 'messaging') {
     return 'settings'
+  }
+
+  if (info.category === 'custom') {
+    return 'custom'
   }
 
   return null
@@ -129,7 +134,7 @@ export function buildCredentialSearchEntries(
 
       return [
         {
-          context: view === 'tools' ? copy.tools : copy.settings,
+          context: copy[view],
           description: info.description || undefined,
           icon: icons[view],
           id: `credential:${key}`,

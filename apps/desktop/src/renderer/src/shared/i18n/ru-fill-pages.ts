@@ -84,12 +84,9 @@ export const RU_FILL_PAGES: TranslationOverride<Translations> = {
     },
     card: {
       kindManaged: 'Управляемый',
-      kindCatalog: 'MCP · Каталог',
       kindCustom: 'MCP · Свой',
       kindPlugin: (plugin: string) => `MCP · Плагин ${plugin}`,
       inCatalog: 'В каталоге AECPilot',
-      hostedTwin: 'Есть управляемая версия',
-      alsoLocal: 'Работает и на этом устройстве',
       open: (name: string) => `Открыть ${name}`,
       turnServerOn: (name: string) => `Включить ${name}`,
       turnServerOff: (name: string) => `Выключить ${name}`,
@@ -116,7 +113,6 @@ export const RU_FILL_PAGES: TranslationOverride<Translations> = {
       verb: {
         authenticate: 'Войти',
         connect: 'Подключить',
-        install: 'Установить',
         openLogs: 'Открыть журнал',
         reconnect: 'Подключить снова',
         stopWaiting: 'Не ждать',
@@ -194,12 +190,6 @@ export const RU_FILL_PAGES: TranslationOverride<Translations> = {
       removeServerBody:
         'Запись исчезнет из mcp.json на этом компьютере. Больше ничего не удаляется.',
       appSwitch: (name: string) => `AECPilot может пользоваться ${name}`,
-      waysTitle: (name: string) => `Где работает ${name}`,
-      wayNotConnected: (name: string) => `Ещё не подключено. Войдите в ${name} в браузере.`,
-      wayHosted: 'Управляемый',
-      bothOn: (name: string) =>
-        `Включены оба, поэтому AECPilot видит каждый инструмент ${name} дважды.`,
-      turnOffLocal: 'Выключить локальный сервер',
       providedByPlugin: (plugin: string) => `Предоставлен плагином ${plugin}`,
       openPlugins: 'Открыть вкладку «Плагины»',
       nousLine: 'Приложения Nous привязаны к вашему аккаунту, а не к профилю.',
@@ -243,8 +233,6 @@ export const RU_FILL_PAGES: TranslationOverride<Translations> = {
     },
     tools: {
       title: 'Инструменты',
-      notInstalledBody:
-        'Установите его на это устройство, чтобы увидеть, какие инструменты он приносит.',
       summaryTitle: (name: string) => `Что AECPilot может делать с ${name}`,
       summaryPreviewTitle: (name: string) =>
         `Что AECPilot сможет делать с ${name} после подключения`,

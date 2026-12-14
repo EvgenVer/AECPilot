@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/error-surface-copy.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -74,6 +74,12 @@ export function errorCardText(
       body: thread.errorRateLimitResetBody(provider, formatResetClock(surface.resetsAt)),
       title: render(copy.title, provider, model)
     }
+  }
+
+  if (surface?.code === 'data_policy_denied' && surface.freeModel) {
+    const copy = thread.errorDataPolicyFreeModel
+
+    return { body: render(copy.body, provider, model), title: render(copy.title, provider, model) }
   }
 
   const key = errorCardKey(surface)

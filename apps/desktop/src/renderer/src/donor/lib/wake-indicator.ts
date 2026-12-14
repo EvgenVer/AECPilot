@@ -1,10 +1,12 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/wake-indicator.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import { atom } from 'nanostores'
+
 export type WakeIndicatorState = 'capturing' | 'detected' | 'hidden'
 
 export type WakeIndicatorVoiceStatus = 'idle' | 'listening' | 'speaking' | 'thinking' | 'transcribing'
@@ -22,9 +24,14 @@ function pushState(state: WakeIndicatorState): void {
   window.hermesDesktop?.wakeIndicator?.setState(state)
 }
 
+/** How many wake detections this window has seen. A counter, not a mirror of any listener state:
+ *  surfaces that only want to report the event (the Portal composer's metrics) subscribe to edges. */
+export const $wakeDetectedCount = atom(0)
+
 export function activateWakeIndicator(): void {
   wakeStartedConversation = true
   voiceConversationStarted = false
+  $wakeDetectedCount.set($wakeDetectedCount.get() + 1)
   pushState('detected')
 }
 

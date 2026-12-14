@@ -657,6 +657,37 @@ const IMPLEMENTED: Record<string, unknown> = {
   guestOnboardingEnabled: undefined,
   introReveal: undefined,
   chatOnboarding: undefined,
+  // ── Приехало с ядром v1.0.3 (задача T123). Члены не-промисы, на форме которых
+  // заглушка соврала бы «есть»; у каждого их код проверяет наличие:
+  //   `requestCloudSignIn`, `cloudSignInDone` — вход в Hermes Cloud из окна (SPEC HX3);
+  //     контракт `=> void`, и промис заглушки уронил бы эффект (находка D-42).
+  //   `gatewayService` — их запуск шлюза службой ОС при входе в систему. Фоновую работу у
+  //     нас несёт режим «сервер» (SPEC UR52); без члена их ряд в настройках не показан.
+  //   `presence` — их отчёт «человек за этим компьютером» для шлюза на другой машине;
+  //     main сам ведёт соединение, своего отчёта не шлёт.
+  //   `userDevice` — этот компьютер для агента на другой машине (задача T132 решит, нужен
+  //     ли проброс; до тех пор устройства нет).
+  //   `launchId` — номер запуска их главного процесса; без него их обложка
+  //     (`app/redesign/artwork.ts`) сама берёт случайный на загрузку окна.
+  requestCloudSignIn: undefined,
+  cloudSignInDone: undefined,
+  gatewayService: undefined,
+  presence: undefined,
+  userDevice: undefined,
+  launchId: undefined,
+  //   `setProfileBackend`, `clearProfileBackend` и их `confirm…` — выбор бэкенда профиля
+  //     через их плагин (`sdk/profile-backend.ts`): профиль у нас живёт на одном ядре,
+  //     которое держит main; без членов их SDK отвечает «эта сборка так не умеет».
+  //   `adoptDesktopHalf` — принять десктопную половину плагина другой версии: их загрузчик
+  //     десктопных плагинов (SPEC HX5); без члена диалог расхождения не предлагает «принять».
+  //   `revalidateConnection` — их главный процесс перепроверяет описание шлюза после сна;
+  //     у нас соединение держит main (реестр паритета), и донор без члена просто идёт дальше.
+  setProfileBackend: undefined,
+  clearProfileBackend: undefined,
+  confirmSetProfileBackend: undefined,
+  confirmClearProfileBackend: undefined,
+  adoptDesktopHalf: undefined,
+  revalidateConnection: undefined,
   // `skipIntro` (0.21.3, задача 3.B5в) — флаг запуска «пропустить заставку»
   // (`HERMES_SKIP_INTRO=1`) той же поверхности: их `isIntroRevealEnabled()`
   // читает его после `isOnboardingEnabled()`, которая у нас всегда ложь.
@@ -1363,6 +1394,12 @@ const IMPLEMENTED: Record<string, unknown> = {
     actions?: { id: string; text: string }[]
   }): Promise<boolean> {
     return window.aecpilot.showNotification(payload)
+  },
+
+  // v1.0.3 (T123): their `store/native-notifications.ts` asks this once per window and
+  // shows nothing until main answers yes — unbridged, every OS notification went quiet.
+  notifySupported(): Promise<boolean> {
+    return window.aecpilot.notificationsSupported()
   },
 
   onFocusSession(callback: (sessionId: string) => void): () => void {

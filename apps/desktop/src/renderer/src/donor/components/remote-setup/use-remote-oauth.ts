@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/remote-setup/use-remote-oauth.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -10,6 +10,7 @@ import { type RefObject, useRef, useState } from 'react'
 import type { DesktopConnectionConfigInput, DesktopOauthLoginOptions } from '@/global'
 import { useI18n } from '@/i18n'
 import type { NotificationInput } from '@/store/notifications'
+import { clearAllSidebarSnapshots } from '@/store/sidebar-snapshot'
 
 import type { RemoteSetupHost } from './use-remote-setup'
 
@@ -118,7 +119,8 @@ export function useRemoteOAuth(options: RemoteOAuthOptions): RemoteOAuth {
 
       if (result.connected) {
         notify({ kind: 'success', title: g.signedIn, message: g.connectedTo(providerLabel) })
-      } else {
+      } else if (!result.cancelled) {
+        // A Deny in the browser is the user's choice: no error.
         const message = host === 'first-run' ? t.install.signInIncomplete : t.boot.failure.signInIncompleteMessage
         reportError(
           result.error ? `${message}: ${result.error}` : message,
@@ -150,6 +152,8 @@ export function useRemoteOAuth(options: RemoteOAuthOptions): RemoteOAuth {
 
     try {
       await window.hermesDesktop.oauthLogoutConnectionConfig(url)
+      // The signed-out account's chats must not paint on the next launch.
+      clearAllSidebarSnapshots()
 
       if (current()) {
         setOAuthConnected(false)

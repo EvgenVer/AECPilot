@@ -48,6 +48,7 @@ import {
   type EnvCatalog
 } from '../aec/model-keys/model-keys-pure'
 import { aecT } from './i18n/aec-translate'
+import { JsonRpcGatewayError } from '../donor/hermes-shared/json-rpc-channel'
 
 /**
  * Отказ шлюза в ИХ форме. Класс жил только внутри их невендоренного
@@ -61,17 +62,10 @@ import { aecT } from './i18n/aec-translate'
  * реэкспортирует отсюда `GatewayBridge`). Под именем `@hermes/shared` он
  * по-прежнему доступен — там стоит реэкспорт.
  */
-export class JsonRpcGatewayError extends Error {
-  readonly code?: number
-  readonly data?: unknown
-
-  constructor(message: string, options?: { code?: number; data?: unknown }) {
-    super(message)
-    this.name = 'JsonRpcGatewayError'
-    this.code = options?.code
-    this.data = options?.data
-  }
-}
+// Since v1.0.3 the error class is theirs (`json-rpc-channel`), the same shape as the
+// one that lived here: our bridge throws THEIR class, so their `instanceof` checks and
+// `jsonRpcErrorReason` see a gateway refusal exactly as their socket client makes it.
+export { JsonRpcGatewayError }
 
 /** Итог вызова из главного процесса — обратно в значение или в исключение
  * (находка D-37). Отказ едет через IPC данными, потому что `invoke` доносит
@@ -137,6 +131,12 @@ export interface GatewayClientOptions {
     method: string
     params: Record<string, unknown>
   }) => void
+  /** Accepted and NOT called (v1.0.3, task T123): their socket closed (code and reason),
+   * for the relay notice. There is no renderer socket; main's client redials itself. */
+  onSocketClose?: (event: { code: number; reason: string }) => boolean | void
+  /** Accepted and NOT read (v1.0.3): the in-flight-work signal of their stall probe.
+   * Main's client runs its own heartbeat (SPEC C9). */
+  workingSessionCount?: () => number
 }
 
 export interface RestOptions {
@@ -170,7 +170,7 @@ export interface DonorServerRequest {
   id: string
   method: string
   params: Record<string, unknown> & { session_id?: string }
-  respond: (result: Record<string, unknown>) => void
+  respond: (result: Record<string, unknown>) => boolean | void
   fail: (code: number, message: string) => void
   /** Their "this window is not showing the session" abstention (0.22.2). Ours
    * never sets it: there is one window, and leaving it unset keeps the old
@@ -282,6 +282,65 @@ export class GatewayBridge {
    * the core asks one card per question, which their composer handles. */
   protected get backendClarifyBatch(): boolean {
     return false
+  }
+
+  // --- v1.0.3 (task T123): members their 1.0 client grew. Main owns the socket and
+  // the handshake, so each answers what the renderer can honestly say today; T131
+  // (the canonical wire) and T132 (this computer for an agent elsewhere) give them
+  // their real answers.
+
+  /** Theirs: the backend keeps `client.activity` presence reports. Main's handshake
+   * does not ask, so the renderer sends none — the core treats that as "no claim". */
+  get clientActivity(): boolean {
+    return false
+  }
+
+  /** Theirs: the backend keeps a connection-level presence record. See `clientActivity`. */
+  get clientActivityConnection(): boolean {
+    return false
+  }
+
+  /** Theirs: cursor-paged project trees and sessions. Off: their stores read the
+   * unpaged lists, as against a backend that never offered paging. */
+  get projectSessionsPaging(): boolean {
+    return false
+  }
+
+  /** Theirs: settles once `client.capabilities` has answered. Main has done its
+   * handshake before the bridge reports `open`, so there is nothing to wait for. */
+  waitForCapabilities(): Promise<void> {
+    return Promise.resolve()
+  }
+
+  /** Theirs: the last socket close (code and reason), for the relay-lost notice.
+   * The renderer has no socket; main's reconnect reports through the state. */
+  get lastSocketClose(): { code: number; reason: string } | null {
+    return null
+  }
+
+  /** Theirs: who is dialing, sent in the canonical `client.hello`. Main says hello
+   * (T131), so the renderer's answer is never sent. */
+  protected clientIdentity(): Promise<unknown> {
+    return Promise.resolve(null)
+  }
+
+  /** Theirs: the user's own computer this client lets an agent on ANOTHER machine
+   * act on (`client.capabilities` `device`). None until T132. */
+  protected userDevice(): unknown {
+    return null
+  }
+
+  /** Theirs: re-send the user device declaration after the setting changes. No
+   * device is declared until T132, so there is nothing to re-send. */
+  redeclareDevice(): void {}
+
+  /** Theirs: which profile a session replayed in the canonical `client.hello` belongs
+   * to. Main says hello (T131), so the renderer is never asked. */
+  protected resolveHelloReplayProfile(
+    _sessionId: string,
+    _epoch: string | undefined
+  ): string | null | undefined {
+    return undefined
   }
 
   // --8<-- [start:bridge_request]

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/electron/updater/index.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -52,11 +52,19 @@ export function resolveUpdaterMechanism(facts: MechanismFacts): UpdaterMechanism
   return facts.platform === 'win32' ? 'windows-handoff' : 'posix-handoff'
 }
 
+export type PrestageState = 'idle' | 'staging' | 'ready' | 'failed'
+
 /** The status shape main.ts already sends over `hermes:updates:check`. */
 export interface UpdaterStatusWire {
   supported: boolean
   mechanism?: UpdaterMechanism
   updateAvailable?: boolean
+  /** Version already downloaded/staged in the background and ready for immediate restart. */
+  preparedVersion?: string
+  /** Current background pre-stage lifecycle state for packaged updates. */
+  prestageStatus?: PrestageState
+  /** True when the active strategy supports background pre-download/pre-stage. */
+  prestageSupported?: boolean
   branch?: string
   currentBranch?: string
   reason?: string
@@ -89,12 +97,17 @@ export interface UpdaterApplyResultWire {
   command?: string
   hermesRoot?: string
   handedOff?: boolean
-  updater?: string
+  updater?: string | null
   [key: string]: unknown
 }
 
 export interface UpdaterStrategy {
   readonly mechanism: UpdaterMechanism
+  readonly canPrestage?: boolean
   check(opts?: { force?: boolean }): Promise<UpdaterStatusWire>
   apply(): Promise<UpdaterApplyResultWire>
+  /** Download and stage an available update quietly while the app keeps running. */
+  prepare?(): Promise<{ version: string } | null>
+  /** Version currently staged in memory/cache and ready for immediate restart, if any. */
+  preparedVersion?(): string | undefined
 }

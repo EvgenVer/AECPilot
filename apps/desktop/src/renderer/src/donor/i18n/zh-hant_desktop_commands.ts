@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/zh-hant_desktop_commands.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -35,6 +35,7 @@ export const zhHantDesktopCommands = {
   historyYou: '你',
   historyHermes: 'Hermes',
   saveUsage: '用法：/save [json|md|html] [filename] [redact]',
+  backupUsage: '用法：/backup export [profile] | /backup import — /backup snapshot 需在終端機中執行',
   saveLegacyRefused:
     '未儲存：此閘道無法匯出遮蔽、指定檔名或非 JSON 的副本。請更新閘道，或不帶選項執行 /save，在閘道主機上寫入原始 JSON。',
   savedOnHost: (path: string) => `已儲存到閘道主機：${path}`,

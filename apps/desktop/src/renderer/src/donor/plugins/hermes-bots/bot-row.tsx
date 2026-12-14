@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/bot-row.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -84,7 +84,7 @@ import {
   useTurnBusy,
   workerActiveAt
 } from './row-helpers'
-import { openBotScreen } from './screen-open'
+import { openBotScreen, toggleBotScreenAutoOpen } from './screen-open'
 import type { GroupMember, RosterRow } from './types'
 import {
   $botSections,
@@ -296,7 +296,7 @@ export function BotRow({ bot, onDelete, onEdit, onGroup, onNewSection, showHandl
             <Tip label={botAttentionHint(attention.reason)}>
               <Codicon
                 aria-label={b.roster.needsAttention}
-                className="shrink-0 text-[0.6875rem] text-amber-600 dark:text-amber-300"
+                className="shrink-0 text-[0.6875rem] text-ds-warning"
                 name="warning"
               />
             </Tip>
@@ -334,20 +334,7 @@ export function BotRow({ bot, onDelete, onEdit, onGroup, onNewSection, showHandl
         <ContextMenuItem onSelect={() => openBotScreen(bot, meta)}>{b.screen.menu}</ContextMenuItem>
         <ContextMenuCheckboxItem
           checked={Boolean(meta?.screenAutoOpen)}
-          onSelect={() => {
-            void ensureBotMetadata(bot)
-              .then(current => {
-                const next = !current.screenAutoOpen
-                void saveBotMeta(bot, { screenAutoOpen: next })
-                host.notify({
-                  kind: 'info',
-                  message: next
-                    ? b.screen.autoOpenOnToast(displayName(bot, current))
-                    : b.screen.autoOpenOffToast(displayName(bot, current))
-                })
-              })
-              .catch(error => host.notifyError?.(error, b.bot.metadataLoadFailed))
-          }}
+          onSelect={() => void toggleBotScreenAutoOpen(bot)}
         >
           {b.screen.autoOpenMenu}
         </ContextMenuCheckboxItem>
@@ -588,7 +575,7 @@ export function GroupRow({ active, group, members, needsYou, onOpen, onDisband, 
           <Tip label={availabilityLabel}>
             <span
               aria-label={availabilityLabel}
-              className="absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-(--ui-bg-primary) text-[0.625rem] text-amber-600 ring-1 ring-(--ui-stroke-tertiary) dark:text-amber-300"
+              className="absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-(--ui-bg-primary) text-[0.625rem] text-ds-warning ring-1 ring-(--ui-stroke-tertiary)"
             >
               <Codicon name="debug-disconnect" />
             </span>

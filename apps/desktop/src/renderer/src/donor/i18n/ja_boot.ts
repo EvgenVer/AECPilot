@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ja_boot.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -11,6 +11,8 @@ import type { TranslationOverrides } from './define-locale'
 export const jaBoot = {
   boot: {
     ready: 'Hermes Desktop の準備ができました',
+    loadingDesktopHeadline: 'デスクトップアプリを読み込み中…',
+    loadingSubtitle: 'エージェントの準備ができ次第、ここに表示されます。少し時間がかかることがあります。',
     desktopBootFailedWithMessage: message => `デスクトップの起動に失敗しました: ${message}`,
     steps: {
       connectingGateway: 'ライブデスクトップゲートウェイに接続中',
@@ -19,6 +21,15 @@ export const jaBoot = {
       retryingRemoteBackend: 'リモート Hermes バックエンドに再接続中…',
       startingDesktopConnection: 'デスクトップ接続を開始中',
       startingHermesDesktop: 'Hermes Desktop を起動中…'
+    },
+    // Webapp の起動時テキスト：ブラウザータブはデスクトップアプリを名乗らない（lib/boot-copy）。
+    webapp: {
+      ready: 'Hermes の準備ができました',
+      loadingHeadline: 'Web アプリを読み込み中…',
+      steps: {
+        startingConnection: '接続を開始中',
+        startingHermes: 'Hermes を起動中…'
+      }
     },
     errors: {
       backgroundExited: 'Hermes バックグラウンドプロセスが終了しました。',

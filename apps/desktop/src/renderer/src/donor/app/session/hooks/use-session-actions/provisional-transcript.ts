@@ -1,15 +1,17 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/use-session-actions/provisional-transcript.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import type { SessionInfo } from '@/hermes'
-import type { ChatMessage } from '@/lib/chat-messages'
+import { type ChatMessage, toChatMessages } from '@/lib/chat-messages'
 import { $messages, setMessages } from '@/store/session'
 import type { SessionProfileRoute } from '@/store/session-request-router'
-import { loadTranscriptTail, type TranscriptTailScope } from '@/store/transcript-tail-cache'
+import { loadTranscriptTail, sameTranscriptScope, type TranscriptTailScope } from '@/store/transcript-tail-cache'
+
+import type { HoistedTranscriptPrefetch } from './resume-prefetch'
 
 export function transcriptRestScope(
   owner: SessionProfileRoute | undefined,
@@ -26,6 +28,7 @@ export function transcriptRestScope(
 export function provisionalTranscriptPaint(storedSessionId: string, isCurrent: () => boolean) {
   let messages: ChatMessage[] | null = null
   let scopeKey: string | undefined
+  let currentScope: TranscriptTailScope | undefined
 
   return {
     get messages() {
@@ -47,6 +50,7 @@ export function provisionalTranscriptPaint(storedSessionId: string, isCurrent: (
       }
 
       scopeKey = nextKey
+      currentScope = scope
 
       // An unknown owner is not permission to read a legacy unscoped entry.
       if (!scope || messages !== null || $messages.get().length > 0) {
@@ -58,6 +62,52 @@ export function provisionalTranscriptPaint(storedSessionId: string, isCurrent: (
       if (messages) {
         setMessages(messages)
       }
+    },
+    /** The click-time REST read, painted the same display-only way when nothing is on screen yet.
+     *  A read from an owner the resume has since moved off (a later `paint` with another scope) is dropped. */
+    paintRead(scope: TranscriptTailScope | undefined, read: ChatMessage[]) {
+      if (!isCurrent() || !scope || !read.length || messages !== null || $messages.get().length > 0) {
+        return
+      }
+
+      if (scopeKey !== undefined && !sameTranscriptScope(currentScope, scope)) {
+        return
+      }
+
+      scopeKey = JSON.stringify(scope)
+      currentScope = scope
+      messages = read
+      setMessages(read)
     }
+  }
+}
+
+/**
+ * Cache-paint `scope`, then paint the click-time read the moment it lands until
+ * the returned close runs. A first open of an agent's chat holds that read while
+ * the gateway swaps to the agent (route probe + descriptor IPC); after the swap
+ * the cold path takes the read over. No scope (an unknown owner) paints nothing.
+ */
+export function paintEarlyRead(
+  provisional: ReturnType<typeof provisionalTranscriptPaint>,
+  scope: TranscriptTailScope | undefined,
+  hoisted: HoistedTranscriptPrefetch | null,
+  listedSessionId: string | undefined
+): () => void {
+  if (!scope) {
+    return () => {}
+  }
+
+  let open = true
+  provisional.paint(scope)
+  void hoisted?.promise.then(page => {
+    if (page && open && (!page.session_id || page.session_id === listedSessionId)) {
+      // Paint under the scope the read came from, so the painter can reject a superseded owner.
+      provisional.paintRead(hoisted.scope, toChatMessages(page.messages))
+    }
+  })
+
+  return () => {
+    open = false
   }
 }

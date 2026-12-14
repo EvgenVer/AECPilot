@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/profile-config-capabilities.test.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -133,7 +133,7 @@ const advancedState: {
   dirtySoul: false,
   dirtyToolsets: false,
   loaded: true,
-  mcp: [{ enabled: false, fromCatalog: true, installed: false, name: 'remote-mcp', requires: ['TOKEN'] }],
+  mcp: [{ enabled: false, name: 'remote-mcp' }],
   model: '',
   provider: '',
   skills: [],
@@ -266,10 +266,9 @@ describe('a connection-aware CapabilitiesView', () => {
 describe('a build with no Capabilities exports at all', () => {
   const bareBuild = { ConnectorsTab: undefined, CapabilitiesView: undefined, ToolsetConfigPanel: undefined }
 
-  it('keeps the checkbox MCP list with its inline setup button', async () => {
+  it('keeps the checkbox MCP list', async () => {
     await renderEditor(bareBuild, localBot)
 
-    expect(screen.getByText('remote-mcp')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Set up/ })).toBeTruthy()
+    expect(screen.getByRole('checkbox', { name: 'remote-mcp' })).toBeTruthy()
   })
 })

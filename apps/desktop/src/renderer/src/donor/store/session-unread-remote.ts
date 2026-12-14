@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/session-unread-remote.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -68,7 +68,13 @@ export async function markSessionUnread(storedId: string, unread: boolean): Prom
   patchUnread(storedId, unread)
 
   try {
-    await setSessionUnreadRemote(storedId, unread, row.profile)
+    // A row listed from another gateway names its owner: the write must go
+    // there, not to the window's connection, whose backend may lack the profile.
+    const owner = row.connection_id?.trim()
+      ? { connectionId: row.connection_id, profile: row.profile || 'default' }
+      : row.profile
+
+    await setSessionUnreadRemote(storedId, unread, owner)
   } catch (err) {
     // Roll back visibly: the backend kept the old value.
     const guard2 = new Map($unreadWriteGuard.get())

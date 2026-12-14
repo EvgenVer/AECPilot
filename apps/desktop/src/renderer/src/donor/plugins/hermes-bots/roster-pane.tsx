@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/roster-pane.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -323,7 +323,7 @@ export function BotsPane() {
   // React Query can briefly report neither loading nor data while the plugin
   // and the persisted connection registry hydrate. Keep that transition in a
   // neutral loading state instead of flashing the first-run "No bots" copy.
-  const initialRosterLoading = !data && !error && roster.length === 0
+  const rosterDiscoveryPending = (!data || data.fleetPending === true) && !error
 
   const groupKeys = useValue($activeGroupMemberKeys)
 
@@ -520,7 +520,8 @@ export function BotsPane() {
         b,
         staleNotice,
         isLoading,
-        initialRosterLoading,
+        rosterDiscoveryPending,
+        loadingLabel: t.common.loading,
         listedCount: roster.length + gatewayRooms.length,
         error,
         gatewayUp,

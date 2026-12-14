@@ -1,13 +1,12 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/electron/updater/channel-protocol.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 /* The protocol decoder is the sole untrusted-JSON boundary. Unknown inputs and
  * primitive checks belong here; only validated domain objects leave this file. */
-/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns, anti-slop/no-runtime-typeof, anti-slop/no-reflect-get */
 import feedContract from '../../update-feed.cjs'
 
 export interface ChannelIdentity {
@@ -407,9 +406,9 @@ function request(fields: Fields): ChannelRequest {
     throw new Error('Noncanonical request publicBase')
   }
 
-  const releaseTag = fields.optional('releaseTag', /^v\d+\.\d+\.\d+(?:\+canary\.20\d{6}T\d{6}Z)?$/)
+  const releaseTag = fields.optional('releaseTag', /^(?:canary\.20\d{6}T\d{6}Z-)?v\d+\.\d+\.\d+$/)
 
-  const canaryRelease: boolean = /\+canary\./.test(releaseTag || '')
+  const canaryRelease: boolean = /^canary\./.test(releaseTag || '')
 
   const windowsVersion = fields.text('windowsVersion', canaryRelease ? /^\d+\.\d+\.\d+\.\d+$/ : /^\d+\.\d+\.\d+\.0$/)
 

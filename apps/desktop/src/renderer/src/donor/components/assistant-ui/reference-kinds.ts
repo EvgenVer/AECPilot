@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/reference-kinds.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -193,7 +193,8 @@ export const isAttachmentRef = (ref: string): boolean => /^@(?:file|folder):/.te
  * mid-prose stays where the user put it.
  */
 export function splitLeadingAttachmentRefs(text: string): { refs: string[]; text: string } {
-  const lines = text.split('\n')
+  // An image-ref line lifted off the top first leaves its blank separator behind.
+  const lines = text.trimStart().split('\n')
   const refs: string[] = []
 
   while (lines.length && isAttachmentRef(lines[0]) && REFERENCE_LINE_RE.test(lines[0].trimEnd())) {

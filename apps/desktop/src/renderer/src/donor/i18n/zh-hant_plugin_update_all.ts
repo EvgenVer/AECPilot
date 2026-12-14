@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/zh-hant_plugin_update_all.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -16,6 +16,11 @@ export const zhHantPluginUpdateAll: PluginUpdateAllTranslations = {
     `已更新 ${updated} 個` + (review ? `，${review} 個需要審查` : '') + (failed ? `，${failed} 個失敗` : ''),
   updateAllNone: '所有外掛皆已是最新',
   updateAllFailed: '無法更新外掛',
+  checkForUpdates: '檢查更新',
+  checkingForUpdates: '正在檢查…',
+  updatesAvailable: (count: number) => `有 ${count} 個外掛更新可用`,
+  checkFailed: '無法檢查更新',
+  checkUnsupported: '此後端無法檢查外掛更新。請更新 Hermes 以啟用',
   autoUpdate: '自動更新',
   autoUpdateTip: (hours: number) =>
     `閘道檢查時（每 ${hours} 小時）自動套用外掛更新。更新後的程式碼會在新工作階段中載入。`,

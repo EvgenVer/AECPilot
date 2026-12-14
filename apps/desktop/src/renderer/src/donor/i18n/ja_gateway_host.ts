@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ja_gateway_host.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -59,6 +59,22 @@ export const jaGatewayHost: GatewayHostTranslations = {
     lanUnencrypted: '接続は暗号化されていません。同じネットワーク上の他の人が送受信の内容を読み取れる可能性があります。',
     noLan: 'このコンピューターには、他のデバイスから到達できるネットワークアドレスがありません。',
     modePublic: '独自の URL',
-    modePublicDetail: port => `Tailscale Serve やトンネルなど、すでに運用している HTTPS アドレスで、http://127.0.0.1:${port} に転送するもの。`
+    modePublicDetail: port => `Tailscale Serve やトンネルなど、すでに運用している HTTPS アドレスで、http://127.0.0.1:${port} に転送するもの。`,
+    multiAccount: providers =>
+      `${providers} によるサインインでは複数のアカウントが入れる場合があります。サインインした人は全員あなたとして動作し、同じチャット、メモリー、エージェント、ターミナルを使います。一人ひとりに専用のプロファイルまたは Hermes インスタンスを用意してください。`,
+    multiAccountDocs: 'Hermes の所有者は一人'
+  },
+  userDevice: {
+    section: 'あなたのコンピューター',
+    title: 'このコンピューターでの実行',
+    description:
+      '別のマシンで動くこのエージェントが、このコンピューターでコマンドの実行、ファイルの読み取りと編集、アプリの操作を行えるようにします。設定はエージェントごとです。Hermes のコマンド承認は引き続き適用されます。',
+    modes: { off: 'オフ', ask: '毎回確認する', always: '常に許可' },
+    status: (os, shell) => `${os} · ${shell}`,
+    noGitBash:
+      'ここでコマンドを実行するには Git for Windows が必要です。git-scm.com からインストールし、Hermes を再起動してください。',
+    computerUseOn: 'コンピューター操作を利用できます。',
+    computerUseOff: 'このコンピューターにはコンピューター操作がインストールされていません。',
+    failed: 'この設定を変更できませんでした'
   }
 }

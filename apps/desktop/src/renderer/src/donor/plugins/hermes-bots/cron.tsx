@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/cron.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -46,7 +46,7 @@ import {
 } from '@hermes/plugin-sdk'
 import { useState } from 'react'
 
-import { avatarColor, botAppearance, BotFace } from './avatar'
+import { avatarColor, botAppearance, BotBadge } from './avatar'
 import { $focusedBotOwner, $selectedBot, focusedRosterOwner } from './bot-state'
 import { $botMeta, $lastRoster, botHandle, botRosterKey, botSelectionKey, isActiveRosterBot } from './data'
 import { labeled } from './dialog-parts'
@@ -974,7 +974,7 @@ export function CreateRoutineDialog({ bot, open, onClose }: CreateRoutineDialogP
   const [target, setTarget] = useState('history')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<null | string>(null)
-  const activeProfile = useValue(host.state.profile)
+  const activeProfile = useValue(host.state.gatewayProfile)
   // Normalize the bare-name arm to a row once, the way loadRoutines /
   // useRoutines / invalidateRoutineOwner already do. Everything below reads
   // `owner.name` — on a raw string those reads are undefined, which silently
@@ -1266,7 +1266,7 @@ export function RoutinesPane() {
         <ScreenHero bot={owner} meta={meta} />
       </div>
       <div className="flex items-center gap-2 px-3 pt-3 pb-2">
-        <BotFace color={avatarColor(color, bot)} image={image} name={bot} shape={shape} size={22} />
+        <BotBadge color={avatarColor(color, bot)} image={image} name={bot} shape={shape} size={22} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-baseline gap-1.5 truncate">
             <div className="truncate text-xs font-semibold">

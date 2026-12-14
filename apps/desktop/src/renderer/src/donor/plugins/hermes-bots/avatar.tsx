@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/avatar.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [4] `blobatarSvg` declared absent — the `blobatar` package is not installed
@@ -21,6 +21,7 @@
 import * as sdk from '@hermes/plugin-sdk'
 import { profileColor } from '@hermes/plugin-sdk'
 
+import { isBackfilledFacePng } from './avatar-image'
 import type { AvatarAppearance, AvatarShape, BotMeta, FaceMood } from './types'
 
 // EDIT [4]: у нашего SDK этого экспорта нет — пакет `blobatar` не установлен
@@ -34,7 +35,10 @@ export const blobatarSvg = undefined as
 // Budgeted render loop (fps cap + observability pause + dormancy + teardown).
 // Feature-detected: older desktops fall back to the hand-rolled clock below.
 const createBudgetedLoop = typeof sdk === 'undefined' ? undefined : sdk.createBudgetedLoop
-
+// The redesign's circular artwork orb. Feature-detected so older SDKs keep faces everywhere.
+const AgentMark = typeof sdk !== 'undefined' && 'AgentMark' in sdk ? sdk.AgentMark : undefined
+const AgentOrb = typeof sdk !== 'undefined' && 'AgentOrb' in sdk ? sdk.AgentOrb : undefined
+const parseOrbShape = typeof sdk !== 'undefined' && 'parseOrbShape' in sdk ? sdk.parseOrbShape : undefined
 // ── avatars (shape + color + eyes) ──────────────────────────────────────────
 
 // The original flat shapes. Sigils ('sigil-N') and platonic
@@ -1041,6 +1045,16 @@ export function BotFace({ shape, color, image, size = 36, name = 'agent', mood =
     )
   }
 
+  const orb = parseOrbShape?.(shape)
+
+  if (orb && AgentOrb) {
+    return (
+      <span data-bot-face={name} style={{ display: 'inline-flex' }}>
+        <AgentOrb color={color} image={null} index={orb.index} inverted={orb.inverted} profile={name} size={size} />
+      </span>
+    )
+  }
+
   // Blobatar shapes: the library draws the whole face (body + eyes + its own
   // name-derived palette). Inline SVG via innerHTML so the roster PNG
   // backfill's `svg[data-bot-face=…]` query still finds it; the math clock
@@ -1182,4 +1196,31 @@ export function botAppearance(name: string, meta: BotMeta | null | undefined): A
     color: meta?.color || profileColor(name),
     image: meta?.image || null
   }
+}
+
+/** A bot where it is shown rather than edited (rows, rooms, a chat's empty state). The redesign draws
+ *  agents as their tile there, matching the sidebar; classic and the avatar editors keep the face. */
+export function BotBadge(props: BotFaceProps) {
+  const face = <BotFace {...props} />
+  const name = props.name ?? 'default'
+
+  if (!AgentMark) {
+    return face
+  }
+
+  // The tile carries the bot's marker as the faces do, so a row is still found by its bot. Only the
+  // tile gets it: the face already has its own, and a second one in classic matched every row twice.
+  const photo = props.image && !isBackfilledFacePng(props.image) ? props.image : null
+
+  return (
+    <AgentMark
+      color={props.color}
+      fallback={face}
+      image={photo}
+      profile={name}
+      shape={props.shape}
+      size={props.size ?? 36}
+      tileAttributes={{ 'data-bot-face': name }}
+    />
+  )
 }

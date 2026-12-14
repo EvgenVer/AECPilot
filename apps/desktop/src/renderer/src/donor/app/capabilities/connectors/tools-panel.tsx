@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/connectors/tools-panel.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -102,9 +102,10 @@ export interface LocalToolsPanelProps {
   card: ConnectorCardModel
   controller: McpServersController
   onRemove: () => void
+  readOnly?: boolean
 }
 
-export function LocalToolsPanel({ card, controller, onRemove }: LocalToolsPanelProps) {
+export function LocalToolsPanel({ card, controller, onRemove, readOnly = false }: LocalToolsPanelProps) {
   const name = localServerName(card)
   const probe = controller.probes[name]
   const entry = controller.servers[name]
@@ -157,6 +158,7 @@ export function LocalToolsPanel({ card, controller, onRemove }: LocalToolsPanelP
       onRemove={onRemove}
       onRetry={() => void controller.runProbe(name)}
       preview={card.state !== 'connected'}
+      readOnly={readOnly}
       tools={rows}
     />
   )

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/shell/hooks/use-context-breakdown.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -11,6 +11,10 @@ import type { ContextBreakdown } from '@/types/hermes'
 
 interface ContextBreakdownOptions {
   busy: boolean
+  /** The session's compaction count as this window knows it. A rise is a compaction this window may
+   *  not have run (the gateway's cache-edge pass, another viewer, a resume or reconnect hydrating a
+   *  newer count): the transcript shrank, so the cached breakdown is the old size and refetches. */
+  compressions?: number
   enabled: boolean
   requestGateway: <T = unknown>(method: string, params?: Record<string, unknown>) => Promise<T>
   sessionId: null | string
@@ -93,8 +97,18 @@ export function _resetContextBreakdownInvalidationsForTests(): void {
   invalidationGenerations.clear()
 }
 
-export function useContextBreakdown({ busy, enabled, requestGateway, sessionId }: ContextBreakdownOptions) {
-  const [fetched, setFetched] = useState<{ breakdown: ContextBreakdown; sessionId: string } | null>(null)
+export function useContextBreakdown({
+  busy,
+  compressions,
+  enabled,
+  requestGateway,
+  sessionId
+}: ContextBreakdownOptions) {
+  const [fetched, setFetched] = useState<{
+    breakdown: ContextBreakdown
+    compressions?: number
+    sessionId: string
+  } | null>(null)
   const [loading, setLoading] = useState(false)
   // Bounded retry: `attempt` indexes RETRY_DELAYS_MS; advancing it re-runs the
   // fetch effect. `exhausted` marks the end state — cached numbers evicted,
@@ -182,7 +196,7 @@ export function useContextBreakdown({ busy, enabled, requestGateway, sessionId }
           return
         }
 
-        setFetched({ breakdown, sessionId })
+        setFetched({ breakdown, compressions, sessionId })
         setExhausted(false)
         setLoading(false)
       })
@@ -204,7 +218,7 @@ export function useContextBreakdown({ busy, enabled, requestGateway, sessionId }
       }
     }
     // `attempt` + `generation` drive the refetch re-runs; everything else is a trigger.
-  }, [attempt, busy, enabled, generation, requestGateway, sessionId])
+  }, [attempt, busy, compressions, enabled, generation, requestGateway, sessionId])
 
   // While the retry ladder is still running, the last good breakdown stays on
   // screen (the meter ticking down beats flickering dark for a transient window);
@@ -213,7 +227,9 @@ export function useContextBreakdown({ busy, enabled, requestGateway, sessionId }
   return {
     // The effect clears `fetched` only after commit, so gate on `busy` here too:
     // the first busy render must not hand out the pre-turn snapshot.
-    breakdown: !busy && fetched?.sessionId === sessionId ? fetched.breakdown : null,
+    // A breakdown measured before a compaction this window learned of is the old size: never hand it out.
+    breakdown:
+      !busy && fetched?.sessionId === sessionId && fetched.compressions === compressions ? fetched.breakdown : null,
     loading
   }
 }

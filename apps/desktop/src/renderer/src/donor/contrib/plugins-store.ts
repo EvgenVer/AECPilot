@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/contrib/plugins-store.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -37,6 +37,8 @@ export interface PluginRecord {
   packageName?: string
   /** Where that package came from (catalog sidecar or git remote), when known. */
   packageOrigin?: PackageOrigin
+  /** That package's `plugin.yaml` version when the app copied this half (the package marker). */
+  packageVersion?: string
 }
 
 /** Where a disk plugin came from: a package half's marker origin, or the catalog entry a standalone plugin's

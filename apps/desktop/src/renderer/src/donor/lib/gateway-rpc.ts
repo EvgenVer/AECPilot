@@ -1,11 +1,11 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/gateway-rpc.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
-import { JSON_RPC_METHOD_NOT_FOUND } from '@hermes/shared'
+import { JSON_RPC_METHOD_NOT_FOUND, JsonRpcGatewayError } from '@hermes/shared'
 
 /** True when a JSON-RPC call failed because the backend predates the method.
  *  The gateway answers -32601 (`tui_gateway/server.py::dispatch`) and the
@@ -88,4 +88,22 @@ export function isBusySessionModelSwitch(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error)
 
   return /session busy/i.test(message) && /switching models/i.test(message)
+}
+
+interface GatewayRefusalData {
+  detail?: unknown
+}
+
+/** The human reason of a gateway refusal (`gateway/session_controls.py::_refusal_data`), or ''.
+ *  A refusal carries its reason code as the message (`mcp_servers_unavailable`) and what blocked it
+ *  as `data.detail` (`did not connect: <server>`); a toast built from the message alone drops it. */
+export function gatewayRefusalDetail(error: unknown): string {
+  if (!(error instanceof JsonRpcGatewayError)) {
+    return ''
+  }
+
+  // SAFETY: `error.data` is the gateway's own refusal data; an absent or non-string detail reads as empty.
+  const detail = ((error.data ?? {}) as GatewayRefusalData).detail
+
+  return typeof detail === 'string' ? detail : ''
 }

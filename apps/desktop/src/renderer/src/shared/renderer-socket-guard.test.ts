@@ -61,7 +61,38 @@ const VOICE_CHAIN: readonly DeadLink[] = [
   { file: path.join('donor', 'lib', 'voice-stream.ts'), entry: 'openDictationStream' }
 ]
 
+// v1.0.3 (task T123): live voice conversation (SPEC HX19) gained two engines that open
+// their own sockets — Gemini Live and the realtime socket of Grok / ElevenLabs. Each
+// session is built only by `LIVE_ENGINES[mode].create(…)` in the conversation hook,
+// and that hook's only caller is the aggregator `useComposerVoice`, which nothing calls
+// (`voice-boundary.test.ts` holds the same). `entry` is a regex fragment here.
+const LIVE_VOICE_CHAIN: readonly DeadLink[] = [
+  {
+    file: path.join('donor', 'lib', 'voice-live-engines.ts'),
+    entry: 'LIVE_ENGINES\\[\\w+\\]\\.create'
+  },
+  {
+    file: path.join('donor', 'app', 'chat', 'composer', 'hooks', 'use-voice-live-conversation.ts'),
+    entry: 'useVoiceLiveConversation'
+  },
+  {
+    file: path.join('donor', 'app', 'chat', 'composer', 'hooks', 'use-composer-voice.ts'),
+    entry: 'useComposerVoice'
+  }
+]
+
 const UNREACHABLE_BY_CALLS: Record<string, readonly DeadLink[]> = {
+  [path.join('donor', 'lib', 'gemini-live.ts')]: [
+    { file: path.join('donor', 'lib', 'gemini-live.ts'), entry: 'GeminiLiveSession' },
+    ...LIVE_VOICE_CHAIN
+  ],
+  [path.join('donor', 'lib', 'realtime-socket-live.ts')]: [
+    {
+      file: path.join('donor', 'lib', 'realtime-socket-live.ts'),
+      entry: 'RealtimeSocketLiveSession'
+    },
+    ...LIVE_VOICE_CHAIN
+  ],
   [path.join('donor', 'api', 'canonical-protocol.ts')]: [
     { file: path.join('donor', 'api', 'canonical-protocol.ts'), entry: 'openGatewaySocket' },
     ...VOICE_CHAIN

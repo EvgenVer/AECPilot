@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ru_plugin_update_all.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -18,6 +18,11 @@ export const ruPluginUpdateAll: PluginUpdateAllTranslations = {
     (failed ? `, с ошибкой: ${failed}` : ''),
   updateAllNone: 'Все плагины в актуальном состоянии',
   updateAllFailed: 'Не удалось обновить плагины',
+  checkForUpdates: 'Проверить обновления',
+  checkingForUpdates: 'Проверка…',
+  updatesAvailable: (count: number) => `Доступно обновлений плагинов: ${count}`,
+  checkFailed: 'Не удалось проверить обновления',
+  checkUnsupported: 'Этот бэкенд не умеет проверять обновления плагинов. Обновите Hermes, чтобы включить это',
   autoUpdate: 'Автообновление',
   autoUpdateTip: (hours: number) =>
     `Автоматически применять обновления плагинов при проверке шлюзом (каждые ${hours} ч). Новый код загружается в новых сессиях.`,

@@ -1,10 +1,12 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/session-open-intent.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import { atom } from 'nanostores'
+
 // Bumped when the person opens a chat in this window (sidebar row, ⌘K, a
 // notification, the session switcher: every door goes through openSession).
 // Route effects that select a chat on their own (the cold-start route resume,
@@ -19,14 +21,21 @@ let userSessionOpenRevision = 0
  *  baseline and be closed by the restore. */
 export const LAUNCH_USER_SESSION_OPEN = 0
 
+/** Subscribable mirror of the revision, for surfaces that must REACT to a
+ *  person opening a chat (the narrow drawer dismissing itself) rather than
+ *  merely compare against it. */
+export const $userSessionOpenRevision = atom(LAUNCH_USER_SESSION_OPEN)
+
 export function currentUserSessionOpen(): number {
   return userSessionOpenRevision
 }
 
 export function noteUserSessionOpen(): void {
   userSessionOpenRevision += 1
+  $userSessionOpenRevision.set(userSessionOpenRevision)
 }
 
 export function _resetUserSessionOpenForTests(): void {
   userSessionOpenRevision = LAUNCH_USER_SESSION_OPEN
+  $userSessionOpenRevision.set(userSessionOpenRevision)
 }

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/transcript-receipt-turns.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -105,7 +105,9 @@ const pageReplyRows = (page: ChatMessage[]): Set<number> =>
   new Set(
     page.flatMap(message =>
       message.role === 'assistant'
-        ? message.parts.flatMap(part => (part.type === 'text' && part.sourceRowId !== undefined ? [part.sourceRowId] : []))
+        ? message.parts.flatMap(part =>
+            part.type === 'text' && part.sourceRowId !== undefined ? [part.sourceRowId] : []
+          )
         : []
     )
   )
@@ -215,7 +217,9 @@ export function dropReceiptTurnsThePageHolds(window: ChatMessage[], page: ChatMe
     indices.forEach(at => dropped.add(at))
 
     for (let at = indices[0] ?? index; at < index; at += 1) {
-      const anchor = isLocalSystemNotice(window[at]) ? nextDroppedRowId(window, indices, at, message.persistedTurn) : undefined
+      const anchor = isLocalSystemNotice(window[at])
+        ? nextDroppedRowId(window, indices, at, message.persistedTurn)
+        : undefined
 
       if (anchor !== undefined) {
         noticeAnchors.set(window[at].id, anchor)
@@ -224,6 +228,112 @@ export function dropReceiptTurnsThePageHolds(window: ChatMessage[], page: ChatMe
   })
 
   return { window: dropped.size ? window.filter((_, index) => !dropped.has(index)) : window, noticeAnchors }
+}
+
+const toolCallIds = (messages: ChatMessage[]): Set<string> =>
+  new Set(
+    messages.flatMap(message =>
+      message.parts.flatMap(part => (part.type === 'tool-call' && part.toolCallId ? [part.toolCallId] : []))
+    )
+  )
+
+/** The window and page with the page's partial copies of boundary-cut turns swapped for the live rows. */
+export interface BoundaryCutSwap {
+  window: ChatMessage[]
+  page: ChatMessage[]
+}
+
+/**
+ * The page's copy of the receipt bubble, kept as the turn's receipt bubble: it
+ * keeps the receipt, so the next refresh recognises the same turn again, and
+ * the tool cards the live bubble drew in front of the reply (the last step's
+ * tool, which the dropped partial copy carried), which a text-only reply row
+ * cannot express.
+ */
+function asReceiptBubble(row: ChatMessage, live: ChatMessage, receipt: PersistedTurn): ChatMessage {
+  const stored = toolCallIds([row])
+  const tools = live.parts.filter(part => part.type === 'tool-call' && part.toolCallId && !stored.has(part.toolCallId))
+
+  return { ...row, persistedTurn: row.persistedTurn ?? receipt, parts: [...tools, ...row.parts] }
+}
+
+/**
+ * A turn longer than one page settles with the newest page starting inside it:
+ * the page holds the turn's later narration and tool rows (folded under the
+ * page's first row), a turn user row the window never drew (the iteration-limit
+ * notice) and the reply, but not the prompt. The window drew the whole turn
+ * live, and its narration bubbles carry no stored ids, so the stored-id merge
+ * kept every live bubble AND the page's partial copy: the turn's later steps
+ * drew twice, and the extra copy pushed the prompt out of the render window.
+ *
+ * When the window holds the receipt turn from its prompt and the page starts
+ * after the turn's first row, the window's unbound live bubbles are the whole
+ * run. A page assistant row inside the receipt that the window binds none of,
+ * and whose every tool call the window's copy of the turn carries, is that
+ * run's partial copy: it goes, and the live bubbles take its place in the page,
+ * so the page's own rows after it (the notice, the reply) keep their stored
+ * order. The page's copy of the receipt bubble stands in for the live one
+ * (see `asReceiptBubble`).
+ */
+export function swapPageRowsCutByTheBoundaryForLiveCopy(window: ChatMessage[], page: ChatMessage[]): BoundaryCutSwap {
+  const pageRows = page.flatMap(transcriptRowIds)
+
+  if (!pageRows.length) {
+    return { window, page }
+  }
+
+  const pageFirst = Math.min(...pageRows)
+  let swapped = { window, page }
+
+  window.forEach((message, end) => {
+    const bounds = message.persistedTurn && !message.pending ? receiptBounds(message) : null
+
+    if (!bounds || bounds.first >= pageFirst || bounds.last < pageFirst) {
+      return
+    }
+
+    const turn = windowTurnIndices(window, end, bounds.first, bounds.last, bounds.receipt).map(index => window[index])
+    const live = turn.filter(row => row.role === 'assistant' && !transcriptRowIds(row).length)
+    const bound = new Set(turn.flatMap(transcriptRowIds))
+    const turnTools = toolCallIds(turn)
+
+    const partial = (row: ChatMessage) => {
+      const rows = transcriptRowIds(row)
+
+      return (
+        row.role === 'assistant' &&
+        rows.length > 0 &&
+        rows.every(id => id >= bounds.first && id <= bounds.last && !bound.has(id)) &&
+        [...toolCallIds([row])].every(id => turnTools.has(id))
+      )
+    }
+
+    const at = swapped.page.findIndex(partial)
+
+    if (!live.length || at < 0) {
+      return
+    }
+
+    const moved = new Set(live)
+
+    const rest = swapped.page.flatMap((row, index) => {
+      if (index === at) {
+        return live
+      }
+
+      if (partial(row)) {
+        return []
+      }
+
+      return [
+        row.rowId !== undefined && row.rowId === message.rowId ? asReceiptBubble(row, message, bounds.receipt) : row
+      ]
+    })
+
+    swapped = { window: swapped.window.filter(row => !moved.has(row)), page: rest }
+  })
+
+  return swapped
 }
 
 /**

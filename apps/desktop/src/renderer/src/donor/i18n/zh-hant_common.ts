@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/zh-hant_common.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -51,6 +51,19 @@ export const zhHantCommon = {
     off: '關閉'
   },
 
+  freePlanLimit: {
+    title: '您的免費額度已用盡',
+    body: time =>
+      (time ? `您的免費額度將於 ${time} 重設。` : '') +
+      '付費方案每月 20 美元起，內含適用於所有模型的使用額度，也能讓 Hermes 在雲端執行。即使您關閉電腦，Hermes 也會繼續工作。',
+    status: time => (time ? `免費額度已用盡 · ${time} 重設` : '免費額度已用盡'),
+    viewPlans: '查看方案',
+    sendWhenResets: '額度重設後傳送',
+    sendsAt: time => `將於 ${time} 傳送`,
+    welcomeBack: '歡迎回來！要我傳送您上一則訊息嗎？',
+    sendPrompt: '傳送上一則訊息'
+  },
+
   billingBlock: {
     titleNous: 'Nous 額度已用盡',
     titleProvider: provider => `額度已用盡 — ${provider}`,
@@ -82,4 +95,4 @@ export const zhHantCommon = {
       toggle: open => `${open ? '顯示' : '隱藏'}側邊欄`
     }
   }
-} satisfies Pick<TranslationOverrides, 'common' | 'billingBlock' | 'ui'>
+} satisfies Pick<TranslationOverrides, 'common' | 'billingBlock' | 'freePlanLimit' | 'ui'>

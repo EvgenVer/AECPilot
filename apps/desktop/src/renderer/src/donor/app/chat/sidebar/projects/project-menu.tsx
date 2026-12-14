@@ -1,11 +1,10 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/projects/project-menu.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
-import { LOCAL_CONNECTION_ID } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
 import type * as React from 'react'
 import { useState } from 'react'
@@ -18,7 +17,6 @@ import {
   renderActionItem
 } from '@/components/ui/actions-menu'
 import { Codicon } from '@/components/ui/codicon'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,8 +26,9 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { useI18n } from '@/i18n'
-import { isDesktopFsRemoteMode } from '@/lib/desktop-fs'
+import { isDesktopFsRemoteMode, shouldOfferLocalReveal } from '@/lib/desktop-fs'
 import { cn } from '@/lib/utils'
+import { confirm } from '@/store/confirm'
 import { $panesFlipped, dismissAutoProject, restoreAutoProject } from '@/store/layout'
 import { notify } from '@/store/notifications'
 import {
@@ -67,7 +66,6 @@ function useProjectActions({
   const { t } = useI18n()
   const p = t.sidebar.projects
   const target = { id: project.id, name: project.label }
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
 
   const removeAuto = () => {
     // Capture the id now: the row unmounts (and, when scoped, the scope exits)
@@ -111,21 +109,27 @@ function useProjectActions({
           label: p.menuAddFolder,
           onSelect: () => openProjectAddFolder(target)
         },
-        {
-          disabled: isActive,
-          icon: 'target',
-          key: 'set-active',
-          label: p.menuSetActive,
-          onSelect: () => void setActiveProject(project.id)
-        }
+        isActive
+          ? {
+              icon: 'circle-slash',
+              key: 'clear-active',
+              label: p.menuClearActive,
+              onSelect: () => void setActiveProject(null)
+            }
+          : {
+              icon: 'target',
+              key: 'set-active',
+              label: p.menuSetActive,
+              onSelect: () => void setActiveProject(project.id)
+            }
       ]
 
   // The OS file manager needs the local filesystem; a remote backend's
   // project is not on this computer (the file trees hide reveal the same way).
   // Another gateway's project names its own machine: one on This device opens
   // even from a remote window; one elsewhere stays listed but disabled, as no
-  // file manager here can show it.
-  const onThisComputer = project.connectionId ? project.connectionId === LOCAL_CONNECTION_ID : !isDesktopFsRemoteMode()
+  // file manager here can show it. In a browser tab `local` is the serving gateway.
+  const onThisComputer = shouldOfferLocalReveal(project.connectionId)
 
   const pathItems: ActionItemSpec[] = [
     ...(!project.connectionId && isDesktopFsRemoteMode()
@@ -148,29 +152,29 @@ function useProjectActions({
     }
   ]
 
+  // The question is owned by the shell-level confirm() host: this menu renders
+  // inside the sidebar, which unmounts when the window crosses the narrow
+  // breakpoint — a dialog held here would disappear mid-resize.
+  const requestDelete = () =>
+    void confirm({
+      confirmLabel: p.menuDelete,
+      description: p.deleteConfirm,
+      destructive: true,
+      onConfirm: confirmDelete,
+      title: `${p.menuDelete} "${project.label}"?`
+    })
+
   const dangerItem: ActionItemSpec = project.isAuto
     ? { icon: 'trash', key: 'remove', label: p.removeFromSidebar, onSelect: removeAuto, variant: 'destructive' }
     : {
         icon: 'trash',
         key: 'delete',
         label: `${p.menuDelete}…`,
-        onSelect: () => setConfirmDeleteOpen(true),
+        onSelect: requestDelete,
         variant: 'destructive'
       }
 
-  const confirmDialog = (
-    <ConfirmDialog
-      confirmLabel={p.menuDelete}
-      description={p.deleteConfirm}
-      destructive
-      onClose={() => setConfirmDeleteOpen(false)}
-      onConfirm={confirmDelete}
-      open={confirmDeleteOpen}
-      title={`${p.menuDelete} "${project.label}"?`}
-    />
-  )
-
-  return { confirmDialog, dangerItem, identityItems, pathItems }
+  return { dangerItem, identityItems, pathItems }
 }
 
 // Per-project actions. The kebab keeps its row-anchored Appearance popover; the
@@ -202,7 +206,7 @@ export function ProjectMenu({
   // when the panes are flipped (sidebar on the right).
   const panesFlipped = useStore($panesFlipped)
 
-  const { confirmDialog, dangerItem, identityItems, pathItems } = useProjectActions({
+  const { dangerItem, identityItems, pathItems } = useProjectActions({
     isActive,
     onExitScope,
     project,
@@ -305,7 +309,6 @@ export function ProjectMenu({
           onIcon={icon => void applyAppearance({ icon })}
         />
       </PopoverContent>
-      {confirmDialog}
     </Popover>
   )
 }
@@ -331,7 +334,7 @@ export function ProjectContextMenu({
   const { t } = useI18n()
   const p = t.sidebar.projects
 
-  const { confirmDialog, dangerItem, identityItems, pathItems } = useProjectActions({
+  const { dangerItem, identityItems, pathItems } = useProjectActions({
     isActive,
     onExitScope,
     project,
@@ -376,7 +379,6 @@ export function ProjectContextMenu({
       <ActionsContextMenu ariaLabel={p.menu} contentClassName="w-48" items={items}>
         {children}
       </ActionsContextMenu>
-      {confirmDialog}
     </>
   )
 }

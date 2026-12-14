@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/teammate-wait-locales.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -20,7 +20,7 @@ export type TeammateWaitMessages = {
   waitingClarify: string
   waitingApproval: string
   failed: (reason: string) => string
-  /** Plain words for the typed failure reasons (`tools/bot_failure_reasons.py`); `unknown` is the fallback. */
+  /** Plain words for the typed failure reasons (`bots/failure_reasons.py`); `unknown` is the fallback. */
   reasons: Record<string, string> & { unknown: string }
   unknownOutcome: string
   open: string

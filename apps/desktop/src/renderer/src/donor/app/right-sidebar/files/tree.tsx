@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/right-sidebar/files/tree.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -14,10 +14,18 @@ import { TreeSkeleton } from '@/components/chat/skeletons'
 import { Codicon } from '@/components/ui/codicon'
 import { markRightPanePerf } from '@/debug/right-pane-events'
 import { useResizeObserver } from '@/hooks/use-resize-observer'
+import {
+  canRenameDesktopFiles,
+  desktopFsCacheKey,
+  watchCurrentRemoteFsRenameSupport
+} from '@/lib/desktop-fs'
 import { cn } from '@/lib/utils'
 import { type RepoChangeKind, repoChangeKindForPath } from '@/store/coding-status'
 import { $renamingPath, beginInlineRename } from '@/store/file-actions'
 import { $revealInTreeRequest } from '@/store/layout'
+import { $portalDensity, type PortalDensity } from '@/store/portal-density'
+import { $connection } from '@/store/session'
+import { usePortalShell } from '@/store/shell-variant'
 
 import { FileEntryContextMenu, InlineRenameInput, isRenameShortcut } from '../file-actions'
 
@@ -25,6 +33,9 @@ import { getFileTreeDndManager } from './dnd-manager'
 import type { TreeNode } from './use-project-tree'
 
 const ROW_HEIGHT = 22
+/** The redesign's list rhythm: 13px rows on a 28px pitch, 24px under Compact spacing. */
+const PORTAL_ROW_HEIGHT = 28
+const PORTAL_COMPACT_ROW_HEIGHT = 24
 const INDENT = 10
 /** Fixed base inset (`px-6.5`) layered on top of arborist's depth indent. */
 const TREE_ROW_INSET = '17px'
@@ -66,9 +77,15 @@ export function ProjectTree({
 }: ProjectTreeProps) {
   markRightPanePerf('project-tree-render')
 
+  const portal = usePortalShell()
+  const density = useStore($portalDensity)
+  const connection = useStore($connection)
+  const remoteCacheKey = desktopFsCacheKey(connection)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const treeRef = useRef<TreeApi<TreeNode> | null>(null)
   const [size, setSize] = useState({ height: 0, width: 0 })
+
+  useEffect(() => watchCurrentRemoteFsRenameSupport(), [remoteCacheKey])
 
   const syncTreeSize = useCallback((entries: readonly ResizeObserverEntry[]) => {
     const el = containerRef.current
@@ -169,7 +186,7 @@ export function ProjectTree({
   // beats arborist's own Enter-to-activate; skipped while an edit is in progress
   // (the editor input owns Enter/Esc then) and for placeholder rows.
   const handleRenameShortcut = useCallback((event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (!isRenameShortcut(event) || $renamingPath.get()) {
+    if (!isRenameShortcut(event) || $renamingPath.get() || !canRenameDesktopFiles()) {
       return
     }
 
@@ -183,6 +200,24 @@ export function ProjectTree({
     event.stopPropagation()
     beginInlineRename(node.data.id)
   }, [])
+
+  // Keep a stable node renderer identity across `data` updates (folder expand,
+  // git status, workspace ticks) so react-arborist updates rows in place instead
+  // of remounting them and wiping an active `InlineRenameInput` draft.
+  const rowPropsRef = useRef({ cwd, onActivateFile, onActivateFolder, onPreviewFile })
+  rowPropsRef.current = { cwd, onActivateFile, onActivateFolder, onPreviewFile }
+  const renderTreeNode = useCallback(
+    (props: NodeRendererProps<TreeNode>) => (
+      <ProjectTreeRow
+        {...props}
+        onAttachFile={rowPropsRef.current.onActivateFile}
+        onAttachFolder={rowPropsRef.current.onActivateFolder}
+        onPreviewFile={rowPropsRef.current.onPreviewFile}
+        relativeTo={rowPropsRef.current.cwd}
+      />
+    ),
+    []
+  )
 
   return (
     <div
@@ -209,24 +244,25 @@ export function ProjectTree({
           padding={0}
           ref={treeRef}
           renderRow={ProjectTreeRowContainer}
-          rowHeight={ROW_HEIGHT}
+          rowHeight={projectTreeRowHeight(portal, density)}
           width={size.width}
         >
-          {props => (
-            <ProjectTreeRow
-              {...props}
-              onAttachFile={onActivateFile}
-              onAttachFolder={onActivateFolder}
-              onPreviewFile={onPreviewFile}
-              relativeTo={cwd}
-            />
-          )}
+          {renderTreeNode}
         </Tree>
       ) : (
         <TreeSizingState />
       )}
     </div>
   )
+}
+
+/** The tree's row pitch: arborist virtualizes on a fixed number, so Compact spacing is read here. */
+export function projectTreeRowHeight(portal: boolean, density: PortalDensity): number {
+  if (!portal) {
+    return ROW_HEIGHT
+  }
+
+  return density === 'compact' ? PORTAL_COMPACT_ROW_HEIGHT : PORTAL_ROW_HEIGHT
 }
 
 export function projectTreeViewportSize(
@@ -319,6 +355,7 @@ function ProjectTreeRow({
         node.isSelected && 'bg-(--ui-row-active-background) text-foreground',
         isPlaceholder && 'pointer-events-none italic text-muted-foreground/70'
       )}
+      data-slot="tree-row"
       draggable={!isPlaceholder && !editing}
       onClick={event => {
         event.stopPropagation()
@@ -336,10 +373,11 @@ function ProjectTreeRow({
           return
         }
 
+        node.select()
+        event.currentTarget.closest<HTMLElement>('[role="tree"]')?.focus({ preventScroll: true })
+
         if (isFolder) {
           node.toggle()
-        } else {
-          node.select()
         }
       }}
       onDoubleClick={event => {

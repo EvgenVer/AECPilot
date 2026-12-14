@@ -1,0 +1,24 @@
+/**
+ * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
+ * Source:  apps/desktop/src/app/session-import/session-import.css
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
+ * Edits: none
+ */
+/* Compact pages scroll as one document so headers cannot squeeze out the preview. */
+@media (max-width: 760px), (max-height: 600px) {
+  [data-page-surface] .session-import {
+    overflow-y: auto;
+  }
+
+  [data-page-surface] .session-import > header {
+    flex-shrink: 0;
+  }
+
+  [data-page-surface] .session-import-body,
+  [data-page-surface] .session-import-list,
+  [data-page-surface] .session-import-preview {
+    flex: none;
+    overflow: visible;
+  }
+}

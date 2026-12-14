@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/send-diagnostics.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
@@ -23,6 +23,7 @@
 // halves in one bundle.
 import { atom } from 'nanostores'
 
+import { isBrowserHostedDesktop } from '@/lib/platform'
 import { $gateway } from '@/store/gateway'
 
 export interface SendDiagnosticsResult {
@@ -80,15 +81,16 @@ interface ShareNousResponse {
   view_url?: string
 }
 
-/** Read the LOCAL desktop log via Electron so a remote backend's bundle still
- *  carries the Desktop-side transport evidence. Best-effort: absence of the
- *  IPC (browser dashboard, older shells) just omits the file. */
+/** Read the LOCAL desktop or browser client log so a remote backend's bundle
+ *  still carries the client-side transport and UI evidence. Best-effort:
+ *  absence of the bridge (older shells) or an empty ring buffer omits the file. */
 async function collectLocalExtras(): Promise<Record<string, string>> {
   try {
     const logs = await window.hermesDesktop?.getRecentLogs?.()
     const lines = Array.isArray(logs?.lines) ? logs.lines : []
+    const label = isBrowserHostedDesktop() ? 'browser-client.log' : 'desktop.log'
 
-    return lines.length ? { 'desktop.log': lines.join('\n') } : {}
+    return lines.length ? { [label]: lines.join('\n') } : {}
   } catch {
     return {}
   }

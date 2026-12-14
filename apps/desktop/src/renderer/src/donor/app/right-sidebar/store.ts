@@ -1,14 +1,17 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/right-sidebar/store.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
-import { atom } from 'nanostores'
+import { atom, computed } from 'nanostores'
 
+import { isOutsideChatRow } from '@/components/pane-shell/tree/model'
+import { $layoutTree } from '@/components/pane-shell/tree/store'
 import { persistBoolean, storedBoolean } from '@/lib/storage'
-import { modeBound } from '@/store/interface-mode'
+import { $showsAdvancedChrome, modeBound } from '@/store/interface-mode'
+import { $portalShell } from '@/store/shell-variant'
 
 const TAKEOVER_KEY = 'hermes.desktop.terminalTakeover'
 
@@ -22,23 +25,21 @@ export const $terminalTakeover = modeBound('terminalOpen', $terminalTakeoverPref
   $terminalTakeoverPref.set(active)
 )
 
+// Keep the collapsed bottom restore rail visible in Redesigned UI when terminal owns a dedicated band outside the chat row.
+export const $terminalCollapsedRail = computed(
+  [$showsAdvancedChrome, $portalShell, $layoutTree],
+  (advanced, redesigned, tree) => advanced && (!redesigned || isOutsideChatRow(tree, 'terminal'))
+)
+
 export const setTerminalTakeover = (active: boolean) => $terminalTakeover.set(active)
 
-/** A command queued to run in the embedded terminal. The terminal pane flushes
- *  (and clears) it once its session is live, so a value set before the pane
- *  mounts still runs. Cleared after flush so a later remount can't replay it. */
-export const $terminalInjection = atom<null | string>(null)
-
-/** Open the terminal pane and run a command in it. Used to disconnect external
- *  (CLI-managed) providers, which Hermes can't clear via the API — the user
- *  sees exactly what runs instead of Hermes silently deleting their creds. */
-export const runInTerminal = (command: string) => {
-  const trimmed = command.trim()
-
-  if (!trimmed) {
-    return
-  }
-
-  setTerminalTakeover(true)
-  $terminalInjection.set(trimmed)
+/** A command queued to run in one embedded terminal tab. That tab flushes (and clears) it once
+ *  its session is live, so a value set before the pane mounts still runs. Cleared after flush so
+ *  a later remount can't replay it. Queue it with `runInTerminal`, which picks the tab. */
+export interface TerminalInjection {
+  command: string
+  /** The tab that runs it: on the command's own machine. */
+  terminalId: string
 }
+
+export const $terminalInjection = atom<null | TerminalInjection>(null)

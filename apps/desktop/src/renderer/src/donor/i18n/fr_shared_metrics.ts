@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/fr_shared_metrics.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -13,11 +13,11 @@ export const frSharedMetrics = {
   whatIsCollected: 'Ce qui est compté',
   collectedActivity: 'Sessions : durée, résultat, type d’erreur, temps actif par jour',
   collectedModels: 'Modèles : lesquels, totaux de tokens',
-  collectedNames: 'Fonctionnalités : outils intégrés, commandes, zones de l’app et réglages utilisés ou désactivés',
+  collectedNames: 'Fonctionnalités : outils intégrés, commandes et zones de l’app utilisés, réglages modifiés ou désactivés',
   collectedMilestones:
     'Configuration : étapes terminées, connexions aux fournisseurs, nombre de skills, plugins et tâches',
   collectedReliability:
-    'Santé de l’app : plantages, vitesse de démarrage et de réponse, mises à jour, connexions de messagerie',
+    'Santé de l’app : plantages, vitesse de démarrage et de réponse, mises à jour, connexions de messagerie, combien de passerelles de chaque type vous connectez, comment elles se connectent et démarrent, et si la connexion réussit',
   collectedUsage:
     'Qualité de l’agent : modifications manquées, appels d’outils défaillants, boucles bloquées, coût par tâche',
   collectedMachine:

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/kanban/board-switcher.test.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -11,12 +11,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The real namespaced plugin storage and connection store, so persistence and
 // per-connection scoping run their production path.
-// eslint-disable-next-line no-restricted-imports
 import { createPluginContext } from '@/contrib/plugin'
 // Test harness supplies the host's locale registration, as plugin loading does.
-// eslint-disable-next-line no-restricted-imports
 import { registerPluginLocales } from '@/i18n/plugin-i18n'
-// eslint-disable-next-line no-restricted-imports
 import { setConnection } from '@/store/session'
 
 import type * as KanbanApi from './api'

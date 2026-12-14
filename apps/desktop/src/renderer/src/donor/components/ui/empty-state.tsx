@@ -1,30 +1,48 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/ui/empty-state.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import type { ReactNode } from 'react'
+
 import { cn } from '@/lib/utils'
 
-// Canonical centered empty state (title + description). The default for "no
-// results / nothing here yet" page bodies. For richer master-detail lists that
-// want an icon + action, use PanelEmpty (overlays/panel); the file-tree's
-// inline uppercase error state is its own deliberately-distinct treatment.
+// Canonical empty state (title + one line of help + an optional action). The default for "no
+// results / nothing here yet" bodies everywhere. Classic centres it in the page body; the redesign
+// draws it as the empty card (Figma 877:3596 "No chats yet / Chats with this agent show up here. /
+// [Start a chat]") and, inside a list card, as that card's flush first row (portal-pages.css).
 export function EmptyState({
   title,
   description,
+  action,
   className
 }: {
-  title: string
-  description?: string
+  title?: ReactNode
+  description?: ReactNode
+  /** One labelled button that starts the missing thing ("New schedule"), never a bare glyph. */
+  action?: ReactNode
   className?: string
 }) {
   return (
-    <div className={cn('grid min-h-48 place-items-center text-center', className)}>
+    <div className={cn('grid min-h-48 place-items-center text-center', className)} data-slot="empty-state">
       <div>
-        <div className="text-sm font-medium">{title}</div>
-        {description && <div className="mt-1 text-xs text-muted-foreground">{description}</div>}
+        {title && (
+          <div className="text-sm font-medium" data-slot="empty-state-title">
+            {title}
+          </div>
+        )}
+        {description && (
+          <div className="mt-1 text-xs text-muted-foreground" data-slot="empty-state-description">
+            {description}
+          </div>
+        )}
+        {action && (
+          <div className="mt-3" data-slot="empty-state-action">
+            {action}
+          </div>
+        )}
       </div>
     </div>
   )

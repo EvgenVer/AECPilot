@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/mcp-cost.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -52,13 +52,13 @@ export function estimateServerTokens(
   return sawSchema ? total : null
 }
 
-/** Mirror of `sanitize_mcp_name_component` in tools/mcp_tool.py: hyphens (and
+/** Mirror of `sanitize_mcp_name_component` in tools/mcp/client.py: hyphens (and
  *  anything else outside `[A-Za-z0-9_]`) become underscores. */
 export const sanitizeMcpNameComponent = (value: string): string => value.replace(/[^A-Za-z0-9_]/g, '_')
 
 /** Registry-name prefix for one server's tools. MCP tools register (and show
  *  up in usage analytics) as `mcp__<server>__<tool>` — the convention pinned
- *  by `mcp_prefixed_tool_name` in tools/mcp_tool.py. */
+ *  by `mcp_prefixed_tool_name` in tools/mcp/client.py. */
 export const mcpServerUsagePrefix = (serverName: string): string => `mcp__${sanitizeMcpNameComponent(serverName)}__`
 
 /**

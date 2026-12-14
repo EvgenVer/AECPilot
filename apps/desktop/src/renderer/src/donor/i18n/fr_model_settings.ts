@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/fr_model_settings.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -73,6 +73,8 @@ export const frModelSettings: TranslationOverride<ModelSettingsTranslations> = {
   moaAggregator: 'Agrégateur',
   moaAggregatorBilled: "modèle actif · facturé pour l'exécution",
   moaReferenceHint: 'donne un avis une fois par tour par défaut',
+  moaNotConnected: 'Non connecté',
+  moaOpenProviders: 'Ouvrir les fournisseurs',
   tasks: frAuxTasks,
   subagents: {
     inherit: "Hériter de l'agent principal",

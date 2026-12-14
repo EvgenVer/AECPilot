@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/pane-mirror.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -50,6 +50,11 @@ export interface PaneMirror<T> {
   /** Center docks: the strip slot (stack before this pane id). */
   before?: (tile: T) => null | string | undefined
   minWidth: string
+  /** A declared width (a fixed track), read on every sync: a change re-registers the tiles. */
+  width?: () => string | undefined
+  /** Chrome flag: the tile leaves the grid on a narrow viewport and is revealed as an edge
+   *  overlay instead (see NarrowOverlays). Read on every sync like `width`. */
+  collapsible?: (tile: T) => boolean | undefined
   title: (key: string) => string
   /** Custom lead NODE for the tile's tab (rendered before the label). A live,
    *  self-subscribing component (e.g. a session's status dot) so the strip needn't
@@ -59,6 +64,9 @@ export interface PaneMirror<T> {
    *  as `tabLead` — a name that moves faster than re-registration (see
    *  PaneChrome.tabTitle). Falls back to `title`. */
   tabTitle?: (key: string) => ReactNode
+  /** The plain-text twin of `tabTitle`, read when a menu lists the tab (see PaneChrome.tabTitleText).
+   *  Absent, those readers fall back to `title`. */
+  tabTitleText?: (key: string) => string
   /** Mint another tile of this kind — the strip's "+" (see PaneChrome.newTab).
    *  Per tile so a mirror can offer it for some of its tabs and not others. */
   newTab?: (key: string) => (() => void) | undefined
@@ -86,10 +94,17 @@ export interface PaneMirror<T> {
   retainLimit?: number
 }
 
+function sameDock(a: DockHint, b: DockHint) {
+  return a.before === b.before && a.pane === b.pane && a.pos === b.pos
+}
+
 /** Build a `watch*` fn: syncs once, then re-syncs on every source/also change.
  *  Module-level state lives in the returned closure, so call it once per app. */
 export function paneMirror<T>(cfg: PaneMirror<T>): () => void {
-  const registered = new Map<string, { dispose: () => void; dock: DockHint; title: string }>()
+  const registered = new Map<
+    string,
+    { collapsible?: boolean; dispose: () => void; dock: DockHint; title: string; width?: string }
+  >()
   // Retained tiles, oldest first (Set order = the order they were parked).
   const parked = new Set<string>()
 
@@ -110,6 +125,7 @@ export function paneMirror<T>(cfg: PaneMirror<T>): () => void {
       : undefined,
     tabLead: cfg.tabLead ? () => cfg.tabLead!(key) : undefined,
     tabTitle: cfg.tabTitle ? () => cfg.tabTitle!(key) : undefined,
+    tabTitleText: cfg.tabTitleText ? () => cfg.tabTitleText!(key) : undefined,
     tabWrap: cfg.tabWrap ? (tab: ReactElement) => cfg.tabWrap!(key, tab) : undefined
   })
 
@@ -126,9 +142,12 @@ export function paneMirror<T>(cfg: PaneMirror<T>): () => void {
     const wanted = new Set(tiles.map(cfg.key))
     let unparked = false
 
+    const width = cfg.width?.()
+
     for (const tile of tiles) {
       const key = cfg.key(tile)
       const title = cfg.title(key)
+      const collapsible = cfg.collapsible?.(tile)
       const current = registered.get(key)
 
       // A retained tile coming back keeps its registration — re-registering
@@ -140,12 +159,19 @@ export function paneMirror<T>(cfg: PaneMirror<T>): () => void {
         unparked = true
       }
 
-      // register() replaces same-id in place — safe for live title refreshes.
-      if (current && current.title === title) {
+      const dock = dockFor(tile)
+
+      // register() replaces same-id in place — safe for live title refreshes. A tile moved to
+      // another edge re-registers too: its dock hint is where a layout reset re-docks it.
+      if (
+        current &&
+        current.title === title &&
+        current.width === width &&
+        current.collapsible === collapsible &&
+        sameDock(current.dock, dock)
+      ) {
         continue
       }
-
-      const dock = dockFor(tile)
 
       const disposeRegistration = registry.register({
         id: paneId(key),
@@ -153,9 +179,11 @@ export function paneMirror<T>(cfg: PaneMirror<T>): () => void {
         title,
         data: {
           ...tabChrome(key),
+          collapsible,
           dock,
           lifecycleKeepAlive: cfg.lifecycleKeepAlive?.(key),
           minWidth: cfg.minWidth,
+          width,
           newTab: cfg.newTab?.(key),
           // Every mirrored tile is a full workspace surface docked beside main —
           // and closeable, which is what keeps its tab when it lands in a zone of
@@ -166,7 +194,7 @@ export function paneMirror<T>(cfg: PaneMirror<T>): () => void {
         render: () => cfg.render(key)
       })
 
-      registered.set(key, { dispose: disposeRegistration, dock, title })
+      registered.set(key, { collapsible, dispose: disposeRegistration, dock, title, width })
 
       if (!current) {
         registerPaneCloser(paneId(key), () => cfg.close(key))

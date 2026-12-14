@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/escape-layers.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -26,10 +26,22 @@
 
 // Higher number = closer to the user. Gaps leave room to slot new layers.
 export const ESCAPE_PRIORITY = {
+  // A redesign splash in the chat area (app/discovery/splash-surface.tsx): the lowest layer, so Esc
+  // closes anything opened over it first.
+  splash: 5,
   narrowOverlay: 10,
   layoutEdit: 20,
   zoneEditor: 30,
   overlay: 40,
+  // A redesign sheet below wide (app/shell/shell-sheet.ts): it opens over a page, so Esc closes the
+  // sheet before the page under it.
+  sheet: 45,
+  // A chat link's hover/focus info card (the GitHub pull-request card): a transient tooltip over the
+  // transcript, so Esc dismisses it before the sheet or page under it and never also stops the turn.
+  linkCard: 47,
+  // The sidebar's hover/focus subagent popover (HADESK-284): a transient tooltip over whatever page or
+  // sheet is open, so Esc dismisses it first and never also stops the turn behind it.
+  subagentPopover: 48,
   // An in-flight pane drag: Esc means "abort the drag", never ALSO exit edit
   // mode / close the overlay the drag started over. Registered only for the
   // drag's few-hundred-ms lifetime (drag-session.ts).

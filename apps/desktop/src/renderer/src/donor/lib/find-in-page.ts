@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/find-in-page.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -76,7 +76,10 @@ export interface FindBarKeyEvent {
  * whatever else may want them instead of being silently swallowed.
  */
 export function findBarKeyAction(event: FindBarKeyEvent, options: { inInput?: boolean } = {}): FindBarKeyAction {
-  if (event.altKey) {
+  // Keys inside an IME composition (CJK input) confirm, cancel or pick its candidates:
+  // a composing Enter stepping matches jumps the viewport, a composing Escape closing
+  // the bar throws away the query being typed.
+  if (event.altKey || isImeComposing(event)) {
     return null
   }
 
@@ -92,10 +95,7 @@ export function findBarKeyAction(event: FindBarKeyEvent, options: { inInput?: bo
     return event.shiftKey ? 'previous' : 'next'
   }
 
-  // A bare Enter inside the input can also be an IME composition commit
-  // (CJK input); stepping matches on that keystroke jumps the viewport while
-  // the user is still composing their query.
-  if (event.key === 'Enter' && !mod && options.inInput && !isImeComposing(event)) {
+  if (event.key === 'Enter' && !mod && options.inInput) {
     return event.shiftKey ? 'previous' : 'next'
   }
 

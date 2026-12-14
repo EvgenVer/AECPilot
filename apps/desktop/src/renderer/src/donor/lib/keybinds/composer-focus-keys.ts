@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/keybinds/composer-focus-keys.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -22,6 +22,18 @@ import { isEditableTarget, isFocusWithin, OVERLAY_SURFACE } from './combo'
 
 /** `composer.focus` defaults that need the surface/target gate. */
 export const isComposerFocusSoftCombo = (combo: string) => combo === '/' || combo === 'enter'
+
+/**
+ * Character a soft `composer.focus` press (`/`) should forward into the composer.
+ * Uses the event's own printable key when present rather than hardcoding `'/'`,
+ * because `comboFromEvent` falls back to physical `Slash` → `'/'` whenever an
+ * unshifted non-US layout (e.g. AZERTY `'!'`) or synthetic input (Playwright
+ * `keyboard.type('?')` with `shiftKey: false`) produces a non-token glyph on
+ * that physical key.
+ */
+export function composerFocusSoftTypeChar(event: KeyboardEvent, combo: string): string | undefined {
+  return combo === '/' ? (typeToFocusChar(event) ?? '/') : undefined
+}
 
 const ENTER_ACTIVATES = [
   'a[href]',

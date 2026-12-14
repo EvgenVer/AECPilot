@@ -1,16 +1,18 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/ui/segmented-control.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import type { ReactNode } from 'react'
+
 import type { IconComponent } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 
 export interface SegmentedControlOption<T extends string> {
   id: T
-  label: string
+  label: ReactNode
   icon?: IconComponent
 }
 
@@ -47,6 +49,7 @@ export function SegmentedControl<T extends string>({
         disabled && 'opacity-50',
         className
       )}
+      data-slot="segmented-control"
     >
       {options.map(({ id, label, icon: Icon }) => {
         const active = value === id

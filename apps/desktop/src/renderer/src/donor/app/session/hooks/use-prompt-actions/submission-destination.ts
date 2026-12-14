@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/use-prompt-actions/submission-destination.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -22,6 +22,30 @@ export interface SubmissionDestination {
   readonly scopeKey: string
   readonly owner: SessionOwnerScope
   readonly requestGateway: GatewayRequest
+  /** The ambient connection authority captured when the submission started. */
+  readonly connectionAuthority: string | null
+  /** The ambient connection mode captured when the submission started. */
+  readonly connectionMode?: 'local' | 'remote'
+  /** The backend the send goes out on: the owner's route, else the ambient
+   *  connection captured with it. */
+  readonly source: { readonly connectionId: string; readonly profile: string }
+}
+
+// Window visibility, logs and registry discovery replace this descriptor.
+// Only transport/auth authority may invalidate an in-flight write.
+export function connectionAuthorityKey(connection = $connection.get()): string | null {
+  return (
+    connection &&
+    JSON.stringify([
+      connection.baseUrl,
+      connection.wsUrl,
+      connection.token,
+      connection.connectionId,
+      connection.mode,
+      connection.profile,
+      connection.authMode
+    ])
+  )
 }
 
 /** Capture before preprocessing, not when the prepared payload finally sends.
@@ -41,30 +65,11 @@ export function captureSubmissionDestination(
   const knownOwner = restoredOwner ? restoredOwner.owner : knownOwnerForSession(sessionId)
   const owner = knownOwner && typeof knownOwner === 'object' ? Object.freeze({ ...knownOwner }) : knownOwner
 
-  // Window visibility, logs and registry discovery replace this descriptor.
-  // Only transport/auth authority may invalidate an in-flight write.
-  const authority = () => {
-    const connection = $connection.get()
-
-    return (
-      connection &&
-      JSON.stringify([
-        connection.baseUrl,
-        connection.wsUrl,
-        connection.token,
-        connection.connectionId,
-        connection.mode,
-        connection.profile,
-        connection.authMode
-      ])
-    )
-  }
-
-  const connectionAuthority = authority()
+  const connectionAuthority = connectionAuthorityKey()
   const profile = $activeGatewayProfile.get()
 
   const guardedRequest: GatewayRequest = (method, params, timeoutMs) => {
-    if (connectionAuthority !== authority() || profile !== $activeGatewayProfile.get()) {
+    if (connectionAuthority !== connectionAuthorityKey() || profile !== $activeGatewayProfile.get()) {
       return Promise.reject(new Error('Submission destination changed; retry from the original session'))
     }
 
@@ -79,9 +84,18 @@ export function captureSubmissionDestination(
       : [connection?.connectionId ?? connection?.baseUrl ?? null, profile]
   )
 
+  const source = Object.freeze(
+    owner && typeof owner === 'object'
+      ? { connectionId: owner.connectionId, profile: owner.profile }
+      : { connectionId: connection?.connectionId ?? '', profile }
+  )
+
   const destination = Object.freeze({
     scopeKey,
     owner,
+    source,
+    connectionAuthority,
+    connectionMode: connection?.mode,
     requestGateway: <T>(method: string, params?: Record<string, unknown>, timeoutMs?: number) =>
       typeof owner === 'object' && owner !== null
         ? requestForSessionProfile<T>(owner, guardedRequest, method, params, timeoutMs)

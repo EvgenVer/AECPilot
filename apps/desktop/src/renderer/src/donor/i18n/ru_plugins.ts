@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ru_plugins.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -29,6 +29,7 @@ export const ruPluginSettings = {
     failed: 'ошибка',
     kinds: { bundled: 'встроенный', disk: 'на диске', runtime: 'runtime' },
     installModal: {
+      runInBackground: 'Выполнять в фоне',
       title: 'Установка плагина',
       description: 'Перед установкой посмотрите, что содержит этот репозиторий.',
       repoLabel: 'Репозиторий',
@@ -98,8 +99,18 @@ export const ruPluginSettings = {
 
 /** Russian copy for the Capabilities ▸ Plugins tab: the page blurb and a plugin's folder access. */
 export const ruPluginsTab = {
+  capabilitiesTitle: 'Возможности хоста',
+  pinInspectionFailed: (pin, reason) => `Не удалось проверить коммит ${pin}: ${reason}`,
+  pinInspectionMismatch: pin => `Коммит ${pin} не проверен. Повторите проверку перед установкой.`,
   pageBlurb:
     'Плагин может расширять приложение, агента или оба сразу — у каждой части свой переключатель.',
+  restartRequired: 'Нужен перезапуск',
+  restartRequiredTip: 'Перезапустите Hermes, чтобы этот плагин начал действовать.',
+  restartRequiredToast: (name: string) => `Плагин ${name} включён. Перезапустите Hermes, чтобы он начал действовать.`,
+  restartRequiredBanner: (count: number, names: string) =>
+    count === 1
+      ? `Чтобы плагин ${names} начал действовать, перезапустите Hermes.`
+      : `Чтобы плагины (${count}) начали действовать, перезапустите Hermes: ${names}.`,
   folderAccess: {
     title: 'Доступ к папкам',
     hint: (name: string) => `${name} может читать и изменять файлы в этих папках. Отзыв доступа действует сразу.`,

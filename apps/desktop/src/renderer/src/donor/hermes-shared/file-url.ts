@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/shared/src/file-url.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -76,4 +76,29 @@ export function fileUrlToNativePath(value: string): null | string {
   } catch {
     return null
   }
+}
+
+/**
+ * Convert a native POSIX, Windows drive, or UNC path into a `file:` URL,
+ * percent-encoding each segment. Already-schemed `http:`, `https:`, `data:`,
+ * and `blob:` URLs pass through unchanged.
+ */
+export function pathToFileUrl(path: string): string {
+  if (/^(?:blob:|data:|https?:)/i.test(path)) {
+    return path
+  }
+
+  const isWindowsUnc = path.startsWith('\\\\')
+  const normalized = isWindowsUnc || /^[a-z]:[\\/]/i.test(path) ? path.replace(/\\/g, '/') : path
+
+  const encoded = normalized
+    .split('/')
+    .map(part => encodeURIComponent(part))
+    .join('/')
+
+  if (isWindowsUnc) {
+    return `file://${encoded.slice(2)}`
+  }
+
+  return `file://${encoded.startsWith('/') ? encoded : `/${encoded}`}`
 }

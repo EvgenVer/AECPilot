@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/canonical-group-peers.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -495,7 +495,12 @@ export function peerRenewalSettled(binding: CanonicalGroupBinding, timeoutMs = S
 /** A member the room pinned to another gateway, and whether it has joined (`ready`), as `groups.state`
  *  reports its route: absent until it registers, `needs_reauthorization` once its access ended,
  *  `unavailable` after a failed dispatch. The next dispatch checks availability again. */
-export function peerMemberStates(members: CanonicalRoomMember[] = [], routes: unknown) {
+export interface PeerMemberState {
+  member: CanonicalRoomMember
+  status: string
+}
+
+export function peerMemberStates(members: CanonicalRoomMember[] = [], routes: unknown): PeerMemberState[] {
   const statuses = new Map<string, string>()
 
   for (const route of Array.isArray(routes) ? routes : []) {

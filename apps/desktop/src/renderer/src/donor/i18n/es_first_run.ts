@@ -1,13 +1,33 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/es_first_run.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import type { FirstRunCopy } from './types_first_run'
 
 export const esFirstRun: FirstRunCopy = {
+  guide: {
+    title: 'Configura Hermes',
+    resume: 'Reanudar la configuración',
+    upgradeRequired:
+      'Hermes en esta máquina necesita una actualización para configurar sin sesión. Ejecuta hermes update en esa máquina, reinicia Hermes y vuelve a intentarlo. Tus chats no han cambiado.',
+    intro: 'Unas preferencias opcionales y luego tu chat habitual. La configuración nunca crea una conversación.',
+    appearance: 'Apariencia',
+    model: 'Elige un modelo',
+    ready: 'Tu modelo está listo.',
+    providerNeeded: 'Conecta un proveedor o usa el modelo gratuito antes de enviar un mensaje.',
+    freeModel: 'Usar el modelo gratuito',
+    freeUnavailable: 'El modelo gratuito no está disponible aquí. Conecta un proveedor o elige uno más tarde.',
+    providers: 'Conectar un proveedor',
+    finish: 'Finalizar la configuración',
+    skip: 'Omitir la configuración',
+    back: 'Atrás',
+    check: 'Comprobar disponibilidad',
+    checking: 'Comprobando…',
+    privacy: 'Compartir métricas de uso es opcional.'
+  },
   beats: {
     name: 'Nombre',
     theme: 'Color de acento',

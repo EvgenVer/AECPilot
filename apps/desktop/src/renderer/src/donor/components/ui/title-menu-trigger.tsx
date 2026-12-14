@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/ui/title-menu-trigger.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -19,9 +19,12 @@ import { cn } from '@/lib/utils'
 export function TitleMenuTrigger({
   children,
   className,
+  leading,
   ...props
 }: Omit<React.ComponentProps<typeof Button>, 'children' | 'size' | 'variant'> & {
   children: React.ReactNode
+  /** Compact artwork shown before the label (a bot chat's badge). */
+  leading?: React.ReactNode
 }) {
   return (
     <Button
@@ -33,6 +36,7 @@ export function TitleMenuTrigger({
       variant="ghost"
       {...props}
     >
+      {leading ? <span className="flex shrink-0 items-center">{leading}</span> : null}
       <span className="min-w-0 flex-1 truncate text-[0.75rem] font-medium leading-none">{children}</span>
       <Codicon className="shrink-0 text-(--ui-text-tertiary)" name="chevron-down" size="0.8125rem" />
     </Button>

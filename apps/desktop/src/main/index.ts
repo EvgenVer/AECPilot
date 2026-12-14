@@ -138,7 +138,11 @@ import {
   saveImageOut,
   selectSavePath
 } from './save-out'
-import { installNotifications, showNativeNotification } from './native-notify'
+import {
+  installNotifications,
+  nativeNotificationsSupported,
+  showNativeNotification
+} from './native-notify'
 import { installPowerWatch, isOnBattery } from './power'
 import { installAppLog, logDirectory, logRendererError, recentLogs } from './app-log'
 import {
@@ -5087,6 +5091,8 @@ ipcMain.on('log:renderer-error', (_event, report: unknown) => logRendererError(r
 // (виды, молчание при видимом окне, защита от повторов) — здесь только показ и
 // маршрут щелчка. `false` значит «не показали», а не «сломалось».
 ipcMain.handle('notify:show', (_event, payload: unknown) => showNativeNotification(payload))
+// v1.0.3 (T123): their store asks once per window whether the OS can show one at all.
+ipcMain.handle('notify:supported', () => nativeNotificationsSupported())
 
 // Задача 3.28. На батарее их страховочные опросы растягиваются вчетверо.
 ipcMain.handle('power:on-battery', () => isOnBattery())

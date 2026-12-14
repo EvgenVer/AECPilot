@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/mcp-servers.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -55,7 +55,7 @@ const parseBoolish = (value: unknown): boolean | undefined => {
 }
 
 /** Whether a server entry is on. Mirrors the backend's one reader
- *  (`tools/mcp_tool_common.py::mcp_server_enabled`): false/0 and the off words
+ *  (`tools/mcp/common.py::mcp_server_enabled`): false/0 and the off words
  *  (any case, trimmed) are off; absent, `null`, `""` and junk are on. A truthy
  *  legacy `disabled` wins over `enabled`.
  *  `mcp-enabled-cases.json` pins both sides to the same table, so the MCP page

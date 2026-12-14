@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ru_desktop_commands.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -36,6 +36,7 @@ export const ruDesktopCommands = {
   historyYou: 'Вы',
   historyHermes: 'Hermes',
   saveUsage: 'использование: /save [json|md|html] [filename] [redact]',
+  backupUsage: 'использование: /backup export [profile] | /backup import — /backup snapshot работает в терминале',
   saveLegacyRefused:
     'Не сохранено: этот шлюз не умеет экспортировать скрытую, именованную или не-JSON копию. Обновите шлюз или выполните /save без параметров, чтобы записать исходный JSON на хосте шлюза.',
   savedOnHost: (path: string) => `Сохранено на хосте шлюза: ${path}`,

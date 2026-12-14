@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/session-state-cache.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -39,8 +39,22 @@ function transcriptBytes(state: ClientSessionState): number {
   return JSON.stringify(state.messages).length * 2
 }
 
+const pendingMessageByTranscript = new WeakMap<ClientSessionState['messages'], boolean>()
+
 function hasDraftOrInFlightMessage(state: ClientSessionState): boolean {
-  return state.messages.some(message => message.pending === true)
+  // prune() runs after every published state, including each streamed delta.
+  // Most of the cache is settled transcripts whose arrays never change, so the
+  // O(messages) scan only needs to happen once per array identity.
+  const cached = pendingMessageByTranscript.get(state.messages)
+
+  if (cached !== undefined) {
+    return cached
+  }
+
+  const pending = state.messages.some(message => message.pending === true)
+  pendingMessageByTranscript.set(state.messages, pending)
+
+  return pending
 }
 
 /**

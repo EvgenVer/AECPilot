@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/group-surface-es.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -90,6 +90,7 @@ export const GROUP_SURFACE_ES = {
     groupChats: "Chats de grupo",
     emptyTitle: "Aún no hay bots",
     emptyDesc: "Crea tu primer bot.",
+    loadingGatewayBots: "Cargando bots de la pasarela",
     noMatchQuery: query => `Ningún bot ni chat de grupo coincide con «${query}»`,
     noMatchQueryOn: (query, gateway) => `Ningún bot ni chat de grupo coincide con «${query}» en ${gateway}`,
     noMatchFiltersOn: gateway => `Ningún bot ni chat de grupo coincide con estos filtros en ${gateway}`,

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/hermes.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -40,6 +40,17 @@ export * from './api/toolsets'
 export * from './api/webapp-access'
 
 export type {
+  AutomationBlueprint,
+  AutomationBlueprintField,
+  AutomationBlueprintPrefill,
+  CronDeliveryTarget,
+  CronJob,
+  CronJobCreatePayload,
+  CronJobSchedule,
+  CronJobUpdates
+} from '@/types/cron'
+
+export type {
   ActionResponse,
   ActionStatusResponse,
   AnalyticsDailyEntry,
@@ -51,21 +62,15 @@ export type {
   AudioSpeakResponse,
   AudioTranscriptionResponse,
   AudioTtsLeaseResponse,
-  AutomationBlueprint,
-  AutomationBlueprintField,
   AuxiliaryModelsResponse,
   AuxiliaryTaskAssignment,
   BackendUpdateCheckResponse,
+  CancelUpdateResponse,
   ComputerUseCheck,
   ComputerUsePermissionSource,
   ComputerUseStatus,
   ConfigFieldSchema,
   ConfigSchemaResponse,
-  CronDeliveryTarget,
-  CronJob,
-  CronJobCreatePayload,
-  CronJobSchedule,
-  CronJobUpdates,
   CuratorStatusResponse,
   CustomEndpoint,
   CustomEndpointsResponse,
@@ -78,13 +83,13 @@ export type {
   HermesConfig,
   HermesConfigRecord,
   LogsResponse,
-  McpCatalogEntry,
-  McpCatalogResponse,
   McpServerSummary,
   McpServerTestResponse,
   MemoryProviderConfig,
   MemoryProviderOAuthStatus,
   MemoryStatusResponse,
+  MessagingCatalogInstallResponse,
+  MessagingCatalogPlatform,
   MessagingEnvVarInfo,
   MessagingHomeChannel,
   MessagingPlatformInfo,
@@ -107,6 +112,7 @@ export type {
   ProfilesResponse,
   ProjectFolder,
   ProjectInfo,
+  ProjectMembershipEdit,
   ProjectsPayload,
   RelayLinkCode,
   RelayLinkCodeState,
@@ -137,7 +143,9 @@ export type {
   ToolsetConfig,
   ToolsetInfo,
   ToolsetModel,
-  ToolsetModelsResponse
+  ToolsetModelsResponse,
+  UpdateActiveWorkResponse,
+  UpdateActiveWorkUnit
 } from '@/types/hermes'
 export type {
   WebhookCreatePayload,

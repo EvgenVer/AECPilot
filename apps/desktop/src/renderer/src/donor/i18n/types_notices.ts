@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/types_notices.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -56,6 +56,8 @@ export interface SessionCommandNotices {
   busy: (command: string) => string
   /** The same refusal while another writer holds the compression lock: Stop does not end it, so wait. */
   busyCompressing: (command: string) => string
+  titleSet: (title: string, queued: boolean) => string
+  titleCleared: string
   steerUsage: string
   steerQueued: (preview: string) => string
   steerNoActiveTurn: (preview: string) => string

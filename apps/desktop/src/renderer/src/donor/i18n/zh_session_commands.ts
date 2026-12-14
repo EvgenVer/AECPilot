@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/zh_session_commands.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -15,6 +15,8 @@ export const zhSessionCommands = {
   retryUnsupported: '/retry：无法重试包含媒体或未知内容的消息',
   busy: (command: string) =>
     `会话忙碌中 — Hermes 仍在回复。请先停止当前回复（Stop 按钮，或在终端中按 Ctrl+C），然后再运行 /${command}。`,
+  titleSet: (title: string, queued: boolean) => `已设置会话标题：${title}${queued ? '（会话初始化完成后生效）' : ''}`,
+  titleCleared: '已清除会话标题。',
   busyCompressing: (command: string) =>
     `会话忙碌中 — 正在运行 /compress；完成后再运行 /${command}。`,
   steerUsage: '用法：/steer <提示>',

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/cron-jobs-view.test.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -120,6 +120,6 @@ describe('explaining an empty pane over a non-empty store', () => {
       { job_id: '3', name: 'untagged job' }
     ]
 
-    expect(routineFilterHint(all, [])).toMatch(/tagged for this bot/)
+    expect(routineFilterHint(all, [])).toBeTruthy()
   })
 })

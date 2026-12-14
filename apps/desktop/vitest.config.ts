@@ -92,9 +92,25 @@ const HEAVY_DOM = ['src/renderer/src/aec/viewers/markdown-editor.test.tsx']
 // Компилятор этим файлам не нужен: он держит у нас ровно одно — счёт проходов
 // рендера (см. выше), а здесь проверяется логика хранения, без рендера. Своя
 // группа без компилятора и в один рабочий — то же лекарство, что у `heavy`.
+//
+// Ядро v1.0.3 (задача T123): тесты комнат ботов пересобирают модули на каждый тест
+// (`vi.resetModules` и заново `import('./group-chat')` …), а граф комнаты вырос. Замер:
+// `group-turns.test.ts` В ОДИНОЧКУ в проекте `donor` — четыре теста по 15 с (потолок) и 52 из
+// 52 с потолком 120 с (трансформация 50 с, тесты 84 с). Это цена холодного графа под
+// компилятором, а не зависание — то же лекарство, что у двух файлов выше.
 const HEAVY_DONOR = [
   'src/renderer/src/donor/plugins/hermes-bots/bot-delete.test.ts',
-  'src/renderer/src/donor/plugins/hermes-bots/hidden-bots.test.ts'
+  'src/renderer/src/donor/plugins/hermes-bots/hidden-bots.test.ts',
+  ...[
+    'group-activity',
+    'group-bot-handoff',
+    'group-chat-view',
+    'group-chat',
+    'group-membership',
+    'group-rounds',
+    'group-turns',
+    'hygiene'
+  ].map((name) => `src/renderer/src/donor/plugins/hermes-bots/${name}.test.ts`)
 ]
 
 // Задача T111/T112 (техдолг 2026-11-30 и 2026-12-01): узловые тесты, которые истекали в
@@ -273,7 +289,15 @@ export default defineConfig({
           ],
           // Пин 0.22.2: холодный граф SDK дольше их потолка хука — см. файл.
           globalSetup: ['./src/renderer/src/shared/donor-heavy-warmup.ts'],
-          testTimeout: 15000,
+          // Ядро v1.0.3 (задача T123): прогрев снимает трансформацию, но не исполнение. Тесты
+          // комнат делают `vi.resetModules()` и импортируют граф комнаты заново, и ПЕРВЫЙ тест
+          // каждого файла исполняет его холодным. Замер в этой группе, один рабочий: первые
+          // тесты восьми файлов — 12–18 с, все остальные 240 — зелёные, обычно доли секунды.
+          // Потолок — их же 60 с у `beforeAll`, которым они отводят ту же цену.
+          testTimeout: 60000,
+          // Тот же холодный граф грузят и их `beforeEach` (`group-membership`): умолчательные 10 с
+          // хука — 10–19 с по замеру. Тот же потолок, по той же причине.
+          hookTimeout: 60000,
           maxWorkers: 1,
           sequence: { groupOrder: 4 }
         }

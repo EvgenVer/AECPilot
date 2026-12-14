@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/connection-registry-state.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -15,6 +15,20 @@ export const $connectionsRegistry = atom<DesktopConnectionsRegistry | null>(null
 
 export function registryConnectionKind(connectionId: string): DesktopConnectionKind | undefined {
   return $connectionsRegistry.get()?.connections.find(entry => entry.id === connectionId)?.kind
+}
+
+/**
+ * The backend profile the managed SSH connection *connectionId* serves every Desktop agent as: its
+ * `remoteProfile`, which managedSshConfig() dials (null when it pins none, or is not SSH). Undefined
+ * until the registry is loaded: the backend identity is not known yet.
+ */
+export function sshRemoteProfile(
+  connectionId: string,
+  registry: DesktopConnectionsRegistry | null = $connectionsRegistry.get()
+): null | string | undefined {
+  const row = registry?.connections.find(entry => entry.id === connectionId)
+
+  return registry ? (row?.kind === 'ssh' && row.remoteProfile) || null : undefined
 }
 
 export function hasRegistryTopology(): boolean {

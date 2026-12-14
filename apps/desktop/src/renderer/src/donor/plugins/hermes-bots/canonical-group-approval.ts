@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/canonical-group-approval.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -17,7 +17,7 @@ export function canonicalApprovalPreview(action: CanonicalPendingAction) {
   const command = text(approval?.command)
   const description = text(approval?.description)
   // A synthetic tool label ("<tool> (…)", as a plugin approval rule sends from
-  // tools/approval.py request_tool_approval) names no command: its description is the
+  // approval/gate.py request_tool_approval) names no command: its description is the
   // operation, which is what the chat approval card shows in its place.
   const labelled = /^<[^>]+> \(/.test(command)
   const actualCommand = labelled ? '' : command

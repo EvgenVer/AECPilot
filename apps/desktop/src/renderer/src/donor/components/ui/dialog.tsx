@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/ui/dialog.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -109,6 +109,8 @@ function DialogContent({
   chrome,
   overlayClassName,
   onOpenAutoFocus,
+  onCloseAutoFocus,
+  onFocusCapture,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
@@ -143,6 +145,44 @@ function DialogContent({
   // dialog-portal-context.ts. State (not just a ref) so consumers re-render once
   // the node mounts.
   const [contentNode, setContentNode] = React.useState<HTMLElement | null>(null)
+  const pageOpener = React.useRef<HTMLElement | null>(null)
+
+  function handleFocusCapture(event: React.FocusEvent<HTMLDivElement>) {
+    // React autoFocus runs before Radix's open autofocus event.
+    const previous = event.relatedTarget
+
+    if (
+      previous instanceof HTMLElement &&
+      !event.currentTarget.contains(previous) &&
+      previous.closest('[data-page-surface]')
+    ) {
+      pageOpener.current = previous
+    }
+
+    onFocusCapture?.(event)
+  }
+
+  function handleOpenAutoFocus(event: Event) {
+    const active = document.activeElement
+
+    // Programmatic page dialogs have no Radix Trigger to restore on close.
+    if (active instanceof HTMLElement && active.closest('[data-page-surface]')) {
+      pageOpener.current = active
+    }
+
+    onOpenAutoFocus?.(event)
+  }
+
+  function handleCloseAutoFocus(event: Event) {
+    onCloseAutoFocus?.(event)
+
+    if (!event.defaultPrevented && pageOpener.current?.isConnected) {
+      pageOpener.current.focus({ preventScroll: true })
+      event.preventDefault()
+    }
+
+    pageOpener.current = null
+  }
 
   // Opened from inside another dialog (e.g. an image lightbox over a detail
   // modal): both layers step above the parent so its scrim dims the parent too.
@@ -175,7 +215,7 @@ function DialogContent({
             // The same split as the plain variant. The shell must not clip,
             // because it crops the popovers that portal into it. The banner
             // below has its own `overflow-hidden`, which rounds its corners.
-            'fixed left-1/2 top-1/2 z-(--z-modal) pointer-events-auto flex max-h-[85vh] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl bg-(--ui-chat-bubble-background) text-[length:var(--conversation-text-font-size)] text-foreground shadow-nous duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
+            'fixed left-1/2 top-1/2 z-(--z-modal) pointer-events-auto flex max-h-[var(--dialog-max-h,85vh)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl bg-(--ui-chat-bubble-background) text-[length:var(--conversation-text-font-size)] text-foreground shadow-nous duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
             widthClass,
             layerClass,
             className,
@@ -184,7 +224,9 @@ function DialogContent({
             'gap-0'
           )}
           data-slot="dialog-content"
-          onOpenAutoFocus={onOpenAutoFocus}
+          onCloseAutoFocus={handleCloseAutoFocus}
+          onFocusCapture={handleFocusCapture}
+          onOpenAutoFocus={handleOpenAutoFocus}
           ref={setContentNode}
           {...props}
         >
@@ -193,9 +235,10 @@ function DialogContent({
             <div className="relative z-10 overflow-hidden rounded-xl border border-b-0 border-(--stroke-nous) bg-(--ui-chat-bubble-background)">
               <div
                 className={cn(
-                  'grid max-h-[calc(85vh-5rem)] min-h-0 grid-cols-[minmax(0,1fr)] gap-3 overflow-y-auto p-4',
+                  'grid max-h-[calc(var(--dialog-max-h,85vh)-5rem)] min-h-0 grid-cols-[minmax(0,1fr)] gap-[var(--dialog-body-gap,0.75rem)] overflow-y-auto p-[var(--dialog-body-padding,1rem)]',
                   bodyClassName
                 )}
+                data-slot="dialog-banner-body"
               >
                 {children}
               </div>
@@ -231,13 +274,15 @@ function DialogContent({
           // a clipping ancestor crops them. The body box below owns the scroll,
           // so a tall dialog scrolls and a Select or Popover can still paint
           // past the edge of that box.
-          'fixed left-1/2 top-1/2 z-(--z-modal) pointer-events-auto flex max-h-[85vh] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-(--stroke-nous) bg-(--ui-chat-bubble-background) text-[length:var(--conversation-text-font-size)] text-foreground shadow-nous duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
+          'fixed left-1/2 top-1/2 z-(--z-modal) pointer-events-auto flex max-h-[var(--dialog-max-h,85vh)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-(--stroke-nous) bg-(--ui-chat-bubble-background) text-[length:var(--conversation-text-font-size)] text-foreground shadow-nous duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
           widthClass,
           layerClass,
           className
         )}
         data-slot="dialog-content"
-        onOpenAutoFocus={onOpenAutoFocus}
+        onCloseAutoFocus={handleCloseAutoFocus}
+        onFocusCapture={handleFocusCapture}
+        onOpenAutoFocus={handleOpenAutoFocus}
         ref={setContentNode}
         {...props}
       >
@@ -251,7 +296,7 @@ function DialogContent({
               scrollbar that clips the content instead of truncating it. */}
           <div
             className={cn(
-              'grid min-h-0 grid-cols-[minmax(0,1fr)] gap-3 overflow-y-auto rounded-[inherit] p-4',
+              'grid min-h-0 grid-cols-[minmax(0,1fr)] gap-[var(--dialog-body-gap,0.75rem)] overflow-y-auto rounded-[inherit] p-[var(--dialog-body-padding,1rem)]',
               bodyClassName
             )}
           >

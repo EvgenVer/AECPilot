@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/canonical-group-routed.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -42,13 +42,13 @@ export function CanonicalGroupRoutedRow({ event, members = [] }: { event: Canoni
   // Every pick has left the roster: say nothing rather than show an id.
   if (!text) {return null}
 
-  return <p className="px-2 py-1 text-xs text-(--ui-text-secondary)" data-testid="room-routed">{text}</p>
+  return <p className="px-2 py-1 text-[length:calc(0.75rem*var(--conversation-meta-scale,1))] leading-[calc(1rem*var(--conversation-meta-scale,1))] text-(--ui-text-secondary)" data-testid="room-routed">{text}</p>
 }
 
 export function CanonicalGroupContinuedRow() {
   const labels = useCanonicalGroupLabels()
 
-  return <p className="px-2 py-1 text-xs text-(--ui-text-secondary)" data-testid="room-continued">{labels.continued}</p>
+  return <p className="px-2 py-1 text-[length:calc(0.75rem*var(--conversation-meta-scale,1))] leading-[calc(1rem*var(--conversation-meta-scale,1))] text-(--ui-text-secondary)" data-testid="room-continued">{labels.continued}</p>
 }
 
 export interface CanonicalPausedDiscussion {
@@ -117,7 +117,7 @@ export function pausedDiscussions(events: readonly CanonicalGroupEvent[], maxCon
   const moved = movedOnPauses(ordered)
   // A Stop, or a newer user message in its thread, after the discussion's own message fences it for
   // good, even one older than the cap notice (the gateway refuses that Continue).
-  const lastStop = ordered.reduce((seq, event) => event.kind === 'room.stop_requested' ? event.seq : seq, 0)
+  const lastStop = ordered.reduce((seq, event) => ['room.stop_requested', 'room.members_changed'].includes(event.kind) ? event.seq : seq, 0)
   const sourceSeq = new Map(ordered.flatMap(event => event.kind === 'message.user' && event.event_id ? [[event.event_id, event.seq] as const] : []))
   const lastUserInThread = new Map(ordered.flatMap(event => event.kind === 'message.user' && typeof event.payload.thread_id === 'string' ? [[event.payload.thread_id, event.seq] as const] : []))
   const result = new Map<number, CanonicalPausedDiscussion>()
@@ -155,7 +155,7 @@ export function CanonicalGroupPausedRow({ busy = false, stopping = false, event,
 
   return <RoomNoticeRow kind={event.kind}>
     <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="room-paused">
-      <strong className="text-[0.6875rem] font-medium text-(--ui-text-secondary)">{fill(labels.pausedAfter, { count })}</strong>
+      <strong className="text-[length:calc(0.6875rem*var(--conversation-meta-scale,1))] font-medium text-(--ui-text-secondary)">{fill(labels.pausedAfter, { count })}</strong>
       {actionable && <>
         <Button data-testid="room-continue" disabled={busy || stopping || !onContinue} onClick={() => void onContinue?.(discussion)} size="xs" variant="secondary">{labels.continueDiscussion}</Button>
         <Button data-testid="room-paused-stop" disabled={stopping || !onStop} onClick={() => void onStop?.()} size="xs" variant="ghost">{labels.stop}</Button>

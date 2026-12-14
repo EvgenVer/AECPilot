@@ -27,13 +27,14 @@ import { debrandTranslations, mergeOver } from './debrand'
 import { NO_INTRO_LINE } from './en'
 import { RU_FILL } from './ru-fill'
 import { RU_FILL_023 } from './ru-fill-0-23'
+import { RU_FILL_1_0 } from './ru-fill-1-0'
 import { RU_FILL_PAGES } from './ru-fill-pages'
 
 // Их каталог с дописанными строками, которые он оставил английскими: обычные
 // экраны (T20.8) и большие страницы настроек (T27).
 const base: Translations = mergeOver(
-  mergeOver(mergeOver(donorRu, RU_FILL), RU_FILL_PAGES),
-  RU_FILL_023
+  mergeOver(mergeOver(mergeOver(donorRu, RU_FILL), RU_FILL_PAGES), RU_FILL_023),
+  RU_FILL_1_0
 )
 
 const RU_TIPS: Translations['tips'] = {

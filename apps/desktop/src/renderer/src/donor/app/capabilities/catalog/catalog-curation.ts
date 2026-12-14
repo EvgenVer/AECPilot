@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/catalog/catalog-curation.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -11,14 +11,14 @@ import curation from '../../../../../shared/src/catalog-curation.json'
 
 const { artwork, featured } = curation
 
-const images = import.meta.glob<string>('../../../../../../website/static/img/catalog/*.jpg', {
+const images = import.meta.glob<string>('../../../../../../apps/docs/public/img/catalog/*.jpg', {
   eager: true,
   import: 'default',
   query: '?url'
 })
 
 const artworkUrl = (filename: string | undefined) =>
-  filename ? images[`../../../../../../website/static/img/catalog/${filename}`] ?? null : null
+  filename ? images[`../../../../../../apps/docs/public/img/catalog/${filename}`] ?? null : null
 
 interface CurationRow {
   name?: string

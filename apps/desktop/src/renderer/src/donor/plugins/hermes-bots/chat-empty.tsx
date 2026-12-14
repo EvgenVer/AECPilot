@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/chat-empty.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -14,15 +14,18 @@
  * says whose it is.
  */
 
+import * as sdk from '@hermes/plugin-sdk'
 import { host, useValue, Wordmark } from '@hermes/plugin-sdk'
 
-import { avatarColor, botAppearance, BotFace } from './avatar'
+import { avatarColor, botAppearance, BotBadge } from './avatar'
 import { isBackfilledFacePng } from './avatar-image'
 import { $botMeta, $lastRoster } from './data'
 import { useBots } from './i18n'
 import { displayName } from './labels'
 import { botRosterMeta } from './routing'
 import type { RosterRow } from './types'
+
+const usePortalShell = typeof sdk !== 'undefined' && 'usePortalShell' in sdk ? sdk.usePortalShell : undefined
 
 const FACE_SIZE = 96
 const FACE_GAP = 16
@@ -63,6 +66,7 @@ function botForChat(roster: readonly RosterRow[], sessionId: string): null | Ros
 
 export function BotChatEmpty({ sessionId }: { sessionId: string }) {
   const b = useBots()
+  const portal = usePortalShell?.() ?? false
   // Subscribed, not read once: roster, metadata and focus all land after the
   // transcript mounts. This is also how the state appears at all — the slot
   // mounts for every empty session and only resolves to a bot once the roster
@@ -99,7 +103,7 @@ export function BotChatEmpty({ sessionId }: { sessionId: string }) {
     >
       <div className="w-full min-w-0">
         <div className="flex justify-center" style={{ marginBottom: FACE_GAP }}>
-          <BotFace
+          <BotBadge
             color={avatarColor(color, bot.name)}
             image={photo ? image : null}
             mood="idle"
@@ -111,7 +115,10 @@ export function BotChatEmpty({ sessionId }: { sessionId: string }) {
 
         <Wordmark className="mb-1" text={name} width="calc(80% - 1rem)" />
 
-        <p className="m-0 text-center leading-normal tracking-tight">{b.bot.chatEmpty}</p>
+        {/* The redesign asks the agent's own question by name. */}
+        <p className="m-0 text-center leading-normal tracking-tight">
+          {portal ? b.bot.chatEmptyAsk(name) : b.bot.chatEmpty}
+        </p>
       </div>
     </div>
   )

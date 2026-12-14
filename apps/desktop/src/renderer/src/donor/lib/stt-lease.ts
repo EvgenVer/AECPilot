@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/stt-lease.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -49,6 +49,17 @@ function keyFor(lease: string, owner: ResolvedOwner): string {
 
 /** Latest requested state per (lease, owner): true = acquire, false = release. */
 const intent = new Map<string, boolean>()
+
+/** True while any voice-input lease is held (dictation or a conversation). */
+export function anySttLeaseActive(): boolean {
+  for (const active of intent.values()) {
+    if (active) {
+      return true
+    }
+  }
+
+  return false
+}
 
 /** The last queued operation per (lease, owner), until it settles. */
 const tails = new Map<string, { active: boolean; promise: Promise<void> }>()

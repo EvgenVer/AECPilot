@@ -1,11 +1,11 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/types.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
-import type { Dispatch, SetStateAction } from 'react'
+import type { Dispatch, ReactNode, SetStateAction } from 'react'
 
 import type { HermesGateway } from '@/hermes'
 import type { IconComponent } from '@/lib/icons'
@@ -23,6 +23,8 @@ export type SettingsView =
   | 'plugins'
   | 'providers'
   | 'sessions'
+  | 'system'
+  | 'usage'
   | 'vault'
   | 'web-access'
   | `config:${string}`
@@ -33,6 +35,8 @@ export interface SettingsPageProps {
   onClose: () => void
   onConfigSaved?: () => void
   onMainModelChanged?: (provider: string, model: string) => void
+  /** The statusbar readouts Settings ▸ System renders in its Status section. */
+  statusItems?: ReactNode
 }
 
 export interface ProviderGroup {

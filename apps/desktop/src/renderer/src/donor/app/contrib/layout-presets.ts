@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/contrib/layout-presets.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] dropped the 'terminal-deck' preset and its tree — SPEC HX7-прим. (owner decision 2026-10-12)
@@ -50,7 +50,7 @@ export const DEFAULT_TREE = split(
 // Focus is one column of attention: files and review are tabs BEHIND the chat,
 // the terminal a collapsed rail under it — opening the terminal must never
 // cover the conversation, which a terminal tab did.
-const FOCUS_TREE = split(
+export const FOCUS_TREE = split(
   'row',
   [group(['sessions']), split('column', [group(['workspace', 'files', 'review']), group(['terminal'])], [3, 1])],
   [1, 4.6]
@@ -74,14 +74,12 @@ export const BASIC_TREE = split(
 
 const BASIC_RESTING = ['terminal', 'files', 'review'] as const
 
-// EDIT [3]: TERMINAL_TREE (the «Terminal deck» preset) — SPEC HX7-прим. (owner decision 2026-10-12).
+export // EDIT [3]: TERMINAL_TREE (the «Terminal deck» preset) — SPEC HX7-прим. (owner decision 2026-10-12).
 
-// Terminal deck places the tooling without opening it: the terminal rests as
-// its bottom rail and files/review as a closed right column, so ⌃` and ⌘J open
-// each one in its deck slot. Review rests with files: closing the file tree
-// collapses their shared column, and an open review there would leave ⌘G
-// reading open while nothing shows.
-const TERMINAL_RESTING = ['terminal', 'files', 'review'] as const
+// Terminal deck opens the bottom terminal immediately while files/review rest in
+// the closed right column; review rests with files so closing the file tree
+// does not leave ⌘G reading open while nothing shows.
+const TERMINAL_RESTING = ['files', 'review'] as const
 
 // The first-run intro's borrowed layout: the chat alone, no tab strip. Unlisted,
 // and applied while layout persistence is held (onboarding/first-run/assembly.ts).
@@ -89,7 +87,7 @@ export const DEMO_LAYOUT_ID = 'demo'
 
 export const DEMO_TREE = group(['workspace'], { tabStrip: 'never' })
 
-const QUAD_TREE = split(
+export const QUAD_TREE = split(
   'column',
   [
     split('row', [group(['sessions', 'files']), group(['workspace'])], [1, 3]),

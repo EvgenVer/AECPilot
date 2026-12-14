@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/zh_delegation_routing.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -79,6 +79,10 @@ export const zhDelegationRouting: DelegationRoutingTranslations = {
   daybreakHint: 'OpenAI 受信访问，限制更少，仅用于此路由。',
   daybreakUnlisted: '你的账户未为此模型列出 Daybreak。请关闭它或选择其他模型。',
   daybreakNeedsPlugin: '你的 Advanced Delegation 插件尚不支持 Daybreak 路由。请更新插件，或关闭此项。',
+  contextLabel: '上下文',
+  contextStandard: '标准',
+  contextExtended: (size: string) => `扩展 (${size})`,
+  contextHint: '仅此路由使用更大的上下文窗口；每轮会消耗更多套餐额度。',
   optional: '可选',
   errors: { required: '必填', spaces: '不能包含空格', duplicate: '其他路由已使用此名称' },
   saveRoute: '保存路由',

@@ -1,12 +1,13 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/browser-served-profiles.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import type { HermesApiRequest } from '@/global'
 import { browserLaunchProfileOrDefault } from '@/lib/platform'
+import { shellCopy } from '@/lib/shell-copy'
 import { isSignedOutStatus } from '@/lib/signed-out-status'
 
 // The multiplexer applies a park, unpark or standalone change on its 30 s profile rescan, and none
@@ -26,7 +27,12 @@ const profileKey = (profile?: null | string) => profile?.trim() || 'default'
  */
 export class UnservedProfileError extends Error {
   constructor(readonly profile: string) {
-    super(`This gateway does not serve profile "${profile}", so this tab cannot open it.`)
+    super(
+      shellCopy({
+        classic: `This gateway does not serve profile "${profile}", so this tab cannot open it.`,
+        redesign: `This machine does not serve agent "${profile}", so this tab cannot open it.`
+      })
+    )
     this.name = 'UnservedProfileError'
   }
 }

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/artifact-card.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -51,9 +51,11 @@ export function ArtifactCard({ code, detection, streaming = false }: ArtifactCar
   const view = useSessionView()
   const runtimeId = useStore(view.$runtimeId)
   const storedId = useStore(view.$storedId)
+  const transcriptStoredId = useStore(view.$transcriptStoredId)
   const registry = useStore($artifactRegistry)
-  const sessionId = storedId || runtimeId || ''
-
+  // The chat this card's message belongs to: prefer the live transcript's stored id when bound,
+  // else fall back to runtimeId or storedId so cold-resumed / read-only transcripts still register.
+  const sessionId = transcriptStoredId || runtimeId || storedId || ''
   const trimmed = code.trim()
 
   // Register/version the artifact once its fence has finished streaming.

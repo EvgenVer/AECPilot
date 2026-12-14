@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/types_gateway_host.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -17,6 +17,21 @@ export interface GatewayHostTranslations {
   /** Finishing a saved gateway's sign-in from the address a browser on another machine landed on. */
   webappOauthPaste: { title: string; description: string; placeholder: string; finish: string; failed: string }
   webAccess: WebAccessTranslations
+  userDevice: UserDeviceSettingsTranslations
+}
+
+/** Agent settings ▸ Safety ▸ This computer: whether this agent, on another machine, may act on this one. */
+export interface UserDeviceSettingsTranslations {
+  section: string
+  title: string
+  description: string
+  modes: { off: string; ask: string; always: string }
+  /** The detected OS and the shell commands run with. */
+  status: (os: string, shell: string) => string
+  noGitBash: string
+  computerUseOn: string
+  computerUseOff: string
+  failed: string
 }
 
 export interface WebAccessTranslations {
@@ -56,4 +71,8 @@ export interface WebAccessTranslations {
   noLan: string
   modePublic: string
   modePublicDetail: (port: number) => string
+  /** The served sign-in can admit more than one account (`providers`: their names, comma-joined). */
+  multiAccount: (providers: string) => string
+  /** Label of the docs link on that warning. */
+  multiAccountDocs: string
 }

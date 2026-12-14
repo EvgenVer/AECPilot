@@ -1,9 +1,11 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/use-prompt-actions/slash-desktop-commands.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [5] their product name in user-visible strings → ours (SPEC C12)
+ * (no other edits)
  */
 import { runtimeTranslations } from '@/i18n/runtime'
 import { chatMessageText, toChatMessages } from '@/lib/chat-messages'
@@ -304,7 +306,7 @@ export function formatHistory(rows: SessionMessage[]): string {
 export function desktopReadCommandHandlers<C extends { arg: string }>(env: DesktopReadCommandEnv<C>) {
   const { requestGateway, updateSessionState } = env
 
-  return {
+  const handlers = {
     rollback: async (ctx: C) => {
       const out = await env.withSlashOutput(ctx)
 
@@ -445,16 +447,35 @@ export function desktopReadCommandHandlers<C extends { arg: string }>(env: Deskt
         }
       }
 
+      if (typeof file?.content !== 'string') {
+        return out.render(copy().saveUnsupported)
+      }
+
+      const filename = request.filename || file.filename || `aecpilot_session.${request.format}`
       const save = window.hermesDesktop?.saveTextFileAs
 
-      if (typeof file?.content !== 'string' || !save) {
-        return out.render(copy().saveUnsupported)
+      if (!save) {
+        try {
+          const mime = request.format === 'json' ? 'application/json' : 'text/markdown;charset=utf-8'
+          const blob = new Blob([file.content], { type: mime })
+          const url = URL.createObjectURL(blob)
+          const link = document.createElement('a')
+          link.href = url
+          link.download = filename
+          link.click()
+          URL.revokeObjectURL(url)
+          out.render(copy().savedTo(filename))
+        } catch (err) {
+          out.render(errorText(err))
+        }
+
+        return
       }
 
       try {
         const result = await save({
           content: file.content,
-          defaultPath: request.filename || file.filename,
+          defaultPath: filename,
           filters: [SAVE_FILTERS[request.format]],
           title: copy().saveDialogTitle
         })
@@ -465,7 +486,7 @@ export function desktopReadCommandHandlers<C extends { arg: string }>(env: Deskt
       }
     },
     export: async (ctx: C) => {
-      if (isRemoteGateway()) {
+      if (isRemoteGateway() && !window.hermesDesktop?.profile?.downloadArchive) {
         const out = await env.withSlashOutput(ctx)
 
         return out?.render(copy().exportRemote)
@@ -519,6 +540,26 @@ export function desktopReadCommandHandlers<C extends { arg: string }>(env: Deskt
       } catch (err) {
         out.render(errorText(err))
       }
+    }
+  }
+
+  return {
+    ...handlers,
+    // `/backup export|import` are the desktop's native profile-archive flows (file dialogs on this
+    // machine), the only forms the registry offers here (`desktop_subcommands`). The rest of the
+    // family (`snapshot …`) is CLI-only and slash.exec refuses it, so bare `/backup` and anything
+    // else answer with the forms that do run here.
+    backup: async (ctx: C) => {
+      const [sub = '', ...rest] = ctx.arg.trim().split(/\s+/)
+      const local = sub.toLowerCase()
+
+      if (local === 'export' || local === 'import') {
+        return handlers[local]({ ...ctx, arg: rest.join(' ') })
+      }
+
+      const out = await env.withSlashOutput(ctx)
+
+      return out?.render(copy().backupUsage)
     }
   }
 }

@@ -1,10 +1,11 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/api/profiles.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import { forgetUserDeviceAgent } from '@/store/user-device'
 import type {
   ProfileCreatePayload,
   ProfileDesktopOverlay,
@@ -13,7 +14,7 @@ import type {
   ProfilesResponse
 } from '@/types/hermes'
 
-import { capabilityScoped, hermesApi, type ProfileScope, STARTUP_REQUEST_TIMEOUT_MS } from './client'
+import { $apiRequestScope, capabilityScoped, hermesApi, type ProfileScope, STARTUP_REQUEST_TIMEOUT_MS } from './client'
 
 export function getProfiles(scope?: ProfileScope): Promise<ProfilesResponse> {
   return hermesApi<ProfilesResponse>({
@@ -35,11 +36,20 @@ export function getConnectionServedProfiles(connectionId: string): Promise<{ gat
   })
 }
 
-export function createProfile(body: ProfileCreatePayload): Promise<{ name: string; ok: boolean; path: string; soul_set?: boolean }> {
+// Matches CREATE_RPC_TIMEOUT (hermes_cli/profile_provision_gateway.py): fresh profile creation
+// seeds bundled skills (up to 60s) and runs the bounded default-plugins preflight (120s).
+export const PROFILE_CREATE_TIMEOUT_MS = 300_000
+
+export function createProfile(
+  body: ProfileCreatePayload,
+  scope?: ProfileScope
+): Promise<{ name: string; ok: boolean; path: string; soul_set?: boolean }> {
   return hermesApi<{ name: string; ok: boolean; path: string; soul_set?: boolean }>({
+    ...(scope === undefined ? {} : capabilityScoped(scope)),
     path: '/api/profiles',
     method: 'POST',
-    body
+    body,
+    timeoutMs: PROFILE_CREATE_TIMEOUT_MS
   })
 }
 
@@ -52,36 +62,52 @@ function profileOwnerScoped(scope?: ProfileScope): { connectionId?: string; prof
   return capabilityScoped(scope)
 }
 
-export function renameProfile(
+/** The agent *name* on the machine *scope* reaches, as "Execution on this computer" keys it. */
+function deviceAgent(name: string, scope?: ProfileScope) {
+  return {
+    connectionId: profileOwnerScoped(scope).connectionId ?? $apiRequestScope.get().connectionId,
+    profile: name
+  }
+}
+
+export async function renameProfile(
   name: string,
   newName: string,
   scope?: ProfileScope
 ): Promise<{ name: string; ok: boolean; path: string }> {
-  return hermesApi<{ name: string; ok: boolean; path: string }>({
+  const renamed = await hermesApi<{ name: string; ok: boolean; path: string }>({
     ...profileOwnerScoped(scope),
     path: `/api/profiles/${encodeURIComponent(name)}`,
     method: 'PATCH',
     body: { new_name: newName }
   })
+
+  await forgetUserDeviceAgent(deviceAgent(name, scope), renamed.name || newName)
+
+  return renamed
 }
 
-export function deleteProfile(name: string, scope?: ProfileScope): Promise<{ ok: boolean; path: string }> {
+export async function deleteProfile(name: string, scope?: ProfileScope): Promise<{ ok: boolean; path: string }> {
   const normalized = name.trim()
   const scopedProfile = scope && typeof scope === 'object' ? scope.profile?.trim() : undefined
 
   if (!normalized) {
-    return Promise.reject(new Error('Profile name required'))
+    throw new Error('Profile name required')
   }
 
   if (normalized.toLowerCase() === 'default' || scopedProfile?.toLowerCase() === 'default') {
-    return Promise.reject(new Error('The default profile cannot be deleted.'))
+    throw new Error('The default profile cannot be deleted.')
   }
 
-  return hermesApi<{ ok: boolean; path: string }>({
+  const deleted = await hermesApi<{ ok: boolean; path: string }>({
     ...profileOwnerScoped(scope),
     path: `/api/profiles/${encodeURIComponent(normalized)}`,
     method: 'DELETE'
   })
+
+  await forgetUserDeviceAgent(deviceAgent(normalized, scope))
+
+  return deleted
 }
 
 export function getProfileSoul(name: string, scope?: ProfileScope): Promise<ProfileSoul> {

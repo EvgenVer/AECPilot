@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/desktop-git.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
@@ -18,6 +18,7 @@ import type {
   HermesReviewShipInfo
 } from '@/global'
 import { hermesApi } from '@/hermes'
+import { cleanPath, comparisonPath, isUnderPath } from '@/lib/path-compare'
 
 import { desktopFsProfile, isDesktopFsRemoteMode } from './desktop-fs'
 
@@ -51,6 +52,117 @@ const ownerApi =
   (owner: GitOwnerRoute): GitApi =>
   <T>(path: string, body?: Record<string, unknown>) =>
     hermesApiAs<T>(owner, body ? { body, method: 'POST', path } : { path })
+
+const CHAT_WORKSPACES_SCAN_PATH = '/api/chat/workspaces?scan=1'
+
+interface ChatWorkspacesScanPayload {
+  home?: unknown
+  repos?: unknown
+  scan_enabled?: unknown
+}
+
+export interface RemoteWorkspaceScanResult {
+  repos: { label: string; root: string }[]
+  scanEnabled: boolean
+}
+
+function expandRemoteScanPath(raw: string, home: string): string {
+  const trimmed = raw.trim()
+
+  if (!trimmed || !home) {
+    return trimmed
+  }
+
+  if (trimmed === '~') {
+    return home
+  }
+
+  if (trimmed.startsWith('~/') || trimmed.startsWith('~\\')) {
+    return `${home.replace(/[/\\]+$/, '')}${trimmed.slice(1)}`
+  }
+
+  return trimmed
+}
+
+function repoLabelFromRoot(root: string): string {
+  const segments = cleanPath(root).split(/[/\\]+/).filter(Boolean)
+
+  return segments.at(-1) || root
+}
+
+function normalizeRemoteScannedRepos(
+  rawRepos: unknown[],
+  home: string,
+  excludePaths?: string[]
+): { label: string; root: string }[] {
+  const exclusions = (excludePaths || []).map(entry => expandRemoteScanPath(entry, home)).filter(Boolean)
+  const seen = new Set<string>()
+  const normalized: { label: string; root: string }[] = []
+
+  for (const entry of rawRepos) {
+    if (!entry || typeof entry !== 'object') {
+      continue
+    }
+
+    const record = entry as { label?: unknown; root?: unknown }
+    const root = typeof record.root === 'string' ? record.root.trim() : ''
+
+    if (!root) {
+      continue
+    }
+
+    if (exclusions.some(excluded => isUnderPath(excluded, root))) {
+      continue
+    }
+
+    const dedupeKey = comparisonPath(cleanPath(root))
+
+    if (seen.has(dedupeKey)) {
+      continue
+    }
+
+    seen.add(dedupeKey)
+    const rawLabel = typeof record.label === 'string' ? record.label.trim() : ''
+    normalized.push({ label: rawLabel || repoLabelFromRoot(root), root })
+  }
+
+  return normalized
+}
+
+async function fetchRemoteWorkspaceRepos(
+  api: GitApi,
+  options?: { excludePaths?: string[] }
+): Promise<RemoteWorkspaceScanResult> {
+  const payload = await api<ChatWorkspacesScanPayload>(CHAT_WORKSPACES_SCAN_PATH)
+
+  if (!payload || typeof payload !== 'object' || !Array.isArray(payload.repos)) {
+    throw new Error('/api/chat/workspaces returned no repo list')
+  }
+
+  const scanEnabled = payload.scan_enabled !== false
+  const home = typeof payload.home === 'string' ? payload.home.trim() : ''
+
+  return {
+    repos: scanEnabled ? normalizeRemoteScannedRepos(payload.repos, home, options?.excludePaths) : [],
+    scanEnabled
+  }
+}
+
+export function scanRemoteWorkspaceRepos(owner?: {
+  connectionId?: null | string
+  profile?: string
+}): Promise<RemoteWorkspaceScanResult> {
+  const api: GitApi = owner?.connectionId
+    ? ownerApi({ connectionId: owner.connectionId, profile: owner.profile || 'default' })
+    : <T>(path: string, body?: Record<string, unknown>) =>
+        hermesApi<T>(
+          body
+            ? { body, method: 'POST', path, ...(owner?.profile ? { profile: owner.profile } : {}) }
+            : { path, ...(owner?.profile ? { profile: owner.profile } : {}) }
+        )
+
+  return fetchRemoteWorkspaceRepos(api)
+}
 
 function remoteGitVia(api: GitApi): GitBridge {
   const gitGet = <T>(route: string, params: Record<string, boolean | null | string | undefined>): Promise<T> => {
@@ -127,9 +239,22 @@ function remoteGitVia(api: GitApi): GitBridge {
       createPr: repoPath => gitPost('review/create-pr', { path: repoPath })
     },
 
-    // Repo discovery is a local-disk crawl; on a remote gateway the backend
-    // already merges session-derived repos, so this is a no-op.
-    scanRepos: async () => []
+    // Host owns `desktop.repo_scan_roots` and crawls its own disk via
+    // `GET /api/chat/workspaces?scan=1`; honor client-side disable/exclusions
+    // and degrade to `[]` on older gateways or when host scanning is disabled.
+    scanRepos: async (_roots, options) => {
+      if (options?.enabled === false) {
+        return []
+      }
+
+      try {
+        const result = await fetchRemoteWorkspaceRepos(api, options)
+
+        return result.scanEnabled ? result.repos : []
+      } catch {
+        return []
+      }
+    },
   }
 }
 

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/use-message-stream/interrupted-reply.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -75,6 +75,26 @@ export function extendInterruptedReply(messages: ChatMessage[], rawText: string,
       pending: false
     }
   ]
+}
+
+/**
+ * A stopped mark says the reply ended there. A turn that starts with no visible
+ * row after a stopped reply (no prompt on screen: a hidden prompt, such as a
+ * host plugin continuing the turn it paused to apply a grant) goes on with that
+ * reply, so the mark is no longer drawn: the rule toChatMessages applies to the
+ * stored rows. A prompt, a notice or an automation card in between keeps it.
+ * Display only: `interrupted` stays, since the stopped turn's receipt
+ * bookkeeping reads it (transcript-receipt-turns.ts).
+ */
+export function continueStoppedReply(messages: ChatMessage[], start?: { display_kind?: string }): ChatMessage[] {
+  const last = messages.findLastIndex(message => !message.hidden)
+  const reply = messages[last]
+
+  if (!reply || reply.role !== 'assistant' || !reply.interrupted || reply.continued || start?.display_kind) {
+    return messages
+  }
+
+  return messages.map((message, index) => (index === last ? { ...message, continued: true } : message))
 }
 
 /**

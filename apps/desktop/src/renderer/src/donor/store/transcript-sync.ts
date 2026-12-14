@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/transcript-sync.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -15,6 +15,10 @@
 export type TranscriptChangedPayload = {
   /** Stored session id shared across Desktop windows. */
   sessionId: string
+  /** Connection owning the session, when known (keeps local and relayed ids apart). */
+  connectionId?: null | string
+  /** Profile owning the session, when known. */
+  profile?: null | string
   /** Chat-message length after the completed turn, when the sender has one. */
   messageCount?: number
 }
@@ -44,6 +48,14 @@ export function onTranscriptChanged(handler: (payload: TranscriptChangedPayload)
     }
 
     if (data.messageCount !== undefined && typeof data.messageCount !== 'number') {
+      return
+    }
+
+    if (data.connectionId !== undefined && data.connectionId !== null && typeof data.connectionId !== 'string') {
+      return
+    }
+
+    if (data.profile !== undefined && data.profile !== null && typeof data.profile !== 'string') {
       return
     }
 

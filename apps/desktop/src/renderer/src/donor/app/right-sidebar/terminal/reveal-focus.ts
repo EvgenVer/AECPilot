@@ -1,12 +1,13 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/right-sidebar/terminal/reveal-focus.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import { paletteToggle } from '@/app/command-palette/contrib'
-import { isPaneVisible, togglePaneVisible } from '@/components/pane-shell/tree/store'
+import { hideDeveloperToolPanel, prepareDeveloperToolPanel } from '@/app/redesign/developer-tool-panel'
+import { isPaneVisible, restoreTreePane, togglePaneVisible } from '@/components/pane-shell/tree/store'
 import { Terminal } from '@/lib/icons'
 import { isFocusWithin } from '@/lib/keybinds/combo'
 import { trackArea } from '@/store/desktop-metrics'
@@ -60,7 +61,13 @@ function scheduleFocusAttempt(attempts: number): void {
 export function toggleTerminalPane(): void {
   const revealed = !isPaneVisible('terminal')
 
-  togglePaneVisible('terminal')
+  if (revealed) {
+    prepareDeveloperToolPanel('terminal')
+    restoreTreePane('terminal')
+  } else if (!hideDeveloperToolPanel('terminal')) {
+    togglePaneVisible('terminal')
+  }
+
   trackArea('terminal_pane', revealed)
 
   if (revealed) {

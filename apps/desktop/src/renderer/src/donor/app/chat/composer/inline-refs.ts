@@ -1,13 +1,14 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/inline-refs.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import { formatRefValue } from '@/components/assistant-ui/directive-text'
 import { translateNow } from '@/i18n'
 import { contextPath } from '@/lib/chat-runtime'
+import type { SessionOwnerRoute } from '@/store/session-request-router'
 
 import type { DroppedFile } from '../hooks/use-composer-actions'
 
@@ -26,6 +27,9 @@ export type InlineRefInput = string | { kind: string; label?: string; value: str
  *  (session-drag.ts); sessions never ride native DnD. */
 export interface SessionDragPayload {
   id: string
+  /** The session's exact owner, when the drag source knows one: routes the split's tile to the
+   *  backend that owns the chat. Absent on classic callers. */
+  ownerRoute?: SessionOwnerRoute
   profile: string
   title: string
 }

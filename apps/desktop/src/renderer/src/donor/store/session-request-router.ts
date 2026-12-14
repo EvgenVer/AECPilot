@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/session-request-router.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -93,6 +93,50 @@ export const isSessionOwnerRoute = (owner: SessionOwnerScope): owner is SessionO
   Boolean(owner && typeof owner === 'object' && 'connectionId' in owner)
 
 const isRoute = isSessionOwnerRoute
+
+/** Extract an exact SessionOwnerRoute from a SessionOwnerScope. Legacy bare
+ *  profile strings return undefined so callers never coerce a profile-only
+ *  override into an explicit local registry route. */
+export function sessionOwnerRouteFromScope(owner: SessionOwnerScope | undefined): SessionOwnerRoute | undefined {
+  if (!isRoute(owner)) {
+    return undefined
+  }
+
+  const connectionId = owner.connectionId.trim()
+
+  return connectionId
+    ? {
+        ...owner,
+        connectionId,
+        profile: normKey(owner.targetProfile ?? owner.profile)
+      }
+    : undefined
+}
+
+/** True when a bound runtime owner positively matches an explicit target owner
+ *  route. Unknown or bare-profile owners never satisfy an explicit route. */
+export function sessionOwnerMatchesRoute(
+  bound: SessionOwnerScope | undefined,
+  target: SessionOwnerRoute | undefined
+): boolean {
+  if (!target) {
+    return true
+  }
+
+  const boundRoute = sessionOwnerRouteFromScope(bound)
+
+  if (!boundRoute) {
+    return false
+  }
+
+  const targetConnection = target.connectionId.trim() || 'local'
+  const targetProfile = normKey(target.targetProfile ?? target.profile)
+
+  return (
+    boundRoute.connectionId === targetConnection &&
+    normKey(boundRoute.targetProfile ?? boundRoute.profile) === targetProfile
+  )
+}
 
 function routeParams(route: SessionProfileRoute, params: Record<string, unknown>): Record<string, unknown> {
   if (!route.targetProfile || !Object.prototype.hasOwnProperty.call(params, 'profile')) {

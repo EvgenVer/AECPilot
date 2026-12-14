@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/storage.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -85,15 +85,18 @@ function rawRead(key: string): null | string {
   }
 }
 
-function rawWrite(key: string, value: null | string) {
+function rawWrite(key: string, value: null | string): boolean {
   try {
     if (value === null) {
       window.localStorage.removeItem(key)
     } else {
       window.localStorage.setItem(key, value)
     }
+
+    return true
   } catch {
     // Storage is best-effort; never let a quota/permission error break the UI.
+    return false
   }
 }
 
@@ -130,7 +133,7 @@ export function writeKey(
   key: string,
   value: null | string,
   { isDefault = false, provisional = false }: WriteOptions = {}
-) {
+): boolean {
   const shared = isSharedPreferenceKey(key)
   const previous = rawRead(key)
 
@@ -140,13 +143,13 @@ export function writeKey(
         markProvisionalPreference(key, true)
       }
 
-      return
+      return true
     }
 
     provisional = value !== null && (isDefault || !shared || previous === null || provisionalPreferenceKeys().has(key))
   }
 
-  rawWrite(key, value)
+  const written = rawWrite(key, value)
 
   if (shared) {
     markProvisionalPreference(key, provisional)
@@ -161,6 +164,8 @@ export function writeKey(
 
   previousValues.set(event, previous)
   emitPersistence(event)
+
+  return written
 }
 
 /** Parsed JSON read. Returns null on absence, unavailable storage, OR malformed
@@ -188,6 +193,13 @@ export function storedBoolean(key: string, fallback: boolean): boolean {
   const value = readKey(key)
 
   return value === null ? fallback : value === 'true'
+}
+
+/** A shared preference as the user chose it. A value this client only ever
+ *  stored as its default (provisional, never picked) reads as the CURRENT
+ *  default, so a changed default reaches clients that wrote the old one. */
+export function chosenBoolean(key: string, fallback: boolean): boolean {
+  return provisionalPreferenceKeys().has(key) ? fallback : storedBoolean(key, fallback)
 }
 
 export function persistBoolean(key: string, value: boolean, options?: WriteOptions) {

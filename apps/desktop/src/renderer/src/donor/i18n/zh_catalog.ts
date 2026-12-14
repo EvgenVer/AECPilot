@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/zh_catalog.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -18,6 +18,7 @@ export const zhCatalog = {
   newest: '最新发布',
   recentlyUpdated: '最近更新',
   mostUsed: '最常使用',
+  relevance: '相关性',
   updateAvailable: '可更新',
   updatesAvailable: (count: number) => `更新 · ${count}`,
   alphabetical: '名称',
@@ -38,6 +39,10 @@ export const zhCatalog = {
   install: '安装',
   installed: '已安装',
   searchSkills: '搜索技能',
+  searchCategories: '搜索分类',
+  noCategoryMatches: (query: string) => `没有与“${query}”匹配的分类。`,
+  clearSearch: '清除搜索',
+  showAllCategories: (count: number) => `显示全部 ${count}`,
   searchPlugins: '搜索插件',
   allSources: '所有来源',
   allCategories: '所有分类',

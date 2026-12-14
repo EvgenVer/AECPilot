@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/new-session-drag.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -58,6 +58,8 @@ export type NewSessionSplitHandler = (
     cwd?: null | string
     profile?: string
     route?: AgentProfileRoute | null
+    /** Bind the create to the project row's armed New chat (`$pendingPortalProjectForNewChat`). */
+    claimPendingProject?: boolean
   }
 ) => void
 

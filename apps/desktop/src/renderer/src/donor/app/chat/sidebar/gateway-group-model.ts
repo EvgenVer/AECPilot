@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/gateway-group-model.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -17,7 +17,7 @@ import { resolveProfileColor } from '@/lib/profile-color'
 import { $connectionsRegistry } from '@/store/connection-registry-state'
 import { $primaryGatewayRoute } from '@/store/gateway-primary-route'
 import { $sidebarShowArchived } from '@/store/layout'
-import { $profileColors, $profiles, normalizeProfileKey } from '@/store/profile'
+import { $profileColors, $profiles, defaultAgentDisplayName, normalizeProfileKey } from '@/store/profile'
 import { $sessionProfilesFailed, $sessionsLoadError, isSessionProfileUnread } from '@/store/session'
 
 import type { SidebarSessionGroup } from './projects/workspace-groups'
@@ -78,7 +78,9 @@ function ownerGroup(
 
   return {
     id: JSON.stringify([connectionId, profile]),
-    label: connectionId ? `${gateway?.label || connectionId} · ${profile}` : profile,
+    label: connectionId
+      ? `${gateway?.label || connectionId} · ${defaultAgentDisplayName(profile)}`
+      : defaultAgentDisplayName(profile),
     connectionId,
     profile,
     mode: 'profile',
@@ -102,7 +104,7 @@ export function scopeGatewaySessionGroups(groups: SidebarSessionGroup[], scope: 
   return groups.map(group => ({
     ...group,
     id: JSON.stringify([scope, group.id]),
-    label: mixed ? group.label : group.profile!
+    label: mixed ? group.label : defaultAgentDisplayName(group.profile!)
   }))
 }
 

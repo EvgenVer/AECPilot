@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/remote-setup/use-remote-probe.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -50,7 +50,7 @@ export function useRemoteProbe({ enabled, url, revision, onResult, onReset }: Re
   acceptProbeRef.current = acceptProbe
 
   // The debounce depends on the target, not on host render callbacks.
-  // eslint-disable-next-line no-restricted-syntax -- request generations, not a reactive value mirror
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- request generations, not a reactive value mirror
   useEffect(() => {
     const seq = ++targetSeq.current
     let timer: number | undefined

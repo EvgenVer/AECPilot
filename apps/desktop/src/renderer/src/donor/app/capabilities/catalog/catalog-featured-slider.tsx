@@ -1,12 +1,13 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/catalog/catalog-featured-slider.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 
+import { usePaneVisible } from '@/components/pane-shell/pane-visibility'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { ChevronLeft, ChevronRight } from '@/lib/icons'
@@ -23,6 +24,7 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
  *  is hidden, or the user prefers reduced motion. One pick renders bare. */
 export function CatalogFeaturedSlider({ slides }: { slides: ReactNode[] }) {
   const { t } = useI18n()
+  const visible = usePaneVisible()
   const c = t.catalog
   const track = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
@@ -47,14 +49,14 @@ export function CatalogFeaturedSlider({ slides }: { slides: ReactNode[] }) {
   }
 
   useEffect(() => {
-    if (count < 2 || held || reducedMotion()) {return}
+    if (!visible || count < 2 || held || reducedMotion()) {return}
 
     const timer = window.setInterval(() => {
       if (!document.hidden) {go(index + 1)}
     }, SLIDE_MS)
 
     return () => window.clearInterval(timer)
-  })
+  }, [count, held, index, visible])
 
   if (count < 2) {return <>{slides[0]}</>}
 

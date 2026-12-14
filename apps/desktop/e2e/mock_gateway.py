@@ -1143,6 +1143,30 @@ async def handle(connection: ServerConnection) -> None:
                 await checked_result(connection, request_id, method, {"approvals": []})
             elif method == "session.active_list":
                 await checked_result(connection, request_id, method, {"sessions": []})
+            # Ядро v1.0.3 (задача T123): три метода, которые окно нового вида зовёт на старте.
+            # Ответ — пустое состояние свежего профиля, по форме контракта: входящих от
+            # регулярных задач нет, комнат нет, виртуального экрана для браузера агента нет
+            # (на Windows ядро и само отвечает `supported: false`).
+            elif method == "inbox.list":
+                await checked_result(connection, request_id, method, {"items": [], "unread_count": 0})
+            elif method == "groups.list":
+                await checked_result(connection, request_id, method, {"rooms": []})
+            elif method == "display.status":
+                await checked_result(
+                    connection,
+                    request_id,
+                    method,
+                    {
+                        "profile": (request.get("params") or {}).get("profile") or "default",
+                        "supported": False,
+                        "installed": False,
+                        "missing": [],
+                        "running": False,
+                        "geometry": "",
+                        "lease": {"holder": "agent", "since": 0, "epoch": 0},
+                        "profile_key": (request.get("params") or {}).get("profile") or "default",
+                    },
+                )
             elif method in NOT_MODELLED:
                 # A method the core serves (on both wires) that this mock knowingly
                 # leaves unanswered — the window takes its -32601 fallback here,

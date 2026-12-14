@@ -1,13 +1,33 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/en_first_run.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import type { FirstRunCopy } from './types_first_run'
 
 export const enFirstRun: FirstRunCopy = {
+  guide: {
+    title: 'Set up your agent',
+    resume: 'Resume setup',
+    upgradeRequired:
+      'Hermes on this machine needs an update for sessionless setup. On that machine, run hermes update, restart Hermes, then retry. Your chats are unchanged.',
+    intro: 'A few optional preferences, then your normal chat. Setup never creates a conversation.',
+    appearance: 'Appearance',
+    model: 'Choose a model',
+    ready: 'Your model is ready.',
+    providerNeeded: 'Connect a provider or use the free model before sending a message.',
+    freeModel: 'Use free model',
+    freeUnavailable: 'The free model is not available here. Connect a provider or choose one later.',
+    providers: 'Connect a provider',
+    finish: 'Finish setup',
+    skip: 'Skip setup',
+    back: 'Back',
+    check: 'Check readiness',
+    checking: 'Checking…',
+    privacy: 'Sharing usage metrics is optional.'
+  },
   beats: {
     name: 'Name',
     theme: 'Accent color',

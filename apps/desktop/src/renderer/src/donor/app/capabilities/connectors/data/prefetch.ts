@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/connectors/data/prefetch.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -16,9 +16,10 @@ import { connectorToolsQueryOptions } from './queries'
 
 const PREFETCH_LIMIT = 3
 
-// Only a connected hosted account has tools to list; an unconnected card's read is a wasted gateway call.
+// Only a connected hosted account has tools to list; an unconnected card's read is a wasted gateway call, and a
+// model provider's app has none.
 export function hasConnectedTools(card: ConnectorCardModel): boolean {
-  return card.ways.hosted?.state === 'connected'
+  return card.provider === undefined && card.ways.hosted?.state === 'connected'
 }
 
 export function prefetchConnectorTools(scope: ProfileScope, card: ConnectorCardModel): void {

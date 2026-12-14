@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/zh_onboarding.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -63,11 +63,13 @@ export const zhOnboarding: TranslationOverrides['onboarding'] = {
   signInWith: provider => `使用 ${provider} 登录`,
   openedBrowser: provider => `已在浏览器中打开 ${provider}。`,
   authorizeThere: '请在那里授权 Hermes。',
-  copyAuthCode: '复制授权码并粘贴到下面。',
-  pasteAuthCode: '粘贴授权码',
+  copyAuthCode: '如果浏览器没有自动返回此处，请从浏览器地址栏复制授权码或完整的回调 URL，并粘贴到下面。',
+  pasteAuthCode: '粘贴授权码或回调 URL',
   reopenAuthPage: '重新打开授权页面',
   waitingAuthorize: '等待你授权...',
   externalPending: provider => `${provider} 通过自己的 CLI 登录。请在终端运行此命令，然后回来选择“我已登录”：`,
+  qwenOAuthDiscontinued:
+    'Qwen OAuth 登录已停用。请在终端运行此命令，选择使用 API 密钥的 Qwen 提供商，然后回来选择“我已登录”：',
   signedIn: '我已登录',
   deviceCodeOpened: provider => `已在浏览器中打开 ${provider}。请在那里输入此代码：`,
   reopenVerification: '重新打开验证页面',

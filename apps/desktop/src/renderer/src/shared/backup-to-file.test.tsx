@@ -4,7 +4,9 @@
 // back through the gateway (the download route is denied in the main process).
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render as renderBare, screen, waitFor } from '@testing-library/react'
+import type { ReactElement } from 'react'
 
 import { en } from '../donor/i18n/en'
 import { ru } from './i18n/ru'
@@ -19,7 +21,23 @@ vi.mock('../donor/store/notifications', () => ({
   notifyError: (...args: unknown[]) => notifyError(...args)
 }))
 
+// Since v1.0.3 (T123) the card asks the host what it supports (`useHostSupport`, a
+// status read through react-query) and holds Back up until the answer comes. The
+// answer here is the default one — every control available — already settled.
+vi.mock('../donor/app/hooks/use-host-support', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../donor/app/hooks/use-host-support')>()
+  return {
+    ...actual,
+    useHostSupport: () => ({ ...actual.hostSupportFromStatus(undefined), pending: false })
+  }
+})
+
 const { BackupSettings } = await import('../donor/app/settings/backup-settings')
+
+// The page is mounted under the app's QueryClientProvider, so the test mounts it under one too.
+function render(ui: ReactElement): void {
+  renderBare(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>)
+}
 
 const ARCHIVE = 'C:\\home\\backups\\hermes-backup-2026-11-23-120000-abcd1234.zip'
 const saveBackupOut = vi.fn()

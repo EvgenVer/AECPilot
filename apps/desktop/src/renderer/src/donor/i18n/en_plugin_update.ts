@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/en_plugin_update.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -9,6 +9,9 @@ import type { PluginUpdateTranslations } from './types_plugin_update'
 
 /** Copy for updating an installed plugin (Plugins tab): catalog re-pin consent and the security-scan override. */
 export const enPluginUpdate: PluginUpdateTranslations = {
+  capabilitiesTitle: 'Host capabilities',
+  pinInspectionFailed: (pin, reason) => `Could not inspect commit ${pin}: ${reason}`,
+  pinInspectionMismatch: pin => `Commit ${pin} has not been inspected. Retry the review before installing.`,
   folderAccess: {
     title: 'Folder access',
     hint: (name: string) => `${name} can read and change files in these folders. Revoking takes effect at once.`,
@@ -36,5 +39,5 @@ export const enPluginUpdate: PluginUpdateTranslations = {
   updateScanConfirm: 'Update anyway',
   updateScanBlocked: (name: string) =>
     `The security scan blocked the update to ${name} (dangerous verdict). It cannot be overridden.`,
-  updatedGit: (name: string) => `${name} updated to the latest commit.`,
+  updatedGit: (name: string) => `${name} updated to the latest commit.`
 }

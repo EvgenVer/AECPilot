@@ -1,14 +1,14 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/shared/src/catalog-browse.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
  * (no other edits)
  */
 /** Shared with the docs catalog: taxonomy order is independent of popularity. Keep keys in sync
- *  with CATALOG_CATEGORIES in hermes_cli/plugin_catalog.py and website/scripts/extract-plugins.py. */
+ *  with CATALOG_CATEGORIES in hermes_cli/plugin_catalog.py and apps/docs/scripts/extract-plugins.py. */
 export const PLUGIN_CATEGORIES: Record<string, { label: string; icon: string; blurb: string }> = {
   desktop: { label: 'Desktop', icon: '🖥️', blurb: 'Panes, tabs and views for AECPilot' },
   memory: { label: 'Memory', icon: '🧠', blurb: 'Memory providers and context engines' },

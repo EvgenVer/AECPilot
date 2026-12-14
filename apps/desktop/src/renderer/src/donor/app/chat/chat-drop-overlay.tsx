@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/chat-drop-overlay.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -41,7 +41,7 @@ export function ChatDropOverlay({ kind }: { kind: DragKind }) {
       <div
         className={cn(
           DROP_SHEET_CLASS,
-          DROP_SHEET_BLUR_CLASS,
+          kind && DROP_SHEET_BLUR_CLASS,
           'absolute inset-2 border-[color-mix(in_srgb,var(--dt-composer-ring)_55%,transparent)] bg-[color-mix(in_srgb,var(--dt-card)_55%,transparent)]'
         )}
       />

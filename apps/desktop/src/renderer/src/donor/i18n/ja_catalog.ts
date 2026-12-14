@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ja_catalog.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -18,6 +18,7 @@ export const jaCatalog = {
   newest: '新着',
   recentlyUpdated: '最近の更新',
   mostUsed: 'よく使う順',
+  relevance: '関連度',
   updateAvailable: '更新あり',
   updatesAvailable: (count: number) => `更新 · ${count}`,
   alphabetical: '名前',
@@ -40,6 +41,10 @@ export const jaCatalog = {
   install: 'インストール',
   installed: 'インストール済み',
   searchSkills: 'スキルを検索',
+  searchCategories: 'カテゴリを検索',
+  noCategoryMatches: (query: string) => `「${query}」に一致するカテゴリはありません。`,
+  clearSearch: '検索をクリア',
+  showAllCategories: (count: number) => `すべて表示（${count}）`,
   searchPlugins: 'プラグインを検索',
   allSources: 'すべての提供元',
   allCategories: 'すべてのカテゴリ',

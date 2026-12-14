@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/en_model_menu.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -37,6 +37,10 @@ export const enModelMenu: Translations['shell']['modelMenu'] = {
   modelResets: (time: string) => `resets ${time}`,
   modelLimitedTip: (time: string) =>
     `This model hit its own limit and resets at ${time}. Other models here still work.`,
+  allowanceUsed: (percent: string) => `${percent}% used`,
+  allowanceRemaining: (percent: string) => `${percent}% remaining`,
+  modelShares: 'Share of usage by model',
+  usageUnavailable: 'Usage temporarily unavailable',
   usageLeft: (percent: number, time: null | string) =>
     time ? `${percent}% left · resets ${time}` : `${percent}% left`,
   poolAccounts: (count: number) => `${count} ${count === 1 ? 'account' : 'accounts'}`,

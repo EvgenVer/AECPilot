@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/hooks/use-status-presence.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -9,8 +9,10 @@ import { useSyncExternalStore } from 'react'
 
 import { $composerActionsBySession } from '@/store/composer-actions'
 import { $statusItemsBySession } from '@/store/composer-status'
+import { $durableStatusItemsByStoredSession } from '@/store/composer-status-durable'
 import { $previewStatusBySession } from '@/store/preview-status'
 import { $sessionControlBySession } from '@/store/session-control'
+import { $sessionSubagentSummaryById } from '@/store/session-subagent-summary'
 import { $retainedTodosBySession } from '@/store/todos'
 
 /** Structural view of the per-session feeds — they hold different item
@@ -20,12 +22,18 @@ interface PresenceFeed {
   listen(listener: () => void): () => void
 }
 
-const FEEDS: PresenceFeed[] = [$statusItemsBySession, $composerActionsBySession, $previewStatusBySession]
+const FEEDS: PresenceFeed[] = [
+  $statusItemsBySession,
+  $durableStatusItemsByStoredSession,
+  $composerActionsBySession,
+  $previewStatusBySession
+]
 
 const subscribe = (onChange: () => void) => {
   const offs = [
     ...FEEDS.map(feed => feed.listen(onChange)),
     $sessionControlBySession.listen(onChange),
+    $sessionSubagentSummaryById.listen(onChange),
     $retainedTodosBySession.listen(onChange)
   ]
 
@@ -47,14 +55,31 @@ const subscribe = (onChange: () => void) => {
  * OTHER sessions. The boolean snapshot bails out of all of that, re-rendering
  * only on the actual show/hide transition.
  */
-export function useSessionStatusPresence(sessionId: string | null, busy = false): boolean {
+export function useSessionStatusPresence(
+  sessionId: string | null,
+  busy = false,
+  durableSessionId: null | string = null
+): boolean {
   return useSyncExternalStore(subscribe, () => {
-    if (!sessionId) {
-      return false
+    if (sessionId && FEEDS.some(feed => (feed.get()[sessionId]?.length ?? 0) > 0)) {
+      return true
     }
 
-    if (FEEDS.some(feed => (feed.get()[sessionId]?.length ?? 0) > 0)) {
-      return true
+    // The durable stored-id projection paints the tray before the runtime
+    // rebinds; presence must agree with it or the styling edge flickers one
+    // frame behind the stack.
+    if (durableSessionId) {
+      if (($durableStatusItemsByStoredSession.get()[durableSessionId]?.length ?? 0) > 0) {
+        return true
+      }
+
+      if (($sessionSubagentSummaryById.get()[durableSessionId]?.activeCount ?? 0) > 0) {
+        return true
+      }
+    }
+
+    if (!sessionId) {
+      return false
     }
 
     if (!busy && ($retainedTodosBySession.get()[sessionId]?.length ?? 0) > 0) {

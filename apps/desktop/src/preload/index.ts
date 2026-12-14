@@ -147,6 +147,7 @@ const api: AecpilotApi = {
   getRecentLogs: () => ipcRenderer.invoke('log:recent'),
   reportRendererError: (report) => ipcRenderer.send('log:renderer-error', report),
   showNotification: (payload) => ipcRenderer.invoke('notify:show', payload),
+  notificationsSupported: () => ipcRenderer.invoke('notify:supported'),
   onNotificationFocusSession: (cb) => {
     const listener = (_event: Electron.IpcRendererEvent, sessionId: string): void => cb(sessionId)
     ipcRenderer.on('notification:focus-session', listener)

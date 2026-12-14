@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/use-chat-bar-state.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -72,6 +72,7 @@ export function useChatBarState({
   const supportsReasoning = caps?.reasoning
   const supportsFast = caps ? Boolean(caps.fast) : undefined
   const supportsUltrafast = caps ? Boolean(caps.ultrafast) : undefined
+  const contextWindow = caps?.context_window
 
   return useMemo<ChatBarState>(
     () => ({
@@ -79,6 +80,7 @@ export function useChatBarState({
         model: currentModel,
         provider: currentProvider,
         canSwitch: gatewayOpen,
+        contextWindow,
         loading: !gatewayOpen || (!currentModel && !currentProvider),
         modelMenuContent,
         quickModels,
@@ -99,6 +101,7 @@ export function useChatBarState({
     }),
     [
       contextSuggestions,
+      contextWindow,
       currentModel,
       currentProvider,
       gatewayOpen,

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/connectors/tools-list.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -491,7 +491,6 @@ function useViewportHeight() {
 
     const node = ref.current
 
-    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- SAFETY: an environment guard, not a value parse: `ResizeObserver` is absent in jsdom and in an Electron renderer before layout, and `typeof` is the only read that does not throw.
     if (!node || typeof ResizeObserver === 'undefined') {
       return
     }

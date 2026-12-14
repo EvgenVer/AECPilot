@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/quick-entry-settings.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -97,7 +97,7 @@ export function QuickEntrySettings() {
             <div
               className={
                 state.error
-                  ? 'mt-1 text-[length:var(--conversation-caption-font-size)] text-amber-500/90'
+                  ? 'mt-1 text-[length:var(--conversation-caption-font-size)] text-ds-warning/90'
                   : 'mt-1 text-[length:var(--conversation-caption-font-size)] text-(--ui-text-tertiary)'
               }
             >

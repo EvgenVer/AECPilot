@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/group-chat-legacy-parts.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -56,7 +56,7 @@ export function LegacyRoomTitle({ availabilityLabel, countLabel, group, image, m
       </span>}
     <span className="min-w-0 truncate" title={group}>{group}</span>
     <Tip label={memberNames}>
-      <span aria-label={availabilityLabel} className={cn('shrink-0 text-xs font-normal text-(--ui-text-tertiary)', short && 'text-amber-600 dark:text-amber-300')}>
+      <span aria-label={availabilityLabel} className={cn('shrink-0 text-xs font-normal text-(--ui-text-tertiary)', short && 'text-ds-warning')}>
         {short ? availabilityLabel : countLabel}
       </span>
     </Tip>

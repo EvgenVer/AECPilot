@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/command-center/maintenance.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] dropped the Backup row — the backup to a file lives in Settings ▸ Backup (SPEC UR57,
@@ -20,9 +20,11 @@ import {
   getActionStatus,
   getCuratorStatus,
   getMemoryStatus,
+  isPreNousDebugShareRefusal,
   type MemoryStatusResponse,
   resetMemory,
   resolveOwnerNow,
+
   runCurator,
   runDebugShare,
   runDoctor,
@@ -37,10 +39,22 @@ import { confirm } from '@/store/confirm'
 import { notify, notifyError } from '@/store/notifications'
 import type { ActionStatusResponse } from '@/types/hermes'
 
+import { useHostSupport } from '../hooks/use-host-support'
 import { MemoryLayersSummary } from '../settings/memory/memory-layers'
 
 const ACTION_POLL_MS = 1200
 const ACTION_POLL_LIMIT = 240 // ~5 minutes of polling before giving up.
+
+type CuratorStateKey = 'active' | 'disabled' | 'paused'
+
+const CURATOR_BADGE: Record<CuratorStateKey, { className: string; variant: 'muted' | 'success' | 'warn' }> = {
+  active: { className: 'bg-ds-success/15 text-ds-success', variant: 'success' },
+  disabled: { className: 'bg-(--ui-bg-quinary) text-(--ui-text-tertiary)', variant: 'muted' },
+  paused: { className: 'bg-ds-warning/15 text-ds-warning', variant: 'warn' }
+}
+
+const curatorStateKey = (curator: CuratorStatusResponse): CuratorStateKey =>
+  !curator.enabled ? 'disabled' : curator.paused ? 'paused' : 'active'
 
 function formatBytes(size: number): string {
   if (size <= 0) {
@@ -62,9 +76,18 @@ function formatBytes(size: number): string {
  *  `backup` / `debug share` / `curator` / `memory` (the dashboard System page's
  *  ops section). Spawn-based actions tail their logs inline via the shared
  *  /api/actions status endpoint. */
+/** Backup copies config.yaml; a cloud agent on remote configuration has none (as in Settings), and
+ *  nothing runs before the machine has said which it is. */
+function useBackupGate() {
+  const support = useHostSupport()
+
+  return { blocked: support.pending || !support.configFile, unavailable: !support.configFile }
+}
+
 export function MaintenancePanel() {
   const { t } = useI18n()
   const mm = t.commandCenter.maintenance
+  const backup = useBackupGate()
 
   // A fresh object per launch: the backend reuses one fixed name per op, so a bare name
   // would leave the tail effect's deps unchanged when the same op runs again.
@@ -157,7 +180,7 @@ export function MaintenancePanel() {
 
     if (
       !(await confirm({
-        confirmLabel: mm.debugShare,
+        confirmLabel: mm.debugShareSend,
         description: mm.debugShareConfirmDesc,
         destructive: true,
         title: mm.debugShareConfirm
@@ -173,8 +196,10 @@ export function MaintenancePanel() {
     try {
       setShare(await runDebugShare(owner))
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-      notifyError(err, mm.debugShareFailed)
+      const tooOld = isPreNousDebugShareRefusal(err)
+      const message = tooOld ? mm.debugShareBackendTooOld : err instanceof Error ? err.message : String(err)
+      setError(message)
+      notifyError(tooOld ? new Error(message) : err, mm.debugShareFailed)
     } finally {
       setSharing(false)
     }
@@ -242,36 +267,31 @@ export function MaintenancePanel() {
           label={mm.securityAudit}
           onRun={() => void launch(mm.securityAudit, runSecurityAudit)}
         />
-        {/* EDIT [3] SPEC UR57: the Backup row is dropped — backup to a file is Settings ▸ Backup. */}
         <OpRow
           description={mm.debugShareDesc}
           disabled={sharing}
           label={sharing ? mm.debugShareRunning : mm.debugShare}
           onRun={() => void shareDebug()}
         />
+        {/* EDIT [3] SPEC UR57: the Backup row is dropped — backup to a file is Settings ▸ Backup. */}
 
-        {share && Object.keys(share.urls).length > 0 && (
-          <div className="mt-2 rounded-lg border border-(--ui-stroke-tertiary) bg-(--ui-bg-quinary) p-3">
-            <div className="mb-1.5 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-              {mm.debugShareLinks}
+        {share && (
+          <div
+            className="mt-2 rounded-lg border border-(--ui-stroke-tertiary) bg-(--ui-bg-quinary) p-3"
+            data-slot="debug-share-result"
+          >
+            <div className="mb-1 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+              {mm.debugShareSent}
             </div>
-            {Object.entries(share.urls).map(([key, url]) => (
-              <div className="flex items-center justify-between gap-2 py-1" key={key}>
-                <span className="min-w-0 truncate font-mono text-[0.7rem]">
-                  {key}: {url}
-                </span>
-                <Button
-                  onClick={() => {
-                    void window.hermesDesktop.writeClipboard(url)
-                    notify({ durationMs: 1500, kind: 'success', message: mm.linkCopied })
-                  }}
-                  size="xs"
-                  variant="text"
-                >
-                  {mm.copyLink}
-                </Button>
-              </div>
-            ))}
+            <div className="mb-1.5 text-[length:var(--conversation-caption-font-size)] text-(--ui-text-tertiary)">
+              {mm.debugShareSentDesc}
+            </div>
+            {share.view_url && (
+              <CopyRow copiedLabel={mm.linkCopied} copyLabel={mm.copyLink} label={mm.debugShareViewLink} value={share.view_url} />
+            )}
+            {share.upload_id && (
+              <CopyRow copiedLabel={mm.idCopied} copyLabel={mm.copyId} label={mm.debugShareReference} value={share.upload_id} />
+            )}
           </div>
         )}
 
@@ -300,14 +320,11 @@ export function MaintenancePanel() {
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="text-[length:var(--conversation-text-font-size)] font-medium">{mm.curator}</span>
+                {/* The variant carries the state into the redesign, which paints badges by variant; the
+                    classes keep classic's own tints (the dark: pins hold its dark ink as it was). */}
                 <Badge
-                  className={cn(
-                    !curator.enabled
-                      ? 'bg-(--ui-bg-quinary) text-(--ui-text-tertiary)'
-                      : curator.paused
-                        ? 'bg-amber-500/15 text-amber-400'
-                        : 'bg-emerald-500/15 text-emerald-400'
-                  )}
+                  className={cn(CURATOR_BADGE[curatorStateKey(curator)].className)}
+                  variant={CURATOR_BADGE[curatorStateKey(curator)].variant}
                 >
                   {!curator.enabled ? mm.curatorDisabled : curator.paused ? mm.curatorPaused : mm.curatorActive}
                 </Badge>
@@ -396,6 +413,36 @@ function OpRow({
       </div>
       <Button disabled={disabled} onClick={onRun} size="xs" variant="textStrong">
         {label}
+      </Button>
+    </div>
+  )
+}
+
+function CopyRow({
+  copiedLabel,
+  copyLabel,
+  label,
+  value
+}: {
+  copiedLabel: string
+  copyLabel: string
+  label: string
+  value: string
+}) {
+  return (
+    <div className="flex min-w-0 items-center justify-between gap-2 py-1">
+      <span className="min-w-0 truncate font-mono text-[0.7rem]" data-selectable-text="true">
+        {label}: {value}
+      </span>
+      <Button
+        onClick={() => {
+          void window.hermesDesktop.writeClipboard(value)
+          notify({ durationMs: 1500, kind: 'success', message: copiedLabel })
+        }}
+        size="xs"
+        variant="text"
+      >
+        {copyLabel}
       </Button>
     </div>
   )

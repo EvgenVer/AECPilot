@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/use-session-actions/resume-reconcile.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -19,7 +19,7 @@
  * transcript refresh.
  */
 
-import { type ChatMessage, toChatMessages } from '@/lib/chat-messages'
+import { type ChatMessage, rearmRunningToolTail, toChatMessages } from '@/lib/chat-messages'
 import type { SessionMessage, SessionResumeResult } from '@/types/hermes'
 
 import { reconcilePersistedLiveTurn } from './persisted-live-turn'
@@ -80,6 +80,22 @@ export function livePromptStreamId(
   const live = projections.find(Boolean)
 
   return live ? { awaitingResponse: false, sawAssistantPayload: true, streamId: live.streamId } : {}
+}
+
+/**
+ * What a resumed chat shows: the first pending-prompt projection that applies,
+ * else the stored transcript, and on a running session its last unanswered
+ * tool call re-armed. A projection only, like the clarify row: the durable
+ * tail cache keeps stored truth.
+ */
+export function resumedViewMessages(
+  stored: ChatMessage[],
+  running: boolean,
+  projections: ({ messages: ChatMessage[] } | null)[]
+): ChatMessage[] {
+  const settled = projections.find(Boolean)?.messages ?? stored
+
+  return running ? rearmRunningToolTail(settled) : settled
 }
 
 /**

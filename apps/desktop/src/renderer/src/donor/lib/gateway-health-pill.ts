@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/gateway-health-pill.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -38,6 +38,9 @@ export interface GatewayHealthPillInput {
   messagingState?: null | string
   platforms?: null | Record<string, GatewayHealthPlatform>
   restarting?: boolean
+  /** A planned backend transition of the active profile (its sandbox
+   *  starting, restarting or stopping): shown instead of offline/connecting. */
+  transition?: null | string
 }
 
 export interface GatewayHealthPill {
@@ -95,7 +98,8 @@ export function statusBarGatewayHealth({
   messagingRunning,
   messagingState,
   platforms,
-  restarting = false
+  restarting = false,
+  transition = null
 }: GatewayHealthPillInput): GatewayHealthPill {
   const connectionOpen = connectionState === 'open'
   const connectionConnecting = connectionState === 'connecting'
@@ -110,11 +114,13 @@ export function statusBarGatewayHealth({
       ? copy.connecting
       : copy.offline
 
-  const detail = restarting
-    ? copy.restarting
-    : messagingDown && connectionOpen
-      ? messagingDetail(copy, downNames)
-      : connectionDetail
+  const detail = transition
+    ? transition
+    : restarting
+      ? copy.restarting
+      : messagingDown && connectionOpen
+        ? messagingDetail(copy, downNames)
+        : connectionDetail
 
   return {
     degraded: Boolean(messagingDown && connectionOpen),

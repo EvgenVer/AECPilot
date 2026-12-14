@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/es_error_codes.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -32,5 +32,10 @@ export const esErrorCodes: Partial<ThreadCopy['errorCodes']> = {
     body: 'El servidor de modelos local aún no está en ejecución: puede que todavía se esté iniciando. Reintenta en un momento o cambia a otro modelo.',
     bodyNoRetry:
       'El servidor de modelos local está apagado. Inícialo desde la app de escritorio de Hermes o con `hermes model` en una terminal, o cambia a otro modelo.'
+  },
+  data_policy_denied: {
+    title: 'Este chat necesita un modelo que no se entrene con tus datos',
+    body: (provider, model) =>
+      `Este chat contiene un resultado de una app conectada. ${model || 'Este modelo'} en ${provider} puede entrenarse con tus datos, así que Hermes no lo envió. Elige un modelo que no lo haga o empieza un chat nuevo.`
   }
 }

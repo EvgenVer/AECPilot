@@ -27,6 +27,9 @@ function plural(n: number, one: string, few: string, many: string): string {
 
 export const kanbanRu = {
   nav: 'Канбан',
+  // v1.0.3 (T123)
+  projectOwnerMissing: (agent: string) =>
+    `Проект этой доски принадлежал агенту «${agent}», у которого его больше нет. Новые задачи не принимаются, пока вы не выберете здесь проект.`,
   openBoard: 'Канбан: открыть доску',
   newTaskCommand: 'Канбан: новая задача',
   countTip: (running: number, ready: number) =>

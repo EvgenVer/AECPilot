@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/memory/memory-layers.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -17,6 +17,8 @@ import type { MemoryProviderStatus, MemoryStatusResponse } from '@/types/hermes'
 
 import { isExternalMemoryProvider } from '../helpers'
 import { ListRow, Pill } from '../primitives'
+import { useSettingsRequestScope } from '../profile-scope'
+import { SettingsCard } from '../settings-card'
 
 const STATUS_TONE: Record<MemoryProviderStatus, 'destructive' | 'success' | 'warn'> = {
   missing: 'destructive',
@@ -129,7 +131,7 @@ export function MemoryLayersSummary({ builtin, onRetry, provider, status, status
   const { active, selected } = memoryProviderRows(status, provider)
 
   return (
-    <div className="grid gap-1" data-testid="memory-layers">
+    <SettingsCard classicClassName="grid gap-1" data-testid="memory-layers">
       {selected !== undefined ? (
         <ListRow
           action={<ProviderName m={m} row={selected} />}
@@ -158,7 +160,7 @@ export function MemoryLayersSummary({ builtin, onRetry, provider, status, status
         />
       ) : null}
       <ListRow action={builtinPill(m, builtin)} description={m.builtinDesc} title={m.builtinLayer} />
-    </div>
+    </SettingsCard>
   )
 }
 
@@ -185,7 +187,8 @@ export function MemoryLayersSlot({ sectionId, subpage, ...panel }: MemoryLayersS
 /** `provider` is the page's live `memory.provider` draft; the active provider
  *  and readiness come from GET /api/memory, refetched whenever
  *  `$memoryStatusRevision` moves (config autosave, provider setup, OAuth). */
-export function MemoryLayersPanel({ builtin, profile, provider }: MemoryLayersPanelProps) {
+export function MemoryLayersPanel({ builtin, profile: requestedProfile, provider }: MemoryLayersPanelProps) {
+  const profile = useSettingsRequestScope(requestedProfile)
   const revision = useStore($memoryStatusRevision)
   const [status, setStatus] = useState<MemoryStatusResponse | null>(null)
   const [failed, setFailed] = useState(false)

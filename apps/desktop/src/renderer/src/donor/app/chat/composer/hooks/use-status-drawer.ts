@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/hooks/use-status-drawer.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -17,7 +17,18 @@ import { knownOwnerForSession } from '@/store/session-states'
 
 import { useComposerScope } from '../scope'
 
-export function useStatusDrawer(sessionKey: string | null) {
+interface StatusDrawerSurface {
+  /** This composer folds into the compact controls (redesigned, not the HUD, compact viewport). */
+  compact: boolean
+  /** The setup chat, which renders no drawer toggle. */
+  setupChat: boolean
+}
+
+/** The compact composer starts its drawer collapsed. Every other composer keeps its saved drawer
+ *  state, at any width: the HUD is 620px wide (compact) and, like the setup chat, renders no toggle
+ *  to reopen a collapsed drawer with. */
+export function useStatusDrawer(sessionKey: string | null, { compact, setupChat }: StatusDrawerSurface) {
+  const compactDefault = compact && !setupChat
   const scope = useComposerScope()
   const activeProfile = useStore($activeGatewayProfile)
   const activeConnection = useStore($activeConnectionId)
@@ -35,6 +46,9 @@ export function useStatusDrawer(sessionKey: string | null) {
   const saved = useStoreSelector($collapsedStatusDrawers, keys => key !== null && keys.includes(key))
   const draftKey = key ?? ownerKey
   const [draft, setDraft] = useState({ key: draftKey, collapsed: false })
+  // Compact viewports (< 640px) default the status/git strip collapsed locally
+  // without mutating desktop's persisted `$collapsedStatusDrawers`.
+  const [compactLocal, setCompactLocal] = useState({ key: draftKey, collapsed: true })
 
   // Unsaved drafts have no durable preference. Never carry their choice into
   // a stored conversation selected from the sidebar or a subsequent new chat.
@@ -42,7 +56,12 @@ export function useStatusDrawer(sessionKey: string | null) {
     setDraft({ key: draftKey, collapsed: false })
   }
 
-  const collapsed = key ? saved : draft.key === draftKey && draft.collapsed
+  if (compactLocal.key !== draftKey) {
+    setCompactLocal({ key: draftKey, collapsed: true })
+  }
+
+  const desktopCollapsed = key ? saved : draft.key === draftKey && draft.collapsed
+  const collapsed = compactDefault ? (compactLocal.key === draftKey ? compactLocal.collapsed : true) : desktopCollapsed
 
   // Stable ids for the two drawer regions (status stack, coding row) their toggles control.
   const statusDrawerId = useId()
@@ -53,6 +72,12 @@ export function useStatusDrawer(sessionKey: string | null) {
     collapsed,
     statusDrawerId,
     toggle: () => {
+      if (compactDefault) {
+        setCompactLocal({ key: draftKey, collapsed: !collapsed })
+
+        return
+      }
+
       if (key) {
         setStatusDrawerCollapsed(key, !collapsed)
       } else {

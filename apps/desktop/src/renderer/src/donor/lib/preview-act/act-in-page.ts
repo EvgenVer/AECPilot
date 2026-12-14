@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/preview-act/act-in-page.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -30,6 +30,8 @@
  * `actInPage` below is the ordinary in-process entry point. It is NOT
  * stringified and is free to import.
  */
+
+import { secretKit } from '../preview-secret'
 
 import { identityKit } from './identity'
 import type { IdentityKit } from './identity'
@@ -67,7 +69,7 @@ export interface ActKit {
 /** Assemble the kits for one document. Used in-process; the guest page gets
  *  the same three factories through `actEngineSource`. */
 export function buildActKit(doc: Document): ActKit {
-  const naming = namingKit(doc)
+  const naming = namingKit(doc, secretKit())
 
   return { identity: identityKit(naming), naming, visibility: visibilityKit(doc, doc.defaultView) }
 }
@@ -667,14 +669,14 @@ export function actInPageCore(
 
 /** The engine as one injectable expression: `function (doc, holder, action)`.
  *
- *  The four factories are stringified together so the core's `kit` is built
+ *  The five factories are stringified together so the core's `kit` is built
  *  inside the guest page, out of sources that travelled with it. This is the
  *  ONLY supported way to get the engine's source — taking `.toString()` of any
  *  one piece yields a function whose helpers are not defined, which fails at
  *  call time rather than at injection. */
 export function actEngineSource(): string {
   return `(function (doc, holder, action) {
-  var naming = (${namingKit.toString()})(doc);
+  var naming = (${namingKit.toString()})(doc, (${secretKit.toString()})());
   var kit = {
     naming: naming,
     identity: (${identityKit.toString()})(naming),

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/en_delegation_routing.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -80,6 +80,10 @@ export const enDelegationRouting: DelegationRoutingTranslations = {
   daybreakHint: 'OpenAI trusted access with reduced guardrails, for this route only.',
   daybreakUnlisted: 'This model is not listed for Daybreak on your account. Turn it off or pick another model.',
   daybreakNeedsPlugin: 'Your Advanced Delegation plugin does not run Daybreak routes yet. Update it, or turn this off.',
+  contextLabel: 'Context',
+  contextStandard: 'Standard',
+  contextExtended: (size: string) => `Extended (${size})`,
+  contextHint: 'A larger context window for this route only; uses more of your plan per turn.',
   optional: 'optional',
   errors: { required: 'Required', spaces: 'No spaces', duplicate: 'Another route already uses this name' },
   saveRoute: 'Save route',

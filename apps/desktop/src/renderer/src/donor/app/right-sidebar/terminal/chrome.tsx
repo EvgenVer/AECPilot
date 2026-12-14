@@ -1,11 +1,14 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/right-sidebar/terminal/chrome.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import { useStore } from '@nanostores/react'
+
+import { cn } from '@/lib/utils'
+import { usePortalShell } from '@/store/shell-variant'
 
 import { TerminalSlot } from './persistent'
 import { TerminalRail } from './rail'
@@ -19,13 +22,15 @@ import { $terminals } from './terminals'
  *  its close affordance; closing the last one hides the pane (reopen re-creates). */
 export function TerminalPaneChrome() {
   const terminals = useStore($terminals)
+  const redesigned = usePortalShell()
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1">
+    <div className={cn('flex min-h-0 min-w-0 flex-1', redesigned && 'flex-col')}>
+      {redesigned && terminals.length > 0 && <TerminalRail />}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <TerminalSlot />
       </div>
-      {terminals.length > 0 && <TerminalRail />}
+      {!redesigned && terminals.length > 0 && <TerminalRail />}
     </div>
   )
 }

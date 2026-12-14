@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/de_error_codes.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -32,5 +32,10 @@ export const deErrorCodes: Partial<ThreadCopy['errorCodes']> = {
     body: 'Der lokale Modellserver läuft noch nicht: Er startet möglicherweise noch. Versuchen Sie es gleich noch einmal oder wechseln Sie zu einem anderen Modell.',
     bodyNoRetry:
       'Der lokale Modellserver ist ausgeschaltet. Starten Sie ihn in der Hermes-Desktop-App oder mit `hermes model` im Terminal, oder wechseln Sie zu einem anderen Modell.'
+  },
+  data_policy_denied: {
+    title: 'Dieser Chat braucht ein Modell, das nicht mit Ihren Daten trainiert',
+    body: (provider, model) =>
+      `Dieser Chat enthält ein Ergebnis aus einer verbundenen App. ${model || 'Dieses Modell'} bei ${provider} trainiert möglicherweise mit Ihren Daten, daher hat Hermes den Chat nicht gesendet. Wählen Sie ein Modell, das das nicht tut, oder starten Sie einen neuen Chat.`
   }
 }

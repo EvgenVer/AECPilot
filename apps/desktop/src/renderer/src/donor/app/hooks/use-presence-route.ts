@@ -1,0 +1,24 @@
+/**
+ * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
+ * Source:  apps/desktop/src/app/hooks/use-presence-route.ts
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
+ * Edits: none
+ */
+import { useEffect } from 'react'
+import { useLocation } from 'react-router'
+
+import { refreshWindowPresence } from '@/store/presence'
+
+/**
+ * Tell this window's presence reporter the moment the route moves. The route decides which
+ * conversation is in view, and HashRouter moves it with `history.pushState`, which fires no
+ * `hashchange` event the reporter could hear.
+ */
+export function usePresenceRoute(): void {
+  const { pathname, search } = useLocation()
+
+  useEffect(() => {
+    refreshWindowPresence()
+  }, [pathname, search])
+}

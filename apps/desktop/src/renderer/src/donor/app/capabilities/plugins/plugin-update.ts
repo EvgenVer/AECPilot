@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/plugins/plugin-update.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -18,6 +18,14 @@ import { confirm } from '@/store/confirm'
 import { notify, notifyError } from '@/store/notifications'
 
 type PluginsCopy = Translations['skills']['plugins']
+
+/** What the Update button moves to: the catalog's version label or short pin, else a git install's target. */
+export const updateTargetLabel = (agent: Pick<AgentPluginRow, 'catalog_sha' | 'catalog_version' | 'update_target'>) =>
+  agent.catalog_version ?? agent.catalog_sha?.slice(0, 8) ?? shortTarget(agent.update_target)
+
+/** A full commit shortens to 8 characters; a feed version stays as it is. */
+const shortTarget = (target?: string) =>
+  target && /^[0-9a-f]{40}$/i.test(target) ? target.slice(0, 8) : (target ?? '')
 
 const SEVERITY_ORDER = ['critical', 'high', 'medium', 'low']
 
@@ -43,16 +51,19 @@ export function scanFindingLines(findings: AgentPluginScanFinding[], more: (n: n
  *  dangerous verdict is reported and never offered. Resolves with the final outcome. */
 export async function runPluginUpdate(
   request: GatewayRequest,
-  row: Pick<AgentPluginRow, 'catalog_name' | 'name'>,
+  row: Pick<AgentPluginRow, 'catalog_name' | 'key' | 'name'>,
   scope: null | string,
   p: PluginsCopy
 ): Promise<AgentPluginUpdateOutcome> {
   const { name } = row
+  // The canonical key names THIS plugin to the backend (two installs can share a manifest name);
+  // the name is for the user.
+  const id = row.key ?? name
   const gitInstall = !row.catalog_name
   const options: AgentPluginUpdateOptions = {}
 
   for (;;) {
-    const outcome = await updateAgentPlugin(request, name, p.updateFailed(name), scope, options)
+    const outcome = await updateAgentPlugin(request, id, p.updateFailed(name), scope, options)
 
     if (outcome.kind === 'consent' && !options.acceptCapabilities) {
       // The new pin widens the plugin (tools, hooks, deps, capabilities, a Desktop half); the backend

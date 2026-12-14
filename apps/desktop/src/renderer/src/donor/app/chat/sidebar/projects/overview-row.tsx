@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/projects/overview-row.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -43,7 +43,7 @@ import {
   useWorkspaceNodeOpen
 } from './model'
 import { ProjectContextMenu, ProjectMenu } from './project-menu'
-import { excludeProjectSessions, type SidebarProjectTree } from './workspace-groups'
+import { excludeProjectSessions, mergePagedProjectTreePage, type SidebarProjectTree } from './workspace-groups'
 import { WorkspaceAddButton, WorkspaceShowMoreRow } from './workspace-header'
 
 // A bare color dot (no icon) or an icon glyph — tinted by `color` when set, else
@@ -113,6 +113,85 @@ interface ProjectOverviewRowProps {
   style?: React.CSSProperties
 }
 
+function useOverviewProjectExpansion(
+  project: SidebarProjectTree,
+  showAllSessions: boolean,
+  onEnter?: (id: string) => void
+) {
+  const [expanded, setExpanded] = useState<SidebarProjectTree | null>(null)
+  const [expanding, setExpanding] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const activeCursor = expanded
+    ? expanded.hasMore
+      ? expanded.nextCursor
+      : null
+    : showAllSessions && project.hasMore
+      ? project.nextCursor
+      : null
+
+  const showAll = () => {
+    if (!projectProfile()) {
+      onEnter?.(project.id)
+
+      return
+    }
+
+    setExpanding(true)
+    fetchProjectSessions(project.id, { supersedable: false })
+      .then(tree => void (tree && setExpanded(tree)))
+      .catch(() => onEnter?.(project.id))
+      .finally(() => setExpanding(false))
+  }
+
+  const loadOlder = () => {
+    if (!activeCursor || loadingMore || !projectProfile()) {
+      return
+    }
+
+    setLoadingMore(true)
+    fetchProjectSessions(project.id, { cursor: activeCursor, supersedable: false })
+      .then(nextPage => {
+        if (nextPage) {
+          setExpanded(current => mergePagedProjectTreePage(current ?? project, nextPage))
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => setLoadingMore(false))
+  }
+
+  return { activeCursor, expanded, expanding, loadingMore, loadOlder, showAll }
+}
+
+function OverviewLoadOlderRow({
+  activeCursor,
+  expanded,
+  loadingMore,
+  loadingLabel,
+  loadOlderLabel,
+  onLoadOlder,
+  pageMore
+}: {
+  activeCursor: null | string | undefined
+  expanded: SidebarProjectTree | null
+  loadingMore: boolean
+  loadingLabel: string
+  loadOlderLabel: string
+  onLoadOlder: () => void
+  pageMore: number
+}) {
+  if (!activeCursor || (expanded && pageMore > 0)) {
+    return null
+  }
+
+  return (
+    <WorkspaceShowMoreRow
+      disabled={loadingMore}
+      label={loadingMore ? loadingLabel : loadOlderLabel}
+      onClick={onLoadOlder}
+    />
+  )
+}
+
 export function ProjectOverviewRow({
   project,
   onEnter,
@@ -141,8 +220,11 @@ export function ProjectOverviewRow({
   // The tree payload previews only the most-recent few sessions per project
   // (kept light on purpose); "Show all" hydrates THIS project's lanes on demand
   // rather than widening every project's preview window.
-  const [expanded, setExpanded] = useState<SidebarProjectTree | null>(null)
-  const [expanding, setExpanding] = useState(false)
+  const { activeCursor, expanded, expanding, loadingMore, loadOlder, showAll } = useOverviewProjectExpansion(
+    project,
+    showAllSessions,
+    onEnter
+  )
   const limit = showAllSessions || expanded ? Infinity : PROJECT_PREVIEW_COUNT
   const fetched = (previewSessions ?? []).slice(0, limit)
   const recent = fetched.length ? fetched : latestProjectSessions(project, limit)
@@ -167,22 +249,6 @@ export function ProjectOverviewRow({
     !project.isNoProject && !(project.path ?? '').trim()
       ? ((project.repos ?? []).map(repo => repo.path).find(root => (root ?? '').trim()) ?? project.path)
       : project.path
-
-  const showAll = () => {
-    // All-profiles view has no single backend to ask for one project's lanes;
-    // drilling in is the reach there.
-    if (!projectProfile()) {
-      onEnter?.(project.id)
-
-      return
-    }
-
-    setExpanding(true)
-    fetchProjectSessions(project.id, { supersedable: false })
-      .then(tree => void (tree && setExpanded(tree)))
-      .catch(() => onEnter?.(project.id))
-      .finally(() => setExpanding(false))
-  }
 
   const lead = reorderable ? (
     <SidebarRowGrab
@@ -318,6 +384,15 @@ export function ProjectOverviewRow({
           {expanded && page.more > 0 && (
             <WorkspaceShowMoreRow label={s.showMoreIn(page.more, project.label)} onClick={page.showMore} />
           )}
+          <OverviewLoadOlderRow
+            activeCursor={activeCursor}
+            expanded={expanded}
+            loadingLabel={s.loading}
+            loadingMore={loadingMore}
+            loadOlderLabel={s.loadOlder}
+            onLoadOlder={loadOlder}
+            pageMore={page.more}
+          />
         </SidebarRowNest>
       )}
     </div>

@@ -1,13 +1,14 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/fleet-rail.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import type { DesktopAgentRoster, DesktopConnectionKind, DesktopRegistryConnection } from '@/global'
 import { sortConnectionsForDisplay } from '@/lib/connection-display'
 import { sortByProfileOrder } from '@/lib/profile-order'
+import { machineReachable, type MachineRowFacts } from '@/store/machine-status'
 
 // Pure grouping for the fleet profile rail: which gateways sit "at rest"
 // beside the active one, and which agents each of them carries. Kept free of
@@ -60,12 +61,15 @@ export function buildRestGroups({
   activeConnectionId,
   connections,
   order = [],
-  roster
+  roster,
+  rowFacts
 }: {
   activeConnectionId: null | string
   connections: readonly DesktopRegistryConnection[]
   order?: readonly string[]
   roster: DesktopAgentRoster | null
+  /** Each gateway's row facts (`useMachineRowFactsOf`): its socket says whether it is reachable. */
+  rowFacts?: (connectionId: string) => MachineRowFacts
 }): FleetGroup[] {
   const groups: FleetGroup[] = []
 
@@ -102,7 +106,7 @@ export function buildRestGroups({
       connectionId: connection.id,
       kind: connection.kind,
       label: connection.label,
-      reachable: source?.reachable ?? true,
+      reachable: machineReachable(connection.id, roster, rowFacts?.(connection.id)),
       ...(source?.error && source.error !== 'connect-on-demand' ? { error: source.error } : {}),
       ...(source?.needsSignIn ? { needsSignIn: true } : {}),
       defaultAgent: toAgent(DEFAULT_PROFILE, defaultRow?.handle),

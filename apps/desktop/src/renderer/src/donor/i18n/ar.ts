@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ar.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -16,17 +16,53 @@ import { arCommon } from './ar_common'
 import { arConnectors } from './ar_connectors'
 import { arDiagnostics } from './ar_diagnostics'
 import { arFirstRun } from './ar_first_run'
+import { arInbox } from './ar_inbox'
 import { arSettings } from './ar_settings'
 import { defineLocale, type TranslationOverrides } from './define-locale'
+import { portalComposerCopy } from './portal-composer-copy'
+import { simplifiedAgentsCopy } from './simplified-agents'
 
 export const arOverrides = {
+  githubPrLink: {
+    stateMerged: 'مدموج',
+    stateOpen: 'مفتوح',
+    stateDraft: 'مسودة',
+    stateClosed: 'مغلق',
+    branch: 'الفرع',
+    privateRepo: 'مستودع خاص'
+  },
+  linearIssueLink: {
+    stateTriage: 'الفرز',
+    stateBacklog: 'قائمة الانتظار',
+    stateUnstarted: 'للتنفيذ',
+    stateStarted: 'قيد التنفيذ',
+    stateCompleted: 'مكتمل',
+    stateCanceled: 'ملغى',
+    priorityUrgent: 'عاجل',
+    priorityHigh: 'عالية',
+    priorityMedium: 'متوسطة',
+    priorityLow: 'منخفضة',
+    priority: 'الأولوية',
+    assignee: 'المكلّف',
+    labels: 'التصنيفات'
+  },
+  simplifiedAgents: simplifiedAgentsCopy['ar'],
   gatewayGroupOpen: {
-    opening: "جارٍ فتح محادثة المجموعة…",
+    opening: 'جارٍ فتح محادثة المجموعة…',
     lookupFailed: "تعذّر العثور على هذه المجموعة على البوابة. حاول مجددًا.",
-    missing: "لم تعد محادثة المجموعة هذه موجودة."
+    missing: 'لم تعد محادثة المجموعة هذه موجودة.'
+  },
+
+  chatAgentChip: {
+    hideAgentName: 'إخفاء اسم الوكيل',
+    showAgentName: 'إظهار اسم الوكيل'
   },
 
   catalog: {
+    searchCategories: 'البحث في الفئات',
+    noCategoryMatches: (query: string) => `لا توجد فئات تطابق «${query}».`,
+    clearSearch: 'مسح البحث',
+    showAllCategories: (count: number) => `عرض الكل (${count})`,
     add: 'إضافة',
     added: 'تمت الإضافة',
     discover: 'اكتشف',
@@ -37,6 +73,7 @@ export const arOverrides = {
     newest: 'الأحدث',
     recentlyUpdated: 'المحدثة مؤخرًا',
     mostUsed: 'الأكثر استخدامًا',
+    relevance: 'الصلة',
     updateAvailable: 'تحديث',
     updatesAvailable: (count: number) => `التحديثات · ${count}`,
     alphabetical: 'الاسم',
@@ -101,6 +138,7 @@ export const arOverrides = {
     }
   },
   sharedMetrics: arCommon.sharedMetrics,
+  inbox: arInbox,
   firstRun: arFirstRun,
   externalOpenFailed: arChrome.externalOpenFailed,
   sessionImport: arConnectors.sessionImport,
@@ -113,6 +151,7 @@ export const arOverrides = {
   butterbar: arBoot.butterbar,
   promptNotices: arBoot.promptNotices,
   keepAwakeOffer: arBoot.keepAwakeOffer,
+  freePlanLimit: arCommon.freePlanLimit,
   titlebar: arChrome.titlebar,
   keybinds: arChrome.keybinds,
   language: arSettings.language,
@@ -129,6 +168,7 @@ export const arOverrides = {
   artifactPreview: arArtifacts.artifactPreview,
   sidebar: arChrome.sidebar,
   composer: {
+    ...portalComposerCopy.ar,
     ...arChat.composer,
     redirect: 'إعادة توجيه التشغيل الحالي',
     queueLostNote: 'فُقد الدور أثناء إعادة التشغيل',
@@ -155,6 +195,15 @@ export const arOverrides = {
   errors: arDiagnostics.errors,
   tips: arChat.tips,
   ui: arCommon.ui,
+  pageDescriptions: {
+    library: 'الصور والملفات والروابط التي أنشأها وكلاؤك أو حفظوها، في مكان واحد.',
+    agent: 'ما يستطيع هذا الوكيل فعله، وما يعرفه، ومتى يعمل من تلقاء نفسه.',
+    providers: 'خدمات الذكاء الاصطناعي التي تعمل عليها وكلاؤك. سجّل الدخول بحساب أو أضف مفتاحًا.',
+    toolsKeys: 'مفاتيح تتيح لوكلائك استخدام أدوات خارجية، مثل البحث على الويب أو الصوت.',
+    mainModel: 'النموذج الذي تبدأ به المحادثات الجديدة، ومدى عمق تفكيره.',
+    behavior: 'كيف يتحدث إليك وكلاؤك وما يعرضونه في المحادثة.',
+    projectsDiscovery: 'حيث يعمل وكلاؤك على هذا الكمبيوتر، والمجلدات التي يفحصها Hermes بحثًا عن المشاريع.'
+  },
   freeTier: {
     offer: {
       heading: 'واصل مع Hermes',

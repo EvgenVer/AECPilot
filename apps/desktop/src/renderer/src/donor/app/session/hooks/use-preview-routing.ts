@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/use-preview-routing.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -28,6 +28,7 @@ import {
   $focusedRuntimeId,
   $sessionTiles,
   previewScopeForRuntime,
+  runtimeSessionOwner,
   storedSessionIdForRuntimeId
 } from '@/store/session-states'
 
@@ -129,13 +130,18 @@ export function usePreviewRouting({ baseHandleGatewayEvent, currentCwd, requestG
               const url = resolved.kind === 'url' ? await reachablePreviewUrl(resolved.url) : resolved.url
               const reached = url === resolved.url ? resolved : { ...resolved, label: resolved.label || target, url }
 
+              const runtimeOwner = event.session_id ? runtimeSessionOwner(event.session_id) : undefined
+              const ownerConnectionId =
+                runtimeOwner && typeof runtimeOwner === 'object' ? runtimeOwner.connectionId : undefined
+
               openPreview(
                 renderedHtmlTarget(trimmedLabel ? { ...reached, label: trimmedLabel } : reached),
                 previewOwnerForEvent(event.session_id),
                 // The runtime that ran the tool, should its stored id lag.
                 event.session_id || undefined,
                 // Its profile: another profile's pinned Browser is not its to navigate.
-                event.session_id ? previewScopeForRuntime(event.session_id) : undefined
+                event.session_id ? previewScopeForRuntime(event.session_id) : undefined,
+                ownerConnectionId
               )
             }
           )

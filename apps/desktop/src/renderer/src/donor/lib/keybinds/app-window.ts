@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/keybinds/app-window.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -14,6 +14,8 @@
 //
 // The window kind changes live: "Open in Chrome" moves an app window into a
 // tab without reloading the page, so callers follow `onBrowserWindowKindChange`.
+
+import { atom, onMount } from 'nanostores'
 
 import { arraysEqual } from '@/lib/storage'
 
@@ -43,6 +45,17 @@ export function inChromiumAppWindow(): boolean {
     APP_WINDOW_QUERIES.some(query => window.matchMedia(query).matches)
   )
 }
+
+/** `inChromiumAppWindow` as a store, for chrome that must follow a live window-kind change. */
+export const $chromiumAppWindow = atom(false)
+
+onMount($chromiumAppWindow, () => {
+  const sync = () => $chromiumAppWindow.set(inChromiumAppWindow())
+
+  sync()
+
+  return onBrowserWindowKindChange(sync)
+})
 
 /** Runs `listener` whenever the window's display mode changes. */
 export function onBrowserWindowKindChange(listener: () => void): () => void {

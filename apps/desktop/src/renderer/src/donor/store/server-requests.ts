@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/server-requests.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -30,16 +30,19 @@ export function forgetServerRequest(id: string): void {
   open.delete(id)
 }
 
-/** Answer request `id`. False when nothing is open under that id (expired / already answered). */
+/**
+ * Answer request `id`. False when nothing is open under that id (expired / already answered)
+ * or when the answer could not be sent (its socket dropped); the latter stays open, so
+ * `hasOpenServerRequest` tells the two apart and the card can answer again once reconnected.
+ */
 export function respondToServerRequest(id: string | undefined, result: Record<string, unknown>): boolean {
   const request = id ? open.get(id) : undefined
 
-  if (!request) {
+  if (!request || request.respond(result) === false) {
     return false
   }
 
   open.delete(id!)
-  request.respond(result)
 
   return true
 }

@@ -1,15 +1,25 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/use-session-actions/resume-owner.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import { NEW_CHAT_ROUTE, sessionRoute } from '@/app/routes'
 import type { SessionInfo } from '@/hermes'
+import { sessionRouteOwnerForWindow } from '@/lib/browser-session-url'
 import { isActivePrimary, openGatewayForAgent, openGatewayForProfile } from '@/store/gateway'
 import { $showAllProfiles, ensureGatewayAgent, ensureGatewayProfile, normalizeProfileKey } from '@/store/profile'
 import { $connection, setSessionOwnerHint } from '@/store/session'
-import type { SessionOwnerScope, SessionProfileRoute } from '@/store/session-request-router'
+import {
+  sessionOwnerMatchesRoute,
+  sessionOwnerRouteFromScope,
+  type SessionOwnerScope,
+  type SessionProfileRoute
+} from '@/store/session-request-router'
+import { dropSessionState, runtimeSessionOwner } from '@/store/session-states'
+
+import type { ClientSessionState } from '../../../types'
 
 /**
  * Connection that supplied the current session list, captured before resume's
@@ -137,3 +147,109 @@ export function primaryResumeParams(
     ...(sessionProfile ? { profile: sessionProfile } : {})
   }
 }
+
+export function boundSessionOwnerRoute(
+  activeRuntimeId: null | string | undefined,
+  mappedRuntimeId: null | string | undefined,
+  statesByRuntimeId: ReadonlyMap<string, ClientSessionState>,
+  storedSessionId?: string
+): SessionProfileRoute | undefined {
+  for (const runtimeId of [activeRuntimeId, mappedRuntimeId]) {
+    if (!runtimeId) {
+      continue
+    }
+
+    const state = statesByRuntimeId.get(runtimeId)
+
+    if (storedSessionId && state?.storedSessionId && state.storedSessionId !== storedSessionId) {
+      continue
+    }
+
+    const route = sessionOwnerRouteFromScope(state?.owner ?? runtimeSessionOwner(runtimeId))
+
+    if (route) {
+      return route
+    }
+  }
+
+  return undefined
+}
+
+export function takeWarmSessionCache(
+  storedSessionId: string,
+  runtimeIdByStoredSessionId: Map<string, string>,
+  sessionStateByRuntimeId: Map<string, ClientSessionState>,
+  requestedOwner: SessionProfileRoute | undefined
+): { runtimeId: string; state: ClientSessionState } | null {
+  const runtimeId = runtimeIdByStoredSessionId.get(storedSessionId)
+  const state = runtimeId ? sessionStateByRuntimeId.get(runtimeId) : undefined
+
+  if (!runtimeId || !state) {
+    return null
+  }
+
+  if (state.storedSessionId !== storedSessionId) {
+    runtimeIdByStoredSessionId.delete(storedSessionId)
+    sessionStateByRuntimeId.delete(runtimeId)
+    dropSessionState(runtimeId)
+
+    return null
+  }
+
+  if (requestedOwner && !sessionOwnerMatchesRoute(state.owner ?? runtimeSessionOwner(runtimeId), requestedOwner)) {
+    return null
+  }
+
+  return { runtimeId, state }
+}
+
+export function isSameSelectedSession(
+  selectedStoredId: null | string,
+  targetStoredId: string,
+  activeRuntimeId: null | string,
+  mappedRuntimeId: string | undefined,
+  statesByRuntimeId: ReadonlyMap<string, ClientSessionState>,
+  requestedOwner: SessionProfileRoute | undefined
+): boolean {
+  if (selectedStoredId !== targetStoredId) {
+    return false
+  }
+
+  if (!requestedOwner) {
+    return true
+  }
+
+  const runtimeId = activeRuntimeId ?? mappedRuntimeId
+
+  if (!runtimeId) {
+    return false
+  }
+
+  const bound = statesByRuntimeId.get(runtimeId)?.owner ?? runtimeSessionOwner(runtimeId)
+
+  return sessionOwnerMatchesRoute(bound, requestedOwner)
+}
+
+export function closeSettingsRoute(
+  selectedStoredSessionId: null | string,
+  activeRuntimeId: null | string | undefined,
+  runtimeIdByStoredSessionId: ReadonlyMap<string, string>,
+  statesByRuntimeId: ReadonlyMap<string, ClientSessionState>,
+  rememberedOwner: (storedId: string) => SessionProfileRoute | undefined
+): string {
+  if (!selectedStoredSessionId) {
+    return NEW_CHAT_ROUTE
+  }
+
+  const owner =
+    boundSessionOwnerRoute(
+      activeRuntimeId,
+      runtimeIdByStoredSessionId.get(selectedStoredSessionId),
+      statesByRuntimeId,
+      selectedStoredSessionId
+    ) ?? rememberedOwner(selectedStoredSessionId)
+
+  return sessionRoute(selectedStoredSessionId, sessionRouteOwnerForWindow(owner))
+}
+
+export { sessionRouteOwnerForWindow } from '@/lib/browser-session-url'

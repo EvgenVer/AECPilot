@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/transcript-directive.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -124,6 +124,24 @@ export const TranscriptDirectiveLeaf: FC<{ text: string; streaming?: boolean }> 
       ))}
     </>
   )
+}
+
+/** A directive given as data rather than text: a plugin's card row
+ *  (`ctx.post_card`). Renders the same contribution an assistant's `::name{...}`
+ *  would, or nothing when no plugin claims the name (the caller shows the text). */
+export const ClaimedDirective: FC<{ name: string; attrs: Readonly<Record<string, string>> }> = ({ name, attrs }) => {
+  const contributions = useContributions(TRANSCRIPT_DIRECTIVE_AREA)
+  const match = claimFor(contributions, name)
+  const parsed = useMemo<ParsedTranscriptDirective>(() => ({ attrs: { ...attrs }, name, source: '' }), [attrs, name])
+
+  return match ? <DirectiveEntry contribution={match} parsed={parsed} streaming={false} /> : null
+}
+
+/** True when a plugin claims directive `name` right now. */
+export function useDirectiveClaimed(name: string | undefined): boolean {
+  const contributions = useContributions(TRANSCRIPT_DIRECTIVE_AREA)
+
+  return name !== undefined && claimFor(contributions, name) !== undefined
 }
 
 /** A paragraph resolved against the registry: the prose to keep as prose, and

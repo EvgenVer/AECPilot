@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/dead-session-prune.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -150,13 +150,15 @@ function collectCandidates(): string[] {
   }
 
   for (const scope of stashedDraftScopes()) {
-    if (!covered.has(scope)) {
+    if (!covered.has(scope) && !isFreshDraftScope(scope)) {
       candidates.add(scope)
     }
   }
 
+  // A new chat's queue is keyed by its fresh draft scope, never a session id (its first message
+  // waits there while the profile's backend restarts).
   for (const key of Object.keys($queuedPromptsBySession.get())) {
-    if (!covered.has(key)) {
+    if (!covered.has(key) && !isFreshDraftScope(key)) {
       candidates.add(key)
     }
   }

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/kanban/api.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -41,9 +41,9 @@ import type {
   BoardImportResult,
   BoardMeta,
   BoardsResponse,
+  KanbanAgentProject,
   KanbanBoard,
   KanbanProfile,
-  KanbanProject,
   KanbanTask,
   KanbanTaskDetail,
   OrchestrationSettings,
@@ -201,27 +201,30 @@ function onEventsFrame(scope: string, slug: string, data: unknown, selectedSlug 
     eventCursorByBoard.set(cursorKey(scope, slug), frame.cursor)
   }
 
-  const events = frame?.events
+  // Heartbeats only renew worker liveness. The existing polls refresh that
+  // metadata; refetching every board and drawer per worker defeats their cadence.
+  // Advance the socket cursor above even when there is nothing to invalidate.
+  const events = frame?.events?.filter(event => event.kind !== 'heartbeat')
 
-  if (!events?.length) {
-    return
-  }
+  if (events?.length) {
+    void queryClient.invalidateQueries({ queryKey: boardKeyPrefix(scope) })
+    // Any event can change a board's card count — keep the switcher badge honest.
+    void queryClient.invalidateQueries({ queryKey: boardsKey(scope) })
 
-  void queryClient.invalidateQueries({ queryKey: boardKeyPrefix(scope) })
-  // Any event can change a board's card count — keep the switcher badge honest.
-  void queryClient.invalidateQueries({ queryKey: boardsKey(scope) })
+    for (const taskId of new Set(events.map(event => event.task_id).filter(Boolean))) {
+      void queryClient.invalidateQueries({ queryKey: taskKey(scope, slug, taskId!) })
 
-  for (const taskId of new Set(events.map(event => event.task_id).filter(Boolean))) {
-    void queryClient.invalidateQueries({ queryKey: taskKey(scope, slug, taskId!) })
-
-    if (selectedSlug !== slug) {
-      void queryClient.invalidateQueries({ queryKey: taskKey(scope, selectedSlug, taskId!) })
+      if (selectedSlug !== slug) {
+        void queryClient.invalidateQueries({ queryKey: taskKey(scope, selectedSlug, taskId!) })
+      }
     }
   }
 
-  // Completion notification (after invalidation so notify failure
-  // never interferes with cache invalidation).
-  void onKanbanEventsFrame(slug, events).catch(() => undefined)
+  // Completion notification (after invalidation so notify failure never
+  // interferes with cache invalidation). It gets the heartbeats too: the first
+  // frame seeds its baseline, and a baseline fetched only when the first
+  // terminal event lands already includes that event, so it would never notify.
+  void onKanbanEventsFrame(slug, frame?.events).catch(() => undefined)
 }
 
 // A persisted, subscribable atom (the structural slice we need — avoids
@@ -450,7 +453,16 @@ export const fetchBoards = () => call<BoardsResponse>('/boards')
 export const fetchProfiles = () => call<{ profiles: KanbanProfile[] }>('/profiles')
 
 /** First-class Hermes projects, for scoping a board's default workspace. */
-export const fetchProjects = () => call<{ projects: KanbanProject[] }>('/projects')
+/** Every agent's projects, each tagged with its owning agent (boards are shared by all agents). */
+export async function fetchAgentProjects(): Promise<{ projects: KanbanAgentProject[] }> {
+  const { projects } = await call<{ projects: Array<Omit<KanbanAgentProject, 'profile'> & { profile?: string }> }>(
+    '/projects?all_agents=1'
+  )
+
+  // An older gateway ignores `all_agents` and lists the requesting agent's projects untagged:
+  // '' = that agent (no owner is recorded, as before).
+  return { projects: projects.map(project => ({ ...project, profile: project.profile ?? '' })) }
+}
 
 export const fetchOrchestration = () => call<OrchestrationSettings>('/orchestration')
 
@@ -503,8 +515,9 @@ export const bulkTasks = (ids: string[], patch: Record<string, unknown>) =>
     })
   )
 
+// No `author`: the server names the person (verified login, else the gateway host's account).
 export const addComment = (id: string, body: string) =>
-  call(withBoard(`/tasks/${id}/comments`), { method: 'POST', body: { author: 'desktop', body } })
+  call(withBoard(`/tasks/${id}/comments`), { method: 'POST', body: { body } })
 
 export const reassignTask = (id: string, profile: string) =>
   nudged(call(withBoard(`/tasks/${id}/reassign`), { method: 'POST', body: { profile, reclaim_first: true } }))
@@ -514,10 +527,22 @@ export const reclaimTask = (id: string) => nudged(call(withBoard(`/tasks/${id}/r
 export const uploadAttachment = (id: string, upload: { filename: string; contentType?: string; bytes: ArrayBuffer }) =>
   call(withBoard(`/tasks/${id}/attachments`), { method: 'POST', upload })
 
-export const createBoard = (slug: string, name: string, projectId?: string) =>
+/** A board's project and the agent whose store holds it ('' / '' = no project). */
+export interface BoardProjectChoice {
+  id: string
+  profile: string
+}
+
+/** A board write's project fields: the owner only when known ('' = the requesting agent's). */
+export const projectFields = (project: BoardProjectChoice) => ({
+  project_id: project.id,
+  ...(project.id && project.profile ? { project_profile: project.profile } : {})
+})
+
+export const createBoard = (slug: string, name: string, project?: BoardProjectChoice) =>
   call<{ board: { slug: string } }>('/boards', {
     method: 'POST',
-    body: { slug, name, ...(projectId ? { project_id: projectId } : {}) }
+    body: { slug, name, ...(project?.id ? projectFields(project) : {}) }
   })
 
 /** Rough auxiliary-model estimate for a task (tokens + complexity). Makes a

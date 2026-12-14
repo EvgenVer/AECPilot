@@ -1,14 +1,17 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/terminal-backend-warning.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import { toolsRoute } from '@/app/capabilities/tools-route'
 import { getTerminalBackends, selectTerminalBackend } from '@/hermes'
 import { translateNow } from '@/i18n'
 import { notify, notifyError } from '@/store/notifications'
+import { $activeGatewayProfile } from '@/store/profile'
 import { requestRoute } from '@/store/recovery-requests'
+import { $portalShell } from '@/store/shell-variant'
 import type { TerminalBackendInfo } from '@/types/hermes'
 
 /**
@@ -20,7 +23,6 @@ import type { TerminalBackendInfo } from '@/types/hermes'
  * is an older/remote backend, not a broken terminal.
  */
 
-const TERMINAL_TOOLSET_ROUTE = '/capabilities?tab=toolsets'
 const TOAST_ID = 'terminal-backend-unavailable'
 
 /** The active backend row when it is selected but not ready, else null. */
@@ -53,7 +55,7 @@ export async function warnIfTerminalBackendUnavailable(): Promise<boolean> {
     title: translateNow(`${copy}.unavailableTitle`),
     message: translateNow(`${copy}.unavailableMessage`, broken.label),
     detail: broken.detail || undefined,
-    action: { label: translateNow(`${copy}.openBackendSettings`), onClick: () => requestRoute(TERMINAL_TOOLSET_ROUTE) },
+    action: { label: translateNow(`${copy}.openBackendSettings`), onClick: () => requestRoute(toolsRoute($portalShell.get(), $activeGatewayProfile.get())) },
     secondaryAction: {
       label: translateNow(`${copy}.useLocal`),
       onClick: () =>

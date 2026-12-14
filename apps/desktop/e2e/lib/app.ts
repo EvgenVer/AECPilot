@@ -467,6 +467,34 @@ export function appWindows(stand: Stand): Page[] {
  *  Живой режим гейтит окно за проверкой здоровья шлюза (до 240 с на холодном
  *  старте ядра), поэтому ждём окно дольше умолчательных 30 с — иначе медленный
  *  первый старт роняет тест, хотя окно ещё появится. */
+/** Ядро v1.0.3 (задача T123): их разовая панель «Что изменилось» (`store/rename-splash.ts`)
+ *  встаёт на место ленты у человека, который уже работал, — а в профиле автотестов есть
+ *  сеансы, так что она встала бы в каждом прогоне и закрыла композер. Человек закрывает её
+ *  один раз, и их журнал подсказок (`hermes.desktop.guidance.v1`) это помнит; набор ставит ту
+ *  же отметку до первого показа и перезагружает окно, чтобы их хранилище прочло её на
+ *  загрузке. Сама панель проверяется отдельно, а не прячется молча везде. */
+export async function settleRenameSplash(page: Page): Promise<void> {
+  const seeded = await page.evaluate(() => {
+    const key = 'hermes.desktop.guidance.v1'
+    let ledger: Record<string, unknown> = {}
+    try {
+      ledger = JSON.parse(window.localStorage.getItem(key) ?? '{}') as Record<string, unknown>
+    } catch {
+      ledger = {}
+    }
+    if (ledger.renameSplash) return false
+    window.localStorage.setItem(key, JSON.stringify({ ...ledger, renameSplash: 'seen' }))
+    return true
+  })
+  if (!seeded) return
+  await page.reload()
+  await page.waitForFunction(
+    () => (window as unknown as { hermesDesktop?: unknown }).hermesDesktop !== undefined,
+    undefined,
+    { timeout: 60000 }
+  )
+}
+
 export async function mainWindow(stand: Stand): Promise<Page> {
   const firstWindowTimeout = stand.mode === 'live' ? 240000 : 60000
   const page = await stand.app.firstWindow({ timeout: firstWindowTimeout })
@@ -476,6 +504,7 @@ export async function mainWindow(stand: Stand): Promise<Page> {
     undefined,
     { timeout: 60000 }
   )
+  await settleRenameSplash(main)
   return main
 }
 

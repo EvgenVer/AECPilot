@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/zh_notices.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -39,6 +39,18 @@ export const zhNotices = {
     message: 'Hermes 可以在任务运行时保持电脑唤醒。屏幕仍会照常关闭，使用电池时电脑仍可能睡眠。',
     action: '运行期间保持唤醒'
   },
+  freePlanLimit: {
+    title: '您的免费额度已用尽',
+    body: time =>
+      (time ? `您的免费额度将于 ${time} 重置。` : '') +
+      '付费套餐每月 20 美元起，包含适用于所有模型的使用额度，还可让 Hermes 在云端运行。即使您关闭电脑，Hermes 也能继续工作。',
+    status: time => (time ? `免费额度已用尽 · ${time} 重置` : '免费额度已用尽'),
+    viewPlans: '查看套餐',
+    sendWhenResets: '额度重置后发送',
+    sendsAt: time => `将于 ${time} 发送`,
+    welcomeBack: '欢迎回来！要我发送您上一条消息吗？',
+    sendPrompt: '发送上一条消息'
+  },
   billingBlock: {
     titleNous: 'Nous 额度已用尽',
     titleProvider: provider => `额度已用尽 — ${provider}`,
@@ -49,5 +61,5 @@ export const zhNotices = {
   }
 } satisfies Pick<
   TranslationOverrides,
-  'remoteDisplayBanner' | 'butterbar' | 'promptNotices' | 'keepAwakeOffer' | 'billingBlock'
+  'remoteDisplayBanner' | 'butterbar' | 'promptNotices' | 'keepAwakeOffer' | 'billingBlock' | 'freePlanLimit'
 >

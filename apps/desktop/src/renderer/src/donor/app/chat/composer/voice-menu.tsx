@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/voice-menu.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] dropped the "start voice chat" item, the "speak replies" checkbox and the
@@ -9,6 +9,8 @@
  *       v2026.9.14 the item came back as the live-voice entry plus
  *       `./voice-engine-rows` (engine picker for that conversation) — same surface,
  *       same [3]: not imported, not rendered (2026-09-15)
+ *   [3] v1.0.3 moved the wake-word row into `WakeWordMenuItem` with its unheard
+ *       notice (`./wake-unheard`) — the wake word is HX19 too: not kept, not imported
  * (no other edits)
  */
 import { Button } from '@/components/ui/button'

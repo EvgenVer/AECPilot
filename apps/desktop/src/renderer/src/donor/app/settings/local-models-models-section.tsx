@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/local-models-models-section.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -13,7 +13,8 @@ import { Download, Search } from '@/lib/icons'
 import type { LocalCatalogModel, LocalModelsStatus, LocalRuntimeJob } from '@/types/hermes'
 
 import { CatalogModelRow, SideloadedModelRow } from './local-models-model-rows'
-import { ListRow, SettingsSection } from './primitives'
+import { LocalModelsSectionFrame } from './local-models-section'
+import { ListRow } from './primitives'
 
 // Catalog display order: what runs well leads. Resident (all on GPU)
 // first, then spilled (works, slower), then doesn't-fit; catalog order
@@ -49,7 +50,7 @@ export function LocalModelsModelsSection({
   const sortedCatalog = [...catalog].sort((a, b) => fitRank(a) - fitRank(b))
 
   return (
-    <SettingsSection icon={Download} meta={`${catalog.length}`} title={copy.modelsTitle}>
+    <LocalModelsSectionFrame icon={Download} meta={`${catalog.length}`} title={copy.modelsTitle}>
       {!hasRecommendation && (
         <ListRow
           action={
@@ -68,7 +69,7 @@ export function LocalModelsModelsSection({
         />
       )}
 
-      <div className="grid gap-1">
+      <div className="grid gap-1 global-settings-card-body">
         {sortedCatalog.map(model => (
           <CatalogModelRow jobs={jobs} key={model.id} model={model} status={status} />
         ))}
@@ -80,7 +81,9 @@ export function LocalModelsModelsSection({
           ))}
       </div>
 
-      {lastError?.kind === 'model-download' && <p className="text-[0.75rem] text-destructive">{lastError.error}</p>}
-    </SettingsSection>
+      {lastError?.kind === 'model-download' && (
+        <p className="global-settings-card-body text-[0.75rem] text-destructive">{lastError.error}</p>
+      )}
+    </LocalModelsSectionFrame>
   )
 }

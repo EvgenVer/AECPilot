@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/connection-display.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -86,4 +86,35 @@ export function connectionTooltip(connection: DesktopRegistryConnection): string
   const endpoint = connectionEndpoint(connection)
 
   return endpoint ? `${connection.label}\n${endpoint}` : connection.label
+}
+
+/**
+ * Display-only same-backend hint: when two registered connections report the
+ * same /api/status install_id, they are one physical backend registered under
+ * two addresses (hostname + Tailscale IP). Returns the label of the FIRST
+ * earlier sibling sharing this connection's id, or null. Never blocks or
+ * deletes — dual routes are legitimate failover config; the roster already
+ * collapses the duplicate bot rows.
+ */
+export function sameBackendPeerLabel(
+  conn: Pick<DesktopRegistryConnection, 'id' | 'installId'>,
+  connections: Pick<DesktopRegistryConnection, 'id' | 'installId' | 'label'>[]
+): null | string {
+  if (!conn.installId) {
+    return null
+  }
+
+  for (const other of connections) {
+    if (other.id === conn.id) {
+      // Only rows AFTER the first occurrence carry the hint, so exactly one
+      // of a same-backend pair is annotated (the later-listed one).
+      return null
+    }
+
+    if (other.installId === conn.installId) {
+      return other.label
+    }
+  }
+
+  return null
 }

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/embeds/rich-boundary.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -13,6 +13,8 @@ interface Props {
   fallback: ReactNode
   /** Changing this clears a caught error (e.g. new source for a re-parse). */
   resetKey?: string
+  /** A parser can reject an unfinished stream even when its final source is unchanged. */
+  streaming?: boolean
 }
 
 /**
@@ -30,7 +32,7 @@ export class RichBoundary extends Component<Props, { failed: boolean }> {
   }
 
   componentDidUpdate(prev: Props) {
-    if (this.state.failed && prev.resetKey !== this.props.resetKey) {
+    if (this.state.failed && (prev.resetKey !== this.props.resetKey || (prev.streaming && !this.props.streaming))) {
       this.setState({ failed: false })
     }
   }

@@ -26,13 +26,20 @@ of their own: `apps/shared/src` (their `@hermes/shared` package) lands in
 ours at `renderer/src/electron/<name>.ts`. Only renderer-safe modules (types,
 constants, pure helpers) may be taken from the electron root.
 
-Since 0.23.0 four of their imports reach a root by a RELATIVE path that our
-mirror cannot reproduce. Each is answered outside the zone, never by editing
-the importer:
+Some of their imports reach a root by a RELATIVE path that our mirror cannot
+reproduce. Each is answered outside the zone, never by editing the importer:
 
-- `../../../shared/src/session-http-mutations` (`api/sessions.ts`,
-  `sdk/index.ts`) — a re-export stub of ours at
-  `renderer/shared/src/session-http-mutations.ts`, like the electron stubs;
+- `../../../shared/src/<name>` — a re-export stub of ours at
+  `renderer/shared/src/<name>.ts`, like the electron stubs:
+  `session-http-mutations` (0.23.0), `desktop-wait-budgets`,
+  `ssh-gateway-attach-errors` and `ui-preferences-merge` (v1.0.3);
+- `../../shared/src/<name>` from one level deeper — the same kind of stub at
+  `renderer/src/shared/src/<name>.ts`: `ui-preferences-merge`, `user-device`
+  (v1.0.3);
+- `../electron/<name>` — the stubs at `renderer/src/electron/<name>.ts` described
+  above; v1.0.3 added `cloud-machines-types`, `connection-target`,
+  `gateway-service-types`, `presence` and `user-device/bridge-types` (types and
+  constants only);
 - `../../../../../shared/src/catalog-curation.json`
   (`app/capabilities/catalog/catalog-curation.ts`) — an exact-match alias in
   `electron.vite.config.ts` to `hermes-shared/catalog-curation.json`, typed for
@@ -44,19 +51,28 @@ the importer:
 - `./src/test/jsdom` (`vitest.setup.ts` again) — an exact-match alias to the
   vendored `test/jsdom.ts`. A re-export stub of ours used to sit at
   `donor/src/test/jsdom.ts`, inside the zone; it went with the full review of
-  2026-12-02 (L25).
+  2026-12-02 (L25);
+- `./src/test/reset-desktop-state` (`vitest.setup.ts`, v1.0.3) — an exact-match
+  alias to the vendored `test/reset-desktop-state.ts`, which resets every store
+  between tests.
 
 ## Files that cannot carry a header
 
 A font, a data line file or a license text has no comment syntax a header could
 use, so it is recorded here. Each is copied byte for byte from
 `apps/desktop/src/<same path>` at `DONOR_SHA`, with no edits (checked with `cmp`
-on 2026-12-03):
+on 2026-12-03; the fonts again on 2026-12-14 at v1.0.3):
 
 - `components/chat/intro-copy.jsonl` — the lines of their chat intro;
 - `debug/README.md` — their note on the debug helpers next to it;
 - `plugins/hermes-bots/LICENSE` — the license of their bots plugin;
-- `fonts/*.woff2` — see `fonts/README.md`.
+- `fonts/*.woff2`, `fonts/*.ttf` — see `fonts/README.md`.
+
+`DESIGN.md` (their design notes, which the design-system page reads for its
+"Still to unify" section) carries the same header as an HTML comment. It lives at
+`src/renderer/src/DESIGN.md`, outside this folder, for the same reason as the relative
+stubs above: their `app/redesign/design-system/sources.ts` imports it as
+`../../../../DESIGN.md?raw`, which from their `apps/desktop/src` reaches `apps/desktop`.
 
 ## Provenance header — required on every file
 
@@ -175,6 +191,24 @@ still holds instead of re-copying the file by reflex.
 | `plugins/hermes-bots/pet.tsx`                      | The pet is SPEC HX1. Its only importer (`avatar-picker.tsx`) drops the import as edit [3].                                                                                                                                     |
 | `plugins/hermes-bots/pet.test.tsx`                 | Tests the file above.                                                                                                                                                                                                          |
 | `plugins/hermes-bots/relay-deliver-budget.test.ts` | Reads source text by a path hardcoded to THEIR repo layout (`src/plugins/hermes-bots/relay.ts`, `../../hermes_cli/config_defaults.py`). It cannot resolve here, and repointing the paths is not one of the five allowed edits. |
+
+**v1.0.3 (task T123).** Files of excluded surfaces that their code reaches only
+through an importer we cut were not kept: the closure of the re-port brought them
+in, and `prune` removed every new file nothing we ship reaches — the pet overlay,
+gallery, avatar picker and bridge (HX1), the free-tier sign-in, the cloud
+onboarding end card and the usage-stats dialog (HX3, HX31), the web-access
+settings page (HX33), their first-run onboarding and its metrics (HX26, HX31),
+the desktop metrics hooks (HX31), the wake-word routing and its "unheard" notice
+(HX19), the portal voice options menu and its metrics (HX19), the preview
+sign-ins boot (HX36). Voice-conversation files that were vendored earlier stay,
+verbatim and with no caller, as `shared/voice-boundary.test.ts` requires, and so
+do the new helpers they import. Their `app/settings/cloud-team-change.ts` and
+`app/shell/wslg-window-controls.tsx` are gone upstream and went with them.
+Later in the same task the vault and real-profile settings (`vault-settings.tsx`,
+`vault-rows.tsx`, `browser-real-profile-panel.tsx`, `lib/preview-signins.ts` — HX24,
+HX36) and the browser terminal socket (`lib/browser-terminal.ts`, HX7-прим.) were
+dropped once the edits [3] and [1] in their importers left them with no caller.
+Session import (`session-import`) is kept: HX30 was cancelled for 0.3 (task T130).
 
 Separately, one vendored test is temporarily excluded from the run rather than
 dropped — see `DONOR_TEMPORARILY_OFF` in `apps/desktop/vitest.config.ts`, which

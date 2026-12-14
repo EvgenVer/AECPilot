@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/fr_session_commands.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -15,6 +15,8 @@ export const frSessionCommands = {
   retryUnsupported: '/retry : impossible de réessayer un contenu multimédia ou des parties inconnues',
   busy: (command: string) =>
     `session occupée — Hermes est encore en train de répondre. Arrêtez d’abord la réponse en cours (bouton Arrêter ou Ctrl+C dans un terminal), puis lancez /${command}.`,
+  titleSet: (title: string, queued: boolean) => `Titre de la session défini : ${title}${queued ? ' (en attente de l’initialisation de la session)' : ''}`,
+  titleCleared: 'Titre de la session effacé.',
   busyCompressing: (command: string) =>
     `session occupée — un /compress est en cours ; lancez /${command} quand il sera terminé.`,
   steerUsage: 'utilisation : /steer <prompt>',

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/starmap/index.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -13,15 +13,14 @@ import { useI18n } from '@/i18n'
 import { $starmapError, $starmapGraph, $starmapLoading, watchStarmapGraph } from '@/store/starmap'
 import type { StarmapGraph } from '@/types/hermes'
 
-import { Panel, PanelEmpty } from '../overlays/panel'
+import { Panel, PanelEmpty, PanelHeader } from '../overlays/panel'
 
 import { StarMap } from './star-map'
 
 // Star map overlay: a top-down map of what Hermes has learned for a profile,
 // over a radial time axis. Data is fetched on demand into the $starmap* atoms;
 // the map itself lives in ./star-map. The chrome is owned by the map itself
-// (timeline scrubber + legend float over the canvas), so there's no panel
-// header here.
+// (timeline scrubber + legend float over the canvas); V2 adds a page heading.
 export function StarmapView({ onClose }: { onClose: () => void }) {
   const { t } = useI18n()
   const graph = useStore($starmapGraph)
@@ -45,6 +44,7 @@ export function StarmapView({ onClose }: { onClose: () => void }) {
 
   return (
     <Panel closeLabel={t.starmap.close} onClose={onClose}>
+      <PanelHeader hideInClassic title={t.starmap.title} />
       {error ? (
         <PanelEmpty description={error} icon="warning" title={t.starmap.loadFailed} />
       ) : !shown && loading ? (

@@ -1,13 +1,13 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/embeds/listing-embed.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { WIDGET_SHELL_CLASS } from '@/components/chat/widget-shell'
 import { ImageLightbox } from '@/components/chat/zoomable-image'
@@ -102,7 +102,7 @@ function ListingCard({ listing }: { listing: Listing }) {
 
         {listing.catches.length > 0 && (
           <span className={cn(META_CLASS, 'mt-2 flex gap-1.5 text-muted-foreground')}>
-            <Codicon className="mt-px shrink-0 text-amber-500" name="warning" size="0.75rem" />
+            <Codicon className="mt-px shrink-0 text-ds-warning" name="warning" size="0.75rem" />
             <span className="min-w-0">{listing.catches.join(' · ')}</span>
           </span>
         )}
@@ -149,26 +149,17 @@ function ListingGallery({ address, images }: { address: string; images: string[]
   const position = openAt === null ? 0 : Math.min(openAt, live.length - 1)
   const { download, saving } = useImageDownload(live[position])
 
-  // Page the set inside the lightbox — a full-size photo is the right place
-  // to go through 40 frames, and the arrow keys are what hands reach for.
-  useEffect(() => {
-    if (openAt === null || live.length < 2) {
-      return
-    }
-
-    const onKey = (event: KeyboardEvent) => {
-      const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-
-      if (delta !== 0) {
-        event.preventDefault()
-        setOpenAt(prev => ((prev ?? 0) + delta + live.length) % live.length)
-      }
-    }
-
-    window.addEventListener('keydown', onKey)
-
-    return () => window.removeEventListener('keydown', onKey)
-  }, [live.length, openAt])
+  // Page the set inside the lightbox, through its gallery contract (arrows,
+  // toolbar, swipe): a full-size photo is the right place to go through 40
+  // frames. The set wraps around at either end.
+  const gallery =
+    live.length < 2
+      ? undefined
+      : {
+          next: live[(position + 1) % live.length],
+          onStep: (src: string) => setOpenAt(live.indexOf(src)),
+          previous: live[(position - 1 + live.length) % live.length]
+        }
 
   if (live.length === 0) {
     return null
@@ -210,6 +201,7 @@ function ListingGallery({ address, images }: { address: string; images: string[]
       <ImageLightbox
         alt={address}
         copy={t.desktop}
+        gallery={gallery}
         onClick={download}
         onOpenChange={open => setOpenAt(open ? position : null)}
         open={openAt !== null}

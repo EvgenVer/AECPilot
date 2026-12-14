@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/pane-shell/tree/renderer/floating-panes.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -19,7 +19,7 @@ import { useStore } from '@nanostores/react'
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef } from 'react'
 
 import { HUD_SURFACE } from '@/app/floating-hud'
-import { TITLEBAR_HEIGHT } from '@/app/shell/titlebar'
+import { titlebarHeightNow } from '@/app/shell/use-touch-titlebar'
 import { useOnboardingChatActive } from '@/components/onboarding/first-run/assembly'
 import { Codicon } from '@/components/ui/codicon'
 import { ContribBoundary, ContribRender } from '@/contrib/react/boundary'
@@ -65,7 +65,7 @@ const $positions = modeLayout.atom<Record<string, StoredRect>>(
 const viewportNow = (): FloatingViewport => ({
   width: window.innerWidth,
   height: window.innerHeight,
-  top: TITLEBAR_HEIGHT
+  top: titlebarHeightNow()
 })
 
 function FloatingPane({ pane }: { pane: Contribution }) {

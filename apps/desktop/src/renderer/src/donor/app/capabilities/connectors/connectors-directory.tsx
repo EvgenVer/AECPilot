@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/connectors/connectors-directory.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -36,6 +36,8 @@ export interface ConnectorsDirectoryProps {
   onServerToggle?: (card: ConnectorCardModel, next: boolean) => void
   onVerb?: (card: ConnectorCardModel) => void
   selectedKey?: null | string
+  /** Whose connectors the installed groups are ("Agent in ops"), said under each one's head. */
+  owner?: string
 }
 
 export function ConnectorsDirectory({
@@ -52,6 +54,7 @@ export function ConnectorsDirectory({
   onRetryHosted,
   onServerToggle,
   onVerb,
+  owner,
   selectedKey = null
 }: ConnectorsDirectoryProps) {
   const { t } = useI18n()
@@ -137,6 +140,7 @@ export function ConnectorsDirectory({
               onPrefetch={onPrefetch}
               onServerToggle={onServerToggle}
               onVerb={onVerb}
+              owner={group.id === 'available' ? undefined : owner}
               selectedKey={selectedKey}
               where={where}
             />
@@ -172,9 +176,11 @@ function Group({
   onPrefetch,
   onServerToggle,
   onVerb,
+  owner,
   selectedKey,
   where
 }: {
+  owner?: string
   busyKey: null | string
   group: ConnectorGroupModel
   onOpen: (card: ConnectorCardModel) => void
@@ -197,6 +203,7 @@ function Group({
           </h2>
           {group.id === 'connected' && showsAttentionFirst(group) ? <p>{copy.connectedNote}</p> : null}
           {group.id === 'off' ? <p>{copy.offNote}</p> : null}
+          {owner ? <p>{owner}</p> : null}
         </div>
       </header>
 

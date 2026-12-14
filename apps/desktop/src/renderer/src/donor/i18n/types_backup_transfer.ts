@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/types_backup_transfer.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -13,6 +13,8 @@ export interface BackupTransferTranslations {
   transferCommand: string
   backupTitle: string
   backupHelp: string
+  /** Why backup and transfer are off on a machine whose settings live in remote configuration. */
+  unavailableHere: string
   backup: string
   backupRunning: string
   backupSaved: string
@@ -52,6 +54,8 @@ export interface BackupTransferTranslations {
   doneHelp: (agent: string) => string
   /** `bots`: the platforms the transfer switched off, already joined for the locale ("Telegram and Discord"). */
   botsOff: (bots: string, agent: string) => string
+  /** `count`: how many scheduled jobs the transfer brought over paused (at least 1). */
+  routinesPaused: (count: number, agent: string) => string
   /** The restore finished but the cloud agent's gateway did not start again. */
   gatewayDown: (agent: string) => string
   undo: string

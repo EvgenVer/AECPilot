@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/hooks/use-middleware-submit.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -9,7 +9,7 @@ import { useCallback, useRef } from 'react'
 
 import { interceptsTypedVoiceStop } from '@/lib/voice-stop-word'
 
-import { runComposerMiddleware } from '../contrib'
+import { agentOnlyNote, runComposerMiddleware } from '../contrib'
 import type { ChatBarProps } from '../types'
 
 interface VoiceStopHandle {
@@ -48,6 +48,13 @@ export function useMiddlewareSubmit(onSubmitProp: ChatBarProps['onSubmit']) {
 
       if (!draft) {
         return false
+      }
+
+      // Agent-only context rides on the model's copy of the message; the chat keeps what was typed.
+      const agentNote = agentOnlyNote(draft)
+
+      if (agentNote) {
+        return onSubmitProp(draft.userText!, { ...options, attachments: draft.attachments, agentNote })
       }
 
       return onSubmitProp(draft.text, { ...options, attachments: draft.attachments })

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ja_notifications.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -33,6 +33,10 @@ export const jaNotifications = {
       label: 'バックグラウンドタスク完了',
       description: 'バックグラウンドのターミナルコマンドが完了しました。'
     },
+    inbox: {
+      label: 'スケジュール済みジョブの結果',
+      description: 'スケジュール済みジョブが完了し、結果が受信トレイに届きました。'
+    },
     credits: {
       label: 'クレジット通知',
       description: 'クレジットの利用が停止または復旧しました。'
@@ -53,6 +57,15 @@ export const jaNotifications = {
       insecure: 'HTTPS(Tailscale serve など)が必要です。通常の HTTP ではタブのタイトルだけが点滅します。',
       unsupported: 'このブラウザーは通知を表示できません。タブのタイトルは引き続き点滅します。'
     }
+  },
+  phonePresence: {
+    title: 'スマートフォン通知でのこのコンピューター',
+    description: 'このウィンドウがあなたの在席について Hermes に伝える内容です。どう扱うかはスマートフォン通知プラグインが決めます。',
+    unsupported: 'このバックエンドでは、スマートフォン通知はアクティビティの影響を受けません。',
+    disconnected: '接続されていません。',
+    watchingComputer: (time: string) => `このウィンドウで会話を開いている間、このコンピューターを最後に使った時刻が Hermes に伝えられます。最後の入力は${time}前です。`,
+    watchingWindow: (time: string) => `このウィンドウで会話を開いている間、このウィンドウを最後に使った時刻が Hermes に伝えられます。最後の入力は${time}前です。`,
+    watchingWindowNoInput: 'このウィンドウで会話を開いている間、このウィンドウを最後に使った時刻が Hermes に伝えられます。まだ入力はありません。'
   },
   test: 'テスト通知を送信',
   testTitle: 'Hermes',

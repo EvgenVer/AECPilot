@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/group-hold-status.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -53,14 +53,16 @@ export function GroupHoldStatus(props: GroupHoldStatusProps) {
 
   return (
     <div
-      className="flex items-start gap-1.5 border-b border-(--ui-stroke-secondary) bg-(--ui-bg-tertiary) px-2.5 py-1.5 text-[0.7rem]"
+      className="border-b border-(--ui-stroke-secondary) bg-(--ui-bg-tertiary) px-4 py-1.5 text-[0.7rem]"
       data-slot="group-hold-status"
       role="status"
     >
-      <Codicon aria-hidden className="mt-0.5 shrink-0 text-(--ui-text-secondary)" name="debug-pause" />
-      <div className="min-w-0">
-        <div className="font-medium text-(--ui-text-primary)">{label}</div>
-        <div className="text-(--ui-text-tertiary)">{b.group.holdReleaseHint}</div>
+      <div className="mx-auto flex w-full max-w-[var(--portal-conversation-column,48rem)] items-start gap-1.5" data-room-hold-inner="">
+        <Codicon aria-hidden className="mt-0.5 shrink-0 text-(--ui-text-secondary)" name="debug-pause" />
+        <div className="min-w-0">
+          <div className="font-medium text-(--ui-text-primary)">{label}</div>
+          <div className="text-(--ui-text-tertiary)">{b.group.holdReleaseHint}</div>
+        </div>
       </div>
     </div>
   )

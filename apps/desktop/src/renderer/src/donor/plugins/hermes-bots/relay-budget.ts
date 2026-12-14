@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/relay-budget.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -21,10 +21,10 @@
 //
 // These three are mirrors of backend values, so a change there must not
 // silently invalidate this constant: relay-deliver-budget.test.ts compares
-// them with hermes_cli/config_defaults.py and tools/bot_relay.py and fails if
+// them with hermes_cli/config_defaults.py and bots/relay.py and fails if
 // the mirrors drift or the margin stops being positive.
 export const RELAY_TURN_LOCK_WAIT_MS = 120_000 // bot_mode.turn_wait_seconds default
-export const RELAY_TURN_ATTEMPT_MS = 600_000 // tools/bot_relay.py TURN_ATTEMPT_TIMEOUT_SECONDS
+export const RELAY_TURN_ATTEMPT_MS = 600_000 // bots/relay.py TURN_ATTEMPT_TIMEOUT_SECONDS
 export const RELAY_TURN_MAX_ATTEMPTS = 2 // first attempt + the policy-gated re-run
 
 export const RELAY_DELIVER_BACKEND_CEILING_MS =
@@ -33,5 +33,5 @@ export const RELAY_DELIVER_BACKEND_CEILING_MS =
 // Settlement + transport headroom on top of the ceiling, so a backend that
 // answers at its own limit still wins the race against this timer.
 export const RELAY_DELIVER_SETTLEMENT_MARGIN_MS = 180_000
-// tools/bot_relay.py REPLY_WAIT_SECONDS rebuilds this sum and waits past it for the relay's timeout reply.
+// bots/relay.py REPLY_WAIT_SECONDS rebuilds this sum and waits past it for the relay's timeout reply.
 export const RELAY_DELIVER_TIMEOUT_MS = RELAY_DELIVER_BACKEND_CEILING_MS + RELAY_DELIVER_SETTLEMENT_MARGIN_MS

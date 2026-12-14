@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/en_error_codes.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -82,6 +82,11 @@ export const enErrorCodes: ThreadCopy['errorCodes'] = {
     body: provider =>
       `Your ${provider} privacy settings exclude every endpoint for this model. Change them on ${provider}, or choose another model.`
   },
+  data_policy_denied: {
+    title: "This chat needs a model that doesn't train on your data",
+    body: (provider, model) =>
+      `This chat holds a result from a connected app. ${model || 'This model'} on ${provider} may train on your data, so Hermes didn't send it. Choose a model that doesn't, or start a new chat.`
+  },
   content_policy_blocked: {
     title: provider => `${provider} declined this message`,
     body: provider => `${provider}'s safety filter refused it. Edit the message and send it again.`
@@ -159,7 +164,7 @@ export const enErrorCodes: ThreadCopy['errorCodes'] = {
   },
   free_tier_rate_limited: {
     title: 'Free allowance used up',
-    body: "It refreshes shortly. Sign in with a Nous account for a bigger allowance, it's free."
+    body: 'Sign in or sign up for Nous Portal to keep going, or connect a different provider.'
   },
   free_tier_at_capacity: {
     title: 'Free tier is busy',
@@ -183,6 +188,6 @@ export const enErrorCodes: ThreadCopy['errorCodes'] = {
   },
   usage_window: {
     title: 'Included usage used up',
-    body: "Your plan's included usage is used up until it resets. Add credits in /topup to keep going."
+    body: "Your plan's included usage is used up until it resets. Add credits in /billing topup to keep going."
   }
 }

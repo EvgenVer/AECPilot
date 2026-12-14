@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/row-helpers.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -84,6 +84,36 @@ export const BOT_ROSTER_SEARCH_THRESHOLD = 8
  *  another conversation entirely. */
 export function botCanonicalSessionId(bot: null | RosterRow | undefined): null | string {
   return bot?.canonical_session?.resolved_id ?? bot?.canonical_session?.id ?? null
+}
+
+/** Match a bare or synthetic RosterRow (from Portal agent cards or Agent
+ *  Settings) against the live roster and merge its canonical_session,
+ *  last_session, and description while keeping the caller's explicit route
+ *  fields intact. Single resolver home shared by SimplifiedBotChatRow and
+ *  openRosterBot. */
+export function hydrateRosterBot(bot: RosterRow, roster: readonly RosterRow[]): RosterRow {
+  const key = botRosterKey(bot)
+  const isLocal = !bot.connectionId || bot.connectionId === 'local'
+
+  const matched =
+    roster.find(row => botRosterKey(row) === key) ??
+    (isLocal
+      ? roster.find(
+          row => (!row.connectionId || row.connectionId === 'local') && !row.remoteSource && row.name === bot.name
+        )
+      : undefined)
+
+  if (!matched) {
+    return bot
+  }
+
+  return {
+    ...matched,
+    ...bot,
+    canonical_session: bot.canonical_session ?? matched.canonical_session,
+    description: bot.description ?? matched.description,
+    last_session: bot.last_session ?? matched.last_session
+  }
 }
 
 /** Worker liveness window: kanban/tool workers heartbeat last_activity_at

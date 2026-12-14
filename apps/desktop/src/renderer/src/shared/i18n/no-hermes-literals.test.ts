@@ -101,7 +101,18 @@ const DEAD_SURFACE_FILES = new Set([
   // называет одна строка ПЕРЕНОСА в Hermes Cloud (HX3), до которой в окне никто не доходит —
   // карточка переноса снята правкой [3] в `backup-settings.tsx`. Если перенос когда-нибудь
   // вернут, строку убрать отсюда, и страж потребует правку [5].
-  join('lib', 'agent-transfer.ts')
+  join('lib', 'agent-transfer.ts'),
+  // v1.0.3 (задача T123): живой голос (SPEC HX19) — промпты и слова, которые его
+  // модель слышит или произносит (`gemini-live.ts`, `voice-live.ts`), слова
+  // пробуждения и остановки (`voice-prompts.ts`), состояния полосы голоса; ряд выбора
+  // канала обновлений их сборок (SPEC HX4, файл без вызывающих). Тестовый помощник
+  // их хранилищ (`test/reset-worker-state.ts`) — не интерфейс.
+  join('lib', 'gemini-live.ts'),
+  join('lib', 'voice-live.ts'),
+  join('store', 'voice-prompts.ts'),
+  join('app', 'chat', 'composer', 'portal', 'portal-voice-strip.tsx'),
+  join('app', 'settings', 'update-channel-row.tsx'),
+  join('test', 'reset-worker-state.ts')
 ])
 
 /** Их каталоги, разрезанные по разделам (0.22.2, T20.7): `ar_boot.ts`,
@@ -223,7 +234,23 @@ const TECHNICAL = new RegExp(
     '\\.hermes-origin\\.json', // маркер-файл установленного пакета плагина, как `.hermes-package.json`
     'hermes gateway run', // команда их CLI в подсказке, как `hermes gateway ensure`
     // Перекопирование онбординга с caafe538 (ревью исправлений T121, п.5, 2026-12-03):
-    'hermes auth add nous' // команда их CLI запасной строки Nous, как `hermes gateway run`
+    'hermes auth add nous', // команда их CLI запасной строки Nous, как `hermes gateway run`
+    // v1.0.3 (задача T123)
+    'hermes mcp add', // команда их CLI в подсказке о серверах MCP
+    'hermes gateway setup', // команда их CLI в подсказке канала
+    '__hermes-new-session-draft__', // ключ черновика новой сессии
+    'hermes-floating-surface', // CSS-класс
+    'hermes-toast-', // CSS-классы и id области уведомлений
+    'hermes-highlights-v1', // ключ кэша подсветки
+    'hermes\\.webapp\\.', // префиксы сообщений окна их веб-приложения
+    'hermes-webapp', // вид клиента в `client.hello`
+    'hermes\\.preview\\.', // ключ локального хранилища предпросмотра
+    'hermes_sign_in', // код действия
+    '__hermesCloudSignIn__', // метка канала их облачного входа
+    "^'hermes market'$", // слово для поиска в палитре, как `'hermes'`
+    // тексты ошибок ядра, с которыми СРАВНИВАЕТСЯ ответ (их надо узнать, а не показать)
+    'hermes gateway (protocol readiness|connection closed|is not connected|request timed out)',
+    'connect to hermes gateway'
   ].join('|')
 )
 

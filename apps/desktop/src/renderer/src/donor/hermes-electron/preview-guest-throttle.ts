@@ -1,11 +1,13 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/electron/preview-guest-throttle.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import type { Session, WebContents } from 'electron'
+
+import { installPreviewGuestPermissionPolicy } from './preview-guest-permissions'
 
 /**
  * The launch/default preview jar. A tab owned by the default profile (or an
@@ -96,7 +98,9 @@ export function applyPreviewGuestAttachPrefs(
   // Remember the resolved preview jar so the activity gate recognizes this
   // guest's own (possibly non-default) session later.
   if (resolveSession && partition) {
-    previewGuestSessions.add(resolveSession(partition))
+    const session = resolveSession(partition)
+    installPreviewGuestPermissionPolicy(session)
+    previewGuestSessions.add(session)
   }
 }
 

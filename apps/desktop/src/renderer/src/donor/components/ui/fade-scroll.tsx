@@ -1,11 +1,11 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/ui/fade-scroll.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
-import { type CSSProperties, type ReactNode, useLayoutEffect, useRef } from 'react'
+import { type CSSProperties, type ReactNode, type RefObject, useLayoutEffect, useRef } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -68,7 +68,8 @@ export function FadeScroll({
   deps,
   fade,
   maxHeight = '9rem',
-  pad
+  pad,
+  ref: scrollRef
 }: {
   children: ReactNode
   className?: string
@@ -76,14 +77,16 @@ export function FadeScroll({
   fade?: string
   maxHeight?: string
   pad?: string
+  ref?: RefObject<HTMLDivElement | null>
 }) {
-  const ref = useRef<HTMLDivElement>(null)
+  const localRef = useRef<HTMLDivElement>(null)
+  const ref = scrollRef ?? localRef
 
   useLayoutEffect(() => {
     if (deps !== undefined && ref.current) {
       ref.current.scrollTop = ref.current.scrollHeight
     }
-  }, [deps])
+  }, [deps, ref])
 
   const style = {
     maxHeight,

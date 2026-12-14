@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/runtime-repository.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -64,19 +64,21 @@ export function useRuntimeMessageRepository(messages: ChatMessage[]): ExportedMe
         parentId = branchParentByGroup.get(message.branchGroupId) ?? null
       }
 
-      // Guard against two `tool-call` parts of one message sharing a
-      // `toolCallId`: assistant-ui's `useResources` throws on the duplicate key
-      // and crash-loops the renderer (#87857). Same class of defensive dedup as
-      // the repeated-`message.id` skip above, one level down at the parts. Keeps
-      // identity when clean, so the cache below is unaffected in the common case.
-      const deduped = withUniqueToolCallIdsWithinMessage(message)
-
       const cachedMessage = cacheRef.current.get(message)
 
-      const runtimeMessage =
-        cachedMessage ?? fromThreadMessageLike(toRuntimeMessage(deduped), message.id, FALLBACK_STATUS)
+      let runtimeMessage = cachedMessage
 
-      if (!cachedMessage) {
+      if (!runtimeMessage) {
+        // Guard against two `tool-call` parts of one message sharing a
+        // `toolCallId`: assistant-ui's `useResources` throws on the duplicate
+        // key and crash-loops the renderer (#87857). Same class of defensive
+        // dedup as the repeated-`message.id` skip above, one level down at the
+        // parts. Only a cache miss needs it: the cached record is already the
+        // normalized result, and rebuilding the parts array for every settled
+        // row on each streamed delta is pure waste.
+        const deduped = withUniqueToolCallIdsWithinMessage(message)
+
+        runtimeMessage = fromThreadMessageLike(toRuntimeMessage(deduped), message.id, FALLBACK_STATUS)
         cacheRef.current.set(message, runtimeMessage)
       }
 

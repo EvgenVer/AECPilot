@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/contrib/runtime-loader.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
@@ -76,6 +76,7 @@ interface LoadOptions {
   /** Agent package whose desktop half this is (unified packages). */
   packageName?: string
   packageOrigin?: PackageOrigin
+  packageVersion?: string
 }
 
 /** Live runtime plugins: id -> disposers (unload/reload support). */
@@ -487,7 +488,8 @@ export async function loadRuntimePlugin(
       kind: options.kind ?? 'disk',
       file: options.file,
       packageName: options.packageName,
-      packageOrigin: options.packageOrigin
+      packageOrigin: options.packageOrigin,
+      packageVersion: options.packageVersion
     }
 
     const failRegistration = (error: unknown) => {
@@ -559,6 +561,7 @@ export async function loadRuntimePlugin(
       file: options.file,
       packageName: options.packageName,
       packageOrigin: options.packageOrigin,
+      packageVersion: options.packageVersion,
       status: 'error',
       error: error instanceof Error ? error.message : String(error)
     })
@@ -613,6 +616,7 @@ interface PackageMarker {
   linkedSource?: string
   origin?: PackageOrigin
   package: string
+  version?: string
 }
 
 /** The installer-written JSON files in a plugin folder, parsed (`null` when absent or unreadable), from one
@@ -666,7 +670,12 @@ function packageMarker(parsed: null | Record<string, unknown>): null | PackageMa
   const pkg = nonEmpty(parsed?.package)
 
   return parsed && pkg
-    ? { linkedSource: parsed.linked ? nonEmpty(parsed.source) : undefined, origin: packageOrigin(parsed), package: pkg }
+    ? {
+        linkedSource: parsed.linked ? nonEmpty(parsed.source) : undefined,
+        origin: packageOrigin(parsed),
+        package: pkg,
+        version: nonEmpty(parsed.version)
+      }
     : null
 }
 
@@ -676,7 +685,7 @@ function packageMarker(parsed: null | Record<string, unknown>): null | PackageMa
 async function readFolderIdentity(
   desktop: Window['hermesDesktop'],
   folder: string
-): Promise<Pick<DiskPlugin, 'defaultEnabled' | 'packageName' | 'packageOrigin' | 'sourceFile'>> {
+): Promise<Pick<DiskPlugin, 'defaultEnabled' | 'packageName' | 'packageOrigin' | 'packageVersion' | 'sourceFile'>> {
   const [markerJson, originJson] = await readFolderJson(desktop, folder, [PACKAGE_MARKER, INSTALL_ORIGIN])
   const marker = packageMarker(markerJson)
   const standalone = !marker && originJson ? packageOrigin(originJson) : undefined
@@ -686,6 +695,7 @@ async function readFolderIdentity(
     defaultEnabled: marker ? false : undefined,
     packageName: marker?.package,
     packageOrigin: marker ? marker.origin : standalone?.catalogName ? standalone : undefined,
+    packageVersion: marker?.version,
     sourceFile: marker?.linkedSource ? `${marker.linkedSource}/plugin.js` : undefined
   }
 }
@@ -697,6 +707,7 @@ interface DiskPlugin {
   /** Agent package this folder is the desktop half of (unified packages). */
   packageName?: string
   packageOrigin?: PackageOrigin
+  packageVersion?: string
   /** Loaded plugin id (null while broken — kept so a fixing save reloads). */
   id: null | string
   /** Origin label (folder name) — the toast/inventory name for load errors. */
@@ -705,6 +716,8 @@ interface DiskPlugin {
   sourceFile?: string
   /** Watch on `sourceFile` — a save re-syncs the copy, then reloads it. */
   sourceWatchId?: null | string
+  /** The `sourceFile` that watch is on: adopting another linked checkout moves `sourceFile`. */
+  sourceWatchFile?: string
   watchId: null | string
 }
 
@@ -771,7 +784,8 @@ async function loadDiskPlugin(entry: DiskPlugin): Promise<boolean> {
       defaultEnabled: entry.defaultEnabled,
       file: entry.file,
       packageName: entry.packageName,
-      packageOrigin: entry.packageOrigin
+      packageOrigin: entry.packageOrigin,
+      packageVersion: entry.packageVersion
     })
 
     // loadRuntimePlugin only disposes the NEW id, so the previous incarnation
@@ -875,9 +889,21 @@ async function watchDiskPluginFile(desktop: NonNullable<Window['hermesDesktop']>
  *  edits their checkout while the app keeps running the copy in
  *  `desktop-plugins/` — the copy is only refreshed on Rescan or restart. */
 async function watchDiskPluginSource(desktop: NonNullable<Window['hermesDesktop']>, record: DiskPlugin): Promise<void> {
-  if (!record.sourceFile || record.sourceWatchId) {
+  if (record.sourceWatchId && record.sourceWatchFile === record.sourceFile) {
     return
   }
+
+  // A copy adopted from another checkout (or one no longer linked): its saves come from elsewhere now.
+  if (record.sourceWatchId) {
+    void desktop.stopPreviewFileWatch(record.sourceWatchId)
+    record.sourceWatchId = null
+  }
+
+  if (!record.sourceFile) {
+    return
+  }
+
+  record.sourceWatchFile = record.sourceFile
 
   try {
     const watch = await desktop.watchPreviewFile(record.sourceFile)

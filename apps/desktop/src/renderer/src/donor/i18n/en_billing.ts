@@ -1,14 +1,26 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/en_billing.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import type { BillingTranslations } from './types_billing'
 
-// Out-of-credits overlay copy (Nous vs. third-party providers), spread into en.ts.
+// Billing copy shared by the thread and composer, spread into en.ts.
 export const enBilling: BillingTranslations = {
+  freePlanLimit: {
+    title: "You've reached the free limit",
+    body: time =>
+      (time ? `Your free usage resets at ${time}. ` : '') +
+      'Plans start at $20/month with included usage on any model and Hermes in the cloud that keeps working when your computer is off.',
+    status: time => (time ? `Free limit reached · Resets at ${time}` : 'Free limit reached'),
+    viewPlans: 'View plans',
+    sendWhenResets: 'Send when it resets',
+    sendsAt: time => `Sends at ${time}`,
+    welcomeBack: 'Welcome back! Would you like me to send your previous prompt?',
+    sendPrompt: 'Send previous prompt'
+  },
   billingBlock: {
     titleNous: 'Out of Nous credits',
     titleProvider: provider => `Out of credits — ${provider}`,

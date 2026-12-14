@@ -1,17 +1,17 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/local-device-switch.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import { LOCAL_CONNECTION_ID } from '@hermes/shared'
-import { useRef, useState } from 'react'
 
-import { FirstRunRemoteSetup } from '@/components/remote-setup/first-run'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { $firstRunRemoteSetupOpen } from '@/components/shell-modal-hosts'
 import { useI18n } from '@/i18n'
+import { hostHas } from '@/lib/host-capabilities'
 import { localBootstrapNeeded } from '@/lib/local-backend-probe'
+import { confirm } from '@/store/confirm'
 import { notifyError } from '@/store/notifications'
 
 export interface LocalDeviceTarget {
@@ -27,24 +27,14 @@ export interface LocalDeviceTarget {
  */
 export function useLocalDeviceSwitch() {
   const { t } = useI18n()
-  const [prompt, setPrompt] = useState<LocalDeviceTarget | null>(null)
-  const [connectOpen, setConnectOpen] = useState(false)
-  const waiter = useRef<((accepted: boolean) => void) | null>(null)
 
-  const settle = (accepted: boolean) => {
-    const resolve = waiter.current
-    waiter.current = null
-    setPrompt(null)
-    resolve?.(accepted)
-  }
-
+  // The install gate lives in the shell-level confirm() host. This hook runs
+  // from the sidebar's connection/profile pickers, which unmount at the narrow
+  // breakpoint; a dialog owned here would vanish mid-resize.
   const request = async (target: LocalDeviceTarget): Promise<boolean> => {
-    if (target.connectionId !== LOCAL_CONNECTION_ID) {
+    // A Webapp tab's `local` is the gateway serving it, not an install on this computer.
+    if (target.connectionId !== LOCAL_CONNECTION_ID || hostHas('servingOriginConnection')) {
       return true
-    }
-
-    if (waiter.current) {
-      return false
     }
 
     let bootstrapNeeded: boolean
@@ -61,37 +51,18 @@ export function useLocalDeviceSwitch() {
       return true
     }
 
-    return new Promise(resolve => {
-      waiter.current = resolve
-      setPrompt(target)
+    // "Connect to existing" opens the setup flow from the host's secondary
+    // action; answering false keeps the picker on This device.
+    return confirm({
+      confirmLabel: t.profiles.fleet.installDeviceConfirm,
+      description: t.profiles.fleet.installDeviceDesc,
+      secondaryAction: {
+        label: t.profiles.fleet.connectExistingInstead,
+        onClick: () => $firstRunRemoteSetupOpen.set(true)
+      },
+      title: t.profiles.fleet.installDeviceTitle
     })
   }
 
-  const fleet = t.profiles.fleet
-
-  const dialog = (
-    <>
-      {prompt ? (
-        <ConfirmDialog
-          confirmLabel={fleet.installDeviceConfirm}
-          description={fleet.installDeviceDesc}
-          dismissOnConfirm
-          onClose={() => settle(false)}
-          onConfirm={() => settle(true)}
-          open
-          secondaryAction={{
-            label: fleet.connectExistingInstead,
-            onClick: () => {
-              settle(false)
-              setConnectOpen(true)
-            }
-          }}
-          title={fleet.installDeviceTitle}
-        />
-      ) : null}
-      {connectOpen ? <FirstRunRemoteSetup onBack={() => setConnectOpen(false)} /> : null}
-    </>
-  )
-
-  return { dialog, request }
+  return { request }
 }

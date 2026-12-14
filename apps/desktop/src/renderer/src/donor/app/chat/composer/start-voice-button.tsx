@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/start-voice-button.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils'
 import { recordAction } from '@/store/desktop-metrics'
 
 import { GHOST_ICON_BTN, PRIMARY_ICON_BTN } from './control-classes'
+import { useVoiceLivePrewarm } from './hooks/use-voice-live-prewarm'
 import { useVoiceEngineName, VoiceEngineRows } from './voice-engine-rows'
 
 /**
@@ -38,6 +39,8 @@ export function StartVoiceButton({
 }) {
   const { t } = useI18n()
   const engine = useVoiceEngineName()
+  // Mint the live engine's session grant while the user reaches for the button.
+  const prewarm = useVoiceLivePrewarm(!disabled)
 
   return (
     <span className="flex items-center">
@@ -51,6 +54,8 @@ export function StartVoiceButton({
             recordAction('composer.voice', 'click')
             onStart()
           }}
+          onFocus={prewarm}
+          onPointerEnter={prewarm}
           size="icon"
           type="button"
         >

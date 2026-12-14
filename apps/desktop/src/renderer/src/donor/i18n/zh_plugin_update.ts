@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/zh_plugin_update.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -9,6 +9,9 @@ import type { TranslationOverrides } from './define-locale'
 
 /** Chinese copy for the Plugins tab: updating an installed plugin and the folders it may use. */
 export const zhPluginUpdate = {
+  capabilitiesTitle: '主机能力',
+  pinInspectionFailed: (pin, reason) => `无法检查提交 ${pin}：${reason}`,
+  pinInspectionMismatch: pin => `尚未检查提交 ${pin}。请重新检查后再安装。`,
   updateToPin: (sha: string) => `更新到 ${sha}`,
   updateFailed: (name: string) => `无法更新 ${name}`,
   updated: (name: string) => `${name} 已更新到当前目录固定提交。重启网关后生效。`,

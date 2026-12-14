@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/gateway-groups.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -33,7 +33,7 @@ import { useI18n } from '@/i18n'
 import { useStoreSelector } from '@/lib/use-session-slice'
 import { cn } from '@/lib/utils'
 import { $connectionsRegistry } from '@/store/connection-registry-state'
-import { newSessionInAgent, newSessionInProfile } from '@/store/profile'
+import { defaultAgentDisplayName, newSessionInAgent, newSessionInProfile } from '@/store/profile'
 import { $sessionProfilesUsage } from '@/store/session'
 import { $sidebarSessionRankIds } from '@/store/sidebar-sort'
 
@@ -135,7 +135,7 @@ export function GatewayProfileGroups({
               <GatewayProfileGroups
                 groups={oneGroupPerProfile(gatewayProfiles.get(group.id)!).map(profile => ({
                   ...profile,
-                  label: profile.profile!
+                  label: defaultAgentDisplayName(profile.profile!)
                 }))}
                 nested
                 onNewSessionSplit={onNewSessionSplit}
@@ -402,8 +402,18 @@ function GatewayProfileGroup({
 
 /** Plugin-contributed chrome at the top of one expanded gateway/profile group
  *  (`sidebar.profileGroup.header`): the Bots plugin mounts its Screen portal
- *  here so the profile's computer is one click away from its sessions. */
-function ProfileGroupHeaderSlot({ connectionId, profile }: { connectionId: null | string; profile: string }) {
+ *  here so the profile's computer is one click away from its sessions. The
+ *  redesign's agent cards mount the same slot under their heading, with their
+ *  own inset (`className`). */
+export function ProfileGroupHeaderSlot({
+  className = 'flex flex-col gap-1 px-2 pb-1',
+  connectionId,
+  profile
+}: {
+  className?: string
+  connectionId: null | string
+  profile: string
+}) {
   const items = useContributions(SIDEBAR_PROFILE_GROUP_HEADER_AREA)
 
   if (!items.length) {
@@ -411,7 +421,7 @@ function ProfileGroupHeaderSlot({ connectionId, profile }: { connectionId: null 
   }
 
   return (
-    <div className="flex flex-col gap-1 px-2 pb-1">
+    <div className={className} data-slot="profile-group-header">
       {items.map(item => {
         const data = item.data as Partial<ProfileGroupHeaderContribution> | undefined
 

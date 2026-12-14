@@ -1,32 +1,25 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/contrib/wiring.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
- *   [3] removed the pet surface (HX1)
+ *   [3] removed the pet surface (HX1): floating sprite, generator overlay, gateway bridge
  *   [3] dropped the Send Diagnostics host — it uploads a debug bundle to
  *       Nous-internal diagnostics storage (`diagnostics.share_nous`), HX3
  *   [3] dropped the credits-notice dev demo — billing (HX2)
- *   [3] dropped the intro-reveal film and the onboarding-chat gate with its
- *       kickoff/handoff hooks (HX26) and the free-tier sign-in dialog (HX3)
- *   [3] the wake phrase no longer starts a continuous voice conversation, and no
- *       longer raises the wake badge that only that conversation could lower —
- *       SPEC HX19 (owner decision 2026-09-08)
- *   [3] the wake word is never armed and a wake event does nothing — all voice
- *       is SPEC HX19 since the owner decision 2026-10-07
- *   [4] their usage telemetry hook (`useDesktopMetrics`) is not wired — SPEC
- *       HX31; their onboarding end card is HX26 and the shared-metrics consent
- *       dialog is HX31 (both not mounted)
- *   [3] first-run onboarding is never decided by the backend (HX26): the
- *       window marks it "does not apply" at mount, which releases the boot
- *       overlay their gate holds; the onboarding-run imports went with it
- *   [3] the session-import view (`SessionImportView`) is not mounted — SPEC
- *       HX30 (owner decision 2026-10-15)
+ *   [3] dropped the free-tier sign-in chip from the portal rail footer (HX3)
+ *   [3] first-run onboarding is never decided by the backend (HX26): their
+ *       `hooks/use-first-run-onboarding` and the `adoptSessionRoute` opener are
+ *       not used; a local hook marks it "does not apply" at mount, which releases
+ *       the boot overlay their gate holds
+ *   [3] the wake word is never armed (`useWakeWordAutoArm`) and a wake event is
+ *       swallowed instead of routed (`routeWakeEvent`) — all voice is SPEC HX19
+ *       since the owner decision 2026-10-07
+ *   [4] their usage telemetry hook (`useDesktopMetrics`) is not wired — SPEC HX31
  *   [3] the real-profile preview sign-in sync is not mounted — SPEC HX36 (owner decision 2026-11-23)
- *   [3] the first-run provider picker registered is ours
- *       (`aec/onboarding/OnboardingOverlay.tsx`, the owner's provider order D-174/D-188)
- *       instead of `@/components/onboarding`'s (review of the L25 fix, 2026-12-03)
+ *   The onboarding overlays (ours, D-174/D-188) are registered in
+ *   `main-window-overlays.tsx`, where v1.0.3 moved them.
  * (no other edits)
  */
 /**
@@ -41,48 +34,47 @@
 
 import { useStore } from '@nanostores/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { type CSSProperties, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { type ComponentProps, type CSSProperties, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
+import { Navigate, useLocation, useNavigate } from 'react-router'
 
 import { formatRefValue } from '@/components/assistant-ui/directive-text'
 import { StartupOverlay } from '@/components/boot-failure-overlay'
-import { ConfirmHost } from '@/components/confirm-host'
-import { DesktopInstallOverlay } from '@/components/desktop-install-overlay'
 import { ExternalOpenFailedDialog } from '@/components/external-open-failed-dialog'
 import { FindBar } from '@/components/find-bar'
 import { GatewayConnectingOverlay } from '@/components/gateway-connecting-overlay'
 import { NotificationStack } from '@/components/notifications'
-import { DesktopOnboardingOverlay } from '../../../aec/onboarding/OnboardingOverlay'
 import { $newSessionTabAction, registerPaneCloser } from '@/components/pane-shell/tree/store'
 import { setWorkspaceScope } from '@/components/pane-shell/workspace-scope'
 import { RemoteDisplayBanner } from '@/components/remote-display-banner'
+import { ShellModalHosts } from '@/components/shell-modal-hosts'
 import { TipHost } from '@/components/tips'
 import { UpdateHoldOverlay } from '@/components/update-hold-overlay'
 import { emitGatewayEvent } from '@/contrib/events'
+import { getLatestSessionMessages } from '@/hermes'
 import { translateNow } from '@/i18n'
 import { type ChatMessage, chatMessageText } from '@/lib/chat-messages'
 import { isMessagingSource } from '@/lib/session-source'
-import { playWakeSound } from '@/lib/wake-sound'
+import { clearAgentPluginRestartsForConnectionSwitch } from '@/store/agent-plugin-restart'
 import { $billingSettingsRequest } from '@/store/billing-block'
 import { $desktopBoot } from '@/store/boot'
 import { $activeConnectionId } from '@/store/connections'
 import { $cronReviewRequest, setCronFocusJobId } from '@/store/cron'
 import { reconnectGateway } from '@/store/gateway-reconnect'
-import { $interfaceMode, shownInMode } from '@/store/interface-mode'
+import { $interfaceMode, $showsAdvancedChrome, shownInMode } from '@/store/interface-mode'
 import { $pinnedSessionIds, pinSession, restoreWorktree, unpinSession } from '@/store/layout'
 import { notifyError } from '@/store/notifications'
+import { $portalStatusBarOpen } from '@/store/portal-status-bar'
 import { markOnboardingDecided } from '@/store/onboarding-presence'
 import { $previewTarget } from '@/store/preview'
 import {
   $activeGatewayProfile,
   $profileScope,
+  $sessionListProfileScope,
   type AgentProfileRoute,
   ALL_PROFILES,
-  ensureGatewayProfile,
-  newSessionInProfile,
   normalizeProfileKey
 } from '@/store/profile'
-import { $newProjectSessionRequest, $startWorkSessionRequest, followActiveSessionCwd } from '@/store/projects'
+import { $startWorkSessionRequest, followActiveSessionCwd } from '@/store/projects'
 import { $backendRestartRequest, $routeRequest } from '@/store/recovery-requests'
 import {
   $activeSessionId,
@@ -107,11 +99,11 @@ import {
   setBusy,
   setMessages
 } from '@/store/session'
+import { $sessionTiles, sessionOwnerOpenable } from '@/store/session-states'
 import { reportPendingUpdateRun } from '@/store/shared-metrics'
+import { usePortalShell } from '@/store/shell-variant'
 import { $archivedSessions } from '@/store/sidebar-archive'
-import { $titlebarAppActionsSide, titlebarAppActionsClusterCounts } from '@/store/titlebar-app-actions'
-import { armWakeWord, stopClientCapture } from '@/store/wake-word'
-import { isAuxiliaryWindow, isBrowserWindow, isHudWindow, isMainWindow } from '@/store/windows'
+import { isAuxiliaryWindow, isBrowserWindow, isHudWindow } from '@/store/windows'
 import { useSkinCommand } from '@/themes/use-skin-command'
 import type { SessionInfo } from '@/types/hermes'
 
@@ -121,6 +113,9 @@ import { useComposerActions } from '../chat/hooks/use-composer-actions'
 import { openNewSessionTab as openNewSessionTabAction } from '../chat/new-session-tab'
 import { CommandPalette } from '../command-palette'
 import { triggerAndRefreshCronJobs } from '../cron/cron-actions'
+import { useHeldPromptRun } from '../discovery/held-prompt-run'
+import { NewVersionNotice } from '../discovery/new-version-notice'
+import { NotificationBell } from '../discovery/notification-tray'
 import { useGatewayBoot } from '../gateway/hooks/use-gateway-boot'
 import { useGatewayRequest } from '../gateway/hooks/use-gateway-request'
 import { useHermesConfigRecord } from '../hooks/use-config-record'
@@ -128,20 +123,37 @@ import { useKeybinds } from '../hooks/use-keybinds'
 import { useHudHandoff } from '../hud/handoff'
 import { ModelPickerOverlay } from '../model-picker-overlay'
 import { ModelVisibilityOverlay } from '../model-visibility-overlay'
-import { mainChatOccupied, openSession, openSessionFromPicker } from '../open-session'
+import {
+  mainChatOccupied,
+  openSession,
+  openSessionFromPicker,
+  type OpenSessionNavigate,
+  promoteSessionToMain
+} from '../open-session'
+import { AgentsFrameFallback, PageFrameFallback, SettingsFrameFallback } from '../overlays/page-frame-fallback'
+import {
+  AgentsView,
+  CommandCenterView,
+  CronView,
+  preloadRailPagesInRedesign,
+  ProfilesView,
+  SettingsView,
+  StarmapView,
+  WebhooksView
+} from '../page-views'
+import { PortalStatusBar } from '../redesign/portal-status-bar'
 import { FileActionDialogs } from '../right-sidebar/file-actions'
 import { RemoteFolderPicker } from '../right-sidebar/files/remote-picker'
 import { resetProjectTreeState } from '../right-sidebar/files/use-project-tree'
-import { PersistentTerminal } from '../right-sidebar/terminal/persistent'
 import { closeAllTerminals } from '../right-sidebar/terminal/terminals'
 import {
   CRON_ROUTE,
-  navigateToWorkspacePage,
   routeSessionId,
   sessionRoute,
   SETTINGS_ROUTE,
   syncWorkspaceRoute
 } from '../routes'
+import { SessionImportView } from '../session-import'
 import { SessionPickerOverlay } from '../session-picker-overlay'
 import { SessionSwitcher } from '../session-switcher'
 import { useBackgroundQueueDrain } from '../session/hooks/use-background-queue-drain'
@@ -153,16 +165,22 @@ import { useModelControls } from '../session/hooks/use-model-controls'
 import { useOwnerQueueReconcile } from '../session/hooks/use-owner-queue-reconcile'
 import { usePreviewRouting } from '../session/hooks/use-preview-routing'
 import { usePromptActions } from '../session/hooks/use-prompt-actions'
-import { useRouteResume } from '../session/hooks/use-route-resume'
+import { retryManualRouteResume, useRouteResume } from '../session/hooks/use-route-resume'
 import { useSessionActions } from '../session/hooks/use-session-actions'
+import type { BranchTarget } from '../session/hooks/use-session-actions/options'
+import { transcriptRestScope } from '../session/hooks/use-session-actions/provisional-transcript'
+import { ambientResumeConnectionId } from '../session/hooks/use-session-actions/resume-owner'
 import { useSessionListActions } from '../session/hooks/use-session-list-actions'
 import { useSessionStateCache } from '../session/hooks/use-session-state-cache'
 import { useTranscriptPeerSync } from '../session/hooks/use-transcript-peer-sync'
 import { startWorkspaceSession } from '../session/workspace-session-target'
+import { commandCenterRedirectTarget } from '../settings/command-center-redirect'
 import { PluginInstallModal } from '../settings/plugin-install-modal'
+import { useTitlebarClusterCounts } from '../shell/band-tools'
 import { useOverlayRouting } from '../shell/hooks/use-overlay-routing'
 import { useWindowControlsOverlayWidth } from '../shell/hooks/use-window-controls-overlay-width'
 import {
+  bandEndsAtWindow,
   TITLEBAR_CHROME_CHANGED_EVENT,
   titlebarControlsPosition,
   titlebarControlsYNudge,
@@ -170,9 +188,10 @@ import {
   titlebarToolsWidthCss,
   TOUCH_TITLEBAR_HEIGHT
 } from '../shell/titlebar'
-import { TitlebarControls } from '../shell/titlebar-controls'
+import { TitlebarControls, TitlebarSessionTab } from '../shell/titlebar-controls'
 import { useTouchTitlebar } from '../shell/use-touch-titlebar'
-import { WslgWindowControls } from '../shell/wslg-window-controls'
+import { WindowControls } from '../shell/window-controls'
+import { StableNavigateContext, useStableNavigateSource } from '../stable-navigate'
 import { UpdatesOverlay } from '../updates-overlay'
 
 import { ContribWiringContext } from './context'
@@ -184,37 +203,28 @@ import {
   useBackgroundSync
 } from './hooks/use-background-sync'
 import { useDesktopIntegrations } from './hooks/use-desktop-integrations'
-// EDIT [3]: the pet (floating sprite, generator overlay, its gateway bridge)
-// is HX1.
 // EDIT [4]: their `useDesktopMetrics` (usage telemetry for Nous) is not wired —
 // SPEC HX31; without its requester every `recordAction` stays local and inert.
+import { useNewProjectSessionRequest } from './hooks/use-new-project-session-request'
+// EDIT [3]: the pet (floating sprite, generator overlay, its gateway bridge)
+// is HX1.
 // EDIT [3] SPEC HX36 (owner decision 2026-11-23): the real-profile sign-in sync on launch is not mounted.
 import { useQuickEntryBridge } from './hooks/use-quick-entry-bridge'
 import { useSessionTileDelegate } from './hooks/use-session-tile-delegate'
+import { MainWindowOverlays } from './main-window-overlays'
 import { McpInstallDeepLinkDialog } from './mcp-install-deeplink-dialog'
-// EDIT [3]: the onboarding-chat kickoff/handoff hooks are gone with the
-// onboarding chat (HX26) — see the gates below.
 import { useTitlebarToolContributions } from './panes'
 import { type AmbientGatewayRequest, createSessionRpcDispatcher } from './session-rpc-dispatcher'
+import { SimplifiedNavigationSurface } from './simplified-navigation-surface'
 import { ChatRoutesSurface, SidebarSurface, StatusbarSurface, TerminalSurface } from './surfaces'
+import { TerminalHostSurface } from './terminal-host'
 import type { WiringActions, WiringApi } from './types'
 import {
-  useFreshSessionRequest,
+  useFreshSessionSync,
   useGatewayScopeRefresh,
   useOpenKeybindsListener,
   usePublishRestartPreviewServer
 } from './wiring-effects'
-
-// Overlay views the controller mounts over the shell — lazy, load on demand.
-// The workspace-route full-page views (skills/messaging/artifacts) are the
-// ChatRoutesSurface's and live in ./surfaces.
-const AgentsView = lazy(async () => ({ default: (await import('../agents')).AgentsView }))
-const CommandCenterView = lazy(async () => ({ default: (await import('../command-center')).CommandCenterView }))
-const CronView = lazy(async () => ({ default: (await import('../cron')).CronView }))
-const WebhooksView = lazy(async () => ({ default: (await import('../webhooks')).WebhooksView }))
-const ProfilesView = lazy(async () => ({ default: (await import('../profiles')).ProfilesView }))
-const SettingsView = lazy(async () => ({ default: (await import('../settings')).SettingsView }))
-const StarmapView = lazy(async () => ({ default: (await import('../starmap')).StarmapView }))
 
 // Surfaces (the four wired panes), the render context + WiredPane, and the
 // WiringActions/WiringApi contracts all live in sibling modules — this file is
@@ -227,7 +237,7 @@ function useRouteRequestNavigation(navigate: ReturnType<typeof useNavigate>): vo
   const routeRequest = useStore($routeRequest)
   const routeRequestSeenRef = useRef(0)
 
-  // eslint-disable-next-line no-restricted-syntax -- one-shot request-seen sentinel, not an atom mirror
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- one-shot request-seen sentinel, not an atom mirror
   useEffect(() => {
     if (!routeRequest || routeRequest.seq === routeRequestSeenRef.current) {
       return
@@ -238,17 +248,67 @@ function useRouteRequestNavigation(navigate: ReturnType<typeof useNavigate>): vo
   }, [navigate, routeRequest])
 }
 
-// EDIT [3]: their `useFirstRunOnboarding` asked the backend whether the
-// first-run onboarding chat (and its intro film) is due — HX26; our own
-// first-run wizard (aec/onboarding) runs instead. What stays is the answer
-// their gate waits for: onboarding does not apply, so every "not during setup"
-// surface — the boot overlay first of all — is released at once.
-function useFirstRunOnboarding(): void {
-  useEffect(() => {
-    markOnboardingDecided()
-  }, [])
+/** The redesign's status bar: its toggle always, and the statusbar's data only while it is open (the
+ *  status poll goes with it). */
+function PortalStatusBarSource(props: {
+  actions: WiringActions
+  agentsOpen: boolean
+  chatOpen: boolean
+  commandCenterOpen: boolean
+}) {
+  const advanced = useStore($showsAdvancedChrome)
+  const open = useStore($portalStatusBarOpen)
+
+  return <PortalStatusBar>{advanced && open && <StatusbarSurface {...props} chatStatus />}</PortalStatusBar>
 }
 
+function useStatusbarSurfaces(
+  actions: WiringActions,
+  agentsOpen: boolean,
+  chatOpen: boolean,
+  commandCenterOpen: boolean
+) {
+  return useMemo(
+    () => ({
+      statusbarNode: (
+        <StatusbarSurface
+          actions={actions}
+          agentsOpen={agentsOpen}
+          chatOpen={chatOpen}
+          commandCenterOpen={commandCenterOpen}
+        />
+      ),
+      systemStatusNode: (
+        <StatusbarSurface
+          actions={actions}
+          agentsOpen={agentsOpen}
+          chatOpen={chatOpen}
+          commandCenterOpen={commandCenterOpen}
+          variant="system"
+        />
+      ),
+      globalNavNode: (
+        <SimplifiedNavigationSurface
+          footer={
+            <>
+              <NotificationBell />
+              <NewVersionNotice />
+              {/* EDIT [3]: the free-tier sign-in chip is their cloud (HX3). */}
+              <PortalStatusBarSource
+                actions={actions}
+                agentsOpen={agentsOpen}
+                chatOpen={chatOpen}
+                commandCenterOpen={commandCenterOpen}
+              />
+            </>
+          }
+          onNavigate={item => actions.onNavigate(item)}
+        />
+      )
+    }),
+    [actions, agentsOpen, chatOpen, commandCenterOpen]
+  )
+}
 // Recovery actions raised by toast buttons (Restart Hermes, Open Billing, cron
 // review) fire from stores with no router context. Each counter is
 // consumed here: the ref skips the initial mount value, and only a fresh
@@ -262,7 +322,7 @@ function useRecoveryRequestToasts(): void {
   const backendRestartSeenRef = useRef(0)
   const cronReviewSeenRef = useRef(0)
 
-  // eslint-disable-next-line no-restricted-syntax -- one-shot request-seen sentinel, not an atom mirror
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- one-shot request-seen sentinel, not an atom mirror
   useEffect(() => {
     if (backendRestartRequest === backendRestartSeenRef.current) {
       return
@@ -283,7 +343,7 @@ function useRecoveryRequestToasts(): void {
     }
   }, [backendRestartRequest])
 
-  // eslint-disable-next-line no-restricted-syntax -- one-shot request-seen sentinel, not an atom mirror
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- one-shot request-seen sentinel, not an atom mirror
   useEffect(() => {
     if (billingSettingsRequest === billingSettingsSeenRef.current) {
       return
@@ -296,7 +356,7 @@ function useRecoveryRequestToasts(): void {
     }
   }, [billingSettingsRequest, navigate])
 
-  // eslint-disable-next-line no-restricted-syntax -- one-shot request-seen sentinel, not an atom mirror
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- one-shot request-seen sentinel, not an atom mirror
   useEffect(() => {
     if (cronReviewRequest === cronReviewSeenRef.current) {
       return
@@ -327,11 +387,97 @@ function useTitlebarControlsVars(controlsPos: { left: number; top: number }): CS
   } as CSSProperties
 }
 
+/** Classic keeps the Command Center overlay; the redesign redirects its deep links into Settings. */
+function CommandCenterOverlay({
+  portal,
+  search,
+  ...props
+}: ComponentProps<typeof CommandCenterView> & { portal: boolean; search: string }) {
+  if (portal) {
+    return <Navigate replace to={commandCenterRedirectTarget(search)} />
+  }
+
+  return (
+    <Suspense fallback={<PageFrameFallback frame="page" onClose={props.onClose} />}>
+      <CommandCenterView {...props} />
+    </Suspense>
+  )
+}
+
+// One owner-aware door for "open a stored session from a list row" — the
+// sessions sidebar, the Cron page's run history and the command center all
+// funnel here. The clicked ROW is the identity, not its bare id: two
+// profiles can hold twins with the same stored id (#92454), and an id-only
+// resume resolves against whichever cached row is found first — the user
+// clicks a row previewing profile A (or a cron run served by an SSH backend)
+// and the resume dials the ambient backend instead, so the transcript never
+// loads (#82527). Pin the row's own (connection, profile) as the resume owner
+// before navigating; untagged rows (single-profile installs and the legacy
+// primary-SSH path) keep the ambient/id-only path. Clear any stale explicit
+// hint first: older builds incorrectly persisted those rows as `local`,
+// which made a remote session click switch to the Mac backend and fail with
+// "session not found".
+function openStoredSessionFromWiring(
+  sessionId: string,
+  session: SessionInfo | undefined,
+  navigate: OpenSessionNavigate,
+  runtimeIdByStoredSessionId: Map<string, string>
+): void {
+  // An omitted row still has durable metadata in the unified list; resolve it
+  // before deciding the owner and whether a speculative read is safe.
+  const listedRow = session ?? ownerLookupSessionRows().find(row => sessionMatchesStoredId(row, sessionId))
+  const ownerRoute = sessionOwnerRouteFromRow(listedRow)
+  const hasExplicitOwner = Boolean(ownerRoute)
+  const alreadyWarm = runtimeIdByStoredSessionId.has(sessionId)
+  const alreadyOpen = $sessionTiles.get().some(tile => tile.storedSessionId === sessionId)
+
+  // Dispatch the newest-page read at click time, before React commits the
+  // route transition (HADESK-427), but only for a row whose owner is proven
+  // and whose transcript is not already in hand. A speculative untagged read
+  // could poison another backend's tail.
+  if (sessionId && hasExplicitOwner && !alreadyWarm && !alreadyOpen && sessionOwnerOpenable(sessionId, ownerRoute)) {
+    void Promise.resolve()
+      .then(() =>
+        getLatestSessionMessages(
+          sessionId,
+          transcriptRestScope(ownerRoute, listedRow, ambientResumeConnectionId()),
+          { handoff: 'seed' }
+        )
+      )
+      .catch(() => undefined)
+  }
+
+  if (ownerRoute) {
+    requestSessionResume(sessionId, ownerRoute)
+  } else {
+    forgetSessionOwnerHintsForSession(sessionId)
+    requestSessionResume(sessionId)
+  }
+
+  openSession(
+    sessionId,
+    navigate,
+    'in-place',
+    ownerRoute ? { ownerRoute, workspaceMode: 'sessions' } : { workspaceMode: 'sessions' }
+  )
+}
+
+// EDIT [3]: their `useFirstRunOnboarding` (hooks/use-first-run-onboarding) asked the
+// backend whether the first-run onboarding chat (and its intro film) is due — HX26;
+// our own first-run wizard (aec/onboarding) runs instead. What stays is the answer
+// their gate waits for: onboarding does not apply, so every "not during setup"
+// surface — the boot overlay first of all — is released at once.
+function useFirstRunOnboarding(): void {
+  useEffect(() => {
+    markOnboardingDecided()
+  }, [])
+}
+
 export function ContribWiring({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const location = useLocation()
-  const navigate = useNavigate()
-
+  const navigate = useStableNavigateSource()
+  const portal = usePortalShell()
   const busyRef = useRef(false)
   const creatingSessionRef = useRef(false)
   const activeTranscriptSignatureRef = useRef(new Map<string, string>())
@@ -346,6 +492,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
 
   useRouteRequestNavigation(navigate)
   useRecoveryRequestToasts()
+  useEffect(() => preloadRailPagesInRedesign(), [])
 
   const freshDraftReady = useStore($freshDraftReady)
   const resumeFailedSessionId = useStore($resumeFailedSessionId)
@@ -357,6 +504,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   const activeConnectionId = useStore($activeConnectionId)
   const activeGatewayProfile = useStore($activeGatewayProfile)
   const profileScope = useStore($profileScope)
+  const sessionListProfileScope = useStore($sessionListProfileScope)
   const boot = useStore($desktopBoot)
 
   const routedSessionId = routeSessionId(location.pathname)
@@ -447,7 +595,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   )
 
   const { loadMoreMessagingForPlatform, loadMoreSessions, refreshCronJobs, refreshMessagingSessions, refreshSessions } =
-    useSessionListActions({ profileScope })
+    useSessionListActions({ profileScope: sessionListProfileScope })
 
   const { changeSessionCwd, refreshProjectBranch } = useCwdActions({
     activeSessionIdRef,
@@ -459,7 +607,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     requestGateway
   })
 
-  const { refreshHermesConfig, sttEnabled, voiceMaxRecordingSeconds } = useHermesConfig({ activeSessionIdRef })
+  const { refreshHermesConfig, sttEnabled } = useHermesConfig({ activeSessionIdRef })
 
   const { applySavedMainModel, followDefaultModel, refreshCurrentModel, selectModel } = useModelControls({
     cacheOwnerConnectionId: activeConnectionId || undefined,
@@ -582,7 +730,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     updateSessionState
   })
 
-  useFreshSessionRequest(startFreshSessionDraft)
+  useFreshSessionSync(startFreshSessionDraft, navigate, location.pathname, selectedStoredSessionId, activeSessionId)
   useGatewayScopeRefresh(activeConnectionId, activeGatewayProfile, refreshCurrentModel, refreshHermesConfig)
 
   // New session anchored to a workspace. Seeds cwd + branch from the clicked
@@ -626,7 +774,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   const startWorkSessionRequest = useStore($startWorkSessionRequest)
   const lastStartWorkTokenRef = useRef(startWorkSessionRequest?.token ?? 0)
 
-  // eslint-disable-next-line no-restricted-syntax -- legitimate non-atom ref write (see eslint rule comment)
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     if (!startWorkSessionRequest || startWorkSessionRequest.token === lastStartWorkTokenRef.current) {
       return
@@ -644,39 +792,17 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   }, [startSessionInWorkspace, startWorkSessionRequest])
 
   useFirstRunOnboarding()
-  // EDIT [3]: `runCreatePinnedTo` (the onboarding handoff's only caller) is gone
-  // with the hooks above (HX26); `handoffCreateProfileRef` stays unset.
+  // EDIT [3]: the onboarding-chat opener (`adoptSessionRoute`) is gone with the
+  // onboarding chat (HX26), and the wake word is never armed (`useWakeWordAutoArm`)
+  // — all voice is SPEC HX19 since the owner decision 2026-10-07.
 
-  // "New project" DRAG completion: the dialog created a project that was
-  // dropped onto a chat zone (tab-strip slot / pane edge / pane center). Open
-  // its fresh session draft exactly there — the same `openNewSessionTile`
-  // create path the new-session drags use — so the project starts, and stays,
-  // where it was dropped. Consume-once: drop the request after handling.
-  const newProjectSessionRequest = useStore($newProjectSessionRequest)
-
-  useEffect(() => {
-    if (!newProjectSessionRequest) {
-      return
-    }
-
-    const { path, placement } = newProjectSessionRequest
-
-    $newProjectSessionRequest.set(null)
-    void openNewSessionTile(placement.dir, {
-      anchor: placement.anchor,
-      before: placement.before,
-      cwd: path,
-      // Same draft-tab contract as onNewSessionSplit: a center/strip drop is
-      // an unlisted draft tab until its first turn; an edge split lists.
-      listed: placement.dir === 'center' ? false : undefined
-    })
-  }, [newProjectSessionRequest, openNewSessionTile])
+  useNewProjectSessionRequest(openNewSessionTile)
 
   const composer = useComposerActions({ activeSessionId, currentCwd, requestGateway })
 
   const branchInNewChat = useCallback(
-    async (messageId?: string) => {
-      const branched = await branchCurrentSession(messageId)
+    async (messageId?: string, target?: BranchTarget, historyRowId?: null | number) => {
+      const branched = await branchCurrentSession(messageId, target, historyRowId)
 
       if (branched) {
         await refreshSessions().catch(() => undefined)
@@ -703,7 +829,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   } = usePromptActions({
     activeSessionId,
     activeSessionIdRef,
-    branchCurrentSession: branchInNewChat,
+    branchCurrentSession: target => branchInNewChat(undefined, target),
     busyRef,
     createBackendSessionForSend,
     getRoutedStoredSessionId,
@@ -742,12 +868,12 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     updateSessionState
   })
 
-  // The popped-out pet overlay's bridge back into the app.
 
-  // The global-hotkey Quick Entry window's bridge: its captured text rides the
-  // SAME submit machinery the normal composer uses (current chat / picked
-  // session / new session), and it hears gateway truth from this window.
+  // The Quick Entry window's captured text, and a message held until sign up (held-prompt-run.ts),
+  // ride the SAME submit machinery the normal composer uses (current chat / picked session / new
+  // session), hearing gateway truth from this window.
   useQuickEntryBridge({ submitText, submitTextToNewSession })
+  useHeldPromptRun(submitTextToNewSession)
 
   // Leaving HUD mode hands this window the session back (see hud/handoff).
   useHudHandoff({ navigate, resumeSession })
@@ -798,6 +924,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     freshDraftReady,
     gatewayState,
     locationPathname: location.pathname,
+    locationSearch: location.search,
     resumeSession,
     resumeFailedSessionId,
     resumeExhaustedSessionId,
@@ -816,9 +943,9 @@ export function ContribWiring({ children }: { children: ReactNode }) {
       emitGatewayEvent(event)
 
       // EDIT [3]: здесь слово-активатор переводил на профиль и открывал свежую
-      // сессию (освободив микрофон и сыграв звук). Голос исключён целиком —
+      // сессию с голосовым разговором (`routeWakeEvent`). Голос исключён целиком —
       // SPEC HX19, решение владельца 2026-10-07 (задача 3H.2); слово не
-      // взводится, и событие, если старое ядро его всё же пришлёт, гасится здесь.
+      // взводится, и событие, если ядро его всё же пришлёт, гасится здесь.
       if (event.type === 'wake.detected') {
         return
       }
@@ -834,6 +961,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
       resetOverlayReturnRoute()
       resetProjectTreeState()
       closeAllTerminals()
+      clearAgentPluginRestartsForConnectionSwitch()
     },
     handleGatewayEvent: handleGatewayEventWithPlugins,
     handleServerRequest,
@@ -846,10 +974,6 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     refreshHermesConfig,
     refreshSessions
   })
-
-  // EDIT [3]: здесь на каждом открытии шлюза взводилось слово-активатор
-  // (`armWakeWord` → `wake.start`). Этот вызов и заставлял ядро ставить пакеты
-  // распознавания в своё окружение (D-184). Голос исключён целиком — SPEC HX19.
 
   useEffect(() => {
     if (gatewayState !== 'open' || isAuxiliaryWindow()) {
@@ -906,7 +1030,6 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   // the record is still loading holds the restore latch open; a failed fetch
   // falls back to the historical behavior (resume).
   const configRecord = useHermesConfigRecord()
-
   const resumeLastSession = configRecord.isPending
     ? undefined
     : (configRecord.data?.display as { resume_last_session?: unknown } | undefined)?.resume_last_session !== false
@@ -914,6 +1037,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   useDesktopIntegrations({
     activeProfile: normalizeProfileKey(activeGatewayProfile),
     chatOpen,
+    creatingSessionRef,
     hasPreview: Boolean(previewTarget),
     locationPathname: location.pathname,
     navigate,
@@ -984,36 +1108,13 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   // close GESTURE (⌘-click / middle-click) — the strip reads the closer, not
   // the `uncloseable` flag, so the pane stays undismissable either way.
   useEffect(() => {
-    registerPaneCloser('workspace', () => void closeWorkspaceTab(id => navigate(sessionRoute(id))))
+    registerPaneCloser('workspace', () => void closeWorkspaceTab((id, owner) => promoteSessionToMain(id, navigate, owner)))
 
     return () => registerPaneCloser('workspace')
   }, [navigate])
 
-  // One owner-aware door for "open a stored session from a list row" — the
-  // sessions sidebar, the Cron page's run history and the command center all
-  // funnel here. The clicked ROW is the identity, not its bare id: two
-  // profiles can hold twins with the same stored id (#92454), and an id-only
-  // resume resolves against whichever cached row is found first — the user
-  // clicks a row previewing profile A (or a cron run served by an SSH backend)
-  // and the resume dials the ambient backend instead, so the transcript never
-  // loads (#82527). Pin the row's own (connection, profile) as the resume owner
-  // before navigating; untagged rows (single-profile installs and the legacy
-  // primary-SSH path) keep the ambient/id-only path. Clear any stale explicit
-  // hint first: older builds incorrectly persisted those rows as `local`,
-  // which made a remote session click switch to the Mac backend and fail with
-  // "session not found".
-  const openStoredSession = (sessionId: string, session?: SessionInfo) => {
-    const ownerRoute = sessionOwnerRouteFromRow(session)
-
-    if (ownerRoute) {
-      requestSessionResume(sessionId, ownerRoute)
-    } else {
-      forgetSessionOwnerHintsForSession(sessionId)
-      requestSessionResume(sessionId)
-    }
-
-    openSession(sessionId, navigate)
-  }
+  const openStoredSession = (sessionId: string, session?: SessionInfo) =>
+    openStoredSessionFromWiring(sessionId, session, navigate, runtimeIdByStoredSessionIdRef.current)
 
   // The controller's entire callback surface, gathered into the stable
   // `actions` bag. `nextActions` is TS-checked against WiringActions each
@@ -1025,20 +1126,21 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     onAddUrl: url => composer.addContextRefAttachment(`@url:${formatRefValue(url)}`, url),
     // The row menu reuses this verb on archived rows, so it restores there
     // (#98813). The clicked row's flag is what the menu showed, so it decides;
-    // the caches are only a fallback for callers that pass no row.
-    onArchiveSession: (sessionId, session) => {
-      const isArchived = session
-        ? session.archived === true
-        : ownerLookupSessionRows().some(row => row.archived === true && sessionMatchesStoredId(row, sessionId)) ||
-          $archivedSessions.get().some(row => sessionMatchesStoredId(row, sessionId))
+    // the caches are only a fallback for callers that pass no row. The row
+    // also carries the owner, so either verb reaches the machine that owns it.
+    onArchiveSession: (sessionId, row) => {
+      const isArchived = row
+        ? row.archived === true
+        : ownerLookupSessionRows().some(r => r.archived === true && sessionMatchesStoredId(r, sessionId)) ||
+          $archivedSessions.get().some(r => sessionMatchesStoredId(r, sessionId))
 
-      void (isArchived ? unarchiveSession(sessionId, session) : archiveSession(sessionId))
+      void (isArchived ? unarchiveSession(sessionId, row) : archiveSession(sessionId, row))
     },
     onAttachDroppedItems: composer.attachDroppedItems,
     onAttachImageBlob: composer.attachImageBlob,
     onAttachPastedText: composer.attachPastedText,
-    onBranchInNewChat: messageId => void branchInNewChat(messageId),
-    onBranchSession: sessionId => void branchStoredSession(sessionId),
+    onBranchInNewChat: (messageId, historyRowId) => void branchInNewChat(messageId, undefined, historyRowId),
+    onBranchSession: (sessionId, profile, row) => void branchStoredSession(sessionId, profile, row),
     onCancel: cancelRun,
     onDeleteSelectedSession: () => {
       const id = $selectedStoredSessionId.get()
@@ -1047,7 +1149,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
         void removeSession(id)
       }
     },
-    onDeleteSession: sessionId => void removeSession(sessionId),
+    onDeleteSession: (sessionId, row) => void removeSession(sessionId, row),
     onDismissError: dismissError,
     onEdit: editMessage,
     onLoadMoreMessaging: loadMoreMessagingForPlatform,
@@ -1070,6 +1172,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
       }),
     onPasteClipboardImage: opts => composer.pasteClipboardImage(opts),
     onPickFiles: () => void composer.pickContextPaths('file'),
+    onPickFilesOrPhotos: () => void composer.pickContextPaths('file', { attachImages: true }),
     onPickFolders: () => void composer.pickContextPaths('folder'),
     onPickImages: () => void composer.pickImages(),
     onReload: reloadFromMessage,
@@ -1079,7 +1182,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     // otherwise load it into main. Same owner-aware door every other session
     // link uses (openStoredSession).
     onResumeSession: openStoredSession,
-    onRetryResume: sessionId => void resumeSession(sessionId, true),
+    onRetryResume: sessionId => retryManualRouteResume(resumeSession, sessionId),
     onSteer: steerPrompt,
     onSteerHidden: injectHiddenPrompt,
     onSubmit: submitText,
@@ -1120,33 +1223,22 @@ export function ContribWiring({ children }: { children: ReactNode }) {
 
   const terminalNode = useMemo(() => <TerminalSurface />, [])
 
-  const statusbarNode = useMemo(
-    () => (
-      <StatusbarSurface
-        actions={actions}
-        agentsOpen={agentsOpen}
-        chatOpen={chatOpen}
-        commandCenterOpen={commandCenterOpen}
-      />
-    ),
-    [actions, agentsOpen, chatOpen, commandCenterOpen]
-  )
+  const { statusbarNode, systemStatusNode, globalNavNode } = useStatusbarSurfaces(actions, agentsOpen, chatOpen, commandCenterOpen)
 
-  // The voice cap changes only on config load; the gateway instance + all
-  // chat reactivity are subscribed inside ChatRoutesSurface / ChatView.
-  const chatRoutesNode = useMemo(
-    () => <ChatRoutesSurface actions={actions} maxVoiceRecordingSeconds={voiceMaxRecordingSeconds} />,
-    [actions, voiceMaxRecordingSeconds]
-  )
+  // The gateway instance + all chat reactivity are subscribed inside
+  // ChatRoutesSurface / ChatView.
+  const chatRoutesNode = useMemo(() => <ChatRoutesSurface actions={actions} />, [actions])
 
   const api = useMemo<WiringApi>(
     () => ({
+      globalNav: globalNavNode,
       chatRoutes: chatRoutesNode,
       sidebar: sidebarNode,
       statusbar: statusbarNode,
-      terminal: terminalNode
+      terminal: terminalNode,
+      terminalHost: <TerminalHostSurface onAddSelectionToChat={composer.addTerminalSelectionAttachment} />
     }),
-    [chatRoutesNode, sidebarNode, statusbarNode, terminalNode]
+    [composer.addTerminalSelectionAttachment, globalNavNode, chatRoutesNode, sidebarNode, statusbarNode, terminalNode]
   )
 
   // The REAL titlebar tool clusters (sidebar/flip toggles, haptics, keybinds,
@@ -1169,16 +1261,16 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     windowButtonPosition: connection?.windowButtonPosition
   }
 
-  const titlebarToolsRight = titlebarToolsRightCss(nativeOverlayWidth, titlebarChrome)
-  // WSLg: Electron's native overlay drifts its hit-region under RAIL, so the
-  // renderer paints its own min/max/close (main decides via customWindowControls).
   const customWindowControls = connection?.customWindowControls ?? window.hermesDesktop?.windowControls?.custom ?? false
-  const appActionsSide = useStore($titlebarAppActionsSide)
+  // Windows/Linux/WSLg: the window has no native caption buttons, so the
+  // renderer paints its own min/max/close (main decides via customWindowControls).
+  const titlebarToolsRight = titlebarToolsRightCss(nativeOverlayWidth, titlebarChrome, customWindowControls)
   const interfaceMode = useStore($interfaceMode)
   const shownTool = shownInMode(interfaceMode)
   const paneToolCount = rightTitlebarTools.filter(tool => !tool.hidden && shownTool(tool)).length
   const leftExtraCount = leftTitlebarTools.filter(tool => !tool.hidden && shownTool(tool)).length
-  const clusters = titlebarAppActionsClusterCounts(appActionsSide, leftExtraCount, 0, interfaceMode)
+  const clusters = useTitlebarClusterCounts(leftExtraCount, interfaceMode)
+
   const systemToolsWidth = titlebarToolsWidthCss(clusters.right)
 
   const titlebarToolsWidth =
@@ -1192,172 +1284,174 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   }, [controlsPos.left, controlsPos.top, titlebarToolsRight])
 
   return (
-    <ContribWiringContext.Provider value={api}>
-      <div
-        className="contents"
-        style={
-          {
-            ...controlsVars,
-            '--titlebar-controls-width': leftToolsWidth,
-            '--titlebar-controls-y-nudge': titlebarControlsYNudge(titlebarChrome),
-            '--titlebar-tools-right': titlebarToolsRight,
-            '--titlebar-tools-width': titlebarToolsWidth,
-            '--shell-preview-toolbar-gap': systemToolsWidth
-          } as CSSProperties
-        }
-      >
-        {/* HUD and the popped-out Browser have no titlebar to hang these off —
+    <StableNavigateContext value={navigate}>
+      <ContribWiringContext.Provider value={api}>
+        <div
+          className="contents"
+          data-band-end={bandEndsAtWindow(nativeOverlayWidth) ? 'window' : undefined}
+          style={
+            {
+              ...controlsVars,
+              '--titlebar-controls-width': leftToolsWidth,
+              '--titlebar-controls-y-nudge': titlebarControlsYNudge(titlebarChrome),
+              '--titlebar-tools-right': titlebarToolsRight,
+              '--titlebar-tools-width': titlebarToolsWidth,
+              '--shell-preview-toolbar-gap': systemToolsWidth
+            } as CSSProperties
+          }
+        >
+          {/* HUD and the popped-out Browser have no titlebar to hang these off —
             the clusters are `fixed`, so without this they'd float over the
             surface as orphaned buttons. */}
-        {!isHudWindow() && !isBrowserWindow() && (
-          <TitlebarControls
-            leftTools={leftTitlebarTools}
-            onOpenSettings={() => navigate(SETTINGS_ROUTE)}
-            tools={rightTitlebarTools}
-          />
-        )}
-        {!isHudWindow() && customWindowControls && (
-          <WslgWindowControls
-            isFullscreen={Boolean(connection?.isFullscreen)}
-            isMaximized={Boolean(connection?.isMaximized)}
-          />
-        )}
-        {children}
-      </div>
+          {!isHudWindow() && !isBrowserWindow() && (
+            <TitlebarControls
+              leftTools={leftTitlebarTools}
+              onOpenSettings={() => navigate(SETTINGS_ROUTE)}
+              tools={rightTitlebarTools}
+            />
+          )}
+          {children}
+          {!isHudWindow() && !isBrowserWindow() && <TitlebarSessionTab />}
+          {!isHudWindow() && customWindowControls && (
+            <WindowControls
+              isFullscreen={Boolean(connection?.isFullscreen)}
+              isMaximized={Boolean(connection?.isMaximized)}
+            />
+          )}
+        </div>
 
-      {/* The full real overlay set (mirrors DesktopController's `overlays`). */}
-      <RemoteDisplayBanner />
-      {!isAuxiliaryWindow() && <DesktopInstallOverlay />}
-      {/* EDIT [3]: their first launch — the intro-reveal film and the onboarding
-          chat gate — is HX26; our own first-run wizard (aec/onboarding) runs instead. */}
-      {!isAuxiliaryWindow() && (
-        <DesktopOnboardingOverlay
+        {/* The full real overlay set (mirrors DesktopController's `overlays`). */}
+        <RemoteDisplayBanner />
+        <MainWindowOverlays
           enabled={gatewayState === 'open'}
           onCompleted={() => {
             void refreshHermesConfig()
             void refreshCurrentModel()
             void queryClient.invalidateQueries({ queryKey: ['model-options'] })
           }}
+          onSelectModel={selectModel}
           profile={activeGatewayProfile}
           requestGateway={requestGateway}
         />
-      )}
-      {/* EDIT [3]: their onboarding end card is HX26, the shared-metrics consent
-          dialog is HX31, the free-tier sign-in dialog is their cloud (HX3). */}
-      <ModelPickerOverlay
-        gateway={gateway || undefined}
-        onSelect={selectModel}
-        ownerConnectionId={activeConnectionId || undefined}
-        profile={activeGatewayProfile}
-        requestGateway={requestGateway}
-      />
-      <SessionPickerOverlay onResume={sessionId => openSessionFromPicker(sessionId, navigate)} />
-      <ModelVisibilityOverlay
-        gateway={gateway || undefined}
-        onOpenProviders={openProviderSettings}
-        ownerConnectionId={activeConnectionId || undefined}
-        profile={activeGatewayProfile}
-      />
-      <UpdatesOverlay />
-      <GatewayConnectingOverlay />
-      <StartupOverlay />
-      <UpdateHoldOverlay />
-      <CommandPalette />
-      <PluginInstallModal />
-      <SessionSwitcher />
-      <FileActionDialogs />
-      <McpInstallDeepLinkDialog />
-      <RemoteFolderPicker />
-      <FindBar />
+        <ModelPickerOverlay
+          gateway={gateway || undefined}
+          onSelect={selectModel}
+          ownerConnectionId={activeConnectionId || undefined}
+          profile={activeGatewayProfile}
+          requestGateway={requestGateway}
+        />
+        <SessionPickerOverlay onResume={sessionId => openSessionFromPicker(sessionId, navigate)} />
+        <ModelVisibilityOverlay
+          gateway={gateway || undefined}
+          onOpenProviders={openProviderSettings}
+          ownerConnectionId={activeConnectionId || undefined}
+          profile={activeGatewayProfile}
+        />
+        <UpdatesOverlay />
+        <GatewayConnectingOverlay />
+        <StartupOverlay />
+        <UpdateHoldOverlay />
+        <CommandPalette />
+        <PluginInstallModal />
+        <SessionSwitcher />
+        <FileActionDialogs />
+        <McpInstallDeepLinkDialog />
+        <RemoteFolderPicker />
+        <FindBar />
+        {settingsOpen && (
+          <Suspense fallback={<SettingsFrameFallback onClose={closeOverlayToPreviousRoute} />}>
+            <SettingsView
+              gateway={gateway}
+              onClose={closeOverlayToPreviousRoute}
+              onConfigSaved={() => {
+                void refreshHermesConfig()
+                void refreshCurrentModel()
+                void queryClient.invalidateQueries({ queryKey: ['model-options'] })
+              }}
+              onMainModelChanged={(provider, model) => {
+                applySavedMainModel(provider, model)
+                void refreshCurrentModel()
+                void queryClient.invalidateQueries({ queryKey: ['model-options'] })
+              }}
+              statusItems={systemStatusNode}
+            />
+          </Suspense>
+        )}
 
-      {settingsOpen && (
-        <Suspense fallback={null}>
-          <SettingsView
-            gateway={gateway}
+        {currentView === 'session-import' && (
+          <SessionImportView
+            key={`${activeConnectionId}:${activeGatewayProfile}`}
             onClose={closeOverlayToPreviousRoute}
-            onConfigSaved={() => {
-              void refreshHermesConfig()
-              void refreshCurrentModel()
-              void queryClient.invalidateQueries({ queryKey: ['model-options'] })
+            onOpenSession={sessionId => {
+              closeOverlayToPreviousRoute()
+              openSession(sessionId, navigate, 'stack')
             }}
-            onMainModelChanged={(provider, model) => {
-              applySavedMainModel(provider, model)
-              void refreshCurrentModel()
-              void queryClient.invalidateQueries({ queryKey: ['model-options'] })
-            }}
+            owner={{ connectionId: activeConnectionId || 'local', profile: activeGatewayProfile }}
           />
-        </Suspense>
-      )}
+        )}
 
-      {/* EDIT [3]: the session-import view — SPEC HX30 (owner decision 2026-10-15). */}
-
-      {commandCenterOpen && (
-        <Suspense fallback={null}>
-          <CommandCenterView
+        {commandCenterOpen && (
+          <CommandCenterOverlay
             initialSection={commandCenterInitialSection}
             onClose={closeOverlayToPreviousRoute}
             onDeleteSession={removeSession}
             onLoadMoreSessions={loadMoreSessions}
-            onNavigateRoute={path => navigateToWorkspacePage(navigate, path)}
             onOpenSession={openStoredSession}
+            portal={portal}
+            search={location.search}
           />
-        </Suspense>
-      )}
+        )}
 
-      {agentsOpen && (
-        <Suspense fallback={null}>
-          <AgentsView onClose={closeOverlayToPreviousRoute} />
-        </Suspense>
-      )}
+        {agentsOpen && (
+          <Suspense fallback={<PageFrameFallback frame="page" onClose={closeOverlayToPreviousRoute} />}>
+            <AgentsView onClose={closeOverlayToPreviousRoute} />
+          </Suspense>
+        )}
 
-      {cronOpen && (
-        <Suspense fallback={null}>
-          <CronView onClose={closeOverlayToPreviousRoute} onOpenSession={openStoredSession} />
-        </Suspense>
-      )}
+        {cronOpen && (
+          <Suspense fallback={<PageFrameFallback frame="schedules" onClose={closeOverlayToPreviousRoute} />}>
+            <CronView onClose={closeOverlayToPreviousRoute} onOpenSession={openStoredSession} />
+          </Suspense>
+        )}
 
-      {webhooksOpen && (
-        <Suspense fallback={null}>
-          <WebhooksView onClose={closeOverlayToPreviousRoute} />
-        </Suspense>
-      )}
+        {webhooksOpen && (
+          <Suspense fallback={<PageFrameFallback frame="page" onClose={closeOverlayToPreviousRoute} />}>
+            <WebhooksView onClose={closeOverlayToPreviousRoute} />
+          </Suspense>
+        )}
 
-      {profilesOpen && (
-        <Suspense fallback={null}>
-          <ProfilesView onClose={closeOverlayToPreviousRoute} />
-        </Suspense>
-      )}
+        {profilesOpen && (
+          <Suspense fallback={<AgentsFrameFallback onClose={closeOverlayToPreviousRoute} />}>
+            <ProfilesView onClose={closeOverlayToPreviousRoute} />
+          </Suspense>
+        )}
 
-      {starmapOpen && (
-        <Suspense fallback={null}>
-          <StarmapView onClose={closeOverlayToPreviousRoute} />
-        </Suspense>
-      )}
+        {starmapOpen && (
+          <Suspense fallback={<PageFrameFallback frame="page" onClose={closeOverlayToPreviousRoute} />}>
+            <StarmapView onClose={closeOverlayToPreviousRoute} />
+          </Suspense>
+        )}
 
-      {/* Toasts above everything. */}
-      <NotificationStack />
+        {/* Toasts above everything. */}
+        <NotificationStack />
 
-      {/* Backs confirm() from @/store/confirm — renders only while one is open. */}
-      <ConfirmHost />
+        {/* Shell modal hosts: confirm()'s question + the install gate's connect-to-existing step. */}
+        <ShellModalHosts />
 
-      {/* EDIT [3]: the Petdex floating mascot is HX1. */}
-      {/* EDIT [3]: their Send Diagnostics dialog uploads a debug bundle to
-          Nous-internal diagnostics storage (`diagnostics.share_nous`) — HX3. */}
+        {/* EDIT [3]: their Send Diagnostics dialog uploads a debug bundle to
+            Nous-internal diagnostics storage (`diagnostics.share_nous`) — HX3. */}
 
-      {/* Fallback modal when opening an external URL fails — carries the URL
+        {/* Fallback modal when opening an external URL fails — carries the URL
           so a dead system-browser click is never silent. */}
-      <ExternalOpenFailedDialog />
+        <ExternalOpenFailedDialog />
 
-      {/* In-app tips. Renders nothing until the app is quiet and has something
+        {/* EDIT [3]: the Petdex floating mascot is HX1. */}
+
+        {/* In-app tips. Renders nothing until the app is quiet and has something
           to point at, and nothing at all once they're off or all retired. The
           HUD and browser windows have none of the surfaces a tip talks about. */}
-      {!isHudWindow() && !isBrowserWindow() && <TipHost />}
-
-      {/* Single persistent xterm host chasing the terminal pane's slot rect.
-          The HUD has no terminal pane, so it has nothing to chase. */}
-      {!isHudWindow() && !isBrowserWindow() && (
-        <PersistentTerminal onAddSelectionToChat={composer.addTerminalSelectionAttachment} />
-      )}
-    </ContribWiringContext.Provider>
+        {!isHudWindow() && !isBrowserWindow() && <TipHost />}
+      </ContribWiringContext.Provider>
+    </StableNavigateContext>
   )
 }

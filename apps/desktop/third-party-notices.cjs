@@ -658,6 +658,19 @@ function renderThirdPartyNotices({ appOutDir, desktopDir, owner }) {
       licenseText(desktopDir, 'excalidraw-fonts', 'ComicShanns-MIT')
     )
 
+  // T123: the interface's own fonts ship as files from the donor zone
+  // (src/renderer/src/donor/fonts); each carries its OFL text, copied from the donor's
+  // public/licenses/fonts into third-party-licenses/donor-fonts. Where the fonts are, their
+  // texts must be too: a missing text stops the build.
+  if (fs.existsSync(path.join(desktopDir, 'src', 'renderer', 'src', 'donor', 'fonts')))
+    out.push(
+      section('Шрифты интерфейса / interface fonts — SIL OFL 1.1'),
+      ...['JetBrainsMono', 'MonaSans', 'NotoSansThai', 'Oswald'].flatMap((font, i) => [
+        ...(i ? [''] : []),
+        licenseText(desktopDir, 'donor-fonts', `${font}-OFL`)
+      ])
+    )
+
   out.push(
     section('Иконки Codicons / Codicons icons — CC BY 4.0'),
     'Codicons © Microsoft Corporation, https://github.com/microsoft/vscode-codicons,',

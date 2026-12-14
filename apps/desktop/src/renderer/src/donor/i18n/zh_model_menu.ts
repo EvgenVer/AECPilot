@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/zh_model_menu.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -34,6 +34,10 @@ export const zhModelMenu = {
       : `${provider} 已达到用量上限；现在就可以先选好重置后要用的模型。`,
   modelResets: (time: string) => `${time} 恢复`,
   modelLimitedTip: (time: string) => `该模型已达到自身上限，将于 ${time} 恢复。这里的其他模型仍可使用。`,
+  allowanceUsed: (percent: string) => `${percent}% 已用`,
+  allowanceRemaining: (percent: string) => `${percent}% 剩余`,
+  modelShares: '各模型用量占比',
+  usageUnavailable: '暂时无法获取用量',
   usageLeft: (percent: number, time: null | string) => (time ? `剩余 ${percent}% · ${time} 重置` : `剩余 ${percent}%`),
   poolAccounts: (count: number) => `${count} 个账户`,
   poolLimited: (limited: number, total: number) => `${limited}/${total} 个账户已限额`,

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/guarded-model-switch.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -36,8 +36,10 @@ export interface SurfaceModelSwitchConfirmOptions<T extends GuardedModelSwitchRe
   repaint?: () => void
   /** Resend the switch WITH `confirm_expensive_model: true`. */
   requestConfirmed: () => Promise<T | undefined>
-  /** Undo the optimistic repaint when the confirmed resend fails. */
-  rollback?: () => void
+  /** Undo the optimistic repaint when the confirmed resend fails. Return
+   *  `'confirmed'` when an authoritative server event already confirmed this
+   *  exact switch despite the RPC timeout. */
+  rollback?: (err: unknown) => 'confirmed' | void
 }
 
 /**
@@ -96,8 +98,9 @@ export async function surfaceModelSwitchConfirm<T extends GuardedModelSwitchResu
 
     return true
   } catch (err) {
-    options.rollback?.()
-    notifyError(err, options.failureMessage)
+    if (options.rollback?.(err) !== 'confirmed') {
+      notifyError(err, options.failureMessage)
+    }
 
     return false
   }

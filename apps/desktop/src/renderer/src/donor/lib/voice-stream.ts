@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/voice-stream.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -33,10 +33,14 @@ export interface DictationStreamSession {
 
 const OPEN_TIMEOUT_MS = 5_000
 
+/** `conversation` asks the host to gate the wire by voice.streaming_stt instead of stt.streaming. */
+export type LiveSttPurpose = 'conversation' | 'dictation'
+
 export async function openDictationStream(
   owner: ResolvedOwner,
   sampleRate: number,
-  onPartial?: (text: string) => void
+  onPartial?: (text: string) => void,
+  purpose: LiveSttPurpose = 'dictation'
 ): Promise<DictationStreamSession | null> {
   let url: URL
 
@@ -49,6 +53,10 @@ export async function openDictationStream(
   // A registry-minted URL may already carry the backend-namespace profile; keep it.
   if (owner.profile && !url.searchParams.has('profile')) {
     url.searchParams.set('profile', owner.profile)
+  }
+
+  if (purpose === 'conversation') {
+    url.searchParams.set('purpose', purpose)
   }
 
   const ws = openGatewaySocket(url.toString())
@@ -76,8 +84,11 @@ export async function openDictationStream(
   }
 
   ws.onmessage = event => {
-    let message: { message?: string; text?: string; transcript?: string; type?: string }
+    if (settled) {
+      return
+    }
 
+    let message: { message?: string; text?: string; transcript?: string; type?: string }
     try {
       message = JSON.parse(String(event.data)) as typeof message
     } catch {

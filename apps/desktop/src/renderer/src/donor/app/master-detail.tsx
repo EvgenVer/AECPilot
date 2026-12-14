@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/master-detail.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -23,6 +23,7 @@ import { RowButton } from '@/components/ui/row-button'
 import { Switch } from '@/components/ui/switch'
 import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
+import { browserUiScale } from '@/lib/browser-zoom'
 import { cn } from '@/lib/utils'
 import {
   $paneHeightOverride,
@@ -95,15 +96,17 @@ export function MasterDetail({
     }
 
     event.preventDefault()
+    const gridRect = grid.getBoundingClientRect()
+    const scale = browserUiScale(grid, gridRect)
     const startX = event.clientX
-    const startWidth = (grid.children[0] as HTMLElement).getBoundingClientRect().width
-    const max = Math.max(SPLIT_MIN_LEFT_PX, grid.getBoundingClientRect().width - SPLIT_MIN_RIGHT_PX)
+    const startWidth = (grid.children[0] as HTMLElement).getBoundingClientRect().width / scale
+    const max = Math.max(SPLIT_MIN_LEFT_PX, gridRect.width / scale - SPLIT_MIN_RIGHT_PX)
     setDragging(true)
 
     const onMove = (move: globalThis.PointerEvent) => {
       setPaneWidthOverride(
         resizeId,
-        Math.round(Math.min(max, Math.max(SPLIT_MIN_LEFT_PX, startWidth + (move.clientX - startX))))
+        Math.round(Math.min(max, Math.max(SPLIT_MIN_LEFT_PX, startWidth + (move.clientX - startX) / scale)))
       )
     }
 
@@ -121,7 +124,7 @@ export function MasterDetail({
   const [list, ...rest] = Children.toArray(children)
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="master-detail flex h-full min-h-0 flex-col">
       <div
         className={cn(
           'grid min-h-0 flex-1 grid-cols-1',
@@ -260,13 +263,17 @@ export function DetailPane({
 
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault()
+    const scale = browserUiScale(event.currentTarget)
     const startY = event.clientY
     const startHeight = height
-    const max = Math.round(window.innerHeight * DETAIL_PANE_MAX_VH)
+    const max = Math.round((window.innerHeight / scale) * DETAIL_PANE_MAX_VH)
     setDragging(true)
 
     const onMove = (move: globalThis.PointerEvent) => {
-      setPaneHeightOverride(id, Math.min(max, Math.max(0, Math.round(startHeight + (startY - move.clientY)))))
+      setPaneHeightOverride(
+        id,
+        Math.min(max, Math.max(0, Math.round(startHeight + (startY - move.clientY) / scale)))
+      )
     }
 
     const onUp = () => {

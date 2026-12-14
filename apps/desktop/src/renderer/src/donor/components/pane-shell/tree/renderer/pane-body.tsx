@@ -1,11 +1,11 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/pane-shell/tree/renderer/pane-body.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
-import { type ReactNode, useCallback, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 import { useResizeObserver } from '@/hooks/use-resize-observer'
 
@@ -23,26 +23,39 @@ interface PaneBodyProps {
  * rail occupies only a sliver of the layout. Never detach/reparent a webview. */
 export function PaneBody({ wrap, hidden, children }: PaneBodyProps) {
   const ref = useRef<HTMLDivElement>(null)
+  // The latest VISIBLE box. A ref, not state: a resize must not commit React
+  // state per frame. It is frozen into `size` only when the body hides — the
+  // one moment the last visible viewport is actually consumed.
+  const latestSize = useRef<{ width: number; height: number } | undefined>(undefined)
   const [size, setSize] = useState<{ width: number; height: number }>()
 
-  // Rides the app's ONE shared observer (see use-resize-observer.ts); the
-  // hidden body is a fixed box, so only visible measurements are remembered.
+  // Rides the app's ONE shared observer (see use-resize-observer.ts); while
+  // visible it only remembers the measurement — no render.
   const remember = useCallback(
     (entries: readonly ResizeObserverEntry[]) => {
       const rect = entries[0]?.contentRect
 
       if (!hidden && rect && rect.width > 0 && rect.height > 0) {
-        setSize(previous =>
-          previous?.width === rect.width && previous.height === rect.height
-            ? previous
-            : { width: rect.width, height: rect.height }
-        )
+        latestSize.current = { width: rect.width, height: rect.height }
       }
     },
     [hidden]
   )
 
   useResizeObserver(remember, ref)
+
+  // The hidden body is a fixed box at the last visible viewport (background
+  // browser input keeps its page coordinates). Commit that once on hide.
+  useLayoutEffect(() => {
+    if (!hidden || !latestSize.current) {
+      return
+    }
+
+    const next = latestSize.current
+    setSize(previous =>
+      previous?.width === next.width && previous.height === next.height ? previous : next
+    )
+  }, [hidden])
 
   const body = (
     <div

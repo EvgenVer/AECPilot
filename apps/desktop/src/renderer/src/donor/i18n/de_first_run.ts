@@ -1,13 +1,36 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/de_first_run.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import type { FirstRunCopy } from './types_first_run'
 
 export const deFirstRun: FirstRunCopy = {
+  guide: {
+    title: 'Hermes einrichten',
+    resume: 'Einrichtung fortsetzen',
+    upgradeRequired:
+      'Hermes auf diesem Rechner benötigt ein Update für die Einrichtung ohne Sitzung. Führen Sie auf dem Rechner hermes update aus, starten Sie Hermes neu und versuchen Sie es erneut. Ihre Chats bleiben unverändert.',
+    intro:
+      'Ein paar optionale Einstellungen, dann Ihr normaler Chat. Die Einrichtung erstellt niemals eine Unterhaltung.',
+    appearance: 'Darstellung',
+    model: 'Modell auswählen',
+    ready: 'Ihr Modell ist bereit.',
+    providerNeeded:
+      'Verbinden Sie einen Anbieter oder nutzen Sie das kostenlose Modell, bevor Sie eine Nachricht senden.',
+    freeModel: 'Kostenloses Modell nutzen',
+    freeUnavailable:
+      'Das kostenlose Modell ist hier nicht verfügbar. Verbinden Sie einen Anbieter oder wählen Sie später einen aus.',
+    providers: 'Anbieter verbinden',
+    finish: 'Einrichtung abschließen',
+    skip: 'Einrichtung überspringen',
+    back: 'Zurück',
+    check: 'Bereitschaft prüfen',
+    checking: 'Wird geprüft…',
+    privacy: 'Das Teilen von Nutzungsmetriken ist optional.'
+  },
   beats: {
     name: 'Name',
     theme: 'Akzentfarbe',

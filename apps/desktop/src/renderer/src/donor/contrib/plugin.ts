@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/contrib/plugin.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] dropped the plugin `socket` capability (HX5 + SPEC C9)
@@ -40,12 +40,14 @@ import { clearPetMessages, type PetSayOptions, sayPetMessage } from '@/store/pet
 import { type GatewayEventListener, onGatewayEvent } from './events'
 import { createPluginFiles, type PluginFiles } from './plugin-files'
 import { createPluginPreview, type PluginPreview } from './plugin-preview'
+import { type PluginRequestHandler, registerPluginRequestHandler } from './plugin-requests'
 import { $pluginRecords } from './plugins-store'
 import { registry } from './registry'
 import { type PluginSettingsPage, settingsPageContribution } from './settings-pages'
 
 export type { PluginFileEntry, PluginFiles, PluginFilesResult, PluginFolder } from './plugin-files'
 export type { PluginPreview } from './plugin-preview'
+export type { PluginRequest, PluginRequestDeclined, PluginRequestHandler } from './plugin-requests'
 import type { Contribution } from './types'
 
 export type { PluginSettingsPage, PluginSettingsSubpage } from './settings-pages'
@@ -142,6 +144,12 @@ export interface PluginContext {
    *  callback) can never outlive the plugin the way a bare `host.onEvent`
    *  there would. */
   onEvent: (type: string, listener: GatewayEventListener) => () => void
+  /** Answer this plugin's own Python half: its `ctx.request_client(session_id,
+   *  name, payload)` waits on the value `handler` returns (or resolves). Every
+   *  window viewing the chat receives the request; a window that is not the
+   *  place to act returns `request.decline()`. Tracked like `onEvent`.
+   *  Feature-detect on older hosts: `typeof ctx.onRequest === 'function'`. */
+  onRequest: (name: string, handler: PluginRequestHandler) => () => void
   /** Scoped timers: cleared when the plugin unloads/reloads/disables, so a
    *  poller cannot outlive the plugin the way a bare `setInterval` does (the
    *  host never sees a bare global — it is the author's leak). Each returns
@@ -398,6 +406,7 @@ export function createPluginContext(
     registerSettingsPage: page => track(registry.register(scope(settingsPageContribution(page)))),
     onDispose: fn => void track(fn),
     onEvent: (type, listener) => track(onGatewayEvent(type, listener)),
+    onRequest: (name, handler) => track(registerPluginRequestHandler(pluginId, name, handler)),
     ...createPluginLifetime(track),
     rest: <T>(path: string, opts?: PluginRestOptions) => pluginRest<T>(pluginId, path, opts),
     // EDIT [3]: no `socket` capability — it handed a plugin a raw WebSocket

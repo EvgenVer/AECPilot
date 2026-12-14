@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/ui/actions-menu.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -76,7 +76,11 @@ export const CONTEXT_KIT: MenuKit = {
 /** A single action row. Provide `icon` (codicon name) or `iconNode` (any node). */
 export interface ActionItemSpec {
   className?: string
+  /** Accessible name when the visible row text is not the whole story (e.g. a disabled hint). */
+  ariaLabel?: string
   disabled?: boolean
+  /** Muted trailing hint, e.g. why an item is unavailable. */
+  hint?: React.ReactNode
   icon?: string
   iconNode?: React.ReactNode
   /** Stable key; defaults to `label` when it's a string. */
@@ -89,10 +93,11 @@ export interface ActionItemSpec {
 /** Render one `ActionItemSpec` with the given kit's Item component. */
 export function renderActionItem(
   kit: MenuKit,
-  { className, disabled, icon, iconNode, key, label, onSelect, variant }: ActionItemSpec
+  { ariaLabel, className, disabled, hint, icon, iconNode, key, label, onSelect, variant }: ActionItemSpec
 ) {
   return (
     <kit.Item
+      aria-label={ariaLabel}
       className={className}
       disabled={disabled}
       key={key ?? (typeof label === 'string' ? label : undefined)}
@@ -100,7 +105,10 @@ export function renderActionItem(
       variant={variant}
     >
       {iconNode ?? (icon ? <Codicon name={icon} size="0.875rem" /> : null)}
-      {typeof label === 'string' ? <span>{label}</span> : label}
+      {typeof label === 'string' ? <span className={hint ? 'whitespace-nowrap' : undefined}>{label}</span> : label}
+      {hint ? (
+        <span className="ms-auto shrink-0 ps-4 whitespace-nowrap text-(--ui-text-tertiary)">{hint}</span>
+      ) : null}
     </kit.Item>
   )
 }

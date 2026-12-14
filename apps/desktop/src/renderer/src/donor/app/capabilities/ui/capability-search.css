@@ -1,0 +1,24 @@
+/**
+ * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
+ * Source:  apps/desktop/src/app/capabilities/ui/capability-search.css
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
+ * Edits: none
+ */
+.capability-search-v2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.capability-search-v2 > :first-child {
+  flex: 1 1 18rem;
+  min-width: min(100%, 18rem);
+  width: auto;
+}
+
+.capability-search-v2 > [data-catalog-actions] {
+  margin-left: auto;
+}

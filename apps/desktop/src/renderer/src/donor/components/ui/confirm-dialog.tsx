@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/ui/confirm-dialog.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dialog'
 import { useI18n } from '@/i18n'
 import { AlertTriangle } from '@/lib/icons'
+import { usePortalShell } from '@/store/shell-variant'
 
 interface ConfirmDialogProps {
   open: boolean
@@ -49,7 +50,9 @@ interface ConfirmSecondaryAction {
 // Shared confirmation dialog: opens focused on Confirm, Enter confirms (from
 // anywhere in the dialog), Esc/Cancel/backdrop dismiss. Owns the pending → done
 // → close beat and inline error, so callers pass only an async onConfirm that
-// does the work.
+// does the work. The redesign has one confirm anatomy: no corner X, a bordered
+// Cancel beside the solid action, and a destructive confirm opens on Cancel,
+// where Enter answers the focused button, so a stray Enter never destroys.
 export function ConfirmDialog({
   open,
   onClose,
@@ -66,7 +69,10 @@ export function ConfirmDialog({
   secondaryAction
 }: ConfirmDialogProps) {
   const { t } = useI18n()
+  const portal = usePortalShell()
+  const safeDefault = portal && destructive
   const confirmRef = useRef<HTMLButtonElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
   const closeTimerRef = useRef<null | number>(null)
   const unmountedRef = useRef(false)
   const [status, setStatus] = useState<'done' | 'idle' | 'saving'>('idle')
@@ -94,7 +100,7 @@ export function ConfirmDialog({
   // It happens on unmount only, and it clears the handle this component owns.
   // An onConfirm that unmounts the caller (disband leaves the room) resolves
   // after cleanup ran, so the timer must not be armed once unmounted.
-  // eslint-disable-next-line no-restricted-syntax
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref
   useEffect(() => {
     unmountedRef.current = false
 
@@ -153,7 +159,7 @@ export function ConfirmDialog({
         onKeyDown={event => {
           // Enter/Space confirm regardless of which button holds focus
           // (preventDefault stops a focused Cancel from swallowing it).
-          if ((event.key === 'Enter' || event.key === ' ') && !busy) {
+          if ((event.key === 'Enter' || event.key === ' ') && !busy && !safeDefault) {
             event.preventDefault()
             void run()
           }
@@ -164,8 +170,10 @@ export function ConfirmDialog({
           // sidebar row) and Enter re-triggers that instead. Radix's default
           // would take the X — confirm is the button Enter maps to.
           event.preventDefault()
-          confirmRef.current?.focus()
+          const target = safeDefault ? cancelRef : confirmRef
+          target.current?.focus()
         }}
+        showCloseButton={!portal}
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -183,7 +191,13 @@ export function ConfirmDialog({
         )}
 
         <DialogFooter>
-          <Button disabled={busy} onClick={onClose} type="button" variant="ghost">
+          <Button
+            disabled={busy}
+            onClick={onClose}
+            ref={cancelRef}
+            type="button"
+            variant={portal ? 'secondary' : 'ghost'}
+          >
             {resolvedCancelLabel}
           </Button>
           {secondaryAction && (

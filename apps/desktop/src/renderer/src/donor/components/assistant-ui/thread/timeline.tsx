@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/thread/timeline.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -32,6 +32,9 @@ import { useTranscriptWindow } from './transcript-window'
 import { useTimelineHistory } from './use-timeline-history'
 
 const VIEWPORT = '[data-slot="aui_thread-viewport"]'
+
+/** How long a wheel or touch scroll keeps the resting-hidden rail visible. */
+const SCROLL_REVEAL_MS = 900
 
 /** A kept-alive neighbor must never receive this rail's navigation. */
 export const ownViewport = (root: HTMLElement | null): HTMLElement | null =>
@@ -140,6 +143,9 @@ const ActiveThreadTimeline: FC = () => {
   const root = useRef<HTMLDivElement>(null)
   const jumpFrame = useRef(0)
   const pending = useRef<AbortController | null>(null)
+  // The viewport the pending jump marked. An unmount clears `root` before the
+  // cleanup runs, and ownViewport(null) would then name another pane's viewport.
+  const marked = useRef<HTMLElement | null>(null)
   const [activeIndex, setActiveIndex] = useState(0)
   const [loadingId, setLoadingId] = useState<string | null>(null)
 
@@ -147,6 +153,8 @@ const ActiveThreadTimeline: FC = () => {
     pending.current?.abort()
     pending.current = null
     cancelAnimationFrame(jumpFrame.current)
+    delete marked.current?.dataset.timelineJumping
+    marked.current = null
     setLoadingId(null)
   }, [])
 
@@ -170,6 +178,18 @@ const ActiveThreadTimeline: FC = () => {
 
       const controller = new AbortController()
       pending.current = controller
+      marked.current = viewport
+      viewport.dataset.timelineJumping = 'true'
+
+      // A replaced jump resumes after its successor marked the viewport, and
+      // cancelJump already cleared the marker for it: only the jump that still
+      // owns `pending` may release it.
+      const releaseMarker = () => {
+        if (pending.current === controller) {
+          delete viewport.dataset.timelineJumping
+        }
+      }
+
       setLoadingId(id)
       triggerHaptic('selection')
 
@@ -203,12 +223,16 @@ const ActiveThreadTimeline: FC = () => {
         })
 
         if (!revealed || controller.signal.aborted) {
+          releaseMarker()
+
           return
         }
 
         const node = viewport.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(revealed)}"]`)
 
         if (!node) {
+          releaseMarker()
+
           return
         }
 
@@ -233,6 +257,11 @@ const ActiveThreadTimeline: FC = () => {
 
           if (progress < 1) {
             jumpFrame.current = requestAnimationFrame(step)
+          } else {
+            // Keep the marker across one animation frame so the browser's async
+            // `scroll` event for the final scrollTop write still sees it and
+            // does not auto-page Show earlier on landing at scrollTop 0.
+            jumpFrame.current = requestAnimationFrame(releaseMarker)
           }
         }
 
@@ -245,6 +274,9 @@ const ActiveThreadTimeline: FC = () => {
     },
     [cancelJump, indexedEntries, indexComplete, indexFailed, loadMore, railEntries]
   )
+
+  // One identity across renders, so a tick that did not change does not re-render (timeline-rail).
+  const jumpTo = useCallback((id: string) => void jump(id), [jump])
 
   useEffect(() => {
     const viewport = ownViewport(root.current)
@@ -307,6 +339,36 @@ const ActiveThreadTimeline: FC = () => {
     }
   }, [cancelJump, railEntries, history.isHistorical])
 
+  // The user moving through the transcript shows the rail for a moment (the redesign keeps it out of
+  // sight at rest; redesign.css). Wheel and touch only: a streaming reply's own follow-scroll is not
+  // the user looking for a turn.
+  useEffect(() => {
+    const viewport = ownViewport(root.current)
+    const rail = root.current
+
+    if (!viewport || !rail) {
+      return
+    }
+
+    let timer = 0
+
+    const reveal = () => {
+      rail.dataset.scrolling = ''
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => delete rail.dataset.scrolling, SCROLL_REVEAL_MS)
+    }
+
+    viewport.addEventListener('wheel', reveal, { passive: true })
+    viewport.addEventListener('touchmove', reveal, { passive: true })
+
+    return () => {
+      window.clearTimeout(timer)
+      delete rail.dataset.scrolling
+      viewport.removeEventListener('wheel', reveal)
+      viewport.removeEventListener('touchmove', reveal)
+    }
+  }, [railEntries.length])
+
   if (!railEntries.length) {
     return null
   }
@@ -320,7 +382,7 @@ const ActiveThreadTimeline: FC = () => {
       role="navigation"
       style={{
         position: 'absolute',
-        right: 0,
+        right: 'var(--thread-timeline-inset, 0px)',
         top: '50%',
         transform: 'translateY(-50%)',
         zIndex: 40,
@@ -332,7 +394,7 @@ const ActiveThreadTimeline: FC = () => {
         activeIndex={activeIndex}
         entries={railEntries}
         loadingId={loadingId}
-        onJump={id => void jump(id)}
+        onJump={jumpTo}
       />
     </div>
   )

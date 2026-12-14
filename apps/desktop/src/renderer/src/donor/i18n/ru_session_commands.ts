@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ru_session_commands.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -15,6 +15,8 @@ export const ruSessionCommands = {
   retryUnsupported: '/retry: нельзя повторить медиа или неизвестные части содержимого',
   busy: (command: string) =>
     `сеанс занят — Hermes ещё отвечает. Сначала остановите текущий ответ (кнопка «Стоп» или Ctrl+C в терминале), затем выполните /${command}.`,
+  titleSet: (title: string, queued: boolean) => `Название сеанса задано: ${title}${queued ? ' (применится после запуска сеанса)' : ''}`,
+  titleCleared: 'Название сеанса очищено.',
   busyCompressing: (command: string) =>
     `сеанс занят — выполняется /compress; выполните /${command}, когда он завершится.`,
   steerUsage: 'использование: /steer <запрос>',

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/tool-render-class.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -58,6 +58,23 @@ export const CONNECTION_CARD_KEY = 'manage_connections:card'
 
 export function isCardTool(toolName: string): boolean {
   return isCardToolName(toolName) || toolName === CONNECTION_CARD_KEY || isFileEditTool(toolName)
+}
+
+// Cards a finished turn keeps on screen when its work folds into one line: an
+// image the user asked for, and the cards they answered or set something up
+// through. Everything else (reads, commands, edits, questions, subagents) is the
+// work itself and folds with it; the changed-files card still sums the edits.
+const VISIBLE_WHEN_WORK_FOLDED = new Set<string>([
+  'image_generate',
+  'manage_catalog',
+  'manage_connections',
+  CONNECTION_CARD_KEY,
+  'set_theme',
+  'setup_beat'
+])
+
+export function isVisibleWhenWorkFolded(toolName: string): boolean {
+  return VISIBLE_WHEN_WORK_FOLDED.has(toolName)
 }
 
 // Activity tools that render nothing at all: `todo` parts are hoisted to a

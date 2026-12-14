@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/catalog/catalog-data.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -56,6 +56,10 @@ export interface CatalogEntry {
   /** 1-based curated hero rank from the catalog feed (`catalog-curation.json`). */
   featured?: number
   search: string
+  /** Name and identifier in search form (see `searchText`), for name-first ranking. */
+  searchNames: string[]
+  /** Tools, commands, category, author and tags in search form, the ranker's metadata tier. */
+  searchMetadata: string
 }
 
 // The public domain redirects here without CORS headers on the redirect.
@@ -93,7 +97,27 @@ function webUrl(value: unknown): string | null {
 export const catalogLabel = (value: string) =>
   value.includes('.') ? value : value.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
 
+/** The author line beside the source badge: empty when there is no author or it would only repeat the badge. */
+export const catalogAuthor = ({ author, source }: Pick<CatalogEntry, 'author' | 'source'>) =>
+  author.toLowerCase() === catalogLabel(source).toLowerCase() ? '' : author
+
 const isoDate = (value: unknown) => (Number.isFinite(Date.parse(text(value))) ? text(value) : undefined)
+
+/** Search form of text or a query: lowercase, `-`/`_` read as spaces, whitespace collapsed. */
+export function searchText(value: string) {
+  const lower = value.toLowerCase()
+
+  // Most names are already plain words; skip the regex pass over a 100k-row feed when nothing changes.
+  return /[-_\s]/.test(lower) ? lower.replace(/[-_\s]+/g, ' ').trim() : lower
+}
+
+/** Name and identifier in search form, once each (they are usually the same slug). */
+function searchNames(name: string, identifier: string) {
+  const byName = searchText(name)
+  const byIdentifier = identifier === name ? byName : searchText(identifier)
+
+  return byIdentifier === byName ? [byName] : [byName, byIdentifier]
+}
 
 /** Where an entry points: install id, source/docs links, artwork. */
 function catalogLinks(kind: CatalogKind, row: any, rawName: string, source: string) {
@@ -177,6 +201,8 @@ function catalogEntry(kind: CatalogKind, row: any): CatalogEntry {
     ...catalogSignals(kind, row),
     search: [
       name,
+      identifier,
+      catalogLabel(name),
       description,
       text(row.overview),
       author,
@@ -193,7 +219,12 @@ function catalogEntry(kind: CatalogKind, row: any): CatalogEntry {
     ]
       .filter(Boolean)
       .join(' ')
-      .toLowerCase()
+      .toLowerCase(),
+    // Normalized once here, off the typing path: per-keystroke normalization of a 100k-row feed
+    // cost ~180 ms on a one-letter search. The display label (`catalogLabel`) normalizes to the
+    // same text as the name, so name and identifier cover it.
+    searchNames: searchNames(name, identifier),
+    searchMetadata: searchText([...tools, ...commands, category, categoryLabel, author, ...tags].filter(Boolean).join(' '))
   }
 }
 
@@ -299,12 +330,12 @@ const catalogQuery = (kind: CatalogKind) =>
     retry: false
   })
 
-export function useCatalog(kind: CatalogKind) {
+export function useCatalog(kind: CatalogKind, wanted = true) {
   return useQuery({
     ...catalogQuery(kind),
     // A failed catalog stays parked across remounts (tab switches) until the
-    // user explicitly chooses Try again.
-    enabled: query => query.state.status !== 'error'
+    // user explicitly chooses Try again. A page that lists only what is installed never asks.
+    enabled: query => wanted && query.state.status !== 'error'
   })
 }
 

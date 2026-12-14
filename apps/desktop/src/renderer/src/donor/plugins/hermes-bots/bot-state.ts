@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/bot-state.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -121,14 +121,14 @@ const $focusedBotProfile = host.state.focusedSessionProfile || host.state.profil
 
 /** Profile that owns the chat currently on screen. Bot Mode opens another
  *  profile's session without moving the gateway socket, so mention filtering
- *  and sender identity must follow focus rather than host.state.profile. */
+ *  and sender identity must follow focus rather than host.state.gatewayProfile. */
 export function focusedMentionProfile() {
   return String($focusedBotProfile.get?.() || '').trim() || 'default'
 }
 
 function fallbackFocusedBotOwner(profile: string = $focusedBotProfile.get?.()) {
   const focusedProfile = String(profile || 'default').trim() || 'default'
-  const activeProfile = String(host.state.profile?.get?.() || 'default').trim() || 'default'
+  const activeProfile = String(host.state.gatewayProfile?.get?.() || 'default').trim() || 'default'
 
   // focusedSessionProfile without focusedSessionOwner is a legacy half-shape:
   // it carries no source identity. Only reuse the active connection when the

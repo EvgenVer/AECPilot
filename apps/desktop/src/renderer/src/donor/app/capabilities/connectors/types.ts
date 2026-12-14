@@ -1,11 +1,15 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/connectors/types.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import type { ConnectorAccountRow } from '@hermes/shared'
+
+import type { McpToolsFilter } from '@/lib/mcp-tool-filter'
+
+export type ConnectorAuthType = 'apiKey' | 'none' | 'oauth'
 
 export type ConnectorResidency = 'hosted' | 'local'
 
@@ -34,29 +38,18 @@ export interface HostedConnectorInput {
 }
 
 export interface LocalServerInput {
+  authType?: ConnectorAuthType
   canAuthenticate?: boolean
-  connectorSlug?: string
-  description?: string
   enabled: boolean
-  inCatalog?: boolean
   name: string
   plugin?: string
   status: LocalServerStatus
   target: string
   title?: string
+  toolsFilter?: McpToolsFilter
   toolsOn?: number
   toolsTotal?: number
   unused?: boolean
-}
-
-export type ConnectorAuthType = 'apiKey' | 'none' | 'oauth'
-
-export interface BundledEntryInput {
-  authType: ConnectorAuthType
-  connectorSlug?: string
-  description?: string
-  name: string
-  needsEnv: boolean
 }
 
 export interface ToolInput {
@@ -103,7 +96,7 @@ export interface ConnectorReason {
 }
 
 export type ConnectorVerb =
-  'authenticate' | 'connect' | 'install' | 'openLogs' | 'reconnect' | 'stopWaiting' | 'tryAgain' | 'turnBackOn'
+  'authenticate' | 'connect' | 'openLogs' | 'reconnect' | 'stopWaiting' | 'tryAgain' | 'turnBackOn'
 
 export interface ConnectorWayHosted {
   accountLabel?: string
@@ -121,23 +114,20 @@ export interface ConnectorWayHosted {
 
 export interface ConnectorWayLocal {
   authType?: ConnectorAuthType
-  entryName?: string
+  canAuthenticate?: boolean
   fact?: ConnectorFact
-  inCatalog?: boolean
-  installed?: boolean
-  needsEnv?: boolean
   plugin?: string
   reason?: ConnectorReason
   serverEnabled?: boolean
   serverName?: string
   state: ConnectorState
   target?: string
+  toolsFilter?: McpToolsFilter
   unused?: boolean
   verb?: ConnectorVerb
 }
 
-export type ConnectorWays =
-  { hosted: ConnectorWayHosted; local: ConnectorWayLocal | null } | { hosted: null; local: ConnectorWayLocal }
+export type ConnectorWays = { hosted: ConnectorWayHosted; local: null } | { hosted: null; local: ConnectorWayLocal }
 
 export interface ConnectorCardModel {
   description?: string
@@ -146,6 +136,9 @@ export interface ConnectorCardModel {
   name: string
   offBy?: ConnectorOffBy
   plugin?: string
+  /** The model provider this app signs into (`openai-codex` for ChatGPT): its sign-in and sign-out are the
+   *  Providers page's, and it lists no tools. */
+  provider?: string
   reason?: ConnectorReason
   residency: ConnectorResidency
   slug: string

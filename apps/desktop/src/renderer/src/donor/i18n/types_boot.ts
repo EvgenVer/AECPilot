@@ -1,13 +1,17 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/types_boot.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 // The boot screen's string surface (including the update-hold screen); `Translations.boot`.
 export interface BootTranslations {
   ready: string
+  /** The one line the loading screen leads with while the app boots (native Desktop). */
+  loadingDesktopHeadline: string
+  /** The quiet line under the loading screen's headline, native Desktop and Webapp alike. */
+  loadingSubtitle: string
   desktopBootFailedWithMessage: (message: string) => string
   steps: {
     connectingGateway: string
@@ -16,6 +20,21 @@ export interface BootTranslations {
     retryingRemoteBackend: string
     startingDesktopConnection: string
     startingHermesDesktop: string
+  }
+  /**
+   * Boot/loading copy for the browser-hosted renderer (the Webapp): a browser tab runs the same
+   * cold-boot flow but is not the Desktop app, so its steps and ready message never name one.
+   * `lib/boot-copy` selects these under `hostHas('webappCopy')`; native Desktop keeps the
+   * `steps`/`ready` copy above.
+   */
+  webapp: {
+    ready: string
+    /** The loading screen's headline in a browser tab: never names the Desktop app. */
+    loadingHeadline: string
+    steps: {
+      startingConnection: string
+      startingHermes: string
+    }
   }
   errors: {
     backgroundExited: string
@@ -72,6 +91,7 @@ export interface BootTranslations {
     signedInMessage: string
     signInIncompleteTitle: string
     signInIncompleteMessage: string
+    browserSignInIncompleteMessage: string
     signInFailed: string
     signInToRemoteGateway: string
     signInWithProvider: (provider: string) => string

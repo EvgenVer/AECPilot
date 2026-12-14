@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/clarify/core/use-clarify-keys.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -138,6 +138,42 @@ export function useClarifyKeys({
     [active, choices.length, onClear, otherRows, questionIndex, row]
   )
 
+  // Plain Enter submits the set only once no question is open, from any question (the last one
+  // included); otherwise it moves to the first open one, so a set is never sent half answered by
+  // accident (Cmd/Ctrl+Enter still submits from anywhere).
+  const advance = useCallback(() => {
+    const next = questions.findIndex(isOpen)
+
+    if (next < 0) {
+      onConfirm()
+    } else if (questions[next]?.choices?.length) {
+      setCursor({ question: next, row: 0 })
+    } else {
+      focusOther(next)
+    }
+  }, [focusOther, isOpen, onConfirm, questions])
+
+  /** Enter in a question's Other field: once it holds an answer, the same as Enter on a staged row. */
+  const submitOther = useCallback(
+    (index: number) => {
+      const question = questions[index]
+
+      if (!question || !isStaged(question)) {
+        return
+      }
+
+      // The field gives the card its keys back, or the next question's rows could not take them.
+      const field = formRef.current?.ownerDocument.activeElement
+
+      if (field instanceof HTMLElement) {
+        field.blur()
+      }
+
+      advance()
+    },
+    [advance, formRef, isStaged, questions]
+  )
+
   const activate = useCallback(() => {
     if (!active) {
       return
@@ -152,18 +188,7 @@ export function useClarifyKeys({
     }
 
     if (isStaged(active, row)) {
-      // Plain Enter submits the set only once no question is open, from any question (the
-      // last one included); otherwise it moves to the first open one, so a set is never sent
-      // half answered by accident (Cmd/Ctrl+Enter still submits from anywhere).
-      const next = questions.findIndex(isOpen)
-
-      if (next < 0) {
-        onConfirm()
-      } else if (questions[next]?.choices?.length) {
-        setCursor({ question: next, row: 0 })
-      } else {
-        focusOther(next)
-      }
+      advance()
 
       return
     }
@@ -175,7 +200,7 @@ export function useClarifyKeys({
     }
 
     focusOther(questionIndex)
-  }, [active, focusOther, isOpen, isStaged, onConfirm, pick, questionIndex, questions, row])
+  }, [active, advance, focusOther, isStaged, pick, questionIndex, row])
 
   useEffect(() => {
     if (!enabled || !active) {
@@ -240,5 +265,14 @@ export function useClarifyKeys({
     shortcuts
   ])
 
-  return { activeQuestion: questionIndex, cursorRow: row, focusQuestion, focusRow, onOtherFocus, pick }
+  return {
+    activeQuestion: questionIndex,
+    cursorRow: row,
+    focusOther,
+    focusQuestion,
+    focusRow,
+    onOtherFocus,
+    pick,
+    submitOther
+  }
 }

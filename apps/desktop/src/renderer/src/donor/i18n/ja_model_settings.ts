@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ja_model_settings.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -19,6 +19,8 @@ export const jaModelSettings: TranslationOverride<ModelSettingsTranslations> = {
   moaAggregator: '集約モデル',
   moaAggregatorBilled: '実行モデル · 実行費用の請求先',
   moaReferenceHint: '既定では各ターンに一度だけ助言',
+  moaNotConnected: '未接続',
+  moaOpenProviders: 'プロバイダーを開く',
   setupProviderFallback: 'プロバイダー',
   setUpProvider: name => `${name} を設定`,
   staleAuxBefore: (count, names) => `${count} 件の補助タスク（${names}）は引き続き `,

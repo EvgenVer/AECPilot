@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/teammate-waits.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -30,7 +30,7 @@ import {
   useValue
 } from '@hermes/plugin-sdk'
 
-import { avatarColor, botAppearance, BotFace } from './avatar'
+import { avatarColor, botAppearance, BotBadge } from './avatar'
 import { $botMeta, botRosterKey, useRoster } from './data'
 import { useBots } from './i18n'
 import { displayName } from './labels'
@@ -168,7 +168,7 @@ export function DeliveryRow({ now, row, sender, roster }: DeliveryRowProps) {
 
   return (
     <li className="flex min-w-0 items-center gap-2 py-0.5" data-delivery-state={row.state}>
-      <BotFace
+      <BotBadge
         color={avatarColor(look.color, name)}
         image={look.image ?? null}
         name={name}

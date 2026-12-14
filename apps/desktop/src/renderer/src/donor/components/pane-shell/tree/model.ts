@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/pane-shell/tree/model.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -151,6 +151,42 @@ export function findParentSplit(node: LayoutNode, childId: string): SplitNode | 
   }
 
   return null
+}
+
+/** The row split holding the primary `'workspace'` pane, or null when none exists. */
+export function rowHoldingChat(node: LayoutNode): SplitNode | null {
+  if (node.type !== 'split') {
+    return null
+  }
+
+  if (node.orientation === 'row' && node.children.some(child => allPaneIds(child).includes('workspace'))) {
+    return node
+  }
+
+  for (const child of node.children) {
+    const hit = rowHoldingChat(child)
+
+    if (hit) {
+      return hit
+    }
+  }
+
+  return null
+}
+
+/** True when `paneId` lives in a dedicated horizontal band outside the row holding `'workspace'`. */
+export function isOutsideChatRow(tree: LayoutNode | null, paneId: string): boolean {
+  if (!tree || tree.type !== 'split' || tree.orientation !== 'column') {
+    return false
+  }
+
+  const row = rowHoldingChat(tree)
+
+  if (!row) {
+    return false
+  }
+
+  return Boolean(findGroupOfPane(tree, paneId)) && !allPaneIds(row).includes(paneId)
 }
 
 // ---------------------------------------------------------------------------

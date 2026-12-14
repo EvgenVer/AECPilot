@@ -46,6 +46,12 @@ function broadcast(channel: string, payload: unknown): void {
   }
 }
 
+/** Может ли система показывать уведомления вообще (v1.0.3, задача T123: их
+ * хранилище спрашивает это раз на окно). */
+export function nativeNotificationsSupported(): boolean {
+  return Notification.isSupported()
+}
+
 /** Показывает уведомление. `false` — показать было нечего или система
  * уведомления не поддерживает; их вызывающая сторона читает это как «не
  * показали», а не как ошибку. */

@@ -70,7 +70,8 @@ const UNBRIDGED = [
   'onBackendExit',
   'onBootProgress',
   'onConnectionApplied',
-  'revalidateConnection',
+  // `revalidateConnection` стоял здесь до v1.0.3: с ней донор проверяет его наличие
+  // (`wake-recovery.ts`), и он объявлен отсутствующим в шиме (задача T123).
   // (4) УДАЛЕНИЕ И ПЕРЕИМЕНОВАНИЕ ФАЙЛОВ их деревом (`lib/desktop-fs.ts`).
   // Решение владельца 2026-09-09 по замечанию D-79: из трёх членов группы
   // проброшен ТОЛЬКО `writeTextFile` — у него есть живая цена на поверхности,
@@ -129,7 +130,7 @@ const UNBRIDGED = [
   // required»). Ядро у нас двигается только пином, и подъём перезапускает
   // всё приложение; их кнопка на отказ показывает «restart failed».
   'recycleBackend',
-  'relaunchApp'
+  'relaunchApp',
   // ── Приехало с пином 0.21.5 (задача 3.B6). Контракт — промис или подписка,
   // заглушка отказывает честно; три члена той же версии с другой формой
   // объявлены отсутствующими в шиме (`hudModifier`, `screenshot`,
@@ -154,6 +155,22 @@ const UNBRIDGED = [
   //
   // `onF12Shortcut` стоял здесь до задачи 3G.23 (D-146): F12 как назначаемая
   // клавиша подключена, член проброшен в шиме.
+  //
+  // ── Приехало с ядром v1.0.3 (задача T123). Все — промисы или подписки, заглушка
+  // отвечает честно (отказ с именем члена / пустая отписка); не-промисы той же версии
+  // объявлены отсутствующими в шиме (`requestCloudSignIn`, `cloudSignInDone`,
+  // `gatewayService`, `presence`, `userDevice`, `launchId`), `notifySupported` проброшен.
+  //
+  // (14) Вход в Hermes Cloud из окна (`lib/cloud-signin.ts`) — SPEC HX3.
+  'onCloudSignInRequested',
+  'onCloudSignedIn',
+  'takeCloudSignInRequest',
+  // (15) Их выбор бэкенда для профиля (`sdk/profile-backend.ts`) и «принять десктопную
+  // половину» плагина (`desktop-half-mismatch.tsx`): донор проверяет наличие, поэтому они
+  // объявлены отсутствующими в шиме, а не стоят здесь.
+  // (16) Их главный процесс перезапускает бэкенд обслуживаемого профиля после правки
+  // (`store/served-agent-refresh.ts`, отказ гасится `.catch`): ядро у нас перезапускает main.
+  'refreshServedProfile'
 ].sort()
 
 /** Исходник без комментариев.

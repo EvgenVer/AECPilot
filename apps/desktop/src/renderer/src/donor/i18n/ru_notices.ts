@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ru_notices.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -45,6 +45,18 @@ export const ruNotices = {
       'Hermes может не давать компьютеру засыпать, пока выполняется задача. Экран по-прежнему выключается, а от батареи компьютер всё равно может уснуть.',
     action: 'Не засыпать во время работы'
   },
+  freePlanLimit: {
+    title: 'Вы исчерпали бесплатный лимит',
+    body: time =>
+      (time ? `Ваш бесплатный лимит обновится в ${time}. ` : '') +
+      'Тарифы от 20 долларов США в месяц включают квоту для любых моделей и доступ к Hermes в облаке. Hermes продолжит работу, даже если вы выключите компьютер.',
+    status: time => (time ? `Бесплатный лимит исчерпан · Обновится в ${time}` : 'Бесплатный лимит исчерпан'),
+    viewPlans: 'Посмотреть тарифы',
+    sendWhenResets: 'Отправить после обновления лимита',
+    sendsAt: time => `Отправка в ${time}`,
+    welcomeBack: 'С возвращением! Отправить ваше предыдущее сообщение?',
+    sendPrompt: 'Отправить предыдущее сообщение'
+  },
   billingBlock: {
     titleNous: 'Кредиты Nous закончились',
     titleProvider: provider => `Кредиты закончились — ${provider}`,
@@ -55,5 +67,5 @@ export const ruNotices = {
   }
 } satisfies Pick<
   TranslationOverrides,
-  'remoteDisplayBanner' | 'butterbar' | 'promptNotices' | 'keepAwakeOffer' | 'billingBlock'
+  'remoteDisplayBanner' | 'butterbar' | 'promptNotices' | 'keepAwakeOffer' | 'billingBlock' | 'freePlanLimit'
 >

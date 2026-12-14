@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/thread/transcript-window.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -24,11 +24,14 @@ export interface TranscriptWindowValue {
    * A remote page resolves false on failure; callers can retry without growing
    * an empty render window or holding the reader still during network I/O. */
   expandWindow: (beforePrepend?: () => void) => void | Promise<boolean>
+  /** Pull the next newer page for an open historical window. */
+  expandNewerWindow?: () => void | Promise<boolean>
 }
 
 const DEFAULT_TRANSCRIPT_WINDOW: Required<TranscriptWindowValue> = {
   olderAvailable: false,
   expandWindow: () => {},
+  expandNewerWindow: async () => false,
   revealRow: async () => null,
   returnToLatest: () => {},
   isHistorical: false,
@@ -105,4 +108,35 @@ export function shouldAutoShowEarlier({
 
   // A wheel at the clamped top is intent only when it points up.
   return wheelDeltaY === undefined || wheelDeltaY < 0
+}
+
+/** Slack (px) within which a historical reader counts as "at the bottom edge". */
+export const BOTTOM_EDGE_PX = 48
+
+export interface ShouldAutoShowNewerInput {
+  newerAvailable: boolean
+  loadSettled: boolean
+  restorePending: boolean
+  remaining: number
+  /** Present only for `wheel` events; omitted for `scroll`. */
+  wheelDeltaY?: number
+}
+
+/**
+ * Whether reading at the bottom of an open historical window should page newer
+ * rows in automatically instead of hitting a hard stop.
+ */
+export function shouldAutoShowNewer({
+  newerAvailable,
+  loadSettled,
+  restorePending,
+  remaining,
+  wheelDeltaY
+}: ShouldAutoShowNewerInput): boolean {
+  if (!newerAvailable || !loadSettled || restorePending || remaining > BOTTOM_EDGE_PX) {
+    return false
+  }
+
+  // A wheel at the clamped bottom is intent only when it points down.
+  return wheelDeltaY === undefined || wheelDeltaY > 0
 }

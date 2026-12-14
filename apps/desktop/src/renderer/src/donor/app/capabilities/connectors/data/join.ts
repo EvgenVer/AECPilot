@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/connectors/data/join.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -16,16 +16,14 @@ import type {
   McpServerSummary
 } from '@hermes/shared'
 
-import type { McpCatalogEntry } from '@/hermes'
 import { connectorTitle } from '@/lib/connector-tools'
 import { type McpServers, serverEnabled } from '@/lib/mcp-servers'
+import { readToolsFilter } from '@/lib/mcp-tool-filter'
 
-import { canAuthenticate } from '../../mcp/mcp-status'
+import { canAuthenticate, canReauthenticate } from '../../mcp/mcp-status'
 import { toolRows } from '../derive-tools'
 import type {
   AccountRow,
-  BundledEntryInput,
-  ConnectorAuthType,
   HostedConnectorInput,
   LocalServerInput,
   LocalServerStatus,
@@ -235,7 +233,6 @@ export function joinHostedConnectors({
 }
 
 export interface LocalJoinInput {
-  catalog: readonly McpCatalogEntry[]
   servers: McpServers
   status: Readonly<Record<string, LocalServerStatus>>
   toolCounts?: Readonly<Record<string, { on: number; total: number }>>
@@ -261,19 +258,16 @@ const targetOf = (entry: McpServers[string]): string => {
   return [text(command) ?? '', ...parts].join(' ').trim()
 }
 
-export function joinLocalServers({ catalog, servers, status, toolCounts, usage }: LocalJoinInput): LocalServerInput[] {
+export function joinLocalServers({ servers, status, toolCounts, usage }: LocalJoinInput): LocalServerInput[] {
   return Object.entries(servers).map(([name, entry]) => {
-    const bundled = catalog.find(candidate => candidate.name === name)
     const counts = toolCounts?.[name]
     const calls = usage?.[name]
     const raw = status[name] ?? 'unknown'
 
     return {
-      canAuthenticate: canAuthenticate(entry, raw),
-      connectorSlug: text(bundled?.connector_slug),
-      description: text(bundled?.description),
+      authType: entry.auth === 'oauth' ? 'oauth' : entry.headers instanceof Object ? 'apiKey' : 'none',
+      canAuthenticate: canAuthenticate(entry, raw) || canReauthenticate(entry),
       enabled: serverEnabled(entry),
-      inCatalog: bundled !== undefined,
       name,
       status: raw,
       target: targetOf(entry),
@@ -282,24 +276,6 @@ export function joinLocalServers({ catalog, servers, status, toolCounts, usage }
       unused: calls === undefined ? undefined : calls === 0
     }
   })
-}
-
-function authTypeOf(declared: string): ConnectorAuthType {
-  if (declared === 'api_key') {
-    return 'apiKey'
-  }
-
-  return declared === 'oauth' ? 'oauth' : 'none'
-}
-
-export function joinBundledEntries(catalog: readonly McpCatalogEntry[]): BundledEntryInput[] {
-  return catalog.map(entry => ({
-    authType: authTypeOf(entry.auth_type),
-    connectorSlug: text(entry.connector_slug),
-    description: text(entry.description),
-    name: entry.name,
-    needsEnv: entry.required_env.some(field => field.required)
-  }))
 }
 
 const RUNTIME_STATUS = {
@@ -324,14 +300,28 @@ export function pluginServerRows({ runtime, servers }: PluginServerJoinInput): L
     .map(row => {
       const state = live.get(row.name)
       const split = row.name.indexOf('__')
+      const remoteHttp = row.transport === 'http' && text(row.url) !== undefined
+      const oauthCapable = remoteHttp && (row.auth === 'oauth' || !row.auth)
+      const status: LocalServerStatus = state?.needs_auth
+        ? 'needs-auth'
+        : state
+          ? RUNTIME_STATUS[state.status]
+          : 'unknown'
+      const toolsFilter = row.tools !== null && row.tools !== undefined ? readToolsFilter({ tools: row.tools }) : undefined
 
       return {
+        authType: row.auth === 'oauth' ? 'oauth' : row.auth === 'header' ? 'apiKey' : 'none',
+        canAuthenticate: oauthCapable,
+        description: text(row.description),
         enabled: row.enabled,
         name: row.name,
         plugin: row.plugin ?? '',
-        status: state ? RUNTIME_STATUS[state.status] : 'unknown',
+        status,
         target: text(row.url) ?? [row.command ?? '', ...row.args].join(' ').trim(),
         title: connectorTitle(split === -1 ? row.name : row.name.slice(split + 2)),
+        toolsFilter: toolsFilter && (toolsFilter.include !== undefined || toolsFilter.exclude !== undefined)
+          ? toolsFilter
+          : undefined,
         toolsTotal: state?.tools
       }
     })

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/status-stack/drawer.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -9,6 +9,7 @@ import './drawer.css'
 
 import type { ReactNode } from 'react'
 
+import { FreePlanLimitStrip } from '@/components/free-tier/plan-limit'
 import { Button } from '@/components/ui/button'
 import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
@@ -33,6 +34,16 @@ export function StatusDrawerContent({ children, collapsed, id }: StatusDrawerCon
         <div className="status-drawer-content">{children}</div>
       </div>
     </div>
+  )
+}
+
+/** The session's billing blocker stays actionable even when ordinary status is folded away. */
+export function SessionStatusDrawer({ sessionId, ...drawer }: StatusDrawerContentProps & { sessionId: string | null }) {
+  return (
+    <>
+      <StatusDrawerContent {...drawer} />
+      <FreePlanLimitStrip sessionId={sessionId} />
+    </>
   )
 }
 

@@ -1,12 +1,13 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/session-control.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
-import { JsonRpcGatewayError } from '@hermes/shared'
 import { atom } from 'nanostores'
+
+import { gatewayRefusalDetail } from '@/lib/gateway-rpc'
 
 import { $gateway } from './gateway'
 import { refreshSessionGoal } from './goals'
@@ -667,25 +668,9 @@ function beginAction(sessionId: string, action: SessionControlAction): number {
   return token
 }
 
-interface GatewayRefusalData {
-  detail?: string
-}
-
-// A gateway refusal carries its reason code as the message and the human reason as data.detail.
-function refusalDetail(error: Error): string {
-  if (!(error instanceof JsonRpcGatewayError)) {
-    return ''
-  }
-
-  // SAFETY: `error.data` is the gateway's own refusal data (gateway/session_controls.py::_refusal_data); an absent detail reads as empty.
-  const data = (error.data ?? {}) as GatewayRefusalData
-
-  return data.detail ?? ''
-}
-
 function boundedError(error: unknown): string {
   const message =
-    (error instanceof Error ? refusalDetail(error) : '') ||
+    gatewayRefusalDetail(error) ||
     (error instanceof Error
       ? error.message
       : isRecord(error) && typeof error.message === 'string'
@@ -883,7 +868,7 @@ export async function runSessionControlAction(
       publishFailure(sessionId, token, error, true)
     }
 
-    const detail = error instanceof Error ? refusalDetail(error) : ''
+    const detail = gatewayRefusalDetail(error)
 
     throw detail ? new Error(detail, { cause: error }) : error
   }

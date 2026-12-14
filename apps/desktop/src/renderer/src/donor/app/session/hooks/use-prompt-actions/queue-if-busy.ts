@@ -1,11 +1,12 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/use-prompt-actions/queue-if-busy.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import { enqueueQueuedPrompt, serverOwnsComposerQueue } from '@/store/composer-queue'
+import { isReplyPaused } from '@/store/paused-replies'
 import { $sessions, resolveComposerSessionKey } from '@/store/session'
 import { $sessionStates } from '@/store/session-states'
 
@@ -32,6 +33,11 @@ export interface QueueIfBusyInput {
  * (#63352). Returns `'idle'` when the caller should submit normally, `'queued'`
  * when the prompt now waits on the queue, and `'busy'` when the session is
  * busy but nothing could be queued.
+ *
+ * A chat whose reply is paused for its automatic continuation
+ * (store/paused-replies.ts) counts as mid-turn from the pause on, also while
+ * no turn runs yet: the kickoff is a new turn, and it must not start ahead of
+ * the continuation. It waits in the chat's local queue, which the pause holds.
  */
 export function queueKickoffIfSessionBusy({
   displayText,
@@ -42,13 +48,15 @@ export function queueKickoffIfSessionBusy({
   text
 }: QueueIfBusyInput): 'busy' | 'idle' | 'queued' {
   const states = $sessionStates.get()
-
-  if (serverOwnsComposerQueue(sessionId) || !isTargetSessionBusy(states, sessionId, foregroundBusy)) {
-    return 'idle'
-  }
-
   const stored = storedSessionId ?? states[sessionId]?.storedSessionId ?? null
   const queueKey = resolveComposerSessionKey(stored, $sessions.get()) || stored || sessionId
+
+  if (
+    !isReplyPaused(queueKey, sessionId) &&
+    (serverOwnsComposerQueue(sessionId) || !isTargetSessionBusy(states, sessionId, foregroundBusy))
+  ) {
+    return 'idle'
+  }
 
   return enqueueQueuedPrompt(queueKey, { attachments: [], displayText, id, text }) ? 'queued' : 'busy'
 }

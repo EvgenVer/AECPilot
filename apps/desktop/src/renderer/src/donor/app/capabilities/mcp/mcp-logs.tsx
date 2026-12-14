@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/mcp/mcp-logs.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -11,6 +11,8 @@ import { useEffect, useState } from 'react'
 import { getLogs } from '@/hermes'
 import { startCompletionPoll } from '@/lib/completion-poll'
 import { $activeGatewayProfile } from '@/store/profile'
+
+import { useSettingsOwner } from '../../settings/profile-scope'
 
 export const LOG_POLL_MS = 2000
 
@@ -41,6 +43,8 @@ export type McpLogSource = 'agent' | 'stdio'
 export function useMcpLogLines(server: null | string, source: McpLogSource): null | string[] {
   const [lines, setLines] = useState<null | string[]>(null)
   const activeProfile = useStore($activeGatewayProfile)
+  // An agent page tails its owner's logs, not the app's active profile's.
+  const owner = useSettingsOwner()
 
   useEffect(() => {
     setLines(null)
@@ -50,14 +54,14 @@ export function useMcpLogLines(server: null | string, source: McpLogSource): nul
       poll: async () => {
         const response =
           source === 'stdio'
-            ? await getLogs({ file: 'mcp', lines: 500 })
-            : await getLogs({ file: 'agent', lines: 300, search: server ?? 'mcp' })
+            ? await getLogs({ file: 'mcp', lines: 500 }, owner)
+            : await getLogs({ file: 'agent', lines: 300, search: server ?? 'mcp' }, owner)
 
         return source === 'stdio' && server ? filterStdioSections(response.lines, server) : response.lines
       },
       publish: setLines
     })
-  }, [server, source, activeProfile])
+  }, [server, source, activeProfile, owner])
 
   return lines
 }

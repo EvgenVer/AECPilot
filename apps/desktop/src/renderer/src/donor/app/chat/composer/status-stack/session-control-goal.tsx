@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/status-stack/session-control-goal.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -48,6 +48,7 @@ import {
   type SessionControlGoal
 } from '@/store/session-control'
 
+import { GOAL_STATE_ICON_CLASS, GOAL_STATE_LABEL_KEY, goalActionState, goalDisplayState } from './goal-display-state'
 import type { ConfirmState } from './session-control-utils'
 
 interface GoalSectionProps {
@@ -153,33 +154,10 @@ export const SessionControlGoalSection = memo(function SessionControlGoalSection
     [onFeedback, ctrl]
   )
 
-  const visibleState: 'waiting' | 'active' | 'paused' | 'done' = goal.wait_barrier
-    ? 'waiting'
-    : goal.status === 'paused'
-      ? 'paused'
-      : goal.status === 'done'
-        ? 'done'
-        : 'active'
-
-  const iconClass =
-    goal.last_verdict === 'blocked'
-      ? 'text-red-500'
-      : visibleState === 'done'
-        ? 'text-muted-foreground/70'
-        : visibleState === 'active'
-          ? 'text-emerald-500'
-          : 'text-amber-500'
-
-  const stateLabel =
-    goal.last_verdict === 'blocked'
-      ? s.goalBlocked
-      : visibleState === 'waiting'
-        ? s.goalWaiting
-        : visibleState === 'paused'
-          ? s.goalPaused
-          : visibleState === 'done'
-            ? s.goalDone
-            : s.goalActive
+  const displayState = goalDisplayState(goal)
+  const visibleState = goalActionState(displayState)
+  const iconClass = GOAL_STATE_ICON_CLASS[displayState]
+  const stateLabel = s[GOAL_STATE_LABEL_KEY[displayState]]
 
   const headerLabel =
     visibleState === 'done'

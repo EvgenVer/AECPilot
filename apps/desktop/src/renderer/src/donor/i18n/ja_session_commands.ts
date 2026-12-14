@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ja_session_commands.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -15,6 +15,8 @@ export const jaSessionCommands = {
   retryUnsupported: '/retry: メディアや不明なコンテンツを含むターンは再試行できません',
   busy: (command: string) =>
     `セッションが使用中です — Hermes はまだ応答中です。先に現在の応答を停止してから（停止ボタン、またはターミナルでは Ctrl+C）/${command} を実行してください。`,
+  titleSet: (title: string, queued: boolean) => `セッションのタイトルを設定しました: ${title}${queued ? '（セッションの初期化後に反映）' : ''}`,
+  titleCleared: 'セッションのタイトルを消去しました。',
   busyCompressing: (command: string) =>
     `セッションが使用中です — /compress を実行中です。完了したら /${command} を実行してください。`,
   steerUsage: '使い方: /steer <プロンプト>',

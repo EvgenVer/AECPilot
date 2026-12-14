@@ -1,13 +1,15 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/session-draft-title.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import { useI18n } from '@/i18n'
 import { NEW_SESSION_TITLE } from '@/lib/chat-runtime'
 import { useStoreSelector } from '@/lib/use-session-slice'
 import { $draftTitles, draftTitleIn } from '@/store/composer'
+import { usePortalShell } from '@/store/shell-variant'
 
 export interface SessionDraftTitleProps {
   /** The draft's composer key — a tile's stored session id, or null for the
@@ -28,5 +30,12 @@ export interface SessionDraftTitleProps {
  * reads the same as one never typed into.
  */
 export function SessionDraftTitle({ scope }: SessionDraftTitleProps) {
-  return useStoreSelector($draftTitles, titles => draftTitleIn(titles, scope)) || NEW_SESSION_TITLE
+  const { t } = useI18n()
+  const portal = usePortalShell()
+  const draft = useStoreSelector($draftTitles, titles => draftTitleIn(titles, scope))
+
+  // Classic keeps main's fixed English placeholder. The redesign calls the
+  // not-yet-named chat "Untitled chat" in every locale, matching its sidebar row
+  // (HADESK-587).
+  return draft || (portal ? t.sidebar.row.untitledPlaceholder : NEW_SESSION_TITLE)
 }

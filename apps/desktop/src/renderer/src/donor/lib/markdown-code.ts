@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/markdown-code.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -161,7 +161,7 @@ export function codiconForFilename(path: string | undefined): string {
 }
 
 // Last path segment's extension (or the bare lowercased name for `Dockerfile`,
-// `Makefile`, …). Shared by the icon and Shiki-language resolvers.
+// `Makefile`, …). Shared by the icon and highlighter-language resolvers.
 function filenameExtToken(path: string | undefined): string {
   const base = normalize((path || '').replace(/\\/g, '/').split('/').pop())
   const dot = base.lastIndexOf('.')
@@ -169,7 +169,7 @@ function filenameExtToken(path: string | undefined): string {
   return dot > 0 ? base.slice(dot + 1) : base
 }
 
-// File extension → Shiki bundled-language id, for syntax-highlighting diffs in
+// File extension → highlighter language id, for syntax-highlighting diffs in
 // the editing tool's own language. Unknown extensions return '' so callers fall
 // back to the plain color-only diff renderer.
 const SHIKI_LANGUAGE_BY_EXTENSION: Record<string, string> = {
@@ -177,6 +177,7 @@ const SHIKI_LANGUAGE_BY_EXTENSION: Record<string, string> = {
   bash: 'bash',
   c: 'c',
   cc: 'cpp',
+  cfg: 'ini',
   cjs: 'javascript',
   clj: 'clojure',
   cpp: 'cpp',

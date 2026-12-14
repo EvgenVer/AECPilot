@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/messaging/relay-link.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ErrorBanner } from '@/components/ui/error-state'
+import type { ProfileScope } from '@/hermes'
 import {
   getRelayLinks,
   getRelayLinkState,
@@ -22,7 +23,12 @@ import {
 import { useI18n } from '@/i18n'
 import { openExternalLink } from '@/lib/external-link'
 import { Copy, ExternalLink, QrCode } from '@/lib/icons'
+import { confirmInScope } from '@/store/confirm'
 import { notify, notifyError } from '@/store/notifications'
+import { usePortalShell } from '@/store/shell-variant'
+
+import { PageCard } from '../redesign/page-section'
+import { useScopeConfirmDetails } from '../settings/profile-scope'
 
 const POLL_MS = 3000
 // Consecutive poll failures before the panel stops waiting and shows the error.
@@ -78,10 +84,12 @@ export function RelayLinkSetup({
   scopeProfile
 }: {
   platform: MessagingPlatformInfo
-  scopeProfile?: null | string
+  scopeProfile?: ProfileScope
 }) {
   const { t } = useI18n()
+  const portal = usePortalShell()
   const r = t.messaging.relayLink
+  const scopeDetails = useScopeConfirmDetails()
   const [accounts, setAccounts] = useState<null | RelayLinkedAccount[]>(null)
   const [botUrl, setBotUrl] = useState<null | string>(null)
   const [link, setLink] = useState<null | RelayLinkCode>(null)
@@ -224,7 +232,21 @@ export function RelayLinkSetup({
     }
   }
 
+  // An unlinked account stops reaching this agent until it links again, so ask first and name it.
   const unlink = async (account: RelayLinkedAccount) => {
+    const confirmed = await confirmInScope({
+      cancelLabel: t.common.cancel,
+      confirmLabel: r.unlink,
+      description: r.unlinkConfirmDesc(accountLabel(account), platform.name),
+      destructive: true,
+      details: scopeDetails,
+      title: r.unlinkConfirmTitle
+    })
+
+    if (!confirmed) {
+      return
+    }
+
     try {
       await unlinkRelayAccount(platform.id, account.platformUserId, scopeProfile)
       await loadAccounts()
@@ -248,11 +270,8 @@ export function RelayLinkSetup({
 
   const openUrl = link?.bot_url ?? botUrl
 
-  return (
-    <div
-      className="rounded-xl border border-(--ui-stroke-secondary) bg-(--ui-surface-secondary,transparent) p-3"
-      data-testid={`relay-link-${platform.id}`}
-    >
+  const content = (
+    <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -337,6 +356,19 @@ export function RelayLinkSetup({
           )}
         </div>
       )}
+    </>
+  )
+
+  return portal ? (
+    <PageCard bleed={false} data-testid={`relay-link-${platform.id}`}>
+      {content}
+    </PageCard>
+  ) : (
+    <div
+      className="rounded-xl border border-(--ui-stroke-secondary) bg-(--ui-surface-secondary,transparent) p-3"
+      data-testid={`relay-link-${platform.id}`}
+    >
+      {content}
     </div>
   )
 }

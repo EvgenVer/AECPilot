@@ -1575,6 +1575,10 @@ export interface AecpilotApi {
     tag?: string
     actions?: Array<{ id: string; text: string }>
   }): Promise<boolean>
+  /** Может ли система вообще показывать уведомления (Electron
+   * `Notification.isSupported()`). С v1.0.3 (задача T123) их хранилище
+   * спрашивает это один раз на окно и без ответа «да» не отдаёт уведомлений. */
+  notificationsSupported(): Promise<boolean>
   /** Щелчок по уведомлению: окно поднято, и рендереру назван номер сессии,
    * чтобы он открыл именно её. */
   onNotificationFocusSession(cb: (sessionId: string) => void): () => void

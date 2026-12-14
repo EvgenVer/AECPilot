@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/contrib.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -87,8 +87,24 @@ export interface ComposerContextMenuProvider {
 }
 
 export interface ComposerDraft {
+  /** What the agent receives. */
   text: string
   attachments?: ComposerAttachment[]
+  /** What the user typed, when a middleware gave `text` context meant for the agent only: the
+   *  chat shows and stores this, and the agent still receives `text`. */
+  userText?: string
+}
+
+/**
+ * The context a middleware added for the agent only: what follows the user's own words
+ * (`userText`) in the agent's copy (`text`), or '' when the chain rewrote those words.
+ */
+export function agentOnlyNote(draft: ComposerDraft): string {
+  const typed = draft.userText
+
+  return typed !== undefined && draft.text.length > typed.length && draft.text.startsWith(typed)
+    ? draft.text.slice(typed.length)
+    : ''
 }
 
 /** Payload of a `composer.middleware` data contribution. */
@@ -167,6 +183,14 @@ export async function runComposerMiddleware(draft: ComposerDraft): Promise<Compo
   }
 
   return current
+}
+
+/** The agent-only note the middleware chain gives a message the user already sent, for a resend
+ *  (regenerate, restore, edit) that does not pass through the composer. */
+export async function agentOnlyNoteFor(text: string): Promise<string> {
+  const draft = await runComposerMiddleware({ text })
+
+  return draft?.userText === text ? agentOnlyNote(draft) : ''
 }
 
 /** Attach-menu entries contributed by plugins/core, with stable render keys. */

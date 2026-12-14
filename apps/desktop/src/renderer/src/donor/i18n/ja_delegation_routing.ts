@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ja_delegation_routing.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -88,6 +88,10 @@ export const jaDelegationRouting: DelegationRoutingTranslations = {
   daybreakUnlisted: 'このモデルはお使いのアカウントで Daybreak の対象外です。オフにするか別のモデルを選んでください。',
   daybreakNeedsPlugin:
     'お使いの Advanced Delegation プラグインはまだ Daybreak ルートに対応していません。更新するか、オフにしてください。',
+  contextLabel: 'コンテキスト',
+  contextStandard: '標準',
+  contextExtended: (size: string) => `拡張 (${size})`,
+  contextHint: 'このルートだけで大きなコンテキストウィンドウを使います。1ターンあたりのプラン消費が増えます。',
   optional: '任意',
   errors: { required: '必須', spaces: 'スペースは使えません', duplicate: 'この名前は別のルートで使われています' },
   saveRoute: 'ルートを保存',

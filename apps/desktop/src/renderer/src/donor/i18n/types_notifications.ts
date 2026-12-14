@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/types_notifications.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -13,13 +13,22 @@ export interface NotificationSettingsTranslations {
   enableAllDesc: string
   focusedHint: string
   kinds: Record<
-    'approval' | 'backgroundDone' | 'credits' | 'input' | 'plugin' | 'turnDone' | 'turnError',
+    'approval' | 'backgroundDone' | 'credits' | 'inbox' | 'input' | 'plugin' | 'turnDone' | 'turnError',
     { label: string; description: string }
   >
   browserPermission: {
     title: string
     allow: string
     states: Record<'default' | 'denied' | 'granted' | 'insecure' | 'unsupported', string>
+  }
+  phonePresence: {
+    title: string
+    description: string
+    unsupported: string
+    disconnected: string
+    watchingComputer: (time: string) => string
+    watchingWindow: (time: string) => string
+    watchingWindowNoInput: string
   }
   test: string
   testTitle: string

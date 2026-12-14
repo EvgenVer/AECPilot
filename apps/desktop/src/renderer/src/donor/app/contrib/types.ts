@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/contrib/types.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -47,6 +47,7 @@ export type ChatActions = Pick<
   | 'onEdit'
   | 'onPasteClipboardImage'
   | 'onPickFiles'
+  | 'onPickFilesOrPhotos'
   | 'onPickFolders'
   | 'onPickImages'
   | 'onReload'
@@ -81,11 +82,15 @@ export interface WiringActions extends SidebarActions, ChatActions {
   toggleCommandCenter: () => void
 }
 
-/** The four wired surfaces the controller publishes; `WiredPane` renders one by
+/** The wired surfaces the controller publishes; `WiredPane` renders one by
  *  key inside a registered pane / chrome slot. */
 export interface WiringApi {
+  globalNav: ReactNode
   sidebar: ReactNode
   chatRoutes: ReactNode
   terminal: ReactNode
+  /** The persistent xterm host — a SURFACE, not shell chrome: the shell mounts it inside the
+   *  workspace frame so the frame's own drop veils (z-40) paint above it (see workspace-frame.tsx). */
+  terminalHost: ReactNode
   statusbar: ReactNode
 }

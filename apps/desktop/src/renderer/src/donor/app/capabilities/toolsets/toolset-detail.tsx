@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/toolsets/toolset-detail.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] removed the real-profile browser sign-in toggle — SPEC HX36 (owner decision 2026-11-23)
@@ -13,11 +13,13 @@ import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { type ProfileScope, profileScopeKey } from '@/hermes'
 import { useI18n } from '@/i18n'
+import { usePortalShell } from '@/store/shell-variant'
 import type { ToolsetInfo } from '@/types/hermes'
 
 import { ToolChip } from '../../master-detail'
 import { PanelPill } from '../../overlays/panel'
 import { SETTINGS_ROUTE } from '../../routes'
+
 import { ComputerUsePanel } from '../../settings/computer-use-panel'
 import { asText, toolNames, toolsetDisplayLabel } from '../../settings/helpers'
 import { TerminalBackendPanel } from '../../settings/terminal-backend-panel'
@@ -28,27 +30,35 @@ export function ToolsetDetail({
   toolset,
   toolCalls,
   onConfiguredChange,
-  profile
+  profile,
+  configure = true,
+  embedded = false
 }: {
   toolset: ToolsetInfo
   toolCalls: Record<string, number>
-  onConfiguredChange: () => void
+  onConfiguredChange?: () => void
   profile?: ProfileScope
+  configure?: boolean
+  /** Inside a list row that already shows the name, description and tools: only the settings below them. */
+  embedded?: boolean
 }) {
   const { t } = useI18n()
   const navigate = useNavigate()
+  const portal = usePortalShell()
   const tools = toolNames(toolset)
   const label = toolsetDisplayLabel(toolset)
 
   return (
     <>
       {/* "Configured" as a resting state is noise — only the warn state earns a pill. */}
-      <DetailHeader
-        description={asText(toolset.description) || t.skills.noDescription}
-        pills={!toolset.configured && <PanelPill tone="warn">{t.skills.needsKeys}</PanelPill>}
-        title={label}
-      />
-      {tools.length > 0 && (
+      {!embedded && (
+        <DetailHeader
+          description={asText(toolset.description) || t.skills.noDescription}
+          pills={!toolset.configured && <PanelPill tone="warn">{t.skills.needsKeys}</PanelPill>}
+          title={label}
+        />
+      )}
+      {!embedded && tools.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {tools.map(name => (
             <ToolChip key={name}>
@@ -60,7 +70,7 @@ export function ToolsetDetail({
           ))}
         </div>
       )}
-      {toolset.name === 'vision' && (
+      {configure && toolset.name === 'vision' && (
         // Vision has no provider matrix — model resolution runs through the
         // auxiliary model config. Point at the actual home (Settings → Models,
         // aux "vision" row) via an internal deep link instead of leaving the
@@ -71,7 +81,21 @@ export function ToolsetDetail({
           </p>
           <div>
             <Button
-              onClick={() => navigate(`${SETTINGS_ROUTE}?tab=config:model&aux=vision`)}
+              onClick={() => {
+                const query = new URLSearchParams({ tab: 'config:model', aux: 'vision' })
+
+                // Classic has no per-agent settings page: its link is main's, to the app's Settings.
+                if (portal && profile) {
+                  query.set('agentProfile', typeof profile === 'string' ? profile : (profile.profile ?? 'default'))
+                  query.set('panel', 'settings')
+
+                  if (typeof profile === 'object' && profile.connectionId) {
+                    query.set('connection', profile.connectionId)
+                  }
+                }
+
+                navigate(`${SETTINGS_ROUTE}?${query}`)
+              }}
               size="xs"
               variant="textStrong"
             >
@@ -80,21 +104,28 @@ export function ToolsetDetail({
           </div>
         </div>
       )}
-      {toolset.name === 'computer_use' && <ComputerUsePanel onConfiguredChange={onConfiguredChange} />}
+      {configure && toolset.name === 'computer_use' && (
+        <ComputerUsePanel onConfiguredChange={onConfiguredChange} profile={profile} />
+      )}
+      {/* Real-profile consent toggle ABOVE the backend/provider matrix — the
+          config option users kept missing because its only GUI home was the
+          generic Settings → Config editor. */}
       {/* EDIT [3] SPEC HX36 (owner decision 2026-11-23): the real-profile browser sign-in toggle is not offered. */}
-      {toolset.name === 'terminal' && (
+      {configure && toolset.name === 'terminal' && (
         <TerminalBackendPanel
           key={profileScopeKey(profile)}
           onConfiguredChange={onConfiguredChange}
           profile={profile}
         />
       )}
-      <ToolsetConfigPanel
-        key={`${toolset.name}:${profileScopeKey(profile)}`}
-        onConfiguredChange={onConfiguredChange}
-        profile={profile}
-        toolset={toolset.name}
-      />
+      {configure && (
+        <ToolsetConfigPanel
+          key={`${toolset.name}:${profileScopeKey(profile)}`}
+          onConfiguredChange={onConfiguredChange}
+          profile={profile}
+          toolset={toolset.name}
+        />
+      )}
     </>
   )
 }

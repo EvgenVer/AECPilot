@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/fr_error_codes.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -32,5 +32,10 @@ export const frErrorCodes: Partial<ThreadCopy['errorCodes']> = {
     body: 'Le serveur de modèles local ne tourne pas encore : il est peut-être encore en train de démarrer. Réessayez dans un instant, ou passez à un autre modèle.',
     bodyNoRetry:
       'Le serveur de modèles local est arrêté. Démarrez-le depuis l’application de bureau Hermes ou avec `hermes model` dans un terminal, ou passez à un autre modèle.'
+  },
+  data_policy_denied: {
+    title: 'Cette conversation nécessite un modèle qui ne s’entraîne pas sur vos données',
+    body: (provider, model) =>
+      `Cette conversation contient un résultat provenant d’une application connectée. ${model || 'Ce modèle'} sur ${provider} peut s’entraîner sur vos données, donc Hermes ne l’a pas envoyée. Choisissez un modèle qui ne le fait pas, ou démarrez une nouvelle conversation.`
   }
 }

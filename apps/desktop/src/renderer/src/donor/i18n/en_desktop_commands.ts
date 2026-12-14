@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/en_desktop_commands.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -36,6 +36,7 @@ export const enDesktopCommands: DesktopCommandNotices = {
   historyYou: 'You',
   historyHermes: 'Hermes',
   saveUsage: 'usage: /save [json|md|html] [filename] [redact]',
+  backupUsage: 'usage: /backup export [profile] | /backup import — /backup snapshot runs in the terminal',
   saveLegacyRefused:
     'Not saved: this gateway cannot export a redacted, named or non-JSON copy. Update the gateway, or run /save with no options to write raw JSON on the gateway host.',
   savedOnHost: path => `Saved on the gateway host: ${path}`,

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/thinking-sound.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -10,7 +10,7 @@
 // long thinking/tool stretches. A calm, quiet, repeating pair of soft bubble
 // blips fills the gap — same WebAudio oscillator synthesis approach as
 // wake-sound.ts / completion-sound.ts (no asset to ship), mirroring the
-// backend's numpy-synthesized blips in tools/voice_mode.py so CLI and desktop
+// backend's numpy-synthesized blips in speech/voice/mode.py so CLI and desktop
 // sound alike.
 //
 // Honours the shared sound-mute toggle ($hapticsMuted) and the

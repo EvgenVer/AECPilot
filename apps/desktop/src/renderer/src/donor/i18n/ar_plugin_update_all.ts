@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ar_plugin_update_all.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -16,6 +16,11 @@ export const arPluginUpdateAll: PluginUpdateAllTranslations = {
     `تم تحديث ${updated}` + (review ? `، ${review} تحتاج إلى مراجعة` : '') + (failed ? `، فشل ${failed}` : ''),
   updateAllNone: 'كل الإضافات محدّثة',
   updateAllFailed: 'تعذّر تحديث الإضافات',
+  checkForUpdates: 'البحث عن تحديثات',
+  checkingForUpdates: 'جارٍ الفحص…',
+  updatesAvailable: (count: number) => `${count} تحديثًا للإضافات متاح`,
+  checkFailed: 'تعذّر البحث عن التحديثات',
+  checkUnsupported: 'لا يمكن لهذه الخلفية البحث عن تحديثات الإضافات. حدّث Hermes لتمكين ذلك',
   autoUpdate: 'التحديث التلقائي',
   autoUpdateTip: (hours: number) =>
     `تطبيق تحديثات الإضافات تلقائيًا عندما تفحصها البوابة (كل ${hours} ساعة). تُحمَّل الشيفرة المحدّثة في الجلسات الجديدة.`,

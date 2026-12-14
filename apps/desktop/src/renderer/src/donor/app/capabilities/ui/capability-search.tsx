@@ -1,17 +1,20 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/ui/capability-search.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import './capability-search.css'
+
 import type { ReactNode } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { SearchField } from '@/components/ui/search-field'
+import { usePortalShell } from '@/store/shell-variant'
 
 /** The one search field every Capabilities tab uses: the boxed SearchField
- *  with the tab's name as a scope badge and the tab's own actions (add, view
+ *  (classic: with the tab's name as a scope badge) and the tab's own actions (add, view
  *  toggle, …) at the end. Callers own the column it sits in and the query. */
 export function CapabilitySearch({
   actions,
@@ -28,22 +31,44 @@ export function CapabilitySearch({
   scope: string
   value: string
 }) {
-  return (
+  const redesigned = usePortalShell()
+
+  const toolbarActions = actions ? (
+    <div className="flex min-w-0 flex-wrap items-center justify-end gap-3 justify-self-end" data-catalog-actions>
+      {actions}
+    </div>
+  ) : undefined
+
+  const field = (
     <SearchField
-      containerClassName="h-10 w-full min-w-0 rounded-2xl bg-(--dt-card) py-0"
+      containerClassName={
+        redesigned
+          ? 'w-full min-w-0 py-0'
+          : 'h-10 w-full min-w-0 rounded-2xl bg-(--dt-card) py-0'
+      }
+      escapeClears
       hints={hints}
-      leadingContent={<Badge size="xs" variant="muted">{scope}</Badge>}
+      leadingContent={
+        redesigned ? undefined : (
+          <Badge size="xs" variant="muted">
+            {scope}
+          </Badge>
+        )
+      }
       onChange={onChange}
       placeholder={placeholder}
-      trailingAction={
-        actions ? (
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-3 justify-self-end" data-catalog-actions>
-            {actions}
-          </div>
-        ) : undefined
-      }
+      trailingAction={redesigned ? undefined : toolbarActions}
       value={value}
       variant="box"
     />
+  )
+
+  return redesigned ? (
+    <div className="capability-search-v2">
+      {field}
+      {toolbarActions}
+    </div>
+  ) : (
+    field
   )
 }

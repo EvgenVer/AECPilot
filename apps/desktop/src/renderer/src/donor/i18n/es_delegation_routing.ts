@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/es_delegation_routing.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -91,6 +91,10 @@ export const esDelegationRouting: DelegationRoutingTranslations = {
   daybreakHint: 'Acceso de confianza de OpenAI con menos restricciones, solo para esta ruta.',
   daybreakUnlisted: 'Este modelo no figura para Daybreak en tu cuenta. Desactívalo o elige otro modelo.',
   daybreakNeedsPlugin: 'Tu plugin Advanced Delegation aún no ejecuta rutas Daybreak. Actualízalo o desactiva esto.',
+  contextLabel: 'Contexto',
+  contextStandard: 'Estándar',
+  contextExtended: (size: string) => `Ampliado (${size})`,
+  contextHint: 'Una ventana de contexto mayor solo para esta ruta; consume más de tu plan por turno.',
   optional: 'opcional',
   errors: { required: 'Obligatorio', spaces: 'Sin espacios', duplicate: 'Otra ruta ya usa este nombre' },
   saveRoute: 'Guardar ruta',

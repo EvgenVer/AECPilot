@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/contrib/types.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -55,4 +55,24 @@ export interface Contribution {
    * themes, commands — anything consumed by an engine rather than rendered.
    */
   data?: unknown
+}
+
+/** `host.openWorkspace` options. */
+export interface PluginWorkspaceOptions {
+  /** `'per-profile'`: the workspace hosts several independently gated profiles (a group room),
+   *  so the statusbar explains per-profile approvals instead of offering the active profile's mode. */
+  approvalScope?: 'per-profile'
+  dock?: { before?: null | string; pane: string; pos: 'bottom' | 'center' | 'left' | 'right' | 'top' }
+  headerVeto?: boolean
+  minWidth?: string
+  onClose?: () => void
+  render: () => ReactNode
+  /** `'tool-panel'` docks into the redesign's consolidated right-hand side panel beside Overview,
+   *  Files, Terminal, and Browser (Classic keeps a main workspace tab). */
+  surface?: 'tool-panel' | 'workspace'
+  /** A leading icon for the pane's tab in the redesign's side panel (e.g. a Codicon), matching the
+   *  built-in tools — whose hover ✕ swaps over that icon instead of covering the label. */
+  tabLead?: () => ReactNode
+  title?: string
+  uncloseable?: boolean
 }

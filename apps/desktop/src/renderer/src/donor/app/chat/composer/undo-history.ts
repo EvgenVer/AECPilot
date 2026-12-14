@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/undo-history.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -42,8 +42,10 @@ export interface ComposerUndoHistory {
   /** Redo one step. `current` is the live state, banked for a subsequent undo. */
   redo: (current: ComposerSnapshot) => ComposerSnapshot | null
   /** Bank the state that existed *before* an edit. `coalesce` merges this into
-   *  the previous entry when it lands inside the typing window. */
-  record: (previous: ComposerSnapshot, options?: { coalesce?: boolean }) => void
+   *  the previous entry when it lands inside the typing window. A function is
+   *  called only when the state is banked: reading the caret flushes layout, so
+   *  a keystroke that merges must not pay for a snapshot it would discard. */
+  record: (previous: ComposerSnapshot | (() => ComposerSnapshot), options?: { coalesce?: boolean }) => void
   /** Undo one step. `current` is the live state, banked for a subsequent redo. */
   undo: (current: ComposerSnapshot) => ComposerSnapshot | null
 }
@@ -73,12 +75,14 @@ export function createComposerUndoHistory(
       return
     }
 
+    const banked = typeof previous === 'function' ? previous() : previous
+
     // A no-op edit (same text) would make ⌘Z look broken for one press.
-    if (past[past.length - 1]?.text === previous.text) {
+    if (past[past.length - 1]?.text === banked.text) {
       return
     }
 
-    past.push(previous)
+    past.push(banked)
 
     if (past.length > limit) {
       past = past.slice(past.length - limit)

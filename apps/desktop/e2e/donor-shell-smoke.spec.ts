@@ -26,7 +26,7 @@ import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { ElectronApplication, Locator, Page } from 'playwright'
 import { prepareProfile, removeProfile } from './lib/core'
-import { canonicalRunFindings } from './lib/app'
+import { canonicalRunFindings, settleRenameSplash } from './lib/app'
 
 const desktopDir = join(__dirname, '..')
 const venvPython = join(desktopDir, '../../runtime/.hermes-venv/Scripts/python.exe')
@@ -517,6 +517,7 @@ async function mainWindow(): Promise<Page> {
     undefined,
     { timeout: 60000 }
   )
+  await settleRenameSplash(main)
 
   return main
 }
@@ -712,13 +713,13 @@ test('their shell paints and the composer goes live over our bridge', async () =
     timeout: 60000
   })
 
-  // D-181 (решение владельца 2026-10-07, задача 3H.23): под логотипом пустого
-  // чата нет ни подписи, ни подсказки — ни из каталога, ни их английской из
-  // `intro-copy.jsonl`.
-  const intro = page.locator('[data-slot="aui_intro"]')
-  await expect(intro).toBeVisible()
-  // Логотип — тоже `<p>` (с `aria-label`); проверяется строка под ним.
-  await expect(intro.locator('p:not([aria-label])')).toHaveText('')
+  // Ядро v1.0.3 (задача T123): пустой чат нового вида — центрированная «посадка» (их
+  // `app/chat/landing.tsx`): поле ввода посреди экрана, а их прежнее `Intro` с логотипом
+  // не рисуется. Решение D-181 (2026-10-07: под логотипом пустого чата ни подписи, ни
+  // подсказки) относилось к тому логотипу; что пустой чат нового вида говорит человеку —
+  // решается вместе с нашим видом в задаче T124.
+  await expect(page.locator('[data-chat-landing="true"]')).toBeVisible()
+  await expect(page.locator('[data-slot="aui_intro"]')).toHaveCount(0)
   await assertRendererAlive(page, 'end of test 1')
 })
 

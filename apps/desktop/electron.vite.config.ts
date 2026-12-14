@@ -88,6 +88,12 @@ export const donorAliases = {
   // Same for `./src/test/jsdom` (full review L25): the vendored helper is `test/jsdom.ts`
   // in the zone; a stub of ours at `donor/src/test/` used to bridge the path.
   './src/test/jsdom': path.resolve(here, 'src/renderer/src/donor/test/jsdom.ts'),
+  // v1.0.3 (T123): their setup now resets every store between tests through
+  // `./src/test/reset-desktop-state`, vendored at `test/reset-desktop-state.ts`.
+  './src/test/reset-desktop-state': path.resolve(
+    here,
+    'src/renderer/src/donor/test/reset-desktop-state.ts'
+  ),
   '../../../../../shared/src/catalog-curation.json': path.resolve(
     here,
     'src/renderer/src/donor/hermes-shared/catalog-curation.json'

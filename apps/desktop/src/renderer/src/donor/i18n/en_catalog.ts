@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/en_catalog.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -18,6 +18,7 @@ export const enCatalog: CatalogTranslations = {
   newest: 'Newest',
   recentlyUpdated: 'Recently updated',
   mostUsed: 'Most used',
+  relevance: 'Relevance',
   updateAvailable: 'Update',
   updatesAvailable: (count: number) => `Updates · ${count}`,
   alphabetical: 'Name',
@@ -38,6 +39,10 @@ export const enCatalog: CatalogTranslations = {
   install: 'Install',
   installed: 'Installed',
   searchSkills: 'Search skills',
+  searchCategories: 'Search categories',
+  noCategoryMatches: (query: string) => `No categories match “${query}”.`,
+  clearSearch: 'Clear search',
+  showAllCategories: (count: number) => `Show all ${count}`,
   searchPlugins: 'Search plugins',
   allSources: 'All sources',
   allCategories: 'All categories',
@@ -61,6 +66,10 @@ export const enCatalog: CatalogTranslations = {
   tryAnother: 'Try another search or clear your filters.',
   clearFilters: 'Clear filters',
   filters: 'Filters',
+  filtersActive: (count: number) => `Filters (${count} active)`,
+  sortedBy: (label: string) => `Sort: ${label}`,
+  updatesFilter: (count: number) => `Updates ${count}`,
+  updateAllCount: (count: number) => `Update all (${count})`,
   loadFailed: 'Could not load the catalog',
   retry: 'Try again',
   more: 'Show more',

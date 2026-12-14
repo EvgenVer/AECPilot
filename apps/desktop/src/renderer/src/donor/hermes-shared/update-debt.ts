@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/shared/src/update-debt.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -20,6 +20,15 @@ export interface UpdateDebtReceipt {
   action_id?: string | null
   followups?: UpdateDebtStep[] | null
   user_action?: UpdateDebtStep | null
+}
+
+// Follow-ups a rerun cannot finish: their reason carries the user's own fix (a duplicate bot
+// token blocks gateway_migration until the user resolves it and runs the migrate command).
+const SELF_REMEDIED_FOLLOWUPS: ReadonlySet<string> = new Set(['gateway_migration'])
+
+/** Whether rerunning `hermes update` finishes this owed follow-up. */
+export function rerunFinishesFollowup(step: string): boolean {
+  return !SELF_REMEDIED_FOLLOWUPS.has(step)
 }
 
 export interface UpdateDebt {
@@ -45,12 +54,21 @@ export function updateDebt(receipt: UpdateDebtReceipt | null | undefined, action
     return null
   }
 
-  const followups = (receipt.followups ?? [])
+  const steps = receipt.followups ?? []
+  const asInstruction = (step: UpdateDebtStep) => (step.reason ? `${step.step}: ${step.reason}` : step.step)
+
+  const followups = steps
+    .filter(step => rerunFinishesFollowup(step.step))
     .map(step => (step.reason ? `${step.step} (${step.reason})` : step.step))
     .join('; ')
 
-  const action = receipt.user_action
-  const userAction = action ? (action.reason ? `${action.step}: ${action.reason}` : action.step) : ''
+  // A self-remedied follow-up is shown like a user action: its own instruction, never the rerun.
+  const userAction = [
+    ...steps.filter(step => !rerunFinishesFollowup(step.step)),
+    ...(receipt.user_action ? [receipt.user_action] : [])
+  ]
+    .map(asInstruction)
+    .join(' ')
 
   return followups || userAction ? { followups, userAction } : null
 }

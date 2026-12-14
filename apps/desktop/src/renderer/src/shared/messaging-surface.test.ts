@@ -15,6 +15,10 @@ import { describe, expect, it } from 'vitest'
 // costs ~50 s under vitest's on-demand transform (measured 2026-08-17 — the
 // donor's own test file for it was dropped for exactly this reason), and the
 // fact worth pinning here is registration, which is a fact about the source.
+//
+// v1.0.3 (task T123) moved the pieces, not the requirement: the sidebar item now lives in
+// `chat/sidebar/nav-items.tsx`, and both tables take the screen from one lazy loader in
+// `app/page-views.tsx` instead of importing it each on their own.
 
 const DONOR_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'donor')
 
@@ -26,16 +30,19 @@ describe('поверхность внешних каналов зарегист�
 
     expect(routes).toContain("MESSAGING_ROUTE = '/messaging'")
     expect(routes).toContain("{ id: 'messaging', path: MESSAGING_ROUTE, view: 'messaging' }")
-    expect(read('app/chat/sidebar/index.tsx')).toContain('route: MESSAGING_ROUTE')
+    expect(read('app/chat/sidebar/nav-items.tsx')).toContain('route: MESSAGING_ROUTE')
   })
 
   it('экран смонтирован в обеих таблицах, а не в одной', () => {
-    for (const file of ['app/contrib/surfaces.tsx', 'app/chat/route-tile.tsx']) {
-      const source = read(file)
-
-      expect(source, file).toContain("await import('../messaging')")
-      expect(source, file).toContain('MessagingView')
-    }
+    expect(read('app/page-views.tsx')).toContain(
+      "export const MessagingView = lazyView(async () => (await import('./messaging')).MessagingView)"
+    )
+    expect(read('app/contrib/surfaces.tsx')).toMatch(
+      /element=\{page\(<MessagingView[^>]*\/>, 'messaging'\)\}/
+    )
+    expect(read('app/chat/route-tile.tsx')).toContain(
+      '[MESSAGING_ROUTE]: { render: () => <MessagingView />'
+    )
   })
 
   it('сам экран на месте', () => {

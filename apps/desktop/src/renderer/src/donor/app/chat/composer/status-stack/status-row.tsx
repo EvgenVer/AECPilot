@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/status-stack/status-row.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -12,6 +12,7 @@ import { StatusPendingIcon } from '@/components/chat/status-pending-icon'
 import { StatusRow } from '@/components/chat/status-row'
 import { Codicon } from '@/components/ui/codicon'
 import { GlyphSpinner } from '@/components/ui/glyph-spinner'
+import { OverflowTip } from '@/components/ui/tooltip'
 import { type Translations, useI18n } from '@/i18n'
 import { capitalize } from '@/lib/text'
 import type { TodoStatus } from '@/lib/todos'
@@ -25,7 +26,7 @@ const toolLabel = (name: string) => name.split('_').filter(Boolean).map(capitali
 // the in-progress item.
 const TODO_GLYPHS: Record<Exclude<TodoStatus, 'in_progress' | 'pending'>, { icon: string; tone: string }> = {
   cancelled: { icon: 'circle-slash', tone: 'text-muted-foreground/45' },
-  completed: { icon: 'pass-filled', tone: 'text-emerald-500/80' }
+  completed: { icon: 'pass-filled', tone: 'text-ds-success' }
 }
 
 // Left slot: braille spinner while running, otherwise a small status dot
@@ -37,15 +38,11 @@ function leadingGlyph(item: ComposerStatusItem, s: Translations['statusStack'], 
     }
 
     if (item.goalStatus === 'done') {
-      return <Codicon className="text-emerald-500/80" name="pass-filled" size="0.8rem" />
+      return <Codicon className="text-ds-success" name="pass-filled" size="0.8rem" />
     }
 
     return (
-      <GlyphSpinner
-        ariaLabel={s.running}
-        className="text-[0.85rem] leading-none text-emerald-500/80"
-        spinner="braille"
-      />
+      <GlyphSpinner ariaLabel={s.running} className="text-[0.85rem] leading-none text-ds-success" spinner="braille" />
     )
   }
 
@@ -72,7 +69,7 @@ function leadingGlyph(item: ComposerStatusItem, s: Translations['statusStack'], 
   return (
     <span
       aria-hidden
-      className={cn('size-1.5 rounded-full', item.state === 'failed' ? 'bg-destructive/80' : 'bg-emerald-500/70')}
+      className={cn('size-1.5 rounded-full', item.state === 'failed' ? 'bg-destructive/80' : 'bg-ds-success')}
     />
   )
 }
@@ -81,6 +78,9 @@ interface StatusItemRowProps {
   item: ComposerStatusItem
   /** Render a retained, non-running task snapshot. */
   historical?: boolean
+  /** False while the runtime belongs to another chat: no RPC-bearing action
+   *  (Stop/Dismiss/terminal/subagent open) may fire with a stale id. */
+  interactive?: boolean
   /** Clear a finished background task from the stack. */
   onDismiss?: (id: string) => void
   /** Open the subagent's own session window, livestreamed by the gateway's
@@ -90,6 +90,42 @@ interface StatusItemRowProps {
   onStop?: (id: string) => void
 }
 
+interface RowAffordances {
+  action: null | { label: string; onClick: () => void }
+  canOpen: boolean
+  onActivate: (() => void) | undefined
+}
+
+/** Placeholders have a synthetic id and no live runtime row: Stop/Dismiss/
+ *  terminal/open actions would fire RPCs with that fake id. */
+function rowAffordances(
+  item: ComposerStatusItem,
+  s: Translations['statusStack'],
+  handlers: { onDismiss?: (id: string) => void; onOpen?: () => void; onStop?: (id: string) => void },
+  interactive: boolean
+): RowAffordances {
+  if (!interactive || item.placeholder) {
+    return { action: null, canOpen: false, onActivate: undefined }
+  }
+
+  if (item.type === 'background') {
+    const action =
+      item.state === 'running'
+        ? handlers.onStop && { label: s.stop, onClick: () => handlers.onStop?.(item.id) }
+        : handlers.onDismiss && { label: s.dismiss, onClick: () => handlers.onDismiss?.(item.id) }
+
+    return {
+      action: action ?? null,
+      canOpen: false,
+      onActivate: () => openAgentTerminal(item.id, item.title)
+    }
+  }
+
+  const canOpen = item.type === 'subagent' && Boolean(handlers.onOpen)
+
+  return { action: null, canOpen, onActivate: canOpen ? handlers.onOpen : undefined }
+}
+
 /**
  * Renders one {@link ComposerStatusItem} into the shared {@link StatusRow}.
  * Memoised + keyed by id so parent re-renders never remount it (the spinner
@@ -97,6 +133,7 @@ interface StatusItemRowProps {
  */
 export const StatusItemRow = memo(function StatusItemRow({
   historical = false,
+  interactive = true,
   item,
   onDismiss,
   onOpen,
@@ -105,20 +142,8 @@ export const StatusItemRow = memo(function StatusItemRow({
   const { t } = useI18n()
   const s = t.statusStack
   const failed = item.state === 'failed'
-  const running = item.state === 'running'
-
-  const action =
-    item.type === 'background'
-      ? running
-        ? onStop && { label: s.stop, onClick: () => onStop(item.id) }
-        : onDismiss && { label: s.dismiss, onClick: () => onDismiss(item.id) }
-      : null
-
-  const canOpen = item.type === 'subagent' && !!onOpen
-
-  // Background rows link to their read-only terminal tab; subagents open their session.
-  const onActivate =
-    item.type === 'background' ? () => openAgentTerminal(item.id, item.title) : canOpen ? onOpen : undefined
+  const { action, canOpen, onActivate } = rowAffordances(item, s, { onDismiss, onOpen, onStop }, interactive)
+  const label = item.title || (item.type === 'background' ? s.backgroundTask : s.subagent)
 
   return (
     <Fragment>
@@ -133,18 +158,20 @@ export const StatusItemRow = memo(function StatusItemRow({
           ) : undefined
         }
       >
-        <span
-          className={cn(
-            'min-w-0 flex-1 truncate text-[0.73rem] leading-4',
-            failed
-              ? 'text-destructive/90'
-              : item.todoStatus && item.todoStatus !== 'in_progress'
-                ? 'text-muted-foreground/75'
-                : 'text-foreground/92'
-          )}
-        >
-          {item.title}
-        </span>
+        <OverflowTip label={label}>
+          <span
+            className={cn(
+              'min-w-0 flex-1 truncate text-[0.73rem] leading-4',
+              failed
+                ? 'text-destructive/90'
+                : item.todoStatus && item.todoStatus !== 'in_progress'
+                  ? 'text-muted-foreground/75'
+                  : 'text-foreground/92'
+            )}
+          >
+            {label}
+          </span>
+        </OverflowTip>
         {item.type === 'subagent' && item.currentTool && (
           <span className="shrink-0 truncate text-[0.62rem] leading-4 text-muted-foreground/70">
             {toolLabel(item.currentTool)}

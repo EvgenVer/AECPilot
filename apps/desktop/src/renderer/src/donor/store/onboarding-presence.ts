@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/onboarding-presence.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -9,7 +9,7 @@ import { atom, computed } from 'nanostores'
 
 import { setModeContext } from '@/store/interface-mode'
 
-type OnboardingSurface = 'intro' | 'onboarding'
+type OnboardingSurface = 'intro' | 'onboarding' | 'setup-guide'
 
 const EMPTY: ReadonlySet<OnboardingSurface> = new Set()
 
@@ -27,6 +27,10 @@ export const ONBOARDING_DECIDE_OFFER_MS = 15_000
 
 export function markOnboardingDecided(): void {
   $onboardingDecided.set(true)
+}
+
+export function resetOnboardingDecided(): void {
+  $onboardingDecided.set(false)
 }
 
 export function setOnboardingSurfaceActive(surface: OnboardingSurface, active: boolean): void {

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/plugin-settings-form.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -19,6 +19,7 @@ import type { PluginSettingField, PluginSettingFieldType } from '@/store/agent-p
 
 import { CONTROL_TEXT } from './constants'
 import { ListRow, Pill, SectionHeading } from './primitives'
+import { SettingsCard } from './settings-card'
 
 // A plugin manifest's `config_schema` rendered as a form. Every non-secret
 // value is edited as TEXT (the draft) and coerced to its wire type on save, so a
@@ -374,7 +375,7 @@ export function PluginSettingsForm({
           {error}
         </p>
       )}
-      <div>
+      <SettingsCard classicClassName="">
         {fields.map(field => {
           const id = `${idPrefix}-${field.key}`
           const Control = FIELD_CONTROLS[field.type]
@@ -423,7 +424,7 @@ export function PluginSettingsForm({
             />
           )
         })}
-      </div>
+      </SettingsCard>
     </form>
   )
 }

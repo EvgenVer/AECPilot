@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/tool-progress.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -44,9 +44,21 @@ export function $toolProgressFor(sessionId: string, toolCallId: string): Readabl
 }
 
 export function setToolProgress(sessionId: string, toolCallId: string, progress: ToolProgress): void {
-  if (sessionId && toolCallId) {
-    $toolProgress.set({ ...$toolProgress.get(), [progressKey(sessionId, toolCallId)]: progress })
+  if (!sessionId || !toolCallId) {
+    return
   }
+
+  const key = progressKey(sessionId, toolCallId)
+  const rows = $toolProgress.get()
+  const previous = rows[key]
+
+  // MCP progress notifications can repeat the same reading; publishing a fresh
+  // record for it churns every per-call computed for no visible change.
+  if (previous && previous.message === progress.message && previous.percent === progress.percent) {
+    return
+  }
+
+  $toolProgress.set({ ...rows, [key]: progress })
 }
 
 export function clearToolProgress(sessionId: string, toolCallId: string): void {

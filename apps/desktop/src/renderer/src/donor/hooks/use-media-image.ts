@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/hooks/use-media-image.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -9,6 +9,7 @@ import { useStore } from '@nanostores/react'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useComposerScope } from '@/app/chat/composer/scope'
+import { useSessionView } from '@/app/chat/session-view'
 import {
   gatewayImageProxyDataUrl,
   getMediaImageDimensions,
@@ -38,6 +39,10 @@ export function useMediaImage(
 ) {
   const connection = useStore($connection)
   const scope = useComposerScope()
+  const { $runtimeId, $storedId } = useSessionView()
+  const storedId = useStore($storedId)
+  const runtimeId = useStore($runtimeId)
+  const sessionId = storedId || runtimeId || undefined
   const connectionId = scope.connectionId || connection?.connectionId
   const profile = scope.profile ?? connection?.profile
 
@@ -46,8 +51,8 @@ export function useMediaImage(
     [scope.connectionId, scope.profile, connectionId, profile]
   )
 
-  const key = mediaImageKey(path, connection, owner)
-  const ownerKey = mediaImageKey('', connection, owner)
+  const key = mediaImageKey(path, connection, owner, sessionId)
+  const ownerKey = mediaImageKey('', connection, owner, sessionId)
 
   const initialState = () => {
     const dimensions = intrinsic ?? getMediaImageDimensions(key)
@@ -118,7 +123,7 @@ export function useMediaImage(
     let cancelled = false
 
     if (path && !isInlineMediaSrc(path)) {
-      void resolveMediaDisplaySrc(path, owner).then(
+      void resolveMediaDisplaySrc(path, owner, sessionId).then(
         src => {
           if (!cancelled) {
             if (!src) {
@@ -140,7 +145,7 @@ export function useMediaImage(
     return () => {
       cancelled = true
     }
-  }, [key, path, owner])
+  }, [key, path, owner, sessionId])
 
   const onLoad = (image: HTMLImageElement) => {
     rememberMediaImageDimensions(key, image.naturalWidth, image.naturalHeight)

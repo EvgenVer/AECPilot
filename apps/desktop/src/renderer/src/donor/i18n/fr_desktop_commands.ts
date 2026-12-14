@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/fr_desktop_commands.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -37,6 +37,7 @@ export const frDesktopCommands = {
   historyYou: 'Vous',
   historyHermes: 'Hermes',
   saveUsage: 'utilisation : /save [json|md|html] [filename] [redact]',
+  backupUsage: 'utilisation : /backup export [profile] | /backup import — /backup snapshot s’exécute dans le terminal',
   saveLegacyRefused:
     'Non enregistré : cette passerelle ne peut pas exporter de copie expurgée, nommée ou autre que JSON. Mettez à jour la passerelle, ou lancez /save sans option pour écrire le JSON brut sur l’hôte de la passerelle.',
   savedOnHost: (path: string) => `Enregistré sur l’hôte de la passerelle : ${path}`,

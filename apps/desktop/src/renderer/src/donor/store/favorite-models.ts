@@ -1,15 +1,16 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/favorite-models.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import type { ModelOptionProvider } from '@hermes/shared'
 import { atom } from 'nanostores'
 
 import { persistStringArray, storedStringArray } from '@/lib/storage'
 
-import { modelVisibilityKey } from './model-visibility'
+import { collapseModelFamilies, modelVisibilityKey } from './model-visibility'
 
 const STORAGE_KEY = 'hermes.desktop.favorite-models'
 
@@ -41,10 +42,29 @@ export function setFavoriteModels(keys: readonly string[]): void {
   persistStringArray(STORAGE_KEY, next)
 }
 
-/** Favorite a provider/model pair (appended to the order) or unfavorite it. */
-export function toggleFavoriteModel(provider: string, model: string): void {
+/** Favorite a provider/model pair (appended to the order) or unfavorite it. `siblings` are ids the same row
+ *  stands for (its `…-900k` variant): a star saved on one of them counts as this row's and is cleared with it. */
+export function toggleFavoriteModel(provider: string, model: string, siblings: readonly string[] = []): void {
   const key = favoriteModelKey(provider, model)
+  const keys = [key, ...siblings.map(sibling => favoriteModelKey(provider, sibling))]
   const current = $favoriteModels.get()
+  const rest = current.filter(entry => !keys.includes(entry))
 
-  setFavoriteModels(current.includes(key) ? current.filter(entry => entry !== key) : [...current, key])
+  setFavoriteModels(rest.length < current.length ? rest : [...current, key])
+}
+
+/** `keys` with a star saved on a `…-900k` row (starred before it folded into its base row) read as the base's
+ *  key, in starred order, deduped: so Favorites paints it and the row's star can clear it. */
+export function foldFavoriteKeys(keys: readonly string[], providers: readonly ModelOptionProvider[]): string[] {
+  const base = new Map<string, string>()
+
+  for (const provider of providers) {
+    for (const family of collapseModelFamilies(provider.models ?? [])) {
+      if (family.contextId) {
+        base.set(favoriteModelKey(provider.slug, family.contextId), favoriteModelKey(provider.slug, family.id))
+      }
+    }
+  }
+
+  return [...new Set(keys.map(key => base.get(key) ?? key))]
 }

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/canonical-group-peer-join.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -66,7 +66,7 @@ function PeerJoinRows({ binding, room, routes, methods, onChanged, onReplaced }:
   // A replacement that finishes after these controls unmount (a reconnect, the pane closed) stays
   // registered, but only the view that asked for it may move to it.
   const mounted = useRef(true)
-  // eslint-disable-next-line no-restricted-syntax -- mounted lifetime, not a reactive store mirror
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- mounted lifetime, not a reactive store mirror
   useEffect(() => {
     mounted.current = true
 

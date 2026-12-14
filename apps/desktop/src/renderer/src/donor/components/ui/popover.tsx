@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/ui/popover.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -11,6 +11,7 @@ import * as React from 'react'
 
 import { usePopoverPortalContainer } from '@/components/ui/dialog-portal-context'
 import { menuSurfaceClass } from '@/components/ui/menu'
+import { useWindowChromeCollision } from '@/components/ui/window-chrome-collision'
 import { cn } from '@/lib/utils'
 
 function Popover({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
@@ -67,6 +68,7 @@ function PopoverContent({
   children,
   className,
   collisionPadding = 8,
+  ref,
   variant,
   sideOffset = variant === 'menu' ? 4 : 6,
   ...props
@@ -74,6 +76,7 @@ function PopoverContent({
   // Portal into the enclosing dialog when nested in one (keeps focus inside so
   // the dialog doesn't close on dismiss); document.body otherwise.
   const container = usePopoverPortalContainer()
+  const chrome = useWindowChromeCollision(collisionPadding, ref)
 
   return (
     <PopoverPrimitive.Portal container={container}>
@@ -81,8 +84,10 @@ function PopoverContent({
         align={align}
         arrowPadding={arrowPadding}
         className={cn(popoverContentVariants({ variant }), className)}
-        collisionPadding={collisionPadding}
+        collisionPadding={chrome.collisionPadding}
         data-slot="popover-content"
+        data-variant={variant ?? 'default'}
+        ref={chrome.ref}
         sideOffset={sideOffset}
         {...props}
       >
@@ -103,6 +108,7 @@ function PopoverContent({
                       'rounded-[1px]'
                     : 'border-r border-b border-(--ui-stroke-secondary) backdrop-blur-md'
                 )}
+                data-slot="popover-arrow"
               />
             </span>
           </PopoverPrimitive.Arrow>

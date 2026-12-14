@@ -1,13 +1,33 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ru_first_run.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import type { FirstRunCopy } from './types_first_run'
 
 export const ruFirstRun: FirstRunCopy = {
+  guide: {
+    title: 'Настройте агента',
+    resume: 'Продолжить настройку',
+    upgradeRequired:
+      'Для настройки без сессии необходимо обновить Hermes на этом компьютере. Выполните на нём hermes update, перезапустите Hermes и повторите попытку. Ваши чаты не изменены.',
+    intro: 'Несколько необязательных настроек, затем обычный чат. Настройка никогда не создаёт беседу.',
+    appearance: 'Внешний вид',
+    model: 'Выберите модель',
+    ready: 'Ваша модель готова.',
+    providerNeeded: 'Подключите провайдера или используйте бесплатную модель перед отправкой сообщения.',
+    freeModel: 'Использовать бесплатную модель',
+    freeUnavailable: 'Бесплатная модель здесь недоступна. Подключите провайдера или выберите его позже.',
+    providers: 'Подключить провайдера',
+    finish: 'Завершить настройку',
+    skip: 'Пропустить настройку',
+    back: 'Назад',
+    check: 'Проверить готовность',
+    checking: 'Проверка…',
+    privacy: 'Передача метрик использования необязательна.'
+  },
   beats: {
     name: 'Имя',
     theme: 'Акцентный цвет',

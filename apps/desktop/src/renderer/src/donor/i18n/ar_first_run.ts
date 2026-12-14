@@ -1,13 +1,33 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ar_first_run.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import type { FirstRunCopy } from './types_first_run'
 
 export const arFirstRun: FirstRunCopy = {
+  guide: {
+    title: 'إعداد Hermes',
+    resume: 'استئناف الإعداد',
+    upgradeRequired:
+      'يحتاج Hermes على هذا الجهاز إلى تحديث للإعداد دون جلسة. شغّل hermes update على ذلك الجهاز، وأعد تشغيل Hermes، ثم أعد المحاولة. محادثاتك لم تتغير.',
+    intro: 'بعض التفضيلات الاختيارية، ثم محادثتك المعتادة. لا يؤدي الإعداد إلى إنشاء محادثة.',
+    appearance: 'المظهر',
+    model: 'اختر نموذجًا',
+    ready: 'نموذجك جاهز.',
+    providerNeeded: 'اربط مزودًا أو استخدم النموذج المجاني قبل إرسال رسالة.',
+    freeModel: 'استخدام النموذج المجاني',
+    freeUnavailable: 'النموذج المجاني غير متاح هنا. اربط مزودًا أو اختر واحدًا لاحقًا.',
+    providers: 'ربط مزود',
+    finish: 'إنهاء الإعداد',
+    skip: 'تخطي الإعداد',
+    back: 'رجوع',
+    check: 'التحقق من الجاهزية',
+    checking: 'جارٍ التحقق…',
+    privacy: 'مشاركة مقاييس الاستخدام اختيارية.'
+  },
   beats: {
     name: 'الاسم',
     theme: 'لون التمييز',

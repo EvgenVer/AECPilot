@@ -126,7 +126,19 @@ describe('снятые поверхности лежат в зоне, но не 
   it('маршруты живого голоса не зовутся, поверхность voice-live не отправляется', () => {
     // `lib/voice-live.ts` — единственный, кто знает адрес; его самого никто
     // не импортирует, кроме мёртвых файлов этой же поверхности.
-    expect(callers('/api/audio/voice-live')).toEqual(['donor/lib/voice-live.ts'])
+    // v1.0.3 (задача T123): выдачу билета на живой разговор вынесли в `lib/voice-live-grant.ts`.
+    // Живой конфиг импортирует оттуда только сброс кэша (`noteLiveGrantConfig`); саму выдачу
+    // зовут лишь файлы той же мёртвой поверхности — их цепочку держит `renderer-socket-guard`.
+    expect(callers('/api/audio/voice-live')).toEqual([
+      'donor/lib/voice-live-grant.ts',
+      'donor/lib/voice-live.ts'
+    ])
+    expect(callers('mintLiveGrant')).toEqual(
+      ['donor/lib/gemini-live.ts', 'donor/lib/voice-live-grant.ts'].sort()
+    )
+    expect(callers('prewarmLiveGrant(')).toEqual(
+      ['donor/lib/voice-live-engines.ts', 'donor/lib/voice-live-grant.ts'].sort()
+    )
     expect(callers("surface: 'voice-live'")).toEqual([AGGREGATOR])
   })
 
@@ -145,9 +157,16 @@ describe('диктовка живёт одним путём, и он прохо�
   const COMPOSER = 'donor/app/chat/composer/index.tsx'
   // Мёртвая цепочка разговора: её вершину (`useComposerVoice`) не зовёт никто — первый блок.
   const DEAD = 'donor/app/chat/composer/hooks/use-composer-voice.ts'
+  // v1.0.3 (задача T123): диктовка в поле вне композера (поле плагина, комната ботов).
+  const SURFACE = 'donor/app/chat/composer/hooks/use-surface-dictation.ts'
 
   it('запись начинает только композер, и только через проверку', () => {
-    expect(callers('useVoiceRecorder(')).toEqual([RECORDER, COMPOSER, DEAD].sort())
+    expect(callers('useVoiceRecorder(')).toEqual([RECORDER, COMPOSER, DEAD, SURFACE].sort())
+
+    // Поле вне композера тоже нажимает через нашу проверку, а не голой записью.
+    const surface = code(read(SURFACE))
+    expect(surface).toContain('useDictationGate(dictate, voiceStatus)')
+    expect(surface).toContain('dictate: gated')
 
     const composer = code(read(COMPOSER))
     expect(composer).toContain('useDictationGate(record, voiceStatus)')
@@ -171,7 +190,20 @@ describe('диктовка живёт одним путём, и он прохо�
   it('звук уходит только ядру: ни живого сокета, ни распознавания из окна напрямую в облако', () => {
     expect(callers('openDictationStream(')).toEqual(['donor/lib/voice-stream.ts'])
     expect(callers('transcribeAudioClientDirect(')).toEqual(['donor/lib/voice-client-direct.ts'])
-    expect(callers('fetchVoiceClientConfigFor(')).toEqual(['donor/lib/voice-client-direct.ts'])
+    // v1.0.3 (задача T123): ещё его зовёт слушатель непрерывного разговора — его единственный
+    // путь идёт через `use-voice-conversation.ts` из мёртвого сводного хока `useComposerVoice`.
+    expect(callers('fetchVoiceClientConfigFor(')).toEqual([
+      'donor/app/chat/composer/hooks/voice-conversation-listener.ts',
+      'donor/lib/voice-client-direct.ts'
+    ])
+    expect(callers('createConversationListener(')).toEqual([
+      'donor/app/chat/composer/hooks/use-voice-conversation.ts',
+      'donor/app/chat/composer/hooks/voice-conversation-listener.ts'
+    ])
+    expect(callers('useVoiceConversation(')).toEqual([
+      'donor/app/chat/composer/hooks/use-composer-voice.ts',
+      'donor/app/chat/composer/hooks/use-voice-conversation.ts'
+    ])
   })
 
   it('в ряду кнопок из голоса — только диктовка', () => {
@@ -188,9 +220,12 @@ describe('диктовка живёт одним путём, и он прохо�
     }
   })
 
-  it('у диктовки есть действие без клавиши по умолчанию', () => {
+  // v1.0.3 (задача T123): у них диктовка получила клавишу по умолчанию Ctrl+Shift+D. Нажатие
+  // клавиши — живое действие человека, и оно идёт тем же `requestComposerDictation`, то есть
+  // через нашу проверку в композере; менять умолчание донора правкой нам не дано.
+  it('у диктовки есть действие, и клавиша ведёт в ту же диктовку композера', () => {
     expect(code(read('donor/lib/keybinds/actions.ts'))).toContain(
-      "{ id: 'composer.dictate', category: 'composer', defaults: [] }"
+      "{ id: 'composer.dictate', category: 'composer', defaults: ['ctrl+shift+d']"
     )
     expect(code(read('donor/app/hooks/use-keybinds.ts'))).toContain(
       "'composer.dictate': requestComposerDictation"

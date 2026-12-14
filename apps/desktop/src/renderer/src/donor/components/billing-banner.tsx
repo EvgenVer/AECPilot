@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/billing-banner.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -22,7 +22,7 @@ function firstLine(text: string): string {
  * Persistent, in-stack billing wall for THIS session. Rendered as a shared
  * {@link StatusRow} — same chrome as its status-stack siblings, so it reads as
  * one piece with the composer card (no bordered alert-in-a-card). It never
- * disables the composer — slash commands (`/topup`, `/model`, `/login`) stay
+ * disables the composer — slash commands (`/billing topup`, `/model`, `/login`) stay
  * usable — it only offers recovery: Nous opens Settings → Billing in-app, other
  * providers deep-link out. The failed turn's card also names the wall (it can't
  * know whether this banner is on screen: a collapsed drawer, a popped-out

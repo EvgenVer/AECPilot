@@ -1,19 +1,54 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/api/plugins.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
- *   [3] removed `pluginSocket` (core plugin catalog is a non-goal, HX5) and the
- *       now-unused `reconnectBackoffDelayMs` import it was the only caller of
+ *   [3] removed `pluginSocket` (core plugin catalog is a non-goal, HX5) with its
+ *       dial helpers and the `isStableOpen` / `pluginSocketPathFor` / `reconnectBackoffDelayMs`
+ *       imports it was the only caller of
  * (no other edits)
  */
+
+import type { ReadableAtom } from 'nanostores'
+
 import type { HermesConnection } from '@/global'
 import { hostHas } from '@/lib/host-capabilities'
 import { RECONNECT_ATTEMPT_TIMEOUT_MS, withTimeout } from '@/lib/with-timeout'
 
-import { $apiRequestScope, getApiRequestConnection, getApiRequestProfile, hermesApi, profileScoped } from './client'
+import {
+  $apiRequestScope,
+  getApiRequestConnection,
+  getApiRequestProfile,
+  hermesApi,
+  type OwnerScope,
+  profileScoped
+} from './client'
+
+/** The (connection, profile) a plugin's backend call goes to. */
+interface PluginRequestScope {
+  connectionId: null | string
+  profile: null | string
+}
+
+// The agent a plugin is used for (`$focusedAgentOwner`), pushed from store/focused-agent — the same
+// no-store-import seam as setSessionOwnerResolver. Unset (no store loaded), calls ride the ambient scope.
+let $pluginOwner: null | ReadableAtom<null | OwnerScope> = null
+
+export function setPluginRequestOwner(owner: null | ReadableAtom<null | OwnerScope>): void {
+  $pluginOwner = owner
+}
+
+/** The agent the plugin is used for when known, else the window's ambient scope. */
+function pluginRequestScope(): PluginRequestScope {
+  const owner = $pluginOwner?.get()
+
+  return {
+    connectionId: owner?.connectionId || getApiRequestConnection(),
+    profile: owner?.profile || getApiRequestProfile()
+  }
+}
 
 /** Resolve the ACTIVE backend's connection descriptor, (connectionId,
  *  profile)-scoped — mirroring how store/profile resolves $connection: a
@@ -29,10 +64,9 @@ import { $apiRequestScope, getApiRequestConnection, getApiRequestProfile, hermes
  *  openSecondary bounds the same *For/plain pair.
  *
  *  Exported for tests. */
-export async function activeConnection(): Promise<HermesConnection> {
+export async function activeConnection(scope: PluginRequestScope = pluginRequestScope()): Promise<HermesConnection> {
   const getConnectionFor = window.hermesDesktop.getConnectionFor
-  const connectionId = getApiRequestConnection()
-  const profile = getApiRequestProfile()
+  const { connectionId, profile } = scope
 
   if (connectionId && getConnectionFor) {
     return withTimeout(
@@ -76,15 +110,18 @@ function pluginPathSuffix(caller: string, path: string): string {
 /** The plugin REST door. Every call is scoped BY CONSTRUCTION to the plugin's
  *  own backend namespace — `path` is relative to `/api/plugins/<pluginId>`
  *  ('/board' → `/api/plugins/kanban/board`), so a plugin can't address another
- *  plugin's API or a core route through it. Profile-aware like every desktop
- *  REST call. Broader reach (core endpoints, another namespace) is the future
- *  declared-capability seam; today the namespace IS the boundary. */
+ *  plugin's API or a core route through it. It goes to the backend of the agent
+ *  the plugin is used for (ENGINEERING.md § Plugin scoping), else the ambient
+ *  profile like every desktop REST call. Broader reach (core endpoints, another
+ *  namespace) is the future declared-capability seam; today the namespace IS
+ *  the boundary. */
 export async function pluginRest<T>(pluginId: string, path: string, opts: PluginRestOptions = {}): Promise<T> {
   if (!window.hermesDesktop?.api) {
     throw new Error('AECPilot desktop bridge unavailable')
   }
 
   const suffix = pluginPathSuffix('pluginRest', path)
+  const owner = $pluginOwner?.get()
 
   return hermesApi<T>({
     path: `/api/plugins/${pluginId}${suffix}`,
@@ -92,11 +129,14 @@ export async function pluginRest<T>(pluginId: string, path: string, opts: Plugin
     body: opts.body,
     upload: opts.upload,
     timeoutMs: opts.timeoutMs,
-    ...profileScoped()
+    ...profileScoped(),
+    ...(owner?.profile ? { profile: owner.profile } : {}),
+    ...(owner?.connectionId ? { connectionId: owner.connectionId } : {})
   })
 }
 
 // EDIT [3]: pluginSocket is removed — it opened a WebSocket straight from the
 // renderer for a plugin backend, and the core plugin catalogue is a non-goal
-// (HX5). Its reconnectBackoffDelayMs import goes with it: inside this file the
-// removed function was its only caller.
+// (HX5). Its helpers (the dial target and the refusal cap) and the
+// `pluginSocketPathFor` / `reconnectBackoffDelayMs` imports go with it: inside
+// this file the removed function was their only caller.

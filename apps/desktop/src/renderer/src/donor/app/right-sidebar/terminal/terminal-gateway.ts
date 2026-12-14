@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/right-sidebar/terminal/terminal-gateway.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -9,22 +9,29 @@ import { LOCAL_CONNECTION_ID } from '@hermes/shared'
 import { computed } from 'nanostores'
 
 import type { DesktopConnectionsRegistry, DesktopRegistryConnection } from '@/global'
+import { hostHas } from '@/lib/host-capabilities'
 import { $activeConnectionId, $connectionsRegistry } from '@/store/connections'
 import { $activeGatewayProfile, normalizeProfileKey } from '@/store/profile'
 
 import { bindTerminalDefaultGateway, forgetRemovedTerminalGateways, type TerminalEntry } from './terminals'
 
-/** The gateway a terminal tab was opened on. Only This device and SSH gateways
- *  carry a shell; the SSH tunnel is keyed by (connection, profile). */
+/** The gateway a terminal tab was opened on. The SSH tunnel is keyed by
+ *  (connection, profile); a URL or Cloud gateway's shell is its host terminal. */
 export interface TerminalGateway {
   connectionId: string
   profile?: string
 }
 
-/** Where a shell for `connectionId` runs: an SSH gateway runs it on its own
- *  host; This device, URL/token and cloud gateways (no shell transport) run it
- *  here and say so. Undefined while the registry is unknown (or on a host with
- *  none, like the Webapp), so main keeps routing by the window. */
+/** Whether a tab can open on `connection` itself: SSH over its tunnel, and on native Desktop a URL or
+ *  Cloud gateway through its host terminal. Elsewhere the shell runs on This device. */
+const opensOnOwnHost = (connection: Pick<DesktopRegistryConnection, 'kind'>): boolean =>
+  connection.kind === 'ssh' ||
+  (hostHas('remoteHostTerminals') && (connection.kind === 'remote' || connection.kind === 'cloud'))
+
+/** Where a shell for `connectionId` runs: on that gateway's own host when it
+ *  has a shell path (`opensOnOwnHost`), else here, and the tab says so.
+ *  Undefined while the registry is unknown (or on a host with none, like the
+ *  Webapp), so main keeps routing by the window. */
 export function shellGatewayFor(
   connectionId: null | string | undefined,
   profile: null | string | undefined,
@@ -36,9 +43,11 @@ export function shellGatewayFor(
     return undefined
   }
 
-  return source.kind === 'ssh'
-    ? { connectionId: source.id, profile: normalizeProfileKey(profile) }
-    : { connectionId: LOCAL_CONNECTION_ID }
+  if (source.kind === 'ssh') {
+    return { connectionId: source.id, profile: normalizeProfileKey(profile) }
+  }
+
+  return opensOnOwnHost(source) ? { connectionId: source.id } : { connectionId: LOCAL_CONNECTION_ID }
 }
 
 /** A new terminal opens on the gateway picked in Sessions. */
@@ -49,9 +58,8 @@ const $defaultTerminalGateway = computed(
 
 export const defaultTerminalGateway = () => $defaultTerminalGateway.get()
 
-/** The tab's shell rides an SSH gateway's tunnel (only SSH gateways keep a
- *  connection id other than This device on a tab). */
-export const runsOverSsh = (gateway: TerminalGateway | undefined): boolean =>
+/** The tab's shell runs on another machine (an SSH tunnel or a gateway's host terminal). */
+export const runsElsewhere = (gateway: TerminalGateway | undefined): boolean =>
   Boolean(gateway && gateway.connectionId !== LOCAL_CONNECTION_ID)
 
 // New tabs record this gateway, and entering a session re-selects a tab in its
@@ -70,9 +78,9 @@ $connectionsRegistry.subscribe(registry => {
 export const terminalGatewayOf = (term: TerminalEntry | undefined): TerminalGateway | undefined =>
   term?.connectionId ? { connectionId: term.connectionId, ...(term.profile ? { profile: term.profile } : {}) } : undefined
 
-/** SSH gateways a terminal can be opened on, beside This device. */
+/** Other machines a terminal can be opened on, beside This device. */
 export const $terminalShellGateways = computed($connectionsRegistry, registry =>
-  (registry?.connections ?? []).filter(connection => connection.kind === 'ssh')
+  (registry?.connections ?? []).filter(connection => connection.kind !== 'local' && opensOnOwnHost(connection))
 )
 
 export const $localGateway = computed(

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ja_shared_metrics.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -13,9 +13,9 @@ export const jaSharedMetrics = {
   whatIsCollected: '集計される内容',
   collectedActivity: 'セッション：長さ、結果、エラーの種類、1 日あたりのアクティブ時間',
   collectedModels: 'モデル：使用したモデル、トークン合計',
-  collectedNames: '機能：使用またはオフにした組み込みツール、コマンド、アプリの領域、設定',
+  collectedNames: '機能：使用した組み込みツール、コマンド、アプリの領域、変更またはオフにした設定',
   collectedMilestones: 'セットアップ：完了したステップ、プロバイダーの接続、スキル・プラグイン・ジョブの数',
-  collectedReliability: 'アプリの状態：クラッシュ、起動と応答の速さ、アップデート、メッセージングの接続',
+  collectedReliability: 'アプリの状態：クラッシュ、起動と応答の速さ、アップデート、メッセージングの接続、種類ごとの接続先ゲートウェイの数、そのサインインと起動の方法、接続できたかどうか',
   collectedUsage: 'エージェントの品質：失敗した編集、壊れたツール呼び出し、抜け出せないループ、タスクごとのコスト',
   collectedMachine: 'マシン：OS、RAM の範囲、GPU の種類、Hermes のバージョン、ローカルモデルの使用',
   sending:

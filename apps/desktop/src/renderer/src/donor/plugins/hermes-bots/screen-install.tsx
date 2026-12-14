@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/screen-install.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -164,7 +164,7 @@ export function ScreenInstallCard({ bot, status, onInstalled }: ScreenInstallCar
             <div ref={logEnd} />
           </pre>
         ) : null}
-        {error ? <div className="text-xs text-red-500">{error}</div> : null}
+        {error ? <div className="text-xs text-ds-danger">{error}</div> : null}
         <div className="text-xs text-muted-foreground">{t.screen.installHint}</div>
       </div>
     </div>

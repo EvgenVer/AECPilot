@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/zh_error_codes.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -70,7 +70,7 @@ export const zhErrorCodes: Partial<ThreadCopy['errorCodes']> = {
   },
   free_tier_rate_limited: {
     title: '免费额度已用完',
-    body: '额度很快就会刷新。使用 Nous 账户登录可获得更多额度，完全免费。'
+    body: '登录或注册 Nous Portal 以继续，或连接其他服务商。'
   },
   free_tier_at_capacity: {
     title: '免费服务繁忙',
@@ -113,5 +113,10 @@ export const zhErrorCodes: Partial<ThreadCopy['errorCodes']> = {
     body: '本地模型服务器尚未运行：它可能仍在启动。请稍后重试，或切换到其他模型。',
     bodyNoRetry:
       '本地模型服务器已关闭。请在 Hermes 桌面应用或终端中的 `hermes model` 启动它，或切换到其他模型。'
+  },
+  data_policy_denied: {
+    title: '此聊天需要不使用你的数据训练的模型',
+    body: (provider, model) =>
+      `此聊天包含来自已连接应用的结果。${provider} 上的 ${model || '此模型'} 可能会用你的数据进行训练，因此 Hermes 没有发送。请选择不训练的模型，或新建聊天。`
   }
 }

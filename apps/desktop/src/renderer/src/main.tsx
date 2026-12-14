@@ -16,6 +16,17 @@ import { HashRouter } from 'react-router'
 // One stylesheet now: theirs. Ours went with the screens that read it — our
 // own surfaces are written in their Tailwind (task 1.8.19).
 import './donor/styles.css'
+// Ядро v1.0.3 (задача T123): токены их нового вида — после `styles.css`, как у них в
+// `main.tsx`: их правила `:root.dark` равны тем по специфичности и обязаны идти позже.
+import './donor/app/redesign/tokens/index.css'
+// Их побочные модули на загрузке окна, в их порядке (`main.tsx` v1.0.3): питание от сети или
+// батареи для реже опроса, прозрачность окна и пузыря реплики, масштаб текста ленты до первой
+// отрисовки, режим «не засыпать» и его разовое предложение.
+import './donor/store/power'
+import './donor/store/translucency'
+import './donor/store/user-bubble-transparency'
+import './donor/store/chat-text-scale'
+import './donor/store/keep-awake'
 
 import App from './donor/app'
 import { ErrorBoundary } from './donor/components/error-boundary'
@@ -24,6 +35,15 @@ import { RootTooltipProvider } from './donor/components/ui/tooltip'
 import { ThemeProvider } from './donor/themes/context'
 import { installClipboardShim } from './donor/lib/clipboard'
 import { queryClient } from './donor/lib/query-client'
+import { installTitlebarBandProperty } from './donor/app/shell/use-touch-titlebar'
+import { installImeEscapeGuard } from './donor/lib/ime'
+import { installPortalBootAttributes } from './donor/lib/portal-boot'
+import { installRendererAnimationPauseState } from './donor/lib/renderer-loop-pause'
+import { installSelectionCopyColorGuard } from './donor/lib/selection-copy-colors'
+import { startUiPreferencesSync } from './donor/lib/ui-preferences/sync'
+import { installShellAttribute } from './donor/store/shell-variant'
+import { installSidebarSnapshotBoot } from './donor/store/sidebar-snapshot'
+import { isAuxiliaryWindow } from './donor/store/windows'
 // Задача 3E.11 (UR35). Ради побочного эффекта, как у них: модуль подписывается
 // на состав идущих ходов и публикует сводку в главный процесс, чтобы выход
 // посреди хода спрашивал, а не убивал молча.
@@ -81,6 +101,22 @@ import { registerGraphAccess } from './aec/settings/register'
 import { AecI18nProvider } from './shared/i18n'
 
 installClipboardShim()
+// Ядро v1.0.3 (задача T123): установщики их точки входа, в их порядке. Не взяты те, что
+// обслуживают исключённое: вход в их облако (SPEC HX3), доступ посетителя веб-приложения
+// и заголовок вкладки браузера (HX33), терминал (HX7-прим.), окна питомца и слова-активатора.
+installImeEscapeGuard()
+installSelectionCopyColorGuard()
+// Общие настройки Desktop и веб-приложения: члена моста у нас нет (`uiPreferences`), и
+// синхронизация остаётся локальной — как у них без моста.
+startUiPreferencesSync(window.hermesDesktop?.uiPreferences)
+// `<html data-shell>` включает каждое правило нового вида — до первой отрисовки.
+installShellAttribute()
+if (!isAuxiliaryWindow()) {
+  installSidebarSnapshotBoot()
+}
+installPortalBootAttributes()
+installTitlebarBandProperty()
+installRendererAnimationPauseState()
 // Task 3.31b: второй рубеж сверки выдержек. Подписка ставится один раз на окно
 // и до первого рендера — ответ может прийти раньше, чем смонтируется лента.
 registerQuoteCheck()

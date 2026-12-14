@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/types_catalog.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -16,6 +16,7 @@ export interface CatalogTranslations {
   newest: string
   recentlyUpdated: string
   mostUsed: string
+  relevance: string
   updateAvailable: string
   updatesAvailable: (count: number) => string
   alphabetical: string
@@ -36,6 +37,10 @@ export interface CatalogTranslations {
   install: string
   installed: string
   searchSkills: string
+  searchCategories: string
+  noCategoryMatches: (query: string) => string
+  clearSearch: string
+  showAllCategories: (count: number) => string
   searchPlugins: string
   allSources: string
   allCategories: string
@@ -59,6 +64,14 @@ export interface CatalogTranslations {
   tryAnother: string
   clearFilters: string
   filters: string
+  /** The point count on the toolbar's Filters control ("Filters (2 active)"). */
+  filtersActive: (count: number) => string
+  /** A removable chip labelling a non-default sort ("Sort: Name"). */
+  sortedBy: (label: string) => string
+  /** The Updates quick filter with its pending count ("Updates 3"). */
+  updatesFilter: (count: number) => string
+  /** The contextual updates bar's action ("Update all (3)"). */
+  updateAllCount: (count: number) => string
   loadFailed: string
   retry: string
   more: string

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/session-status-dot.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -38,7 +38,7 @@ const DOT_VARIANTS: Record<SessionDotState, DotVariant> = {
   // and the only state the user is required to do something about.
   'needs-input': {
     ariaLabel: r => r.needsInput,
-    className: `${DOT_BASE} bg-amber-500`,
+    className: `${DOT_BASE} bg-ds-warning`,
     role: 'status',
     title: r => r.waitingForAnswer
   },
@@ -57,6 +57,13 @@ const DOT_VARIANTS: Record<SessionDotState, DotVariant> = {
     role: 'status',
     title: r => r.sessionRunning
   },
+  // Brand-accent dashed ring — parent turn finished while background subagents keep running.
+  delegating: {
+    ariaLabel: r => r.backgroundRunning,
+    className: `${DOT_BASE} border border-dashed border-(--ui-accent)`,
+    role: 'status',
+    title: r => r.backgroundRunning
+  },
   // Hollow muted — a terminal(background=true) process outlived the turn. An
   // outline reads as "still open" without claiming the model is working; a
   // filled grey dot read as finished, the opposite of what this means.
@@ -66,7 +73,6 @@ const DOT_VARIANTS: Record<SessionDotState, DotVariant> = {
     role: 'status',
     title: r => r.backgroundRunning
   },
-  // Emerald — the turn finished while the user was looking elsewhere. The
   // color is theme-derived (`--ui-success`, a success green rotated toward the
   // accent) so eight finished dots can't sit in the sidebar fighting a palette
   // they don't belong to. Under a green accent it stays emerald.
@@ -99,6 +105,12 @@ const DOT_VARIANTS: Record<SessionDotState, DotVariant> = {
  *  of its own (it inherits the project's), so callers supply one. */
 export const sessionDotClassName = (state: SessionDotState): string => DOT_VARIANTS[state].className
 
+/** What a state's mark announces — for a surface that draws its own glyph (the portal
+ *  sidebar's running spinner) but must say what every other status surface says. A portal
+ *  row's running states say what its status label shows instead (`rowRunningStatusText`). */
+export const sessionDotLabel = (state: SessionDotState, r: Translations['sidebar']['row']): string | undefined =>
+  DOT_VARIANTS[state].ariaLabel?.(r)
+
 export interface SessionStatusDotProps {
   /** The STORED session id — the key every live-state atom (working /
    *  attention / stalled / unread / background) is keyed by, on BOTH surfaces:
@@ -130,9 +142,6 @@ export interface SessionStatusDotProps {
  * their semantic color so an attention cue is never masked by the tint.
  */
 export function SessionStatusDot({ storedSessionId, session, branchStem, className }: SessionStatusDotProps) {
-  const { t } = useI18n()
-  const r = t.sidebar.row
-
   // Subscribe to the shared color map for reactivity; sessionColorFor falls
   // back to the resolver for a session outside the recents page.
   useStore($sessionColorById)
@@ -144,6 +153,20 @@ export function SessionStatusDot({ storedSessionId, session, branchStem, classNa
     storedSessionId ? (states[storedSessionId] ?? 'idle') : 'draft'
   )
 
+  return <SessionStatusDotView branchStem={branchStem} className={className} color={color} state={dotState} />
+}
+
+export interface SessionStatusDotViewProps extends Pick<SessionStatusDotProps, 'branchStem' | 'className'> {
+  state: SessionDotState
+  /** The idle dot's resolved color (override → project); the live states paint their own. */
+  color?: null | string
+}
+
+/** The dot for a state the caller already resolved — what `SessionStatusDot` paints, for a
+ *  surface that holds the state itself (a portal chat row, a folded header's loudest chat). */
+export function SessionStatusDotView({ state: dotState, color, branchStem, className }: SessionStatusDotViewProps) {
+  const { t } = useI18n()
+  const r = t.sidebar.row
   const variant = DOT_VARIANTS[dotState]
 
   return (

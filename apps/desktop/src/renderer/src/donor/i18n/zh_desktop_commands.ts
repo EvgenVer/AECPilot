@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/zh_desktop_commands.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -34,6 +34,7 @@ export const zhDesktopCommands = {
   historyYou: '你',
   historyHermes: 'Hermes',
   saveUsage: '用法：/save [json|md|html] [filename] [redact]',
+  backupUsage: '用法：/backup export [profile] | /backup import — /backup snapshot 需在终端中运行',
   saveLegacyRefused:
     '未保存：此网关无法导出脱敏、指定文件名或非 JSON 的副本。请更新网关，或不带选项运行 /save，在网关主机上写入原始 JSON。',
   savedOnHost: (path: string) => `已保存到网关主机：${path}`,

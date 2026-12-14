@@ -1,20 +1,19 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/shared-metrics-settings.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import { useStore } from '@nanostores/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { DocsLink } from '@/components/onboarding/flow'
 import { useI18n } from '@/i18n'
 import { $activeConnectionId } from '@/store/connections'
-import { setDesktopMetricsGate } from '@/store/desktop-metrics'
+import { captureDesktopMetricsGate } from '@/store/desktop-metrics'
 import { requestGatewayForAgent } from '@/store/gateway'
 import { notifyError } from '@/store/notifications'
-import { $activeGatewayProfile, normalizeProfileKey } from '@/store/profile'
 import { $settingsScopeProfile } from '@/store/settings-scope'
 import {
   readSharedMetricsConsent,
@@ -25,6 +24,7 @@ import {
 } from '@/store/shared-metrics'
 
 import { ToggleRow } from './primitives'
+import { SettingsCard } from './settings-card'
 
 /**
  * Settings › Safety › Privacy: one switch for the answer the first-run offer and
@@ -34,28 +34,47 @@ import { ToggleRow } from './primitives'
  * rolled back on failure.
  */
 export function SharedMetricsSettings() {
+  const profile = useStore($settingsScopeProfile)
+  const connectionId = useStore($activeConnectionId)
+
+  return (
+    <SharedMetricsSettingsForOwner
+      connectionId={connectionId}
+      key={JSON.stringify([connectionId, profile])}
+      profile={profile}
+    />
+  )
+}
+
+interface SharedMetricsOwnerProps {
+  connectionId: string | null
+  profile: string
+}
+
+function SharedMetricsSettingsForOwner({ connectionId, profile }: SharedMetricsOwnerProps) {
   const { t } = useI18n()
   const copy = t.sharedMetrics
-  const scopeProfile = useStore($settingsScopeProfile)
-  const connectionId = useStore($activeConnectionId)
   const [consent, setConsent] = useState<SharedMetricsConsent | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
+  const mounted = useRef(false)
 
   const request = useMemo(
     () =>
       sharedMetricsProfileRequester(
         <T,>(method: string, params: Record<string, unknown> = {}) =>
-          requestGatewayForAgent<T>(connectionId, scopeProfile, method, params, undefined, undefined, {
+          requestGatewayForAgent<T>(connectionId, profile, method, params, undefined, undefined, {
             spawnPriority: 'foreground'
           }),
-        scopeProfile
+        profile
       ),
-    [connectionId, scopeProfile]
+    [connectionId, profile]
   )
 
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- component lifetime flag, not a reactive-value mirror
   useEffect(() => {
     let cancelled = false
+    mounted.current = true
 
     setLoaded(false)
     void readSharedMetricsConsent(request).then(next => {
@@ -65,7 +84,10 @@ export function SharedMetricsSettings() {
       }
     })
 
-    return () => void (cancelled = true)
+    return () => {
+      cancelled = true
+      mounted.current = false
+    }
   }, [request])
 
   const save = async (flags: { enabled: boolean; send: boolean }) => {
@@ -75,17 +97,18 @@ export function SharedMetricsSettings() {
     setConsent({ ...flags, send: flags.enabled && flags.send, decided: true })
 
     try {
+      const applyGate = await captureDesktopMetricsGate(`${connectionId ?? ''}|${profile}`)
       const saved = await saveSharedMetricsConsent(request, flags)
 
       setConsent(saved)
 
-      // This page applies to the focused profile (unscoped, or scoped to it by name): Desktop
-      // telemetry follows its switch at once.
-      const focused =
-        scopeProfile === null || normalizeProfileKey(scopeProfile) === normalizeProfileKey($activeGatewayProfile.get())
+      if (!(await applyGate(saved.enabled ? 'on' : 'off')) && mounted.current) {
+        const applyCurrent = await captureDesktopMetricsGate(`${connectionId ?? ''}|${profile}`)
+        const current = await readSharedMetricsConsent(request)
 
-      if (saved && focused) {
-        setDesktopMetricsGate(saved.enabled ? 'on' : 'off')
+        if (mounted.current && current?.decided && await applyCurrent(current.enabled ? 'on' : 'off', current.decided)) {
+          setConsent(current)
+        }
       }
     } catch (err) {
       setConsent(previous)
@@ -100,7 +123,7 @@ export function SharedMetricsSettings() {
   const sharing = consent?.send ?? false
 
   return (
-    <div className="grid gap-1" id="setting-shared-metrics">
+    <SettingsCard classicClassName="grid gap-1" id="setting-shared-metrics">
       <ToggleRow
         below={<DocsLink href={SHARED_METRICS_DOCS_URL}>{copy.whatIsCollected}</DocsLink>}
         checked={sharing}
@@ -110,6 +133,6 @@ export function SharedMetricsSettings() {
         label={copy.sendLabel}
         onChange={on => void save({ enabled: on, send: on })}
       />
-    </div>
+    </SettingsCard>
   )
 }

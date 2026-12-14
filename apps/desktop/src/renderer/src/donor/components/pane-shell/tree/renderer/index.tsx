@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/pane-shell/tree/renderer/index.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -28,10 +28,12 @@
  */
 
 import { useStore } from '@nanostores/react'
+import type { ReadableAtom } from 'nanostores'
 import { type ReactNode, useEffect } from 'react'
 
 import { useLayoutEditHotkey } from '../../edit-mode'
 import { publishWorkspaceGeometry } from '../../geometry'
+import type { LayoutNode } from '../model'
 import { $layoutTree, trackActiveTreeGroup } from '../store'
 import { useTabKeyHints } from '../tab-key-hint-state'
 import { ZoneEditor } from '../zone-editor'
@@ -42,8 +44,16 @@ import { KeepAlivePanes } from './keep-alive-panes'
 import { NarrowOverlays } from './narrow-overlays'
 import { TreeNode } from './tree-node'
 
-export function LayoutTreeRoot({ children, titlebar = false }: { children?: ReactNode; titlebar?: boolean }) {
-  const tree = useStore($layoutTree)
+interface LayoutTreeRootProps {
+  children?: ReactNode
+  titlebar?: boolean
+  /** The tree to draw when it differs from the saved one (a viewport's view of it, never written
+   *  back). Its zones must keep the saved tree's group ids, so zone actions land on the saved tree. */
+  view?: ReadableAtom<LayoutNode | null>
+}
+
+export function LayoutTreeRoot({ children, titlebar = false, view = $layoutTree }: LayoutTreeRootProps) {
+  const tree = useStore(view)
 
   useLayoutEditHotkey(true)
   useTabKeyHints()
@@ -55,7 +65,7 @@ export function LayoutTreeRoot({ children, titlebar = false }: { children?: Reac
   useEffect(publishWorkspaceGeometry, [])
 
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1">
+    <div className="relative flex min-h-0 min-w-0 flex-1" data-slot="layout-tree">
       {/* THE SEAM INVARIANT: boundaries are drawn by the tree (one sash
           hairline per seam) — content mounted in a zone must not paint its
           own edge chrome. App components (asides, the shadcn sidebar) carry

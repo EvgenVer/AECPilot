@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/command-palette/contrib.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -11,8 +11,11 @@
  * with an `action` id render that action's live keybind as their hotkey hint.
  */
 
+import { useStore } from '@nanostores/react'
+
 import { useContributions } from '@/contrib/react/use-contributions'
 import type { IconComponent } from '@/lib/icons'
+import { $offeredKeybindActions, keybindAction, type KeybindActionMeta } from '@/lib/keybinds/actions'
 
 export const PALETTE_AREA = 'palette'
 
@@ -37,11 +40,21 @@ export interface PaletteContribution {
   keepOpen?: boolean
 }
 
+/** A row bound to a keybind action this window does not offer (the statusbar toggle in a shell
+ *  without a strip) is not offered either; an action outside the keybind catalog always is. */
+const actionOffered = (action: string | undefined, offered: readonly KeybindActionMeta[]): boolean =>
+  !action || !keybindAction(action) || offered.some(meta => meta.id === action)
+
+/** A contributed palette row with its stable render key. */
+export type PaletteContributionRow = PaletteContribution & { key: string }
+
 /** Contributed palette rows, with stable render keys. */
-export function usePaletteContributions(): Array<PaletteContribution & { key: string }> {
+export function usePaletteContributions(): PaletteContributionRow[] {
+  const offered = useStore($offeredKeybindActions)
+
   return useContributions(PALETTE_AREA)
     .map(c => ({ key: `${c.source ?? 'core'}:${c.id}`, ...(c.data as PaletteContribution) }))
-    .filter(item => Boolean(item.label && item.run))
+    .filter(item => Boolean(item.label && item.run) && actionOffered(item.action, offered))
 }
 
 /**

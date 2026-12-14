@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/ui/badge.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -44,7 +44,17 @@ export interface BadgeProps extends React.ComponentProps<'span'>, VariantProps<t
 export function Badge({ asChild = false, className, size, variant, ...props }: BadgeProps) {
   const Comp = asChild ? Slot.Root : 'span'
 
-  return <Comp className={cn(badgeVariants({ size, variant }), className)} data-slot="badge" {...props} />
+  // `data-variant` is the redesign's hook (portal-controls.css): it repaints the tones through the
+  // slot, so the classes above stay the classic look. No `data-size`: with both, an `asChild` button
+  // would match the Button rules keyed on `[data-size][data-variant]`.
+  return (
+    <Comp
+      className={cn(badgeVariants({ size, variant }), className)}
+      data-slot="badge"
+      data-variant={variant ?? 'default'}
+      {...props}
+    />
+  )
 }
 
 export { badgeVariants }

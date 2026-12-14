@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/de_desktop_commands.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -37,6 +37,7 @@ export const deDesktopCommands = {
   historyYou: 'Du',
   historyHermes: 'Hermes',
   saveUsage: 'Verwendung: /save [json|md|html] [filename] [redact]',
+  backupUsage: 'Verwendung: /backup export [profile] | /backup import — /backup snapshot läuft im Terminal',
   saveLegacyRefused:
     'Nicht gespeichert: Dieses Gateway kann keine geschwärzte, benannte oder Nicht-JSON-Kopie exportieren. Aktualisiere das Gateway oder führe /save ohne Optionen aus, um rohes JSON auf dem Gateway-Host zu schreiben.',
   savedOnHost: (path: string) => `Auf dem Gateway-Host gespeichert: ${path}`,
