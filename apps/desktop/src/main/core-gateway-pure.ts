@@ -17,6 +17,14 @@ import type { RestTarget } from './hermes-rest-pure'
 
 export type CoreWire = 'canonical' | 'legacy'
 
+/** `source` of a session the main process creates (quick input, our commands). Both wires
+ *  take only the core's own values since core 1.0 (task T122: `serve` answered
+ *  `invalid_params` to `aecpilot-desktop`), so it is `gui`, as their window sends; a 0.2
+ *  server, whose `serve` takes any value, accepts it as well. */
+export function sessionSource(_wire: CoreWire): string {
+  return 'gui'
+}
+
 export function coreWire(input: {
   role: AppRole
   mode: 'local' | 'remote' | 'ssh'

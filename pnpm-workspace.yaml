@@ -249,6 +249,19 @@ auditConfig:
     - GHSA-rgjp-p5j7-w36x
     - GHSA-p96f-8xj2-g85p
     - GHSA-72fp-85cc-g945
+    # Аудит этапа 6 (T122, 2026-12-13): ещё три находки tar@6.2.1 на дороге
+    # get-windows > node-pre-gyp / node-gyp (только сборка нативного модуля) — тот же
+    # довод и те же два повода снять, что у блока tar выше.
+    - GHSA-9239-v992-p74f
+    - GHSA-5qxq-cgm8-6j7r
+    - GHSA-343g-5v7x-x325
+    # Тот же аудит: glob 7.2.3 / 10.5.0 — обход абсолютного `ignore`, когда в пути `root`
+    # или `cwd` есть фигурные скобки. glob@10 — сборочный node-gyp (довод tar выше);
+    # glob@7 — exceljs > archiver > archiver-utils: archiver зовёт glob только из
+    # `archive.glob()`, а exceljs кладёт в архив готовые буферы и этот вызов не делает.
+    # Исправление — glob 14, форсированный мажор под archiver-utils (просит ^7).
+    # СНИМАТЬ: exceljs уйдёт с archiver 5 или archiver-utils разрешит glob 14.
+    - GHSA-c6wh-w8c3-cv3g
 
 # Задача 3E.8 (UR30, отменённые HX7 и HX12). Обе нативные и обе обязаны
 # выполнить свой скрипт установки — иначе в пакете не окажется двоичного

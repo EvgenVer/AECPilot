@@ -68,11 +68,11 @@ MEM0_REQUIREMENTS = RUNTIME / "mem0-plugin-requirements.txt"
 # Full review 2026-12-02 (L35): what Mem0 adds and the patched `av` are installed from
 # hash-pinned locks made by `lock_mem0.py`, like the MCP payload, not re-resolved from PyPI.
 MEM0_LOCK = RUNTIME / "mem0-plugin-lock.txt"
-AV_LOCK = RUNTIME / "av-lock.txt"
 EXCLUDED_PACKAGES = ("pillow-heif",)
-# The core pins `av` to a release PyPI yanked; the fixed one is named once, in
-# `runtime/uv-overrides.txt`, and the payload takes it from there (task T59).
 OVERRIDES = RUNTIME / "uv-overrides.txt"
+# PyPI yanked this PyAV release for a double free when decoding audio. Until core 1.0 the
+# core locked it and we installed 18.1.1 over it (task T59); the core 1.0.3 lock has the fix
+# itself (task T122). A core that locks it again stops the build here.
 YANKED_AV = "18.1.0"
 # NVIDIA's proprietary library, needed only to recognise on a GPU (SPEC C3).
 EXCLUDED_FILES = ("ctranslate2/cudnn64_9.dll",)
@@ -82,18 +82,14 @@ EXCLUDED_FILES = ("ctranslate2/cudnn64_9.dll",)
 DERIVED_EXTRAS = ("voice", "trace-upload")
 
 
-def patched_av(repo_dir: Path) -> str:
-    """`av==<fixed version>` of the overrides; stops when the core's lock moved past the
-    yanked release, because then the override would silently downgrade it."""
+def refuse_yanked_av(repo_dir: Path) -> None:
+    """Stops when the core's lock pins the yanked PyAV again: dictation would crash."""
     import tomllib
 
     lock = tomllib.loads((repo_dir / "uv.lock").read_text(encoding="utf-8"))
     locked = [p["version"] for p in lock["package"] if p["name"] == "av"]
-    if locked != [YANKED_AV]:
-        raise ValueError(f"the core locks av {locked}: review `av` in {OVERRIDES.name}")
-    lines = OVERRIDES.read_text(encoding="utf-8").splitlines()
-    (line,) = [line.strip() for line in lines if line.startswith("av==")]
-    return line
+    if YANKED_AV in locked:
+        raise ValueError(f"the core locks the yanked av {YANKED_AV}: patch it in {OVERRIDES.name}")
 
 
 def _uv(store_dir: Path, facts) -> Path:
@@ -116,22 +112,20 @@ def lock_refusal(lock: Path, header: str) -> str | None:
 
 def add_mem0_and_exclusions(repo_dir: Path, venv_dir: Path, uv: Path) -> None:
     """Mem0's packages from the hash-pinned lock (resolved against the core lock by
-    `lock_mem0.py`), then the exclusions and the patched `av`."""
+    `lock_mem0.py`), then the exclusions."""
     import shutil
 
     from lock_mem0 import lock_header
 
     header = lock_header(MEM0_REQUIREMENTS)
-    for lock in (MEM0_LOCK, AV_LOCK):
-        refusal = lock_refusal(lock, header)
-        if refusal:
-            raise SystemExit(refusal)
-    patched_av(repo_dir)  # still stops when the core's lock moved past the yanked release
+    refusal = lock_refusal(MEM0_LOCK, header)
+    if refusal:
+        raise SystemExit(refusal)
+    refuse_yanked_av(repo_dir)
     python = venv_dir / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     work = venv_dir.parent
-    copies = [work / MEM0_LOCK.name, work / AV_LOCK.name]
-    for source, copy in zip((MEM0_LOCK, AV_LOCK), copies, strict=True):
-        shutil.copyfile(source, copy)
+    copies = [work / MEM0_LOCK.name]
+    shutil.copyfile(MEM0_LOCK, copies[0])
     try:
         # File names relative to `cwd`: uv splits these option values at whitespace, and
         # the repository lives under `D:\my program\…` (measured, task 3.B5 — setup.mjs).
@@ -145,14 +139,6 @@ def add_mem0_and_exclusions(repo_dir: Path, venv_dir: Path, uv: Path) -> None:
         )
         subprocess.run(
             [str(uv), "pip", "uninstall", "--python", str(python), *EXCLUDED_PACKAGES],
-            check=True,
-        )
-        subprocess.run(
-            [
-                *(str(uv), "pip", "install", "--no-config", "--no-deps", "--require-hashes"),
-                *("--python", str(python), "-r", copies[1].name),
-            ],
-            cwd=work,
             check=True,
         )
     finally:
@@ -216,7 +202,10 @@ def prepare(out: Path, cache: Path, ref: str) -> Path:
     from scripts.build.inputs import RESOURCE_ENV, AgentInputs, dependency_site
     from scripts.bundles.bytecode import bake_bytecode
     from scripts.bundles.native import (
+        UV_CACHE_ARCHIVE_NAME,
         _arch_guard,
+        long_root,
+        pack_uv_cache_archive,
         prune_staged_store,
         stage_pm_runtime,
         stage_uv_cache,
@@ -286,6 +275,14 @@ def prepare(out: Path, cache: Path, ref: str) -> Path:
     pruned = prune_uv_cache_to_lock(payload_cache, repo_dir)
     dropped = drop_excluded_from_cache(payload_cache)
     print(f"ok uv-cache (pruned {pruned}, excluded entries {dropped})", flush=True)
+    if target.startswith("win32-"):
+        # Core 1.0 ships the Windows cache as one ZIP_STORED archive and refuses a loose
+        # folder (`native_prepared.py::_input_paths`); PM seeds from either form.
+        packed = pack_uv_cache_archive(payload_cache, out / UV_CACHE_ARCHIVE_NAME)
+        import shutil
+
+        shutil.rmtree(long_root(payload_cache))
+        print(f"ok uv-cache: packed {packed} entries into {UV_CACHE_ARCHIVE_NAME}", flush=True)
 
     bad = _arch_guard(store_dir)
     if bad:
@@ -301,6 +298,12 @@ def prepare(out: Path, cache: Path, ref: str) -> Path:
     relativize_links(out)
     baked = bake_bytecode(out, python_bin)
     print(f"ok bytecode ({baked['modules']} modules)", flush=True)
+    if target.startswith("win32-"):
+        # Their Windows pilot: selected pure-Python packages load from a zip (`.hpkg`).
+        from scripts.bundles.hpkg_packages import pack_pilot_site_packages
+
+        for info in pack_pilot_site_packages(site, python_bin):
+            print(f"ok hpkg: {info['package']} -> {info['archive']}", flush=True)
     inputs = AgentInputs(
         project=repo_dir / "pyproject.toml",
         code=repo_dir,

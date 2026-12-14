@@ -12,6 +12,11 @@
 // No model call: `tools.show` returns the session's tools after `check_fn`
 // (before tool_search assembly), which is exactly the filter in question.
 //
+// Core 1.0 (T122): MCP servers are discovered when the session's agent is built — on the
+// first turn — so `tools.show` before a turn lists none and `reload.mcp` reports "no server
+// changes". Without a model turn this probe exits 3 (cannot measure); measuring the window
+// on 1.0 needs a paid turn (owner's consent).
+//
 // Usage: AEC_HERMES_HOME=<profile with mcp_servers> node runtime/mcp-health-probe.mjs <project dir>
 // Exit codes: 0 = all MCP tools still present after the proof window;
 // 1 = some vanished (defect reproduced); 3 = could not measure.

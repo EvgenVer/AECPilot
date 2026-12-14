@@ -29,6 +29,10 @@ import { startServe, waitHealthy, stopServe } from './serve.mjs'
 const PORT = 18995
 const RPC_TIMEOUT_MS = 60000
 const TITLE = 'Bot Chat'
+// The probe's own sessions carry the window's source; core 1.0 takes only its own `source` values (task T122). Cleanup goes by the
+// stored ids it created, never by source, so no other row is touched.
+const SOURCE = 'gui'
+const createdStored = new Set()
 
 function connect(handle) {
   return new Promise((resolve, reject) => {
@@ -110,8 +114,9 @@ try {
     skipped = true
   } else {
     // ── 1. создание в три шага ────────────────────────────────────────────
-    const made = await rpc.request('session.create', { title: TITLE, hidden: true, source: 'probe' })
+    const made = await rpc.request('session.create', { title: TITLE, hidden: true, source: SOURCE })
     created = made?.session_id ?? ''
+    if (made?.stored_session_id) createdStored.add(made.stored_session_id)
     console.log(`1. session.create -> ${created || '(пусто)'}`)
     if (!created) throw new Error('ядро не вернуло сессию')
 
@@ -185,8 +190,9 @@ try {
     if (!stillThere) failures.push('после попытки переименования реестровая строка исчезла')
 
     // ── 4. второй чат с тем же заголовком ─────────────────────────────────
-    const twin = await rpc.request('session.create', { title: TITLE, hidden: true, source: 'probe' })
+    const twin = await rpc.request('session.create', { title: TITLE, hidden: true, source: SOURCE })
     stray = twin?.session_id ?? ''
+    if (twin?.stored_session_id) createdStored.add(twin.stored_session_id)
     const twinTitled = await rpc
       .request('session.title', { session_id: stray, title: TITLE })
       .then(() => null)
@@ -224,7 +230,7 @@ try {
       .catch(() => null)
 
     for (const row of answer?.sessions ?? []) {
-      if (row.source !== 'probe') continue
+      if (!createdStored.has(row.id)) continue
       const removed = await rpc
         .request('session.delete', { session_id: row.id })
         .then(() => 'убрана')

@@ -67,8 +67,8 @@ def main() -> int:
         routing["configured"] == "model_map" and routing["blocked_reason"] is None
     )
 
+    from agent.subagents.routes import resolve_task_routes
     from hermes_cli.config import load_config
-    from tools.delegate_tool_routes import resolve_task_routes
 
     delegation = load_config().get("delegation") or {}
     parent = SimpleNamespace(request_overrides=None, _fallback_chain=None, reasoning_config=None)

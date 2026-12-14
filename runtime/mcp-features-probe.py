@@ -5,7 +5,8 @@ Run by `mcp-features-probe.mjs` with HERMES_HOME = a temporary profile copy whos
 (stdio, trusted) and `probe_http` (Streamable HTTP, `trust: untrusted`, `set_parameter`
 costs 2 credits, spend limit 3 per chat). Checks:
 
-1. both transports connect and a read-only tool answers;
+1. both transports connect and a read-only tool answers; since core 1.0 (task T122) the
+   untrusted server's read asks first too — its readOnlyHint is ignored — and is approved;
 2. a long tool's `notifications/progress` reach the agent's progress callback as
    `tool.progress` events with a percent (what the window shows on the tool row);
 3. a write tool on an untrusted server asks first, and the question carries the call's
@@ -25,13 +26,15 @@ import sys
 
 
 def main() -> int:
-    import tools.approval_prompt as approval_prompt
-    from agent.tool_progress_relay import bound_tool_progress
-    from tools.mcp_tool_discovery import discover_mcp_tools
+    import approval.prompt as approval_prompt  # tools.approval_prompt before core 1.0 (T122)
+    from tools.context import bound_tool_progress
+    from tools.mcp.manager import discover_mcp_tools
     from tools.registry import registry
 
     asked: list[dict] = []
-    answers = iter(["accept", "deny"])
+    # Core 1.0: the untrusted server's read asks too (approved), then the paid write
+    # (approved), then the write past the limit (denied).
+    answers = iter(["accept", "accept", "deny"])
 
     def recorder(message, description, **kwargs):
         asked.append({"message": message, "description": description, "title": kwargs.get("title")})
@@ -52,6 +55,12 @@ def main() -> int:
     stdio = call("mcp__probe_stdio__list_levels", {})
     http = call("mcp__probe_http__list_levels", {})
     checks["stdio_and_http_answer"] = "Level 1" in stdio and "Level 1" in http
+    checks["untrusted_read_asks"] = (
+        len(asked) == 1
+        and "list_levels" in asked[0]["message"]
+        and "UNTRUSTED" in asked[0]["message"]
+    )
+    reads = len(asked)
 
     events: list[dict] = []
 
@@ -76,15 +85,18 @@ def main() -> int:
     )
     result["asked"] = asked
     result["calls"] = {"first": first[:200], "second": second[:300]}
+    writes = asked[reads:]
     checks["untrusted_write_asks_with_arguments_and_cost"] = (
-        len(asked) >= 1
-        and "Wall-12" in asked[0]["message"]
-        and "3200" in asked[0]["message"]
-        and "2 credits" in asked[0]["message"]
+        len(writes) >= 1
+        and "Wall-12" in writes[0]["message"]
+        and "3200" in writes[0]["message"]
+        and "2 credits" in writes[0]["message"]
         and "Wall-12.Height = 3200" in first
     )
     checks["over_limit_asks_again_and_deny_blocks"] = (
-        len(asked) == 2 and "spend limit" in asked[1]["message"] and "Wall-13.Height" not in second
+        len(writes) == 2
+        and "spend limit" in writes[1]["message"]
+        and "Wall-13.Height" not in second
     )
 
     result["ok"] = all(checks.values())

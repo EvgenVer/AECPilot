@@ -5,6 +5,7 @@ import {
   mockGatewayDial,
   mockGatewayRestTarget,
   scopeGatewayRestPath,
+  sessionSource,
   windowProfile
 } from './core-gateway-pure'
 import {
@@ -28,6 +29,16 @@ const endpoint: GatewayEndpoint = {
   capabilities: ['durable-admission-v1', 'event-replay-v1', 'session-authority-v1'],
   supervisor: 'none'
 }
+
+describe('the source a session the main process creates carries (task T122)', () => {
+  // Core 1.0 refuses any `source` but its own values on `serve` too (`invalid_params`,
+  // fields ["source"], measured 2026-12-13): `aecpilot-desktop` broke a new chat on a
+  // server or SSH connection. `gui` is what their window sends; a 0.2 server takes any value.
+  it('is gui on both wires', () => {
+    expect(sessionSource('canonical')).toBe('gui')
+    expect(sessionSource('legacy')).toBe('gui')
+  })
+})
 
 describe('which wire the window speaks (decision 0017)', () => {
   it('a full installation working locally is on the single gateway — the e2e mock too', () => {

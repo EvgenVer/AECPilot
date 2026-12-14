@@ -28,12 +28,11 @@ import {
   HERMES_REPO,
   HERMES_SHA,
   HERMES_VERSION,
-  DELEGATION_PLUGIN_CHECKOUT_DIR,
-  DELEGATION_PLUGIN_DIR,
-  DELEGATION_PLUGIN_REPO,
-  DELEGATION_PLUGIN_SHA,
-  DELEGATION_PLUGIN_SUBDIR,
-  DELEGATION_PLUGIN_VERSION,
+  OFFICIAL_PLUGINS,
+  OFFICIAL_PLUGINS_CHECKOUT_DIR,
+  OFFICIAL_PLUGINS_REPO,
+  OFFICIAL_PLUGINS_SHA,
+  officialPluginDir,
   MEM0_PLUGIN_CHECKOUT_DIR,
   MEM0_PLUGIN_DIR,
   MEM0_PLUGIN_REPO,
@@ -150,36 +149,40 @@ function fetchMem0Plugin() {
   }
 }
 
-/** The `advanced-delegation` plugin at its pin (task T54): the same sparse, blobless,
- * commit-not-tag checkout as Mem0 — their repository holds many plugins. */
-function fetchDelegationPlugin() {
-  const dir = DELEGATION_PLUGIN_CHECKOUT_DIR;
+/** The official plugins at their pin (tasks T54, T122): one sparse, blobless,
+ * commit-not-tag checkout, like Mem0 — their repository holds many plugins and only the
+ * ones we ship are populated. Each manifest must carry the version their catalog names. */
+function fetchOfficialPlugins() {
+  const dir = OFFICIAL_PLUGINS_CHECKOUT_DIR;
   fs.mkdirSync(dir, { recursive: true });
   if (!fs.existsSync(`${dir}/.git`)) {
     run("git", ["init", "--quiet"], dir);
-    run("git", ["remote", "add", "origin", DELEGATION_PLUGIN_REPO], dir);
+    run("git", ["remote", "add", "origin", OFFICIAL_PLUGINS_REPO], dir);
   }
   run("git", ["config", "core.longpaths", "true"], dir);
-  run("git", ["sparse-checkout", "set", "--no-cone", `/${DELEGATION_PLUGIN_SUBDIR}/`], dir);
+  run("git", ["sparse-checkout", "set", "--no-cone", ...OFFICIAL_PLUGINS.map(({ id }) => `/${id}/`)], dir);
 
-  if (headSha(dir) === DELEGATION_PLUGIN_SHA && fs.existsSync(`${DELEGATION_PLUGIN_DIR}/__init__.py`)) {
-    console.log(`   already at ${DELEGATION_PLUGIN_SHA} — skipping fetch`);
-    return;
+  const present = OFFICIAL_PLUGINS.every(({ id }) => fs.existsSync(path.join(officialPluginDir(id), "plugin.yaml")));
+  if (headSha(dir) === OFFICIAL_PLUGINS_SHA && present) {
+    console.log(`   already at ${OFFICIAL_PLUGINS_SHA} — skipping fetch`);
+  } else {
+    run(
+      "git",
+      ["fetch", "--depth", "1", "--no-tags", "--filter=blob:none", "origin", OFFICIAL_PLUGINS_SHA],
+      dir,
+    );
+    run("git", ["checkout", "--detach", "--force", OFFICIAL_PLUGINS_SHA], dir);
   }
-  run(
-    "git",
-    ["fetch", "--depth", "1", "--no-tags", "--filter=blob:none", "origin", DELEGATION_PLUGIN_SHA],
-    dir,
-  );
-  run("git", ["checkout", "--detach", "--force", DELEGATION_PLUGIN_SHA], dir);
 
   const head = headSha(dir);
-  if (head !== DELEGATION_PLUGIN_SHA) {
-    throw new Error(`advanced-delegation checkout landed on ${head}, expected ${DELEGATION_PLUGIN_SHA}`);
+  if (head !== OFFICIAL_PLUGINS_SHA) {
+    throw new Error(`official plugins checkout landed on ${head}, expected ${OFFICIAL_PLUGINS_SHA}`);
   }
-  const manifest = fs.readFileSync(`${DELEGATION_PLUGIN_DIR}/plugin.yaml`, "utf-8");
-  if (!manifest.includes(`version: ${DELEGATION_PLUGIN_VERSION}`)) {
-    throw new Error(`advanced-delegation at ${DELEGATION_PLUGIN_SHA} is not version ${DELEGATION_PLUGIN_VERSION}`);
+  for (const { id, version } of OFFICIAL_PLUGINS) {
+    const manifest = fs.readFileSync(path.join(officialPluginDir(id), "plugin.yaml"), "utf-8");
+    if (!new RegExp(`^version:\\s*["']?${version.replaceAll(".", "\\.")}["']?\\s*$`, "m").test(manifest)) {
+      throw new Error(`${id} at ${OFFICIAL_PLUGINS_SHA} is not version ${version}`);
+    }
   }
 }
 
@@ -206,9 +209,6 @@ function writeConstraints() {
       "--no-dev",
       "--no-hashes",
       "--no-emit-project",
-      // Its version is ours (`uv-overrides.txt`, task T59).
-      "--no-emit-package",
-      "av",
       "--output-file",
       path.join(RUNTIME_DIR, "uv-constraints.txt"),
     ],
@@ -273,9 +273,9 @@ console.log(
 );
 fetchMem0Plugin();
 console.log(
-  `   + advanced-delegation ${DELEGATION_PLUGIN_VERSION} at ${DELEGATION_PLUGIN_SHA.slice(0, 12)}`,
+  `   + official plugins ${OFFICIAL_PLUGINS.map(({ id, version }) => `${id} ${version}`).join(", ")} at ${OFFICIAL_PLUGINS_SHA.slice(0, 12)}`,
 );
-fetchDelegationPlugin();
+fetchOfficialPlugins();
 writeConstraints();
 writeOverrides();
 
@@ -368,4 +368,4 @@ console.log("\nDone.");
 console.log(`HERMES_BIN=${HERMES_BIN}`);
 console.log(`HERMES_HOME=${HERMES_HOME_DIR}`);
 console.log(`MEM0_PLUGIN_DIR=${MEM0_PLUGIN_DIR}`);
-console.log(`DELEGATION_PLUGIN_DIR=${DELEGATION_PLUGIN_DIR}`);
+console.log(`OFFICIAL_PLUGINS_DIR=${OFFICIAL_PLUGINS_CHECKOUT_DIR}`);

@@ -43,6 +43,8 @@ describe('Revit MCP through the core (T70)', () => {
 
         expect(result.checks).toEqual({
           reads_answer_without_question: true,
+          // Core 1.0 (T122): a read on an untrusted server asks too; the probe approves it.
+          untrusted_reads_ask_since_core_1_0: true,
           write_asks_with_element_and_value: true,
           deny_leaves_model_unchanged: true,
           accept_changes_model: true,

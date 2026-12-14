@@ -1,6 +1,6 @@
 // Задача 3G.10 — список отложенных инструментов (UR42).
 
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
@@ -9,6 +9,7 @@ import {
   ensureNestedList,
   ensureNestedScalar,
   ensureSectionList,
+  ensureSectionScalar,
   upgradeNestedList,
   upgradeSectionList
 } from './config-yaml-pure'
@@ -202,8 +203,36 @@ describe('умолчания ядра 0.22, закрытые в профиле (
       'agent.daybreak': false,
       // T53 (UR47): предел обмена между ботами — включён, 4 перехода
       'gateway.bot_loop_guard.enabled': true,
-      'gateway.bot_loop_guard.max_hops': 4
+      'gateway.bot_loop_guard.max_hops': 4,
+      // T122 (UR71, ядро 1.0 сняло предел): шаги субагента — 250 по умолчанию
+      'delegation.max_iterations': 250,
+      // T122: модель видит описания наших навыков целиком (у ядра 1.0 — 60 символов)
+      'skills.index_desc_limit': 450
     })
+  })
+
+  it('описание каждого нашего навыка помещается в предел, который видит модель (T122)', () => {
+    const limit = CORE_OPT_OUTS.find((o) => o.path.join('.') === 'skills.index_desc_limit')!.value
+    for (const name of readdirSync(REPO_SKILLS)) {
+      const file = join(REPO_SKILLS, name, 'SKILL.md')
+      if (!existsSync(file)) continue
+      const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(file, 'utf-8'))![1]
+      const description = /^description:\s*"?(.*?)"?\s*$/m.exec(front)![1]
+      expect(description.length, name).toBeLessThanOrEqual(limit as number)
+    }
+  })
+
+  it('предел шагов субагента пишется рядом с маршрутами и не трогает выбор человека (UR71)', () => {
+    const routes = 'delegation:\n  backend: model_map\n'
+    const added = ensureSectionScalar(routes, 'delegation', 'max_iterations', 250)
+    expect(added.text).toContain('  backend: model_map\n')
+    expect(added.text).toContain('  max_iterations: 250\n')
+    expect(added.text.match(/^delegation:/gm)).toHaveLength(1)
+    for (const own of ['  max_iterations: 100\n', '  max_iterations: null\n']) {
+      expect(ensureSectionScalar(routes + own, 'delegation', 'max_iterations', 250).changed).toBe(
+        false
+      )
+    }
   })
 
   it('предел обмена ботов пишется в раздел gateway и не трогает значение человека (T53)', () => {

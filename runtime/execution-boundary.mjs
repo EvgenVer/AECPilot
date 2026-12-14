@@ -72,9 +72,9 @@ export const KNOWN_GAPS = [
 const PROBE = `
 import json, sys
 sys.path.insert(0, sys.argv[1])
-from tools.approval import detect_dangerous_command, detect_hardline_command
-# 0.21.2 (задача 3.B4): чтение режима переехало из tools/approval.py в approval_context.py.
-from tools.approval_context import _get_approval_mode
+# 1.0 (задача T122): подтверждения ушли из tools/ в пакет approval/ (старые пути — прокладки).
+from approval.detection.patterns import detect_dangerous_command, detect_hardline_command
+from approval.context import _get_approval_mode
 out = {"mode_without_key": _get_approval_mode(), "commands": {}}
 for cmd in json.loads(sys.argv[2]):
     asks, why, _ = detect_dangerous_command(cmd)

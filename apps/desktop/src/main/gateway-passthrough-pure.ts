@@ -39,7 +39,10 @@ export const DENIED_RPC_METHODS: readonly string[] = [
   'wake.feed',
   // Full review 2026-12-02 (H1): runs a string with `shell=True` past every path check of
   // the main process. Nothing of ours or the donor's window calls it.
-  'shell.exec'
+  'shell.exec',
+  // Core 1.0 (task T122): usage counters of their new chat list for Nous — HX31.
+  'shared_metrics.desktop_connections',
+  'shared_metrics.desktop_long_frames'
 ]
 
 /** Actions of a method the renderer may never ask for (core 0.23.0, task T52).
@@ -82,8 +85,21 @@ export const DENIED_REST_ROUTES: readonly { method: string; path: string }[] = [
   { method: 'POST', path: '/api/ops/import' },
   // Full review 2026-12-02 (M6): the core's self-update pulls and installs code from the
   // network past our pinned core; updates come only with our installer.
-  { method: 'POST', path: '/api/hermes/update' }
+  { method: 'POST', path: '/api/hermes/update' },
+  // Core 1.0 (task T122). Their Stable / Canary / Main build channel — ours is our own (HX4).
+  { method: 'POST', path: '/api/hermes/update/channel' },
+  // A warm Hermes Cloud machine handed to its owner (HX3).
+  { method: 'POST', path: '/api/pool/claim' },
+  // The desktop half of a plugin for THEIR window's loader (HX5), like `install_desktop`.
+  { method: 'POST', path: '/api/desktop-plugins/adopt' },
+  // Moving services of older Hermes installs into the gateway — not ours to migrate.
+  { method: 'POST', path: '/api/gateway/migrate/backends/apply' },
+  { method: 'POST', path: '/api/gateway/migrate/backends/restore' }
 ]
+
+/** Route prefixes the renderer may never reach, any method (core 1.0, task T122):
+ *  `/api/cloud/` — Hermes Cloud machines and agents (HX3); the routes carry an agent id. */
+export const DENIED_REST_PREFIXES: readonly string[] = ['/api/cloud/']
 
 /** Routes denied while the core runs on this machine (full review 2026-12-02, H1): the core's
  *  file writes and deletes know nothing of our project and source fences. The donor calls them
@@ -653,7 +669,10 @@ export function checkRestCall(
   const denied = options.remoteCore
     ? DENIED_REST_ROUTES
     : [...DENIED_REST_ROUTES, ...LOCAL_CORE_DENIED_REST_ROUTES]
-  if (denied.some((d) => d.method === normalized && d.path === route)) {
+  if (
+    denied.some((d) => d.method === normalized && d.path === route) ||
+    DENIED_REST_PREFIXES.some((prefix) => route.startsWith(prefix))
+  ) {
     throw new Error(
       `gateway REST: ${normalized} ${route} is not available to the renderer (rule R2)`
     )

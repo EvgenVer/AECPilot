@@ -85,7 +85,7 @@ def main() -> int:
     )
     from hermes_cli.env_loader import hydrate_profile_secret_sources
     from hermes_cli.plugins import discover_plugins
-    from tools.mcp_tool_config import _interpolate_env_vars
+    from tools.mcp.transport import _interpolate_env_vars
     from tui_gateway.launch_profile_policy import activate_multi_profile_hosting_eagerly
 
     discover_plugins()

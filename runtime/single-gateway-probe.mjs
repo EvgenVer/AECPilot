@@ -1,3 +1,5 @@
+// СТОИТ ДЕНЕГ: ход агента на модели из профиля (копия e2e-profile несёт ключ стенда) —
+// только с согласия владельца и бюджетом (AGENTS.md, Project commands).
 // The window on the single core gateway, measured before the move (task T53.1, decision 0017).
 //
 // Today the window talks to `hermes serve` on a fixed port with a token. Their Desktop 0.23

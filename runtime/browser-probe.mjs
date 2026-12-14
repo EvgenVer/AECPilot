@@ -48,7 +48,7 @@ discover_plugins()
 
 from tools.registry import discover_builtin_tools, registry
 from tools import browser_use_cli as bu
-from tools.browser_session_lifecycle import cleanup_all_browsers
+from browser.session_lifecycle import cleanup_all_browsers
 
 # Every built-in tool module registers itself, the way the core starts a session: the
 # list is what the core has, not what this probe happened to import.

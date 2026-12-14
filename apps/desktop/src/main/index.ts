@@ -240,7 +240,6 @@ import type {
   MemoryFactsAnswer,
   ProjectSource
 } from '../shared/ipc'
-import { classifyAttachment, IMAGE_DIALOG_EXTENSIONS } from '../shared/attachments'
 import { GatewayClient, type GatewayDial } from '../shared/gateway/client'
 import {
   gatewayDial,
@@ -256,6 +255,7 @@ import {
   coreWire,
   mockGatewayDial,
   mockGatewayRestTarget,
+  sessionSource as coreSessionSource,
   windowProfile,
   type CoreWire
 } from './core-gateway-pure'
@@ -2856,74 +2856,6 @@ ipcMain.handle('power:keep-awake', (_event, value: unknown) => {
   return { enabled: setKeepAwakeMode(mode) }
 })
 
-// --- Attachments (task 1.6.A4) ---------------------------------------------
-// The list itself lives in the gateway session; these calls only add to and
-// remove from it, and report the count back so the composer mirrors the truth
-// rather than keeping a second copy that could drift.
-//
-// Errors are returned, not thrown: attaching is one of the places where a
-// refusal is normal and informative (no image in the clipboard, no poppler for
-// a PDF), and a rejected IPC call would surface as a bare stack trace.
-type AttachOutcome = { ok: true; path?: string; count: number } | { ok: false; error: string }
-
-async function attachViaGateway(method: 'image.attach' | 'pdf.attach', path: string) {
-  if (!gateway) return { ok: false as const, error: mainT('common.noGatewayLc') }
-  const activeSessionId = await ensureSession()
-  try {
-    const result = await gateway.request(method, { session_id: activeSessionId, path })
-    if (!result.attached) {
-      return { ok: false as const, error: result.message ?? mainT('attach.rejected') }
-    }
-    return { ok: true as const, path: result.path, count: result.count ?? 0 }
-  } catch (error: unknown) {
-    return { ok: false as const, error: error instanceof Error ? error.message : String(error) }
-  }
-}
-
-/** Opens the OS picker and attaches what was chosen. The picker runs here
- * because the renderer must never be handed a filesystem path it did not get
- * from the user through a trusted dialog. */
-ipcMain.handle('attach:pick', async (event): Promise<AttachOutcome[]> => {
-  const window = BrowserWindow.fromWebContents(event.sender)
-  if (!window) return [{ ok: false, error: mainT('chat.noWindow') }]
-  const picked = await dialog.showOpenDialog(window, {
-    title: mainT('attach.dialogTitle'),
-    properties: ['openFile', 'multiSelections'],
-    filters: [
-      { name: mainT('attach.filterImagesPdf'), extensions: [...IMAGE_DIALOG_EXTENSIONS, 'pdf'] },
-      { name: mainT('attach.filterAll'), extensions: ['*'] }
-    ]
-  })
-  if (picked.canceled) return []
-  const outcomes: AttachOutcome[] = []
-  for (const filePath of picked.filePaths) {
-    const kind = classifyAttachment(filePath)
-    if (kind === 'unsupported') {
-      outcomes.push({ ok: false, error: mainT('attach.unsupported', basename(filePath)) })
-      continue
-    }
-    outcomes.push(await attachViaGateway(kind === 'pdf' ? 'pdf.attach' : 'image.attach', filePath))
-  }
-  return outcomes
-})
-
-/** Attaches the image sitting in the OS clipboard. Their handler reads the
- * clipboard on the GATEWAY's host — which is this machine, because this app
- * spawns its own gateway (runtime/serve.mjs). It would be the wrong call for a
- * remote gateway; there their `image.attach_bytes` is the path. */
-ipcMain.handle('attach:paste', async (): Promise<AttachOutcome> => {
-  if (!gateway) return { ok: false, error: mainT('common.noGatewayLc') }
-  const activeSessionId = await ensureSession()
-  try {
-    const result = await gateway.request('clipboard.paste', { session_id: activeSessionId })
-    if (!result.attached)
-      return { ok: false, error: result.message ?? mainT('attach.noClipboardImage') }
-    return { ok: true, path: result.path, count: result.count ?? 0 }
-  } catch (error: unknown) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error) }
-  }
-})
-
 // --- Model / effort / fast picker (task 1.6.9) -----------------------------
 // The catalogue. `refresh` is passed through only when the renderer explicitly
 // asks for it: their handler treats it as "re-fetch every provider's live
@@ -3074,41 +3006,6 @@ ipcMain.handle('skills:toggle', async (_event, payload: unknown) => {
     }
   }
   return result
-})
-
-function isLearningNodeId(value: unknown): value is string {
-  return typeof value === 'string' && value.trim() !== '' && value.length <= 512
-}
-
-ipcMain.handle('learning:detail', async (_event, id: unknown) => {
-  if (!gateway) throw new Error('no gateway connection')
-  if (!isLearningNodeId(id)) throw new Error('invalid node id')
-  return gateway.request('learning.detail', { id })
-})
-
-// Both mutations check `confirmed` here rather than only in the renderer —
-// same rule as `rollback:restore`. Editing overwrites a file the agent reads
-// as instructions; deleting either archives a skill or removes a memory chunk
-// for good.
-ipcMain.handle('learning:edit', async (_event, payload: unknown) => {
-  if (!gateway) throw new Error('no gateway connection')
-  const { id, content, confirmed } = (payload ?? {}) as {
-    id?: unknown
-    content?: unknown
-    confirmed?: unknown
-  }
-  if (confirmed !== true) throw new Error('learning.edit requires explicit confirmation')
-  if (!isLearningNodeId(id)) throw new Error('invalid node id')
-  if (typeof content !== 'string') throw new Error('invalid content')
-  return gateway.request('learning.edit', { id, content })
-})
-
-ipcMain.handle('learning:delete', async (_event, payload: unknown) => {
-  if (!gateway) throw new Error('no gateway connection')
-  const { id, confirmed } = (payload ?? {}) as { id?: unknown; confirmed?: unknown }
-  if (confirmed !== true) throw new Error('learning.delete requires explicit confirmation')
-  if (!isLearningNodeId(id)) throw new Error('invalid node id')
-  return gateway.request('learning.delete', { id })
 })
 
 ipcMain.handle('curator:status', async () => {
@@ -4907,10 +4804,10 @@ async function startServeUnlessQuitting(
   return handle
 }
 
-/** `source` сеанса, который заводит главный процесс (быстрый ввод и наши команды). Канонический
- *  контракт шлюза принимает только свои значения (`gui`, `cli`, …) — как у их окна, `gui`. */
+/** `source` сеанса, который заводит главный процесс (быстрый ввод и наши команды): с ядра 1.0
+ *  оба провода принимают только свои значения ядра (`gui`, `cli`, …) — как у их окна, `gui`. */
 function sessionSource(): string {
-  return windowWire() === 'canonical' ? 'gui' : 'aecpilot-desktop'
+  return coreSessionSource(windowWire())
 }
 
 /** Задача T53.2 (решение 0017): на каком протоколе окно говорит с ядром. Решается заранее,

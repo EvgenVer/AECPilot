@@ -103,7 +103,7 @@ async function main() {
     await waitHealthy(handle);
     rpc = createRpcClient(handle.wsUrl);
 
-    const created = await rpc.call("session.create", { source: "aecpilot-skills-probe" });
+    const created = await rpc.call("session.create", { source: "gui" });
     const sessionId = created.result?.session_id;
     console.log(`session: ${sessionId}\n`);
 

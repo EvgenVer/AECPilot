@@ -25,7 +25,9 @@ import { startServe, waitHealthy, stopServe } from './serve.mjs'
 
 const PORT = 18994
 const RPC_TIMEOUT_MS = 60000
-const SOURCE = 'aecpilot-roster'
+// Was 'aecpilot-roster' (the specialist's chat of 3C.4б, which the window no longer has);
+// core 1.0 takes only its own `source` values (task T122).
+const SOURCE = 'gui'
 
 function connect(handle) {
   return new Promise((resolve, reject) => {

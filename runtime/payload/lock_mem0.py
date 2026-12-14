@@ -4,7 +4,7 @@
 at every payload build, they reached the installer unchecked, while the MCP payload installs
 with `--require-hashes`. This resolves them once — constrained to the pinned core's lock,
 for Windows x64 and the core's Python — and writes every package with its hashes to
-`mem0-plugin-lock.txt`, plus the patched `av` (installed `--no-deps`) to `av-lock.txt`.
+`mem0-plugin-lock.txt` (until core 1.0 also the patched `av` to `av-lock.txt`, task T122).
 `stage_core.py` installs both with `--require-hashes` and refuses a lock whose header does
 not match the requirements file and the core pin it was made from.
 
@@ -30,18 +30,16 @@ from stage_core import (  # noqa: E402
     CORE_SRC,
     EXTRAS,
     MEM0_REQUIREMENTS,
-    OVERRIDES,
     pinned_sha,
 )
 
 MEM0_LOCK = RUNTIME / "mem0-plugin-lock.txt"
-AV_LOCK = RUNTIME / "av-lock.txt"
 PYTHON_VERSION = "3.14"
 PLATFORM = "x86_64-pc-windows-msvc"
 
 
 def lock_header(requirements: Path) -> str:
-    """The first line of both locks: what they were made from."""
+    """The first line of the lock: what it was made from."""
     digest = hashlib.sha256(requirements.read_bytes()).hexdigest()
     return f"# made from {requirements.name} sha256={digest} core={pinned_sha()}"
 
@@ -98,19 +96,9 @@ def main() -> int:
         shutil.copyfile(MEM0_REQUIREMENTS, requirements)
         mem0 = work / "mem0-lock.txt"
         _compile(uv, requirements, mem0, ["--constraint", constraints.name])
-        (line,) = [
-            line.strip()
-            for line in OVERRIDES.read_text(encoding="utf-8").splitlines()
-            if line.startswith("av==")
-        ]
-        av_source = work / "av.txt"
-        av_source.write_text(line + "\n", encoding="utf-8")
-        av = work / "av-lock.txt"
-        _compile(uv, av_source, av, ["--no-deps"])
-        for made, target in ((mem0, MEM0_LOCK), (av, AV_LOCK)):
-            body = made.read_text(encoding="utf-8")
-            target.write_text(f"{header}\n{body}", encoding="utf-8", newline="\n")
-            print(f"wrote {target.relative_to(RUNTIME.parent)}")
+        body = mem0.read_text(encoding="utf-8")
+        MEM0_LOCK.write_text(f"{header}\n{body}", encoding="utf-8", newline="\n")
+        print(f"wrote {MEM0_LOCK.relative_to(RUNTIME.parent)}")
     return 0
 
 

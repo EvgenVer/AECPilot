@@ -1,9 +1,9 @@
 {
   "core": {
-    "revision": "caafe5389ae585ef77387a962aee05b1bcf17029",
+    "revision": "0d1146454c1f98757ec420f14ab480c29dc8367e",
     "target": "win32-x64",
     "tools": {
-      "chromium": "1248+156.0.8078.80",
+      "chromium": "1254+158.0.8127.88",
       "git": "2.56.1+1",
       "node": "26.12.1",
       "npm": "12.2.2",
@@ -23,6 +23,9 @@
       "web"
     ],
     "python": {
+      "aiohappyeyeballs": "2.7.1",
+      "aiohttp": "3.14.5",
+      "aiosignal": "1.4.0",
       "annotated-doc": "0.0.5",
       "annotated-types": "0.8.0",
       "anyio": "4.15.1",
@@ -41,6 +44,7 @@
       "cryptography": "50.0.2",
       "ctranslate2": "4.8.3",
       "ddgs": "9.16.0",
+      "defusedxml": "0.7.1",
       "distro": "1.9.0",
       "fastapi": "0.133.1",
       "faster-whisper": "1.2.1",
@@ -49,6 +53,7 @@
       "fire": "0.7.1",
       "firecrawl-anydoc": "0.2.4",
       "flatbuffers": "25.12.19",
+      "frozenlist": "1.8.0",
       "fsspec": "2026.9.0",
       "greenlet": "3.5.6",
       "grpcio": "1.85.4",
@@ -77,6 +82,7 @@
       "mcp-types": "2.3.0",
       "mdurl": "0.1.2",
       "mem0ai": "2.0.20",
+      "multidict": "6.9.1",
       "nemo-relay": "0.11.0",
       "numpy": "2.5.4",
       "onnxruntime": "1.31.0",
@@ -89,6 +95,7 @@
       "posthog": "7.47.2",
       "primp": "2.0.1",
       "prompt-toolkit": "3.0.53",
+      "propcache": "0.5.4",
       "protobuf": "6.33.6",
       "psutil": "7.2.2",
       "pycparser": "3.11",
@@ -96,14 +103,16 @@
       "pydantic-core": "2.50.1",
       "pygments": "2.21.0",
       "pyjwt": "2.15.1",
+      "pypng": "0.20220715.0",
       "python-dateutil": "2.9.0.post0",
       "python-dotenv": "1.2.4",
       "python-multipart": "0.0.32",
       "pytz": "2026.6",
       "pywin32": "311",
-      "pywinpty": "3.1.0",
+      "pywinpty": "3.1.2",
       "pyyaml": "6.0.3",
       "qdrant-client": "1.19.0",
+      "qrcode": "7.4.2",
       "referencing": "0.37.0",
       "requests": "2.34.2",
       "resvg-py": "0.5.0",
@@ -135,7 +144,8 @@
       "winrt-windows-applicationmodel": "3.2.1",
       "winrt-windows-foundation": "3.2.1",
       "winrt-windows-foundation-collections": "3.2.1",
-      "winrt-windows-services-store": "3.2.1"
+      "winrt-windows-services-store": "3.2.1",
+      "yarl": "1.25.1"
     },
     "documents": {
       "cffi": "2.1.1",

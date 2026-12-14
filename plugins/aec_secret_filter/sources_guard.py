@@ -119,14 +119,18 @@ def before_file_write(
 def core_resolver(task_id: str) -> Callable[[str], Path]:
     """Путь так, как его разрешит файловый инструмент ядра для этой задачи.
 
-    `_resolve_path_for_task` — внутренний помощник ядра; если подъём пина его
-    переименует, берётся рабочая папка процесса — тот же ответ для сеанса окна,
-    чья папка и есть хранилище.
+    `_resolve_path_for_task` — внутренний помощник ядра. В ядре 1.0 он переехал в
+    `terminal_backends/workspace_paths.py` (старый путь — прокладка ядра); если подъём
+    пина его переименует, берётся рабочая папка процесса — тот же ответ для сеанса
+    окна, чья папка и есть хранилище.
     """
 
     def resolve(raw: str) -> Path:
         try:
-            from tools.file_tools_paths import _resolve_path_for_task
+            try:
+                from terminal_backends.workspace_paths import _resolve_path_for_task
+            except ImportError:
+                from tools.file_tools_paths import _resolve_path_for_task
 
             return Path(_resolve_path_for_task(raw, task_id or "default"))
         except ImportError:

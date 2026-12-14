@@ -13,7 +13,7 @@ const RUNTIME_MODULES = [
   'register-aec-roster.mjs',
   'register-aec-sources.mjs',
   'register-aec-workbench.mjs',
-  'register-delegation-plugin.mjs',
+  'register-official-plugins.mjs',
   'register-mem0-plugin.mjs',
   'register-secret-filter.mjs',
   'serve.mjs'

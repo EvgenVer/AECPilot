@@ -9,7 +9,9 @@ names two copies of `fixtures/revit-mcp-stub.py` over stdio:
 
 Checks (exit code 0 when all pass):
 
-1. the server connects and the read tools answer without a question;
+1. the server connects and the read tools answer; since core 1.0 (task T122) a read on an
+   untrusted server asks too (its readOnlyHint is ignored) — the probe approves those reads
+   and counts them apart, so the checks below see only the questions about writes;
 2. a write on `revit` asks first, and the question names the element and the value;
 3. an answered "deny" blocks the write — the model is unchanged on the next read;
 4. an answered "accept" lets it through — the next read sees the new value;
@@ -33,14 +35,18 @@ import sys
 
 
 def main() -> int:
-    import tools.approval_prompt as approval_prompt
-    from tools.mcp_tool_discovery import discover_mcp_tools
+    import approval.prompt as approval_prompt  # tools.approval_prompt before core 1.0 (T122)
+    from tools.mcp.manager import discover_mcp_tools
     from tools.registry import registry
 
     asked: list[dict] = []
+    read_asks: list[str] = []
     answers: list[str] = []
 
     def recorder(message, description, **kwargs):
+        if "readOnlyHint=true is ignored" in message:
+            read_asks.append(message)
+            return "accept"
         asked.append({"message": message, "title": kwargs.get("title")})
         return answers.pop(0) if answers else "deny"
 
@@ -61,6 +67,7 @@ def main() -> int:
     checks["reads_answer_without_question"] = (
         "Жилой дом" in info and "W-101" in walls and "F-201" not in walls and not asked
     )
+    checks["untrusted_reads_ask_since_core_1_0"] = len(read_asks) == 2
 
     answers.append("deny")
     denied = call(

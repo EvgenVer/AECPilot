@@ -31,7 +31,8 @@ export const HASHES_NAME = 'payload-hashes.json'
 export const PAYLOADS = ['core', 'mcp']
 
 /** What never ships, so neither the record nor an installed tree has it: the hash file
- *  itself, their PM's store lock and set-aside trees, the core's uv cache (task T43.1)
+ *  itself, their PM's store lock and set-aside trees, the core's uv cache (task T43.1;
+ *  a folder before core 1.0, one `uv-cache.hpkg` archive on Windows since, T122)
  *  (`electron-builder.config.cjs`, RUNTIME_FILTER) and `.gitkeep` (electron-builder
  *  drops it everywhere). */
 function ignored(rel) {
@@ -42,6 +43,8 @@ function ignored(rel) {
     rel === 'tools/.install.lock' ||
     rel.startsWith('tools/.reclaim-') ||
     rel.startsWith('uv-cache/') ||
+    rel === 'uv-cache.hpkg' ||
+    rel === '.uv-cache.hpkg.tmp' ||
     rel.startsWith('.build-') ||
     rel.endsWith('.pyc.tmp')
   )
@@ -82,12 +85,52 @@ export async function hashTree(dir) {
   return Object.fromEntries(rels.map((rel, at) => [rel, hashes[at]]))
 }
 
-/** `name -> version` of every `*.dist-info` directly under `site`. */
+/** Member names of a zip archive, read from its central directory (zip64 included). */
+export function zipMemberNames(file) {
+  const data = fs.readFileSync(file)
+  const tail = Math.max(0, data.length - 65_557)
+  let eocd = -1
+  for (let i = data.length - 22; i >= tail; i--) {
+    if (data.readUInt32LE(i) === 0x06054b50) {
+      eocd = i
+      break
+    }
+  }
+  if (eocd < 0) throw new Error(`not a zip archive: ${file}`)
+  let count = data.readUInt16LE(eocd + 10)
+  let offset = data.readUInt32LE(eocd + 16)
+  if (offset === 0xffffffff || count === 0xffff) {
+    const locator = eocd - 20
+    if (data.readUInt32LE(locator) !== 0x07064b50) throw new Error(`broken zip64: ${file}`)
+    const record = Number(data.readBigUInt64LE(locator + 8))
+    count = Number(data.readBigUInt64LE(record + 32))
+    offset = Number(data.readBigUInt64LE(record + 48))
+  }
+  const names = []
+  for (let i = 0, at = offset; i < count; i++) {
+    if (data.readUInt32LE(at) !== 0x02014b50) throw new Error(`broken central directory: ${file}`)
+    const nameLength = data.readUInt16LE(at + 28)
+    const extra = data.readUInt16LE(at + 30)
+    const comment = data.readUInt16LE(at + 32)
+    names.push(data.toString('utf-8', at + 46, at + 46 + nameLength))
+    at += 46 + nameLength + extra + comment
+  }
+  return names
+}
+
+/** `name -> version` of every `*.dist-info` directly under `site`, and of those core 1.0
+ *  packs on Windows into `<package>.hpkg` zip archives beside them (task T122). */
 function distributions(site) {
   const out = {}
-  for (const name of fs.readdirSync(site)) {
-    const match = /^(.+?)-([^-]+)\.dist-info$/.exec(name)
+  const add = (name) => {
+    const match = /^(.+?)-([^-/]+)\.dist-info$/.exec(name)
     if (match) out[match[1].toLowerCase().replace(/[-_.]+/g, '-')] = match[2]
+  }
+  for (const name of fs.readdirSync(site)) {
+    add(name)
+    if (name.endsWith('.hpkg')) {
+      for (const member of zipMemberNames(path.join(site, name))) add(member.split('/')[0])
+    }
   }
   return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)))
 }

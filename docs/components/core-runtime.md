@@ -161,12 +161,22 @@ MCP-серверов и плагинов. С ядра 0.23 к ним добав�
 `advanced-delegation`: режимы `delegation.backend: model_map` (маршруты по моделям) и
 `profile_routes` (маршруты по профилям). Модель видит только имена маршрутов и их описания.
 
-Плагин не ставится из сети. `setup.mjs` держит его на `DELEGATION_PLUGIN_SHA` — том коммите,
-который проверил каталог самого ядра, — в `runtime/.delegation-plugin-src`, а главный процесс
+Плагин не ставится из сети. `setup.mjs` держит его на `OFFICIAL_PLUGINS_SHA` — том коммите,
+который проверил каталог самого ядра, — в `runtime/.official-plugins-src`, а главный процесс
 при старте копирует его в `plugins/advanced-delegation` каждого профиля и включает в
-`plugins.enabled` (`runtime/register-delegation-plugin.mjs`, вызов из
+`plugins.enabled` (`runtime/register-official-plugins.mjs`, вызов из
 `register-secret-filter.mjs`). Плагин, выключенный человеком (`plugins.disabled`), обратно
 не включается.
+
+### Gemini и сводки встреч Teams
+
+В ядре 1.0 Gemini и разбор встреч Teams ушли из ядра в официальные плагины `google` и
+`teams-pipeline` (UR77). Они лежат в той же папке `runtime/.official-plugins-src` на том же
+коммите и тем же модулем копируются в каждый профиль. Ядро само поставило бы `google` из
+сети при первом старте; у нас самоустановка закрыта (`security.allow_lazy_installs: false`), а
+папка плагина в профиле для ядра означает «плагин уже есть». `google` — поставщик модели, ядро
+загружает его без отдельного включения. `teams-pipeline` лежит в профиле выключенным, как у
+Hermes: его включает человек вместе с настройкой Teams, и скачивать для этого ничего не нужно.
 
 Маршрут ссылается на настроенного провайдера, ключ берётся из его настроек. Сам плагин умеет
 хранить `api_key` маршрута в `config.yaml` открытым текстом — у нас это закрыто в мосте
@@ -217,7 +227,7 @@ documents-pdf` шлюз сам, без ядра, отвечает путём к 
 | `runtime/serve.mjs` | единый шлюз (`ensureGateway`, `stopGateway`, `ticketRuntime`) и `hermes serve` сервера (запуск, готовность, остановка); `node runtime/serve.mjs smoke` |
 | `runtime/default-soul.mjs` | наш `SOUL.md` по умолчанию (помощник инженера-конструктора) |
 | `runtime/memory-config.mjs`, `register-mem0-plugin.mjs` | память Mem0 |
-| `runtime/register-delegation-plugin.mjs` | маршруты субагентов (`advanced-delegation`) |
+| `runtime/register-official-plugins.mjs` | официальные плагины: маршруты субагентов, Gemini, сводки Teams |
 | `runtime/register-aec-*.mjs`, `register-secret-filter.mjs` | регистрация наших MCP-серверов и плагина в профиле |
 | `runtime/bin/hermes`, `hermes_gate.py` | шлюз команд `hermes` для терминала агента |
 | `runtime/contract-snapshot.mjs`, `contract-diff.mjs`, `donor-report.mjs` | инструменты подъёма пина |

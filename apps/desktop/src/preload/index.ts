@@ -271,8 +271,6 @@ const api: AecpilotApi = {
     return () => ipcRenderer.removeListener('power:resume', listener)
   },
   selectPaths: (options) => ipcRenderer.invoke('dialog:select-paths', options),
-  pickAttachments: () => ipcRenderer.invoke('attach:pick'),
-  pasteAttachment: () => ipcRenderer.invoke('attach:paste'),
   getModelOptions: (refresh) => ipcRenderer.invoke('model:options', refresh === true),
   listSessions: () => ipcRenderer.invoke('sessions:list'),
   newSession: () => ipcRenderer.invoke('sessions:new'),
@@ -400,9 +398,6 @@ const api: AecpilotApi = {
   getVaultEntryPath: (rel) => ipcRenderer.invoke('vault:get-entry-path', { rel }),
   checkRuntime: () => ipcRenderer.invoke('setup:runtime-check'),
   toggleSkill: (payload) => ipcRenderer.invoke('skills:toggle', payload),
-  getLearningNode: (id) => ipcRenderer.invoke('learning:detail', id),
-  editLearningNode: (payload) => ipcRenderer.invoke('learning:edit', payload),
-  deleteLearningNode: (payload) => ipcRenderer.invoke('learning:delete', payload),
   getCuratorStatus: () => ipcRenderer.invoke('curator:status'),
   getProjectSettings: () => ipcRenderer.invoke('project:get-settings'),
   updateProjectSettings: (patch) => ipcRenderer.invoke('project:update-settings', patch),

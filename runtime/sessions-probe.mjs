@@ -104,7 +104,7 @@ try {
   }
 
   // --- What answers at all, and with what shape ----------------------------
-  const session = await rpc.request('session.create', { source: 'probe', cwd: process.cwd() })
+  const session = await rpc.request('session.create', { source: 'gui', cwd: process.cwd() })
   created.push(session)
   console.log(`\nсессия создана: live=${session.session_id} stored=${session.stored_session_id}`)
 

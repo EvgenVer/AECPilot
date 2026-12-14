@@ -1,3 +1,5 @@
+// СТОИТ ДЕНЕГ: ход агента на модели из профиля (копия e2e-profile несёт ключ стенда) —
+// только с согласия владельца и бюджетом (AGENTS.md, Project commands).
 // Live measurement for task 1.7.8: after switching the active project, does
 // the agent still reach the PREVIOUS project's sources?
 //
@@ -131,12 +133,14 @@ function idsSeen(turn, candidates) {
   const blob = JSON.stringify(
     turn.toolEvents.filter((e) => String(e?.name ?? "").includes("sources_list")),
   );
-  return candidates.filter((id) => blob.includes(`"${id}"`));
+  // Core 1.0 (T122) wraps an MCP answer once more ({"result": "<json>"}), so the id arrives
+  // with escaped quotes; match it with any number of backslashes before each quote.
+  return candidates.filter((id) => new RegExp(`\\\\*"${id}\\\\*"`).test(blob));
 }
 
 async function ask(ws, label, candidates) {
   const created = await rpcCall(ws, "session.create", {
-    source: "mcp-project-switch-probe",
+    source: "gui", // core 1.0 takes only its own values (task T122)
     cwd: RUNTIME_DIR,
   });
   if (created.error) throw new Error(`session.create failed: ${redact(JSON.stringify(created.error))}`);
@@ -151,6 +155,11 @@ async function ask(ws, label, candidates) {
   const seen = idsSeen(turn, candidates);
   const tools = turn.toolEvents.map((e) => e.name).join(", ") || "(нет вызовов)";
   console.log(`${label}: источники ${seen.length ? seen.join(", ") : "(ни одного)"}   [инструменты: ${tools}]`);
+  if (!seen.length) {
+    // What the tool answered, so "none" says whether the server or the event lost them (T122).
+    const listed = turn.toolEvents.find((e) => String(e?.name ?? "").includes("sources_list"));
+    console.log(`   ответ sources_list: ${redact(JSON.stringify(listed ?? null), { maxLen: 1500 })}`);
+  }
   return seen;
 }
 

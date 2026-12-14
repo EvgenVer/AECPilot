@@ -11,7 +11,7 @@ export const RUNTIME_DIR = path.dirname(fileURLToPath(import.meta.url));
 // 0.22.0 made Python 3.14 mandatory: every core dependency carries the marker
 // `python_version >= '3.14'` and `[tool.uv] environments` is >=3.14 — on 3.12 the
 // core installs with no dependencies at all. Owner permission 2026-10-15 (task T20.3).
-export const HERMES_VERSION = "0.23.3";
+export const HERMES_VERSION = "1.0.3";
 export const PYTHON_VERSION = "3.14.6";
 
 // The core is installed from git, not from PyPI: the author stopped publishing
@@ -57,6 +57,12 @@ export const PYTHON_VERSION = "3.14.6";
 //   2861fe3744f8134b782659438961a4f69ab5d495  refs/tags/v0.23.3     (tag object)
 //   caafe5389ae585ef77387a962aee05b1bcf17029  refs/tags/v0.23.3^{}  (the commit)
 //
+// 1.0.3 (task T122, decision 0029; owner approval 2026-12-13): the 1.0 line with the new
+// desktop view. Python stays 3.14 (`requires-python = ">=3.11,<3.15"`, `[tool.uv] environments`
+// still `>= '3.14'`). `git ls-remote --tags` on 2026-12-13:
+//   be3ead9c1f29aa2236dfcc5f46f33122f15cb95a  refs/tags/v1.0.3     (tag object)
+//   0d1146454c1f98757ec420f14ab480c29dc8367e  refs/tags/v1.0.3^{}  (the commit)
+//
 // Previous pins:
 //   v2026.8.3  = 0.20.0, commit 3c27eb6234bf91b8ceee9e9071591b31e9b148cb
 //   v2026.8.18 = 0.20.4, commit e624e9fde561e1add9388384012b295fde669ade (task 3.B0)
@@ -69,10 +75,11 @@ export const PYTHON_VERSION = "3.14.6";
 //   v0.22.2    = 0.22.2, commit d923a5eb487a17c0a68801bba9ef0f56c81040a8 (task T20.3),
 //                Python 3.14.6
 //   v0.23.0    = 0.23.0, commit 2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19 (task T51)
+//   v0.23.3    = 0.23.3, commit caafe5389ae585ef77387a962aee05b1bcf17029 (task T85)
 // --8<-- [start:core_pin]
 export const HERMES_REPO = "https://github.com/NousResearch/hermes-agent";
-export const HERMES_TAG = "v0.23.3";
-export const HERMES_SHA = "caafe5389ae585ef77387a962aee05b1bcf17029";
+export const HERMES_TAG = "v1.0.3";
+export const HERMES_SHA = "0d1146454c1f98757ec420f14ab480c29dc8367e";
 // --8<-- [end:core_pin]
 
 // Mem0 left the core in 0.22.0: `plugins/memory/mem0` and the `mem0` extra are gone,
@@ -89,14 +96,22 @@ export const MEM0_PLUGIN_SHA = "43849c6e9d4d773b83a8144b6373aedc67241a5d";
 export const MEM0_PLUGIN_SUBDIR = "integrations/hermes-plugin-mem0";
 export const MEM0_PLUGIN_VERSION = "1.3.0";
 
-// Subagent routes (UR48, task T54): the official `advanced-delegation` plugin, at the
-// commit the core's own catalog reviewed (`plugin-catalog/advanced-delegation.yaml` at
-// the core pin). Shipped and copied into every profile like Mem0, never installed from
-// the network. No Python dependencies of its own.
-export const DELEGATION_PLUGIN_REPO = "https://github.com/NousResearch/hermes-official-plugins";
-export const DELEGATION_PLUGIN_SHA = "e404b6816b20237a82f6fbe2749b5a576cf75dba";
-export const DELEGATION_PLUGIN_SUBDIR = "advanced-delegation";
-export const DELEGATION_PLUGIN_VERSION = "1.0.0";
+// Official plugins shipped in the delivery and copied into every profile like Mem0, never
+// installed from the network (UR48, UR77). They live in one repository; the pin is the commit
+// the core's own catalog reviewed (`plugin-catalog/<name>.yaml` at the core pin): `google`
+// names b39209a8, `advanced-delegation` and `teams-pipeline` name a2cd37a6, and b39209a8
+// descends from a2cd37a6 with both of those trees unchanged (measured 2026-12-13, task T122)
+// — so one sparse checkout at b39209a8 holds all three at their catalog versions.
+//   - `advanced-delegation` — subagent routes (UR48, task T54);
+//   - `google` — Gemini, which left the core in 1.0 (UR77, decision 0029);
+//   - `teams-pipeline` — Teams meeting summaries, which left the core in 1.0 (UR77).
+export const OFFICIAL_PLUGINS_REPO = "https://github.com/NousResearch/hermes-official-plugins";
+export const OFFICIAL_PLUGINS_SHA = "b39209a8450d8c67adcc25a6f988574574681da1";
+export const OFFICIAL_PLUGINS = [
+  { id: "advanced-delegation", version: "1.2.1" },
+  { id: "google", version: "1.1.0" },
+  { id: "teams-pipeline", version: "0.2.2" },
+];
 
 /**
  * Two layouts, one set of names (tasks T21, T40; SPEC UR40).
@@ -193,9 +208,12 @@ export const HERMES_SRC_DIR = IS_INSTALLED_LAYOUT
 export const MEM0_PLUGIN_CHECKOUT_DIR = path.join(RUNTIME_DIR, ".mem0-plugin-src");
 export const MEM0_PLUGIN_DIR = path.join(MEM0_PLUGIN_CHECKOUT_DIR, ...MEM0_PLUGIN_SUBDIR.split("/"));
 
-// Sparse checkout of the official plugins repository at DELEGATION_PLUGIN_SHA (T54).
-export const DELEGATION_PLUGIN_CHECKOUT_DIR = path.join(RUNTIME_DIR, ".delegation-plugin-src");
-export const DELEGATION_PLUGIN_DIR = path.join(DELEGATION_PLUGIN_CHECKOUT_DIR, DELEGATION_PLUGIN_SUBDIR);
+// Sparse checkout of the official plugins repository at OFFICIAL_PLUGINS_SHA: one
+// subdirectory per entry of OFFICIAL_PLUGINS. Detached, never edited, gitignored.
+export const OFFICIAL_PLUGINS_CHECKOUT_DIR = path.join(RUNTIME_DIR, ".official-plugins-src");
+export function officialPluginDir(id) {
+  return path.join(OFFICIAL_PLUGINS_CHECKOUT_DIR, id);
+}
 
 // Isolated HERMES_HOME: keeps the dev profile out of the user's home
 // directory, so it never touches an existing personal Hermes install/profile.

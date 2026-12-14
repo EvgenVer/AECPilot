@@ -723,18 +723,16 @@ function renderThirdPartyNotices({ appOutDir, desktopDir, owner }) {
   )
   if (fs.existsSync(mem0))
     out.push(`Плагин памяти Mem0 / the Mem0 memory plugin — Apache-2.0: ${rel(appOutDir, mem0)}`)
-  // Task T54: subagent routes.
-  const delegation = path.join(
-    appOutDir,
-    'runtime',
-    '.delegation-plugin-src',
-    'advanced-delegation',
-    'LICENSE'
-  )
-  if (fs.existsSync(delegation))
-    out.push(
-      `Плагин маршрутов субагентов / the Advanced Delegation plugin — MIT: ${rel(appOutDir, delegation)}`
-    )
+  // Tasks T54, T122: the shipped official plugins.
+  const officialPlugins = [
+    ['advanced-delegation', 'Плагин маршрутов субагентов / the Advanced Delegation plugin'],
+    ['google', 'Плагин Google Gemini / the Google Gemini plugin'],
+    ['teams-pipeline', 'Плагин сводок встреч Teams / the Teams meeting pipeline plugin']
+  ]
+  for (const [id, title] of officialPlugins) {
+    const license = path.join(appOutDir, 'runtime', '.official-plugins-src', id, 'LICENSE')
+    if (fs.existsSync(license)) out.push(`${title} — MIT: ${rel(appOutDir, license)}`)
+  }
 
   const runtimes = [
     [

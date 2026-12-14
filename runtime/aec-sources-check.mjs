@@ -203,7 +203,7 @@ async function runCheck() {
     console.log(`== ws first frame: method=${conn.readyFrame.method} type=${conn.readyFrame.params?.type}`);
 
     console.log("== rpc: session.create");
-    const createResp = await rpcCall(ws, "session.create", { source: "aec-sources-check", cwd: RUNTIME_DIR });
+    const createResp = await rpcCall(ws, "session.create", { source: "gui", cwd: RUNTIME_DIR });
     if (createResp.error) {
       throw new Error(`session.create failed: ${redact(JSON.stringify(createResp.error))}`);
     }

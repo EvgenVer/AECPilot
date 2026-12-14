@@ -133,6 +133,19 @@ describe("установка в профиль", () => {
     );
   });
 
+  it("ставит Gemini и сводки Teams из поставки; Teams остаётся выключенным, как у Hermes (T122, UR77)", () => {
+    const dir = home();
+    installSecretFilter(dir);
+
+    expect(fs.existsSync(path.join(dir, "plugins", "google", "plugin.yaml"))).toBe(true);
+    expect(fs.existsSync(path.join(dir, "plugins", "google", "tests"))).toBe(false);
+    expect(fs.existsSync(path.join(dir, "plugins", "teams-pipeline", "pipeline.py"))).toBe(true);
+    expect(fs.existsSync(path.join(dir, "plugins", "advanced-delegation", "dashboard"))).toBe(false);
+    const config = fs.readFileSync(path.join(dir, "config.yaml"), "utf-8");
+    expect(config).not.toContain("- teams-pipeline");
+    expect(config).not.toContain("- google");
+  });
+
   it("выключенный человеком плагин маршрутов не включается обратно (T54)", () => {
     const dir = home();
     const config = "plugins:\n  enabled:\n    - aec-secret-filter\n  disabled:\n    - advanced-delegation\n";

@@ -75,7 +75,7 @@ async function askStatus(label) {
   try {
     await waitHealthy(handle);
     rpc = createRpcClient(handle.wsUrl);
-    const created = await rpc.call("session.create", { source: "aecpilot-filter-guard-probe" });
+    const created = await rpc.call("session.create", { source: "gui" });
     const sessionId = created.result?.session_id;
     const started = Date.now();
     const frame = await rpc.call("command.dispatch", { name: STATUS_COMMAND, arg: "", session_id: sessionId });

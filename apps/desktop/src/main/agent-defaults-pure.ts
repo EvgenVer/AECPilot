@@ -13,7 +13,8 @@
 /** Их умолчание (`config_defaults.py`, `tools.tool_search.defer`) — как есть.
  * С ядра 0.22.0 в нём сам `browser_vault` (сейф стал одним инструментом), а также
  * `manage_catalog` и `set_theme`; `apply_layout` снят (задача T20.5). С ядра 0.23.3 —
- * `text_to_speech` и `manage_connections` (задача T85). */
+ * `text_to_speech` и `manage_connections` (задача T85). Ядро 1.0 вернуло
+ * `manage_connections` в каждый запрос (их замер `evals/core_tool_deferral`; задача T122). */
 export const CORE_DEFERRED_TOOLS = [
   'computer_use',
   'session_search',
@@ -23,7 +24,6 @@ export const CORE_DEFERRED_TOOLS = [
   'cronjob_manage',
   'browser_vault',
   'text_to_speech',
-  'manage_connections',
   'drive_preview',
   'gui_tour',
   'desktop_preview',
@@ -137,6 +137,33 @@ export const PREVIOUS_DEFERRED_TOOLS: readonly (readonly string[])[] = [
     'focus_pane',
     ...KANBAN_TOOLS,
     'browser_exec'
+  ],
+  // Ядро 0.23.3 (задачи T85–T121): с `manage_connections`, который ядро 1.0 больше не
+  // откладывает (задача T122).
+  [
+    'computer_use',
+    'session_search',
+    'image_generate',
+    'todo_list',
+    'process_manage',
+    'cronjob_manage',
+    'browser_vault',
+    'text_to_speech',
+    'manage_connections',
+    'drive_preview',
+    'gui_tour',
+    'desktop_preview',
+    'annotate_preview',
+    'manage_catalog',
+    'show_tip',
+    'desktop_project',
+    'close_terminal',
+    'set_theme',
+    'read_terminal',
+    'read_window_below',
+    'focus_pane',
+    ...KANBAN_TOOLS,
+    'browser_exec'
   ]
 ]
 
@@ -205,7 +232,16 @@ export const CORE_OPT_OUTS: readonly CoreOptOut[] = [
   // закреплено, чтобы смена их умолчания не сняла предел молча; своё значение человека
   // не трогаем (ключ пишется, только когда его нет).
   { path: ['gateway', 'bot_loop_guard', 'enabled'], value: true, what: 'the bot loop guard' },
-  { path: ['gateway', 'bot_loop_guard', 'max_hops'], value: 4, what: 'the bot hop limit' }
+  { path: ['gateway', 'bot_loop_guard', 'max_hops'], value: 4, what: 'the bot hop limit' },
+  // Ядро 1.0 (задача T122, UR71, решение 0029): предел шагов субагента снят (`None`); у нас
+  // по умолчанию 250, как было до 1.0. Ключ пишется, только когда его нет, — своё значение
+  // человека (меньше или `null`, «без предела») не трогаем.
+  { path: ['delegation', 'max_iterations'], value: 250, what: 'the subagent step limit (UR71)' },
+  // Ядро 1.0 показывает модели только первые 60 символов описания навыка
+  // (`skills.index_desc_limit`, 60..1024). Описания встроенных навыков ядра короче 60, наши —
+  // до 429 (`aec-lira`): с пределом 60 модель выбирала бы навык по обрывку фразы. 450 — длина
+  // наших описаний с запасом; рост запроса — около тысячи символов (замер T122).
+  { path: ['skills', 'index_desc_limit'], value: 450, what: 'the skill description width' }
 ]
 
 /** UR5 (решение владельца 2026-10-15, интервью вопрос 12): навык ответа по

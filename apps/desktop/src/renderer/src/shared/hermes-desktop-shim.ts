@@ -14,7 +14,7 @@
 //
 // Three capabilities are refused on purpose rather than implemented:
 //   api({upload}) — multipart upload has no IPC counterpart; attachments go
-//     through our own `pickAttachments` / `pasteAttachment` channels.
+//     through the donor composer's own paths.
 //   git / gitRoot — declared ABSENT (`undefined`), not left unbridged, so their
 //     own no-bridge branches run instead of a proxy that answers "yes" to every
 //     capability probe (SPEC HX6, task 3.3).

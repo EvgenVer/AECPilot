@@ -1,3 +1,5 @@
+// СТОИТ ДЕНЕГ: ход агента на модели из профиля (копия e2e-profile несёт ключ стенда) —
+// только с согласия владельца и бюджетом (AGENTS.md, Project commands).
 // Живой прогон подагента (задача 3E.13, UR38).
 //
 // ЗАЧЕМ ОТДЕЛЬНЫЙ ЗОНД. `kanban-probe.mjs` намерил, что набор `delegation`
@@ -69,7 +71,13 @@ try {
 
   let answered = "";
   const done = new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("подагент не закончил за 5 минут; ответ хода: " + answered.slice(0, 200))), TURN_TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      // What arrived, so a timeout says where it stopped (task T122).
+      const counts = seen.reduce((acc, type) => ({ ...acc, [type]: (acc[type] ?? 0) + 1 }), {});
+      console.log(`СОБЫТИЯ ДО ТАЙМАУТА: ${JSON.stringify(counts)}`);
+      for (const line of subagentEvents.slice(-8)) console.log(`  ${line}`);
+      reject(new Error("подагент не закончил за 5 минут; ответ хода: " + answered.slice(0, 200)));
+    }, TURN_TIMEOUT_MS);
     const onMessage = (event) => {
       let frame;
       try {

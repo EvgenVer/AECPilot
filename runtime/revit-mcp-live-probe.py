@@ -36,10 +36,14 @@ STDIO_OWN = {"get_running_revit_instances"} | CORE_UTILITIES
 
 
 def main() -> int:
-    import tools.approval_prompt as approval_prompt
-    import tools.mcp_tool as core
-    from tools.mcp_tool_discovery import discover_mcp_tools
-    from tools.mcp_tool_scope import _resolve_server_key
+    import approval.prompt as approval_prompt  # tools.approval_prompt before core 1.0 (T122)
+
+    # Core 1.0 (task T122): MCP state lives in one store of the tools.mcp package.
+    from tools.mcp.models import get_runtime_store
+
+    core_store = get_runtime_store()
+    from tools.mcp.manager import discover_mcp_tools
+    from tools.mcp.models import _resolve_server_key
     from tools.registry import registry
 
     mode = os.environ.get("REVIT_PROBE_MODE", "read")
@@ -64,11 +68,11 @@ def main() -> int:
         time.sleep(1)
     time.sleep(2)  # let a second list_changed (more instances, more tools) settle
 
-    hints = core._tool_read_only_hints.get(_resolve_server_key("revit"), {})
+    hints = core_store.tool_read_only_hints.get(_resolve_server_key("revit"), {})
     names = revit_tools()
     result: dict = {
         "mode": mode,
-        "trust": core._server_trust_levels.get(_resolve_server_key("revit")),
+        "trust": core_store.trust_levels.get(_resolve_server_key("revit")),
         "tool_count": len(names),
         "addin_tool_count": len(from_addin()),
         "read_only": sorted(n for n in names if hints.get(n.removeprefix("mcp__revit__")) is True),

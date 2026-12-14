@@ -204,10 +204,12 @@ def run(args: argparse.Namespace) -> None:
     sys.path.insert(0, str(CORE_SRC))
 
     import psutil
-    from tools import transcription_tools
-    from tools.stt_lease import warm_stt_provider
-    from tools.transcription_local import build_local_transcribe_kwargs
-    from tools.voice_mode import transcribe_recording
+
+    # Core 1.0 (task T122): speech moved from tools/ to the speech package.
+    from speech.transcription import transcriber as transcription_tools
+    from speech.transcription.lease import warm_stt_provider
+    from speech.transcription.local import build_local_transcribe_kwargs
+    from speech.voice.mode import transcribe_recording
 
     provider = transcription_tools._get_provider(transcription_tools._load_stt_config())
     started = time.perf_counter()

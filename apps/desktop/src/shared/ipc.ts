@@ -66,15 +66,8 @@ export interface CompressOutcome {
   messages: HistoryMessage[]
 }
 
-/** What happened to one file the user tried to attach (task 1.6.A4). A
- * refusal is a normal outcome here — no poppler for a PDF, an unsupported
- * type — so it is a value, not an exception. */
-export type AttachmentOutcome =
-  { ok: true; path?: string; count: number } | { ok: false; error: string }
-
 /** Чем кончилось «сохранить наружу» (задача 3.27). Отказ и отмена — значения,
- * а не исключения, по той же причине, что у `AttachmentOutcome`: и то и другое
- * здесь нормальный ход событий. Отмена — `saved: false` БЕЗ `error`: про
+ * а не исключения: и то и другое здесь нормальный ход событий. Отмена — `saved: false` БЕЗ `error`: про
  * закрытый диалог человеку не сообщают. */
 /** Один файл инструкций проекта, каким его видит человек перед решением
  * (задача 3.8а). `tools` пуст — значит скил себя НЕ ограничивает, и тот, кто
@@ -1714,16 +1707,6 @@ export interface AecpilotApi {
     multiple?: boolean
     filters?: Array<{ name: string; extensions: string[] }>
   }): Promise<string[]>
-  /** Attachments (task 1.6.A4). The list lives in the gateway's session and is
-   * folded into the next message by `prompt.submit`, so `count` from these
-   * calls is the truth and the composer only mirrors it.
-   *
-   * A PDF becomes one attachment PER PAGE — their side renders pages to images
-   * because the model pipeline takes images, not PDFs. */
-  pickAttachments(): Promise<AttachmentOutcome[]>
-  /** Attaches the image in the OS clipboard, if there is one. A refusal
-   * ("нет картинки") comes back as `ok: false`, not as a rejection. */
-  pasteAttachment(): Promise<AttachmentOutcome>
   /** The provider/model catalogue for the composer's picker (task 1.6.9).
    * `refresh` re-fetches every provider's live list and probes custom
    * endpoints — slow, so it is only for an explicit "обновить". */
@@ -2034,30 +2017,6 @@ export interface AecpilotApi {
    * config.yaml, which rule R3 forbids and which the earlier decision assumed
    * was the only option. Takes effect for the next session the agent builds. */
   toggleSkill(payload: { name: string; enabled: boolean }): Promise<unknown>
-  /** The content of one journey node (task 1.6.B3.5): a skill's SKILL.md or a
-   * memory chunk. `ok: false` arrives as a resolved value, not a rejection —
-   * their mutations module answers that way for a missing id. */
-  getLearningNode(id: string): Promise<{
-    ok: boolean
-    message?: string
-    kind?: string
-    label?: string
-    content?: string
-  }>
-  /** Rewrites a node's content (task 1.6.B3.6). `confirmed` is checked in
-   * main, so the screen's confirmation step cannot be skipped. */
-  editLearningNode(payload: {
-    id: string
-    content: string
-    confirmed: true
-  }): Promise<{ ok: boolean; message?: string }>
-  /** Archives a skill or deletes a memory chunk (task 1.6.B3.7) — the two have
-   * different consequences and the caller is expected to have said which in
-   * its confirmation. `confirmed` is checked in main. */
-  deleteLearningNode(payload: {
-    id: string
-    confirmed: true
-  }): Promise<{ ok: boolean; message?: string }>
   /** Curator state (task 1.6.B3.9). Over REST because `command.dispatch
    * {name:'curator'}` answers 4018 — measured. */
   getCuratorStatus(): Promise<CuratorStatus>

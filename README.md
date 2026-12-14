@@ -231,7 +231,7 @@ AECPilot is an Electron app.
 
 - **Window.** Its interface builds on Hermes Desktop.
 - **Agent.** It talks to the [Hermes Agent](https://github.com/NousResearch/hermes-agent) core
-  (pinned at 0.23.3) through the core's gateway. The core is used as is, not forked.
+  (pinned at 1.0.3) through the core's gateway. The core is used as is, not forked.
 - **Our own parts.** The project index, the source tools, tasks and canvases are AECPilot's own
   MCP servers, skills and windows.
 - **Index.** The pipeline has four parts:

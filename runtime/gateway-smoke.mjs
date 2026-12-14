@@ -54,7 +54,7 @@ async function runSmoke() {
     console.log(`== ws first frame: method=${firstFrame.method} type=${firstFrame.params?.type}`);
 
     console.log("== rpc: session.create");
-    const createResp = await rpcCall(ws, "session.create", { source: "smoke", cwd: RUNTIME_DIR });
+    const createResp = await rpcCall(ws, "session.create", { source: "gui", cwd: RUNTIME_DIR });
     if (createResp.error) {
       throw new Error(`session.create failed: ${JSON.stringify(createResp.error)}`);
     }

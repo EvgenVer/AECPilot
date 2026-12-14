@@ -43,7 +43,7 @@ def multiplex_scope(checks: dict) -> object:
 
 
 def main() -> int:
-    from tools.mcp_tool_discovery import discover_mcp_tools
+    from tools.mcp.manager import discover_mcp_tools
     from tools.registry import registry
 
     result: dict = {"checks": {}, "multiplex": "--multiplex" in sys.argv}

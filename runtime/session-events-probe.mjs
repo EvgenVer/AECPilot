@@ -1,3 +1,5 @@
+// СТОИТ ДЕНЕГ: ход агента на модели из профиля (копия e2e-profile несёт ключ стенда) —
+// только с согласия владельца и бюджетом (AGENTS.md, Project commands).
 // Что даёт переигровка событий (`session.events.since`) против нынешнего пути —
 // замер для задачи 3.B2г.
 //
@@ -75,6 +77,7 @@ const handle = await startServe({ port: PORT })
 let first
 let second
 let sessionId = ''
+let storedId = ''
 const failures = []
 const notes = []
 
@@ -105,9 +108,10 @@ try {
     failures.push('gateway.ready не несёт replay_epoch — переигровка не на чем держаться')
   }
 
-  const made = await first.request('session.create', { source: 'probe', hidden: true })
+  // core 1.0 takes only its own `source` values (task T122); cleanup below goes by the stored id this probe created.
+  const made = await first.request('session.create', { source: 'gui', hidden: true })
   sessionId = made?.session_id ?? ''
-  const storedId = made?.stored_session_id ?? ''
+  storedId = made?.stored_session_id ?? ''
   console.log(`сессия: runtime=${sessionId || '(пусто)'} durable=${storedId || '(пусто)'}`)
   if (!sessionId) throw new Error('ядро не вернуло сессию')
 
@@ -190,7 +194,7 @@ try {
       .request('session.list', { include_hidden: true })
       .catch(() => null)
     for (const row of rows?.sessions ?? []) {
-      if (row.source !== 'probe') continue
+      if (!storedId || row.id !== storedId) continue
       await second.request('session.delete', { session_id: row.id }).catch(() => undefined)
       console.log(`(проба за собой: ${row.id})`)
     }

@@ -106,7 +106,7 @@ try {
   }
 
   // --- 2. Does a toggle reach an already-built agent? -----------------------
-  const first = await rpc.request('session.create', { source: 'probe', cwd: process.cwd() })
+  const first = await rpc.request('session.create', { source: 'gui', cwd: process.cwd() })
   const before = first.info?.tools ?? {}
   console.log(`\nсессия A: инструментов в session.info -> ${Object.keys(before).length}`)
 
@@ -129,7 +129,7 @@ try {
     // 4007. A second `session.create` is the only way to ask "what would a NEW
     // agent get", which is exactly the question.
     try {
-      const second = await rpc.request('session.create', { source: 'probe', cwd: process.cwd() })
+      const second = await rpc.request('session.create', { source: 'gui', cwd: process.cwd() })
       console.log(
         `сессия B (создана после переключения): инструментов -> ${Object.keys(second.info?.tools ?? {}).length}`
       )

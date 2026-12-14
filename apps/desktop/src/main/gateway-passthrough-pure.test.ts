@@ -150,6 +150,36 @@ describe('checkRestCall', () => {
     )
   })
 
+  it('refuses the excluded surfaces of core 1.0: cloud, update channel, their window plugins (T122)', () => {
+    for (const [verb, route] of [
+      ['GET', '/api/cloud/machines'],
+      ['POST', '/api/cloud/machines/refresh'],
+      ['POST', '/api/cloud/agents/a1/connect'],
+      ['POST', '/api/cloud/agents/a1/token'],
+      ['GET', '/api/cloud/agents'],
+      ['POST', '/api/pool/claim'],
+      ['POST', '/api/hermes/update/channel'],
+      ['POST', '/api/desktop-plugins/adopt'],
+      ['POST', '/api/gateway/migrate/backends/apply'],
+      ['POST', '/api/gateway/migrate/backends/restore']
+    ]) {
+      expect(() => checkRestCall(verb, route), route).toThrow(/not available/)
+      expect(() => checkRestCall(verb, route, { remoteCore: true }), route).toThrow(/not available/)
+    }
+    // An encoded segment cannot walk around the prefix.
+    expect(() => checkRestCall('GET', '/api/%63loud/machines')).toThrow(/not available/)
+    // What stays: the update-wait screen reads which chats hold an update.
+    expect(checkRestCall('GET', '/api/hermes/update/active-work').path).toBe(
+      '/api/hermes/update/active-work'
+    )
+    for (const method of [
+      'shared_metrics.desktop_connections',
+      'shared_metrics.desktop_long_frames'
+    ]) {
+      expect(() => checkRpcCall(method), method).toThrow()
+    }
+  })
+
   it('refuses the plaintext secret-read route (rule R2)', () => {
     expect(() => checkRestCall('POST', '/api/env/reveal')).toThrow(/rule R2/)
   })

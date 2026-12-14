@@ -121,21 +121,30 @@ const RUNTIME_FILTER = [
   // dependencies of its own. Without it PM downloads what that plugin needs
   // (`pm/packages.py::uv_cache_dir` handles an image without one). ~8 400 files the
   // product never reads otherwise (task T43.1, owner decision 2026-10-22). Their
-  // assembler requires the folder, so it stays in the staged `runtime/core`.
+  // assembler requires it, so it stays in the staged `runtime/core`. Core 1.0 packs it on
+  // Windows into one archive, `uv-cache.hpkg` (task T122); the folder line covers older stages.
   '!core/uv-cache/**',
+  '!core/uv-cache.hpkg',
+  '!core/.uv-cache.hpkg.tmp',
   'mcp/**',
   // The Mem0 plugin's source at its pin, copied into the profile at start
   // (`register-mem0-plugin.mjs` reads it from this very relative path).
   '.mem0-plugin-src/integrations/hermes-plugin-mem0/**',
   '!.mem0-plugin-src/integrations/hermes-plugin-mem0/tests/**',
-  // The `advanced-delegation` plugin at its pin (task T54, `register-delegation-plugin.mjs`).
-  '.delegation-plugin-src/advanced-delegation/**',
-  '!.delegation-plugin-src/advanced-delegation/tests/**',
+  // The official plugins at their pin (tasks T54, T122, `register-official-plugins.mjs`):
+  // subagent routes, Gemini, Teams meeting summaries. Their tests, evals and the window
+  // extension are never copied into a profile, so they do not travel either.
+  '.official-plugins-src/advanced-delegation/**',
+  '.official-plugins-src/google/**',
+  '.official-plugins-src/teams-pipeline/**',
+  '!.official-plugins-src/*/tests/**',
+  '!.official-plugins-src/*/evals/**',
+  '!.official-plugins-src/advanced-delegation/dashboard/**',
   // Our scripts' caches only: `core/**/__pycache__` is the bytecode their PM bakes
   // (`bake_bytecode`) and ships on purpose.
   '!bin/__pycache__/**',
   '!.mem0-plugin-src/**/__pycache__/**',
-  '!.delegation-plugin-src/**/__pycache__/**'
+  '!.official-plugins-src/**/__pycache__/**'
 ]
 
 /** @type {import('app-builder-lib').Configuration} */

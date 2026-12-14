@@ -19,9 +19,9 @@ import path from "node:path";
 import { RUNTIME_DIR } from "./hermes-env.mjs";
 import {
   DELEGATION_PLUGIN_ID,
-  installDelegationPlugin,
+  installOfficialPlugins,
   isPluginDisabledInConfigYaml,
-} from "./register-delegation-plugin.mjs";
+} from "./register-official-plugins.mjs";
 import { installMem0Plugin } from "./register-mem0-plugin.mjs";
 import { SKILLS_DIR } from "./register-aec-rag.mjs";
 
@@ -251,14 +251,17 @@ export function installSecretFilter(hermesHomeDir) {
     changed = true;
   }
 
-  // Task T54 (UR48): subagent routes. Every profile gets the plugin for the same reason
-  // as Mem0 — the core finds user plugins only under the profile's own `plugins/`.
-  const delegation = installDelegationPlugin(hermesHomeDir);
-  if (delegation.missing) {
-    console.error("aecpilot: advanced-delegation source missing — run `node runtime/setup.mjs`");
-  } else if (delegation.changed) {
-    changed = true;
+  // Tasks T54, T122 (UR48, UR77): the shipped official plugins — subagent routes, Gemini,
+  // Teams meeting summaries. Every profile gets them for the same reason as Mem0 — the core
+  // finds user plugins only under the profile's own `plugins/`.
+  const official = installOfficialPlugins(hermesHomeDir);
+  if (official.missing.length) {
+    console.error(
+      `aecpilot: official plugin source missing (${official.missing.join(", ")}) — run \`node runtime/setup.mjs\``,
+    );
   }
+  if (official.changed) changed = true;
+  const delegation = { missing: official.missing.includes(DELEGATION_PLUGIN_ID) };
 
   const configPath = path.join(hermesHomeDir, "config.yaml");
   let yamlText = "";
