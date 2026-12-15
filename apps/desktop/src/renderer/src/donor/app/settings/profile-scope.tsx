@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/settings/profile-scope.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { createContext, type KeyboardEvent, useContext, useEffect, useMemo, useState } from 'react'
@@ -23,6 +25,7 @@ import {
   setSettingsScope
 } from '@/store/settings-scope'
 import type { ProfileInfo } from '@/types/hermes'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 export interface SettingsOwner {
   connectionId?: string
   profile: string
@@ -163,7 +166,7 @@ function AgentScopeSearchList({
       </div>
       <div aria-label={listboxLabel} className="portal-scope-options" role="listbox">
         {filtered.length === 0 ? (
-          <p className="portal-scope-empty">No matching agents</p>
+          <p className="portal-scope-empty">{aecLit('No matching agents')}</p>
         ) : (
           filtered.map((profile, index) => {
             const isActive = normalizeProfileKey(profile.name) === selected
@@ -249,7 +252,7 @@ function OverflowAgentPicker({
                 </span>
               </>
             ) : (
-              <span>{`+${overflow.length} more`}</span>
+              <span>{aecLit('+{0} more', overflow.length)}</span>
             )}
             <ChevronDown aria-hidden className="size-3.5 shrink-0 opacity-70" />
           </button>
@@ -263,7 +266,7 @@ function OverflowAgentPicker({
               setSettingsScope(name)
               setOpen(false)
             }}
-            placeholder={`Search ${overflow.length} agents…`}
+            placeholder={aecLit('Search {0} agents…', overflow.length)}
             profiles={overflow}
             selected={selected}
           />
@@ -304,7 +307,7 @@ function ComboboxAgentPicker({
           >
             <AgentOrb connectionId={connectionId} profile={selectedProfileName} size={18} />
             <span className="min-w-0 flex-1 truncate text-left">{selectedName}</span>
-            <span className="portal-scope-combobox-count">{`${profiles.length} agents`}</span>
+            <span className="portal-scope-combobox-count">{aecLit('{0} agents', profiles.length)}</span>
             <ChevronDown aria-hidden className="size-3.5 shrink-0 opacity-70" />
           </button>
         </PopoverTrigger>
@@ -317,7 +320,7 @@ function ComboboxAgentPicker({
               setSettingsScope(name)
               setOpen(false)
             }}
-            placeholder={`Search ${profiles.length} agents…`}
+            placeholder={aecLit('Search {0} agents…', profiles.length)}
             profiles={profiles}
             selected={selected}
           />

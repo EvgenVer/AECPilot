@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/components/ui/split-button.tsx
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import type { VariantProps } from 'class-variance-authority'
 import type { ReactNode } from 'react'
@@ -14,6 +16,7 @@ import { cn } from '@/lib/utils'
 import type { buttonVariants } from './button'
 import { Button } from './button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 export interface SplitButtonAction {
   id: string
@@ -75,7 +78,7 @@ export function SplitButton({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
-            aria-label="More actions"
+            aria-label={aecLit('More actions')}
             className="rounded-l-none border-l border-current/25 px-2"
             disabled={disabled}
             size={size}

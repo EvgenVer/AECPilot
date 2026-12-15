@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/starmap/node-context-menu.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useRef, useState } from 'react'
 
@@ -24,6 +26,7 @@ import { notifyError } from '@/store/notifications'
 import { evictStarmapNode, loadStarmapGraph } from '@/store/starmap'
 
 import { useOnProfileSwitch } from '../hooks/use-on-profile-switch'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 export interface NodeMenuTarget {
   id: string
@@ -150,13 +153,13 @@ export function NodeContextMenu({ onClose, onNodeRemoved, target }: NodeContextM
                 void openEdit()
               }}
             >
-              Edit {noun}…
+              {aecLit('Edit')}{' '}{noun}…
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => setDeleting({ id: target.id, kind: target.kind, label: target.label })}
               variant="destructive"
             >
-              {target.kind === 'skill' ? 'Archive skill' : 'Delete memory'}
+              {target.kind === 'skill' ? aecLit('Archive skill') : aecLit('Delete memory')}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -165,7 +168,7 @@ export function NodeContextMenu({ onClose, onNodeRemoved, target }: NodeContextM
       <Dialog onOpenChange={value => !value && !saving && setEditing(null)} open={Boolean(editing)}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Edit {editing?.label}</DialogTitle>
+            <DialogTitle>{aecLit('Edit')}{' '}{editing?.label}</DialogTitle>
           </DialogHeader>
           <div className="h-80">
             {editing && (
@@ -183,10 +186,10 @@ export function NodeContextMenu({ onClose, onNodeRemoved, target }: NodeContextM
           {error ? <p className="text-xs text-destructive">{error}</p> : null}
           <DialogFooter>
             <Button disabled={saving} onClick={() => setEditing(null)} type="button" variant="ghost">
-              Cancel
+              {aecLit('Cancel')}
             </Button>
             <Button disabled={saving} onClick={() => void save()}>
-              {saving ? 'Saving…' : 'Save'}
+              {saving ? aecLit('Saving…') : aecLit('Save')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -207,8 +210,8 @@ export function NodeContextMenu({ onClose, onNodeRemoved, target }: NodeContextM
         />
       ) : (
         <ConfirmDialog
-          confirmLabel="Delete"
-          description="This memory is removed permanently."
+          confirmLabel={aecLit('Delete')}
+          description={aecLit('This memory is removed permanently.')}
           destructive
           dismissOnConfirm
           onClose={() => setDeleting(null)}
@@ -232,7 +235,7 @@ export function NodeContextMenu({ onClose, onNodeRemoved, target }: NodeContextM
             )
           }}
           open={Boolean(deleting)}
-          title={`Delete ${deleting?.label ?? ''}?`}
+          title={aecLit('Delete {0}?', deleting?.label ?? '')}
         />
       )}
     </>

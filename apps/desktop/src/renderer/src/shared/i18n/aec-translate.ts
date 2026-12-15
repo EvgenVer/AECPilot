@@ -27,6 +27,11 @@ export function bindAecLocale(getter: () => string): void {
   activeLocale = getter
 }
 
+/** The language the window speaks right now — for `donor-literals.ts`. */
+export function activeAecLocale(): string {
+  return activeLocale()
+}
+
 function resolve(tree: unknown, key: string): unknown {
   return key
     .split('.')

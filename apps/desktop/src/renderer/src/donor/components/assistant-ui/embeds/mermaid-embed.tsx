@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/components/assistant-ui/embeds/mermaid-embed.tsx
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 'use client'
 
@@ -20,6 +22,7 @@ import { cn } from '@/lib/utils'
 
 import { createMermaidRenderCache, createRetryableLoader, nextPaint } from './mermaid-render-cache'
 import type { RichFenceProps } from './types'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 // Pele (obsidianmd/pele) draws Mermaid syntax as plain SVG. Its lazy entry
 // puts each diagram type in its own chunk, so a flowchart pulls in only the
@@ -186,7 +189,7 @@ function svgAccessibleText(svg: string): string {
   // <title>/<desc>; nested ones are tooltips and labels (journey actors, click
   // tips), not a name for the whole diagram. Skip the parse when there are none.
   if (!svg.includes('<title') && !svg.includes('<desc')) {
-    return 'Mermaid diagram'
+    return aecLit('Mermaid diagram')
   }
 
   const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
@@ -195,7 +198,7 @@ function svgAccessibleText(svg: string): string {
     .map(value => value?.trim())
     .filter((value): value is string => Boolean(value))
 
-  return text.join(' — ') || 'Mermaid diagram'
+  return text.join(' — ') || aecLit('Mermaid diagram')
 }
 
 // Lazy chunk (pulls in Pele). Renders ```mermaid fences as diagrams; shows the
@@ -258,7 +261,7 @@ export default function MermaidRenderer({ code, streaming }: RichFenceProps) {
   // renders before any zoom; the inline version stays capped at 33dvh.
   return (
     <Zoomable
-      label="Open diagram"
+      label={aecLit('Open diagram')}
       onCopy={() => copySvgAsPng(svg)}
       overlay={
         <img alt={imageAlt} className="mx-auto h-auto max-h-[80vh] max-w-[85vw]" draggable={false} src={imageSrc} />

@@ -72,7 +72,9 @@ function profileDir(): string {
 }
 
 const microphone = (page: Page) =>
-  page.getByRole('button', { name: /^(Voice dictation|Голосовая диктовка)$/ }).first()
+  page
+    .getByRole('button', { name: /^(Voice dictation|Голосовая диктовка|Dictate|Диктовать)$/ })
+    .first()
 
 /** A press on the page without a person: what a script of the window could do by itself. */
 async function openMicrophone(page: Page): Promise<string> {

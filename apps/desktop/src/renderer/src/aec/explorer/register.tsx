@@ -6,6 +6,7 @@
 // Importing this module registers the pane; `main.tsx` does that once.
 
 import { revealTreePane } from '../../donor/components/pane-shell/tree/store'
+import { ContribBoundary } from '../../donor/contrib/react/boundary'
 import { registry } from '../../donor/contrib/registry'
 import { STATUSBAR_AREAS } from '../../donor/sdk'
 import { translatePlugin } from '../../donor/i18n/plugin-i18n'
@@ -25,6 +26,9 @@ import { VaultExplorer } from './VaultExplorer'
 const title = (): string =>
   translatePlugin(AEC_I18N_NAMESPACE, getRuntimeI18nLocale(), 'explorer.title', [])
 
+const label = (key: string): string =>
+  translatePlugin(AEC_I18N_NAMESPACE, getRuntimeI18nLocale(), key, [])
+
 const viewerTitle = (): string =>
   translatePlugin(AEC_I18N_NAMESPACE, getRuntimeI18nLocale(), 'viewer.title', [])
 
@@ -36,7 +40,20 @@ registry.register({
   area: STATUSBAR_AREAS.left,
   source: 'core',
   order: -100,
-  render: () => <ProjectMenu />
+  // Task T124: a data item that owns its slot through `render`. Their new status bar names a
+  // chip by its `title` (`app/redesign/portal-status-bar.tsx`), and a bare `render` contribution
+  // carries only the id, so the chip was read aloud as 'aec-…'. The getter follows the language.
+  data: {
+    id: 'aec-project',
+    get title() {
+      return label('statusBar.project')
+    },
+    render: () => (
+      <ContribBoundary id="aec-project" variant="chip">
+        <ProjectMenu />
+      </ContribBoundary>
+    )
+  }
 })
 
 // The index indicator sits next to the project menu: «what am I working on»
@@ -47,7 +64,20 @@ registry.register({
   area: STATUSBAR_AREAS.left,
   source: 'core',
   order: -98,
-  render: () => <IndexStatus />
+  // Task T124: a data item that owns its slot through `render`. Their new status bar names a
+  // chip by its `title` (`app/redesign/portal-status-bar.tsx`), and a bare `render` contribution
+  // carries only the id, so the chip was read aloud as 'aec-…'. The getter follows the language.
+  data: {
+    id: 'aec-index-status',
+    get title() {
+      return label('statusBar.index')
+    },
+    render: () => (
+      <ContribBoundary id="aec-index-status" variant="chip">
+        <IndexStatus />
+      </ContribBoundary>
+    )
+  }
 })
 
 // Checkpoints used to be registered here as a pane of our own. Task 3.3 moved
@@ -67,7 +97,10 @@ function register_aec_explorer(): void {
     source: 'core',
     title: title(),
     data: {
-      placement: 'left',
+      // Task T124: the right rail. In the new view the left column is the chat list alone and
+      // draws no tab strip, so a left pane there could not be reached; the right rail is where
+      // their own files tool lives (SPEC UR67).
+      placement: 'right',
       collapsible: true,
       // Task T73 (owner's remark 1 on 0.1.0): the vault tab is standing chrome,
       // like their sessions tab — no ✕, shown and hidden from the zone menu and
@@ -118,3 +151,9 @@ subscribeRuntimeI18nLocale(register_aec_viewer)
 // door their own preview tiles and ⌘G use: un-collapse the side, unhide the
 // tab, bring it to the front.
 setAfterOpenDocument(() => revealTreePane('aec-viewer'))
+
+// Task T124: in 0.2 the vault tree stood in the left column and was on screen as soon as a
+// project opened. The new view moves it to the right rail, which starts collapsed, so a
+// project opened onto an empty-looking window. Opening a project is intent to work on its
+// files: show the tree, as before. Hiding it again lasts until the next project opens.
+window.aecpilot.onProjectOpened(() => revealTreePane('aec-explorer'))

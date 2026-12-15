@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/components/chat-identity-chip.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import './chat-identity-chip.css'
 
@@ -36,6 +38,7 @@ import { $profiles } from '@/store/profile'
 import { $sessions, sessionMatchesStoredId } from '@/store/session'
 import { $botChatScopes, $sessionTiles } from '@/store/session-states'
 import { usePortalShell } from '@/store/shell-variant'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 /** A listed chat core can introduce on its own, once the user has more than one agent. */
 function useCoreAgentIdentity(sessionId: string): ChatHeaderIdentity | null {
@@ -72,7 +75,7 @@ function useChatIdentityChipInput({
   const resolvedSessionId = sessionId || storedId || runtimeId || ''
   const row = resolvedSessionId ? sessions.find(session => sessionMatchesStoredId(session, resolvedSessionId)) : undefined
   const scopedTitle = botChatScopes[resolvedSessionId]?.workspaceTabTitle
-  const resolvedTitle = title || (row ? sessionTitle(row) : scopedTitle || NEW_SESSION_TITLE)
+  const resolvedTitle = title || (row ? sessionTitle(row) : scopedTitle || aecLit(NEW_SESSION_TITLE))
   const contributed = useChatHeaderIdentity({ sessionId: resolvedSessionId, title: resolvedTitle })
   const coreIdentity = useCoreAgentIdentity(resolvedSessionId)
 

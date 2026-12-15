@@ -47,6 +47,18 @@ FORM_PAGE_SERVED = threading.Event()
 # не дошёл).
 PREVIEW_OPEN_REQUESTS: "queue.Queue[str]" = queue.Queue()
 
+# Session-row writes (archive, pin, unread) since start. The real core does not answer a
+# PATCH with an event; its change watcher (`tui_gateway/change_watcher.py`) sees state.db
+# move and broadcasts `sessions.changed` to every window within about two seconds. The
+# window's archive keeps the row hidden (`store/session-removal.ts`) until that event's
+# refresh shows the core caught up (task T124), so the mock owes the same broadcast.
+SESSIONS_REVISION = 0
+
+
+def sessions_revision() -> int:
+    return SESSIONS_REVISION
+
+
 FORM_PAGE = """<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><title>Zayavka</title></head>
 <body>
@@ -823,6 +835,8 @@ class Handler(BaseHTTPRequestHandler):
                     for field in ("archived", "pinned", "unread"):
                         if field in body:
                             row[field] = bool(body[field])
+                    global SESSIONS_REVISION
+                    SESSIONS_REVISION += 1
                     self._send(200, {"ok": True})
                     return
 

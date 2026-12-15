@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/store/data-url-read-max.ts
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 /**
  * Max size for local files Desktop loads as data URLs (composer attach, image
@@ -22,6 +24,7 @@ import {
 import { atom } from 'nanostores'
 
 import { notifyError } from '@/store/notifications'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 export { clampDataUrlReadMaxMb, DATA_URL_READ_DEFAULT_MAX_MB, DATA_URL_READ_MAX_MAX_MB, DATA_URL_READ_MIN_MAX_MB }
 
@@ -65,7 +68,7 @@ export async function setDataUrlReadMaxMb(maxMb: number): Promise<number> {
     // Leave the atom at the last known-good value and surface the failure —
     // an optimistic set here would show a cap that was never persisted and
     // silently reverts on restart.
-    notifyError(error, 'Could not save the max attachment size')
+    notifyError(error, aecLit('Could not save the max attachment size'))
 
     return $dataUrlReadMaxMb.get()
   }

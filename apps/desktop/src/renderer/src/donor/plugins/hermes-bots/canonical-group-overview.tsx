@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/plugins/hermes-bots/canonical-group-overview.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import * as sdk from '@hermes/plugin-sdk'
 import {
@@ -42,6 +44,7 @@ import type {
 } from './canonical-groups'
 import type { MemberStatus } from './group-room-status'
 import { fill } from './group-room-ui'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 export interface ActiveGroupOverview {
   /** Stable room identity key (`canonical:<connection>:<profile>:<roomId>`). */
@@ -471,7 +474,7 @@ function GroupOverviewItemsSection({ itemRows }: { itemRows: readonly GroupItemR
       )}
       <div className="portal-overview-card">
         {visibleItems.length === 0 ? (
-          <p className="portal-overview-empty">Files from this chat show up here</p>
+          <p className="portal-overview-empty">{aecLit('Files from this chat show up here')}</p>
         ) : (
           visibleItems.map(row => (
             <button className="portal-overview-row" key={row.key} onClick={row.onOpen} type="button">
@@ -503,7 +506,7 @@ export function CanonicalGroupOverview({ group }: { group: ActiveGroupOverview }
   const Plus = sdk.icons?.Plus
 
   return (
-    <section aria-label="Overview" className="portal-overview" data-overview-kind="group">
+    <section aria-label={aecLit('Overview')} className="portal-overview" data-overview-kind="group">
       <div className="portal-overview-inner">
         <header className="portal-overview-agent" data-section="agent">
           <GroupOverviewAvatarStack
@@ -522,7 +525,7 @@ export function CanonicalGroupOverview({ group }: { group: ActiveGroupOverview }
 
         {pendingActions.length > 0 && (
           <section className="portal-overview-section" data-section="needs">
-            <h3 className="portal-overview-section-label">Needs you</h3>
+            <h3 className="portal-overview-section-label">{aecLit('Needs you')}</h3>
             <div className="portal-overview-needs">
               {pendingActions.map(action => (
                 <div
@@ -536,7 +539,7 @@ export function CanonicalGroupOverview({ group }: { group: ActiveGroupOverview }
                     onClick={() => group.onReviewAction?.(action)}
                     type="button"
                   >
-                    Review
+                    {aecLit('Review')}
                   </button>
                 </div>
               ))}

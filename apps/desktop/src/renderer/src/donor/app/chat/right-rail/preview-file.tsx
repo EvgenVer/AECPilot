@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/chat/right-rail/preview-file.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { fileUrlToNativePath } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
@@ -69,6 +71,7 @@ import { $connection, $currentCwd } from '@/store/session'
 import { notifyWorkspaceChanged } from '@/store/workspace-events'
 
 import { resolveBinaryPreviewDataUrl, useLocalFileAutoRefresh } from './preview-file-watch'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 const SHIKI_THEME = { dark: 'github-dark-default', light: 'github-light-default' } as const
 const TEXT_PREVIEW_MAX_BYTES = 512 * 1024
@@ -1068,7 +1071,7 @@ export function LocalFilePreview({ autoReloadKey = 0, onClose, onSelectRendered,
     // Chromium's PDF viewer is blank for large data: URLs in an iframe. Use a
     // blob URL instead, and revoke it when the target or loaded bytes change.
     if (typeof URL.createObjectURL !== 'function') {
-      setPdfError('PDF preview requires object URL support')
+      setPdfError(aecLit('PDF preview requires object URL support'))
 
       return
     }

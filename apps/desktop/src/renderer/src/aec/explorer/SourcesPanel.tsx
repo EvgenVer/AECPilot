@@ -431,13 +431,19 @@ export function SourcesPanel() {
       {error && <div className="whitespace-pre-line text-xs text-destructive">{error}</div>}
 
       {confirmAdd && (
-        <div className="flex flex-col gap-1.5 rounded-[4px] bg-(--ui-bg-quaternary) p-2">
+        // Task T124: the vault column is narrower in the new view. A long folder path in the
+        // warning must wrap, and the buttons wrap under each other, or «Отмена» slid under the
+        // neighbouring column out of reach.
+        <div className="flex min-w-0 flex-col gap-1.5 rounded-[4px] bg-(--ui-bg-quaternary) p-2">
           {confirmAdd.warnings.map((warning) => (
-            <span className="text-xs text-(--ui-text-secondary)" key={warning}>
+            <span
+              className="text-xs [overflow-wrap:anywhere] text-(--ui-text-secondary)"
+              key={warning}
+            >
               {warning}
             </span>
           ))}
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button disabled={busy} onClick={() => setConfirmAdd(undefined)} variant="text">
               {t('common.cancel')}
             </Button>

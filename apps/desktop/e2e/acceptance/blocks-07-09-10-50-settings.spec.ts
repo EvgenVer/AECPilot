@@ -69,7 +69,7 @@ async function openSettings(page: Page, query: string): Promise<void> {
   await page.evaluate((hash) => {
     location.hash = hash
   }, `#/settings?${query}`)
-  await expect(page.getByRole('button', { name: /Закрыть настройки|Close settings/ }))
+  await expect(page.locator('[data-slot="overlay-back"]'))
     .toBeVisible({ timeout: 15000 })
     .catch(() => undefined)
 }
@@ -112,7 +112,10 @@ function filesContaining(root: string, needle: string): string[] {
 /** Данные, а не интерфейс: путь проекта в меню, имена файлов vault в
  *  проводнике, пример английского имени сущности в подсказке о языке графа. */
 function withoutData(text: string): string {
-  let out = text.replaceAll(stand.get().projectDir, '')
+  // Без учёта регистра: новый вид (v1.0.3, задача T124) пишет путь проекта в подписи правой
+  // полосы заглавными (CSS `uppercase`, и `innerText` отдаёт его так же).
+  const escape = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  let out = text.replace(new RegExp(escape(stand.get().projectDir), 'gi'), '')
   for (const name of readdirSync(stand.get().projectDir)) out = out.replaceAll(name, '')
   return out.replaceAll('Severnaya Site', '')
 }
@@ -148,7 +151,9 @@ async function closeDialog(dialog: Locator): Promise<void> {
  *  по очереди; меню и диалог закрываются. */
 async function ourScreensText(page: Page): Promise<string> {
   const chunks: string[] = []
-  const projectButton = page.getByRole('contentinfo').getByRole('button', { name: 'e2e' })
+  const projectButton = page
+    .locator('[data-slot="portal-status-bar"]')
+    .getByRole('button', { name: 'e2e' })
   await projectButton.click()
   const projectMenu = page.getByRole('menu').last()
   await expect(projectMenu).toBeVisible()
@@ -159,7 +164,7 @@ async function ourScreensText(page: Page): Promise<string> {
   chunks.push(await dialog.innerText())
   await closeDialog(dialog)
 
-  // Вкладка Vault левой колонки: проводник и под ним источники. Их общий
+  // Вкладка Vault правой полосы: проводник и под ним источники. Их общий
   // контейнер — ближайший предок кнопки «Новый файл», в котором есть и кнопка
   // подключения папки; вкладки колонки (их «sessions», «Bots») в него не входят.
   const vaultTab = page.getByRole('tab', { name: /Vault/ })
@@ -171,7 +176,8 @@ async function ourScreensText(page: Page): Promise<string> {
     'xpath=ancestor::*[.//button[@aria-label="Подключить папку" or @aria-label="Connect a folder"]][1]'
   )
   chunks.push(await vaultPane.innerText())
-  await page.getByRole('tab', { name: /sessions|сеансы/i }).click()
+  // Новый вид (v1.0.3, задача T124): вкладка Vault — в правой полосе, вкладки «Сеансы» у
+  // левой колонки больше нет; возвращаться некуда.
 
   // Панель изменений (Ctrl+G): список снимков мока.
   await page.keyboard.press('Control+g')
@@ -204,7 +210,7 @@ test('7.1.2 экран ключей: ни у одного ключа, даже �
     await expect(card).toBeVisible({ timeout: 20000 })
     await expect(card.getByRole('textbox')).toHaveValue(masked)
     await card.getByRole('textbox').click()
-    await expect(card.getByRole('button', { name: /Удалить|Remove/ })).toBeVisible()
+    await expect(card.getByRole('button', { name: /Удалить|Убрать|Remove/ })).toBeVisible()
     const controls = await card.getByRole('button').allInnerTexts()
     const labels = await card
       .getByRole('button')
@@ -222,6 +228,9 @@ test('7.2.1 ключ, введённый на их экране, в .env про�
   const page = await ui()
   const key = `sk-ant-e2e-${Date.now().toString(36)}-secret`
   await openSettings(page, 'tab=providers&pview=keys')
+  // Новый вид (v1.0.3, задача T124): на экране — только заданные ключи; остальные открывает
+  // строка «Добавить ключ».
+  await page.getByRole('button', { name: /^(Добавить ключ|Add key)$/ }).click()
   const field = page.getByPlaceholder(/Вставить ключ Anthropic|Paste Anthropic key/).first()
   await expect(field).toBeVisible({ timeout: 20000 })
   await field.click()
@@ -254,12 +263,21 @@ test('7.3.1 раздела биллинга и кредитов нет', async (
 
 test('7.3.2 разделов расписаний, каналов, вебхуков, агентов и Command Center в настройках нет', async () => {
   const page = await ui()
-  await openSettings(page, 'tab=about')
-  // Навигация настроек — их боковая колонка; берём все кнопки разделов.
-  const nav = page.getByRole('complementary').first()
-  const labels = (await nav.count())
-    ? await nav.innerText()
-    : await page.locator('body').innerText()
+  // Новый вид (v1.0.3, задача T124): у настроек нет боковой колонки разделов — разделы
+  // перечислены на их главной странице, группами со строками. Проверяются НАЗВАНИЯ групп и
+  // строк: в описаниях ядро 1.0 зовёт помощника «агентом» («модель и эмбеддинги … памяти
+  // агента»), это не раздел агентов.
+  await page.evaluate(() => {
+    location.hash = '#/settings'
+  })
+  const home = page.getByTestId('settings-home')
+  await expect(home.getByText('О программе и обновления', { exact: true })).toBeVisible({
+    timeout: 20000
+  })
+  const labels = (
+    await home.locator('.global-settings-link-row-title, h1, h2, h3, h4').allInnerTexts()
+  ).join('\n')
+  expect(labels).toMatch(/Внешний вид/)
   // «Память агента» — наш пункт (D-180, решение владельца 2026-10-07), не их
   // раздел агентов: слово «агент» в нём не считается.
   expect(labels).not.toMatch(
@@ -315,7 +333,7 @@ test('9.1.1 язык: English применяется сразу, без пере
     'окно не перезагружалось'
   ).toBe(1)
   await closeSettings(page)
-  await expect(page.getByRole('button', { name: /New session/ }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /New (session|chat)/ }).first()).toBeVisible()
 })
 
 test('9.1.2 наши экраны по-английски — без кириллицы', async () => {
@@ -327,7 +345,7 @@ test('9.1.2 наши экраны по-английски — без кирил�
 test('9.1.1 выбор языка переживает перезапуск, обратный выбор — тоже', async () => {
   await stand.get().relaunch()
   let page = await ui()
-  await expect(page.getByRole('button', { name: /New session/ }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /New (session|chat)/ }).first()).toBeVisible()
   await openSettings(page, 'tab=config:appearance')
   await page.getByRole('button', { name: 'Switch language' }).click()
   await pickLanguage(page, 'Русский')
@@ -336,7 +354,7 @@ test('9.1.1 выбор языка переживает перезапуск, о�
 
   await stand.get().relaunch()
   page = await ui()
-  await expect(page.getByRole('button', { name: /Новый сеанс/ }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /Новый (сеанс|чат)/ }).first()).toBeVisible()
 })
 
 test('9.1.2 наши экраны по-русски — без английских слов', async () => {
@@ -355,7 +373,7 @@ test('9.1.3 их непереведённые строки — английск�
 
 test('9.2.1 поля трёх языков на месте; язык ответов подписан «ваш, а не проекта»', async () => {
   const page = await ui()
-  await page.getByRole('contentinfo').getByRole('button', { name: 'e2e' }).click()
+  await page.locator('[data-slot="portal-status-bar"]').getByRole('button', { name: 'e2e' }).click()
   await page.getByRole('menuitem', { name: 'Настройки проекта' }).click()
   const dialog = page.getByRole('dialog').last()
   await expect(dialog.getByLabel('Язык ответов агента')).toBeVisible()
@@ -372,7 +390,7 @@ test('9.2.1 поля трёх языков на месте; язык ответ�
 /** Выбрать язык ответов агента в «Настройках проекта» и сохранить — путь
  *  человека к настройке G7. */
 async function chooseAgentLanguage(page: Page, label: string, stored: string): Promise<void> {
-  await page.getByRole('contentinfo').getByRole('button', { name: 'e2e' }).click()
+  await page.locator('[data-slot="portal-status-bar"]').getByRole('button', { name: 'e2e' }).click()
   await page.getByRole('menuitem', { name: 'Настройки проекта' }).click()
   const dialog = page.getByRole('dialog').last()
   await dialog.locator('#aec-agent-lang').selectOption({ label })
@@ -431,7 +449,7 @@ test('9.2.4 смена языка имён в графе спрашивает в
   const page = await ui()
   const projectJson = join(stand.get().projectDir, '.aecpilot', 'project.json')
   const before = readFileSync(projectJson, 'utf8')
-  await page.getByRole('contentinfo').getByRole('button', { name: 'e2e' }).click()
+  await page.locator('[data-slot="portal-status-bar"]').getByRole('button', { name: 'e2e' }).click()
   await page.getByRole('menuitem', { name: 'Настройки проекта' }).click()
   const dialog = page.getByRole('dialog').last()
   await dialog.locator('#aec-graph-lang').selectOption('English')
@@ -468,7 +486,7 @@ test('9.3.1 тема: светлая и тёмная меняют всё окн�
     return (r + g + b) / 3
   }
 
-  await page.getByRole('button', { name: 'Тёмная' }).click()
+  await page.getByRole('button', { name: 'Тёмная', exact: true }).click()
   await expect.poll(async () => (await look()).scheme).toBe('dark')
   const dark = await look()
   expect(luminance(dark.background)).toBeLessThan(96)
@@ -477,7 +495,7 @@ test('9.3.1 тема: светлая и тёмная меняют всё окн�
     contentType: 'image/png'
   })
 
-  await page.getByRole('button', { name: 'Светлая' }).click()
+  await page.getByRole('button', { name: 'Светлая', exact: true }).click()
   await expect.poll(async () => (await look()).scheme).toBe('light')
   const light = await look()
   expect(luminance(light.background)).toBeGreaterThan(160)
@@ -486,37 +504,55 @@ test('9.3.1 тема: светлая и тёмная меняют всё окн�
     contentType: 'image/png'
   })
 
-  await page.getByRole('button', { name: 'Системная' }).click()
+  // v1.0.3 (задача T124): системная тема называется «Авто».
+  await page.getByRole('button', { name: /^(Системная|Авто)$/ }).click()
   await closeSettings(page)
 })
 
 // ───────────────────────── Блок 10. Оболочка ─────────────────────────
 
+/** Граница боковой панели нового вида (v1.0.3, задача T124) — глобальной навигации слева.
+ *  Замер T124 (все разделители окна, сдвиг каждого мышью): эта граница тянется и сворачивает
+ *  панель, а границы колонок чатов, чата и правой полосы в тестовом окне стоят на наименьшей
+ *  ширине и не двигаются — двигать их некуда. */
+function navSash(page: Page): Locator {
+  return page.getByRole('separator', { name: /sidebar|боков/i }).first()
+}
+
 test('10.1.1 границы панелей тянутся, боковая панель сворачивается, размеры переживают перезапуск', async () => {
   let page = await ui()
-  const sash = page.getByRole('separator').first()
+  // Новый вид (v1.0.3, задача T124): тянется граница боковой панели (`navSash`); колонка чатов
+  // сворачивается кнопками «Скрыть/Показать чаты», её кнопка — «Новый чат».
+  const newChat = (target: Page): Locator =>
+    target.getByRole('button', { name: /^Новый (сеанс|чат)/ }).first()
+  const sash = navSash(page)
   await expect(sash).toBeVisible()
   const before = (await sash.boundingBox())!
-  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(before.x + 60, before.y + before.height / 2, { steps: 6 })
-  await page.mouse.move(before.x + 120, before.y + before.height / 2, { steps: 6 })
-  await page.mouse.up()
+  const dragBy = async (dx: number): Promise<void> => {
+    const from = (await sash.boundingBox())!
+    const y = from.y + from.height / 2
+    await page.mouse.move(from.x + from.width / 2, y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + from.width / 2 + dx / 2, y, { steps: 6 })
+    await page.mouse.move(from.x + from.width / 2 + dx, y, { steps: 6 })
+    await page.mouse.up()
+  }
+  await dragBy(60)
   const after = (await sash.boundingBox())!
-  expect(after.x - before.x).toBeGreaterThan(80)
+  expect(Math.abs(after.x - before.x), `было ${before.x}, стало ${after.x}`).toBeGreaterThan(30)
 
-  const hide = page.getByRole('button', { name: /Скрыть боковую панель/ })
+  const hide = page.getByRole('button', { name: /^Скрыть (боковую панель|чаты)/ })
   await hide.click()
-  const show = page.getByRole('button', { name: /Показать боковую панель/ })
+  const show = page.getByRole('button', { name: /^Показать (боковую панель|чаты)/ })
   await expect(show).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Новый сеанс Ctrl N' })).toBeHidden()
+  await expect(newChat(page)).toBeHidden()
   await show.click()
-  await expect(page.getByRole('button', { name: 'Новый сеанс Ctrl N' })).toBeVisible()
+  await expect(newChat(page)).toBeVisible()
   expect(Math.abs((await sash.boundingBox())!.x - after.x)).toBeLessThan(3)
 
   await stand.get().relaunch()
   page = await ui()
-  const restored = (await page.getByRole('separator').first().boundingBox())!
+  const restored = (await navSash(page).boundingBox())!
   expect(Math.abs(restored.x - after.x)).toBeLessThan(3)
 })
 
@@ -541,7 +577,7 @@ test('10.3.1 две сессии: переключение, история ка�
   await send(page, 'say: один')
   await expect(page.getByText('один', { exact: true }).last()).toBeVisible({ timeout: 30000 })
   await page
-    .getByRole('button', { name: /^Новый сеанс/ })
+    .getByRole('button', { name: /^Новый (сеанс|чат)/ })
     .first()
     .click()
   await expect(page.getByText('один', { exact: true })).toHaveCount(0)
@@ -567,11 +603,11 @@ test('10.3.1 две сессии: переключение, история ка�
 /** Строка Ctrl+K по её подписи. Щелчок по строке cmdk перехватывает корень
  *  списка, поэтому путь — клавиатура, как в `pickLanguage`: набрать, стрелкой
  *  дойти до нужной строки (выше неё может стоять другая совпавшая) и нажать Enter. */
-async function runPalette(page: Page, label: string | RegExp): Promise<Locator> {
+async function runPalette(page: Page, label: string | RegExp, query?: string): Promise<Locator> {
   await page.keyboard.press('Control+k')
   const palette = page.getByRole('dialog').last()
   await expect(palette).toBeVisible()
-  await page.keyboard.type(typeof label === 'string' ? label : label.source)
+  await page.keyboard.type(query ?? (typeof label === 'string' ? label : label.source))
   const option = palette.getByRole('option', { name: label }).first()
   await expect(option).toBeVisible()
   for (let step = 0; step < 10; step += 1) {
@@ -587,15 +623,21 @@ async function runPalette(page: Page, label: string | RegExp): Promise<Locator> 
  *  палитру открытой (их `paletteToggle`, `keepOpen`), и подпись у неё английская
  *  в любом языке — так у них. */
 async function toggleSimpleMode(page: Page): Promise<void> {
-  const palette = await runPalette(page, /Simple mode/)
+  // v1.0.3: строка называет режим, в который переключает, — «Простой» или «Подробный».
+  const palette = await runPalette(
+    page,
+    /(Simple|Advanced|Detailed) mode|(простой|подробный) режим/i,
+    'simple mode'
+  )
   await page.keyboard.press('Escape')
   await expect(palette).toBeHidden()
 }
 
 /** Строка их боковой панели по началу подписи («Индекс · 4/12» тоже «Индекс»). */
 function navRow(page: Page, label: string): Locator {
+  // Новый вид (T124): наши строки — в их глобальной навигации.
   return page
-    .locator('[data-tour="sessions-sidebar"]')
+    .locator('[data-slot="global-nav"]')
     .getByRole('button', { name: new RegExp(`^${label}`) })
     .first()
 }
@@ -606,19 +648,26 @@ function navRow(page: Page, label: string): Locator {
 // простым режимом, — и каждый вход обязан работать без неё.
 test('10.4.1 «Индекс» и «Память» открываются без строки состояния и в простом режиме', async () => {
   const page = await ui()
-  const statusbar = page.getByRole('contentinfo')
+  const statusbar = page.locator('[data-slot="portal-status-bar"]')
+  // Новый вид (v1.0.3, задача T124): строка состояния не исчезает, а сворачивается — её значков
+  // нет, остаётся только кнопка «развернуть» (`PortalStatusBarSource`: «its toggle always»).
+  const chips = statusbar.getByRole('button', { name: /^Память$/ })
   const indexPage = page.getByRole('region', { name: 'Индекс', exact: true })
   const memoryPage = page.getByRole('region', { name: 'Память агента', exact: true })
   const providers = page.getByRole('dialog', { name: 'Индекс и память' })
 
-  await expect(statusbar).toBeVisible()
+  await expect(chips.last()).toBeVisible()
   // Значок строки состояния ведёт на ту же страницу, пока строка видна.
-  await statusbar.getByRole('button', { name: /^Память$/ }).click()
+  // Новый вид (задача T124): чип строки состояния — кнопка вокруг нашей кнопки, обе «Память».
+  await statusbar
+    .getByRole('button', { name: /^Память$/ })
+    .last()
+    .click()
   await expect(memoryPage).toBeVisible()
   await closeSettings(page)
 
   await page.keyboard.press('Control+Shift+S')
-  await expect(statusbar).toBeHidden()
+  await expect(chips).toHaveCount(0)
 
   // Строки боковой панели.
   await navRow(page, 'Индекс').click()
@@ -627,7 +676,7 @@ test('10.4.1 «Индекс» и «Память» открываются без 
   await expect(memoryPage).toBeVisible()
   // Факты — первая вкладка, записка — вторая (D-190).
   await expect(memoryPage.getByText('Память проекта', { exact: true })).toBeVisible()
-  await memoryPage.getByRole('button', { name: 'Записки' }).first().click()
+  await memoryPage.getByRole('tab', { name: 'Записки' }).click()
   await expect(memoryPage.getByLabel('Записка о вас')).toBeVisible()
   await closeSettings(page)
 
@@ -638,38 +687,37 @@ test('10.4.1 «Индекс» и «Память» открываются без 
   await expect(memoryPage).toBeVisible()
   await closeSettings(page)
 
-  // «Настройки»: окно провайдера — поверх, страницы — вместо настроек.
-  await openSettings(page, 'tab=about')
-  await page.locator('[data-tour="nav-aec-data-providers"]').click()
-  await expect(providers).toBeVisible()
+  // «Настройки»: окно провайдера — строкой их главной страницы. Строк «Индекс» и «Память» там
+  // нет: в новом виде (v1.0.3) настройки открываются рядом с боковой панелью, где они видны.
+  await openProviders(page)
   await providers.getByRole('button', { name: 'Закрыть', exact: true }).last().click()
   await expect(providers).toBeHidden()
-  await page.locator('[data-tour="nav-aec-index"]').click()
+  await navRow(page, 'Индекс').click()
   await expect(indexPage).toBeVisible()
-  await openSettings(page, 'tab=about')
-  await page.locator('[data-tour="nav-aec-memory"]').click()
-  await expect(memoryPage).toBeVisible()
   await closeSettings(page)
 
   // Простой режим: строки боковой панели без `tier` видны и здесь.
   await page.keyboard.press('Control+Shift+S')
-  await expect(statusbar).toBeVisible()
+  await expect(chips.last()).toBeVisible()
   await toggleSimpleMode(page)
-  await expect(statusbar).toBeHidden()
+  await expect(chips).toHaveCount(0)
   await navRow(page, 'Индекс').click()
   await expect(indexPage).toBeVisible()
   await navRow(page, 'Память').click()
   await expect(memoryPage).toBeVisible()
   await toggleSimpleMode(page)
-  await expect(statusbar).toBeVisible()
+  await expect(chips.last()).toBeVisible()
   await closeSettings(page)
 })
 
 // Задачи 3H.24–3H.25 (приёмка 14.10.8–14.10.9, D-186, D-187): окно «Индекс и
 // память» — выпадающий список провайдера в тёмной теме и длинный список моделей.
 async function openProviders(page: Page): Promise<Locator> {
-  await openSettings(page, 'tab=about')
-  await page.locator('[data-tour="nav-aec-data-providers"]').click()
+  await openSettings(page, '')
+  await page
+    .getByTestId('settings-home')
+    .getByRole('button', { name: /^Индекс и память/ })
+    .click()
   const dialog = page.getByRole('dialog', { name: 'Индекс и память' })
   await expect(dialog).toBeVisible()
   return dialog
@@ -684,7 +732,7 @@ async function closeProviders(page: Page, dialog: Locator): Promise<void> {
 test('10.5.1 «Индекс и память» в тёмной теме: строки выпадающего списка тёмные, текст читается', async () => {
   const page = await ui()
   await openSettings(page, 'tab=config:appearance&page=theme')
-  await page.getByRole('button', { name: 'Тёмная' }).click()
+  await page.getByRole('button', { name: 'Тёмная', exact: true }).click()
   await expect
     .poll(() => page.evaluate(() => document.documentElement.classList.contains('dark')))
     .toBe(true)
@@ -725,7 +773,8 @@ test('10.5.1 «Индекс и память» в тёмной теме: стро
 
   await closeProviders(page, dialog)
   await openSettings(page, 'tab=config:appearance&page=theme')
-  await page.getByRole('button', { name: 'Системная' }).click()
+  // v1.0.3 (задача T124): системная тема называется «Авто».
+  await page.getByRole('button', { name: /^(Системная|Авто)$/ }).click()
   await closeSettings(page)
 })
 
@@ -767,14 +816,14 @@ test('10.5.2 длинный список моделей прокручивает
 test('10.5.3 Escape закрывает «Индекс и память», затем «Настройки» под ним', async () => {
   const page = await ui()
   const dialog = await openProviders(page)
-  const closeSettingsButton = page.getByRole('button', { name: /Закрыть настройки|Close settings/ })
+  const backArrow = page.locator('[data-slot="overlay-back"]')
 
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
-  await expect(closeSettingsButton).toBeVisible()
+  await expect(backArrow).toBeVisible()
 
   await page.keyboard.press('Escape')
-  await expect(closeSettingsButton).toBeHidden()
+  await expect(backArrow).toBeHidden()
   await closeSettings(page)
 })
 
@@ -993,9 +1042,18 @@ test('50.5.1 «О программе»: наше имя и наша версия
   const text = (await about.count())
     ? await about.innerText()
     : await page.locator('body').innerText()
-  expect(text).toContain('AECPilot')
+  // Новый вид (v1.0.3): имя стоит рядом, в шапке боковой панели, страница называет версию.
+  await expect(page.getByText('AECPilot', { exact: true }).first()).toBeVisible()
   expect(text).toContain(`Версия ${version}`)
   expect(text).not.toMatch(/hermes|nous/i)
+  // «Что нового» открывает их окно обновлений — и в нём нет имени донора.
+  await page.getByRole('button', { name: 'Что нового', exact: true }).click()
+  const updates = page.getByRole('dialog').last()
+  await expect(updates).toBeVisible()
+  expect(await updates.innerText()).not.toMatch(/hermes|nous/i)
+  await test.info().attach('50.5.1-updates.txt', { body: await updates.innerText() })
+  await page.keyboard.press('Escape')
+  await expect(updates).toBeHidden()
   await closeSettings(page)
 })
 

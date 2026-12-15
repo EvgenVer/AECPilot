@@ -52,13 +52,16 @@ const SECOND_NAME = 'Второй'
 /** Меню проекта в строке состояния. Только там: с задачи 3H.28 имя проекта несёт
  *  и строка боковой панели «Проект: <имя>», а она ведёт на страницу, не в меню. */
 function projectMenu(page: Page, name: string): Locator {
-  return page.getByRole('contentinfo').getByRole('button', { name: new RegExp(name) })
+  return page
+    .locator('[data-slot="portal-status-bar"]')
+    .getByRole('button', { name: new RegExp(name) })
 }
 
 /** Строка «Проект: <имя>» боковой панели (задача 3H.28). */
 function projectRow(page: Page, name: string): Locator {
+  // Новый вид (v1.0.3, задача T124): строка «Проект: <имя>» стоит в их глобальной навигации.
   return page
-    .locator('[data-tour="sessions-sidebar"]')
+    .locator('[data-slot="global-nav"]')
     .getByRole('button', { name: new RegExp(`^(Project|Проект): ${name}`) })
 }
 
@@ -67,8 +70,11 @@ async function toggleSimpleMode(page: Page): Promise<void> {
   await page.keyboard.press('Control+k')
   const palette = page.getByRole('dialog').last()
   await expect(palette).toBeVisible()
-  await page.keyboard.type('Simple mode')
-  const option = palette.getByRole('option', { name: /Simple mode/ }).first()
+  await page.keyboard.type('simple mode')
+  // v1.0.3: строка называет режим, в который переключает, — «Простой» или «Подробный».
+  const option = palette
+    .getByRole('option', { name: /(Simple|Advanced|Detailed) mode|(простой|подробный) режим/i })
+    .first()
   await expect(option).toBeVisible()
   for (let step = 0; step < 10; step += 1) {
     if ((await option.getAttribute('aria-selected')) === 'true') break
@@ -138,8 +144,14 @@ function row(page: Page, title: string) {
 /** Клик по САМОЙ записи строки (кнопка с `title`), а не по её контейнеру: при
  *  наведении в контейнере проявляются кнопки действий, и клик «в центр строки»
  *  попадал в «Новый файл» (замер 18.09.2026, позиция 3.6.1). */
-function clickEntry(page: Page, title: string) {
-  return row(page, title)
+async function clickEntry(page: Page, title: string): Promise<void> {
+  // Новый вид (v1.0.3, задача T124): дерево и просмотрщик — вкладки одной правой полосы;
+  // после открытия файла впереди «Документ», и к дереву человек возвращается вкладкой «Vault».
+  const vault = page.getByRole('tab', { name: /^Vault/ }).first()
+  if ((await vault.count()) > 0 && (await vault.getAttribute('aria-selected')) !== 'true') {
+    await vault.click()
+  }
+  await row(page, title)
     .locator(`[title=${attr(title)}]`)
     .click()
 }
@@ -405,9 +417,7 @@ test('2.3.1 переключение на другой проект перери
 // следует за проектом.
 test('2.3.2 строка «Проект» в обычном и простом режиме, её страница переключает проект', async () => {
   const page = await ui()
-  const statusbar = page.getByRole('contentinfo')
-  // Строки их панели живут на вкладке «Сеансы», а здесь открыт проводник.
-  await page.getByRole('tab', { name: /^(Sessions|Сеансы)/ }).click()
+  const statusbar = page.locator('[data-slot="portal-status-bar"]')
   await expect(projectRow(page, PROJECT_NAME)).toBeVisible({ timeout: 30000 })
 
   await toggleSimpleMode(page)
@@ -435,7 +445,6 @@ test('2.3.2 строка «Проект» в обычном и простом р
   await page.evaluate(() => {
     location.hash = '#/'
   })
-  await page.getByRole('tab', { name: /^Vault/ }).click()
 })
 
 // ── Блок 3. Проводник vault ─────────────────────────────────────────────────
@@ -466,10 +475,17 @@ test('3.2.1 перед удалением спрашивают подтверж�
     .click()
   await expect(row(page, victim)).toBeVisible({ timeout: 30000 })
 
-  await row(page, victim).hover()
-  await row(page, victim)
-    .getByRole('button', { name: /^(Delete|Удалить)$/ })
-    .click()
+  // Кнопки действий проявляются наведением; наведение, пришедшее, пока подсказка «Обновить»
+  // ещё перекрывает строку, их не будит (новый вид, задача T124) — повторяем, как человек,
+  // который ещё раз проводит мышью.
+  await expect(async () => {
+    // Под нагрузкой нажатие доходит позже своего предела: вопрос уже на экране — нажато.
+    if (await page.getByRole('dialog').isVisible()) return
+    await row(page, victim).hover()
+    await row(page, victim)
+      .getByRole('button', { name: /^(Delete|Удалить)$/ })
+      .click({ timeout: 2000 })
+  }).toPass({ timeout: 20000 })
   expect(await answerConfirm(page, /^(Cancel|Отмена)$/)).toMatch(
     /Удалить эту запись|Delete this entry/
   )
@@ -523,7 +539,10 @@ test('3.4.1 Del на выделенной строке тоже спрашива
   const page = await ui()
   const victim = 'на-удаление.md'
   await expect(row(page, victim)).toBeVisible()
-  await clickEntry(page, victim)
+  // Новый вид (v1.0.3, задача T124): дерево и просмотрщик — вкладки одной правой полосы, и
+  // щелчок по файлу открывает его на вкладке «Документ», уводя дерево из виду. Строку выделяют
+  // с клавиатуры — фокусом, как человек, идущий по дереву Tab'ом.
+  await row(page, victim).locator('xpath=ancestor-or-self::*[@tabindex="0"][1]').focus()
   await page.keyboard.press('Delete')
   // Del — сокращение, а не обход: вопрос тот же самый.
   expect(await answerConfirm(page, /^(Delete|Удалить)$/)).toMatch(
@@ -829,13 +848,11 @@ test('4.7.2 страница «Индекс» на ходу: стадия, ст�
   await expect(region.getByText('прочитан', { exact: true })).toBeVisible()
   await expect(region.getByRole('button', { name: 'Остановить' })).toBeVisible()
   await expect(region.getByRole('button', { name: 'Провайдер поиска и памяти' })).toBeVisible()
-  // Строка боковой панели несёт тот же ход. Строки живут на вкладке «Сеансы»
-  // левой колонки; тест стоит на вкладке «Vault» и возвращается на неё.
-  await page.getByRole('tab', { name: 'Сеансы' }).click()
+  // Строка боковой панели несёт тот же ход. Новый вид (v1.0.3, задача T124): строки —
+  // в глобальной навигации, вкладки «Сеансы» больше нет.
   await expect(
-    page.locator('[data-tour="sessions-sidebar"]').getByRole('button', { name: /^Индекс · 1\/2/ })
+    page.locator('[data-slot="global-nav"]').getByRole('button', { name: /^Индекс · 1\/2/ })
   ).toBeVisible()
-  await page.getByRole('tab', { name: /^Vault/ }).click()
 
   await send({
     error: null,
@@ -869,9 +886,10 @@ test('53.2.1 строка «Индекс»: остановка посреди ф
     running: false,
     stopping: false
   }
-  const nav = page.locator('[data-tour="sessions-sidebar"]')
+  // Новый вид (v1.0.3, задача T124): строка «Индекс» — в глобальной навигации, вкладки
+  // «Сеансы» больше нет.
+  const nav = page.locator('[data-slot="global-nav"]')
 
-  await page.getByRole('tab', { name: 'Сеансы' }).click()
   await send({ ...idle, interrupted: { rel_path: 'pdf/Отчёт ИГИ.pdf', source_id: 'tasks' } })
   const row = nav.getByRole('button', { name: /^Индекс · требует внимания/ })
   await expect(row).toBeVisible()

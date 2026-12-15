@@ -5,6 +5,7 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in two user-visible hints -> ours (SPEC C12)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 /**
@@ -46,6 +47,7 @@ import type {
   RosterRow,
   SessionPreview
 } from './types'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 export const ROSTER_KEY = [ID, 'roster']
 // Bounded retries. `retry: true` keeps React Query in isLoading until the
@@ -1626,7 +1628,7 @@ export function newBotChat(bot: RosterRow) {
     host.notify?.({
       kind: 'error',
       message:
-        getPluginCtx()?.i18n?.t('bot.openAnotherChatUnsupported') ?? 'Update AECPilot to open another bot chat.'
+        getPluginCtx()?.i18n?.t('bot.openAnotherChatUnsupported') ?? aecLit('Update AECPilot to open another bot chat.')
     })
 
     return
@@ -1638,7 +1640,7 @@ export function newBotChat(bot: RosterRow) {
     host.notify?.({
       kind: 'error',
       message:
-        getPluginCtx()?.i18n?.t('bot.openAnotherChatUnsupported') ?? 'Update AECPilot to open another bot chat.'
+        getPluginCtx()?.i18n?.t('bot.openAnotherChatUnsupported') ?? aecLit('Update AECPilot to open another bot chat.')
     })
 
     return

@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/components/assistant-ui/thread/index.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import './redesign.css'
 
@@ -29,6 +31,7 @@ import { useI18n } from '@/i18n'
 import { type ChatMessage, messageRowIds } from '@/lib/chat-messages'
 import { $webappSignedOut } from '@/store/boot'
 import { notifyError } from '@/store/notifications'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 type ThreadLoadingState = 'response' | 'session'
 
@@ -135,7 +138,7 @@ export const Thread = memo(function Thread({
 
     closeRestoreConfirm()
     void Promise.resolve(onRestoreToMessage(messageId, { text, userOrdinal })).catch((error: unknown) => {
-      notifyError(error, 'Restore failed')
+      notifyError(error, aecLit('Restore failed'))
     })
   }, [closeRestoreConfirm, onRestoreToMessage, restoreConfirmTarget])
 

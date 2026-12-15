@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/plugins/hermes-bots/profile-ops.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 /**
  * The profile operations that reach the gateway rather than the screen:
@@ -45,6 +47,7 @@ import {
 import { aliasMetaFor, botConnectionRoute, botRouteKey, requestForBot } from './routing'
 import { getPluginCtx } from './shared'
 import type { BotMeta, RosterRow } from './types'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 /** The connection whose Redesign avatar record this row owns. */
 function mirrorConnectionId(bot: RosterRow): string | undefined {
@@ -533,7 +536,7 @@ export async function duplicateBot(source: RosterRow, roster: RosterRow[]) {
       } as RosterRow,
       {
         ...look,
-        title: meta.title ? `${meta.title} (copy)` : ''
+        title: meta.title ? aecLit('{0} (copy)', meta.title) : ''
       }
     )
   }

@@ -3,13 +3,16 @@
  * Source:  apps/desktop/src/components/assistant-ui/thread/agent-delivery.tsx
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { type ToolCallMessagePartProps } from '@assistant-ui/react'
 import { type FC, useEffect, useState } from 'react'
 
 import { messageContentText } from '@/components/assistant-ui/thread/content'
 import { AGENT_MESSAGE_RE, agentAvatarCache, resolveAgentAvatar } from '@/components/assistant-ui/thread/user-message'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 // Sender-side inter-agent delivery: `hermes -p <agent> chat … -q "Message
 // from 🤖 <sender>…"` run through the terminal tool IS the messaging
@@ -176,7 +179,7 @@ export const AgentDeliveryNotice: FC<ToolCallMessagePartProps> = props => {
         <span className="flex items-center justify-center gap-1.5">
           <AgentGlyph handle={target} />
           <span className="wrap-anywhere">
-            {pending ? 'Messaging' : 'Messaged'} {target}
+            {pending ? aecLit('Messaging') : aecLit('Messaged')} {target}
             {pending ? '…' : ''}
           </span>
         </span>
@@ -185,7 +188,7 @@ export const AgentDeliveryNotice: FC<ToolCallMessagePartProps> = props => {
         <div className={NOTICE_CLASS} data-slot="aui_agent-reply-notice">
           <span className="flex items-center justify-center gap-1.5">
             <AgentGlyph handle={target} />
-            <span className="wrap-anywhere">Message from {target}</span>
+            <span className="wrap-anywhere">{aecLit('Message from')}{' '}{target}</span>
           </span>
           <details className="self-center">
             <summary className="cursor-pointer select-none text-center text-muted-foreground/45 hover:text-muted-foreground/70">

@@ -3,11 +3,14 @@
  * Source:  apps/desktop/src/themes/use-skin-command.ts
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useCallback } from 'react'
 
 import { useTheme } from './context'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 // Old names land on a shipped theme so muscle memory works. `gold`/`hermes`
 // only ever meant the classic gold look, so they reach Classic Hermes; `default`
@@ -29,7 +32,7 @@ export function useSkinCommand() {
       const arg = rawArg.trim()
 
       if (!availableThemes.length) {
-        return 'No desktop themes are available.'
+        return aecLit('No desktop themes are available.')
       }
 
       const activeIndex = Math.max(
@@ -41,7 +44,7 @@ export function useSkinCommand() {
         const next = availableThemes[(activeIndex + 1) % availableThemes.length]
         setTheme(next.name)
 
-        return `Desktop theme switched to ${next.label}.`
+        return aecLit('Desktop theme switched to {0}.', next.label)
       }
 
       if (arg === 'list' || arg === 'ls' || arg === 'status') {
@@ -58,12 +61,12 @@ export function useSkinCommand() {
       )
 
       if (!target) {
-        return `Unknown desktop theme: ${arg}\nAvailable: ${availableThemes.map(t => t.name).join(', ')}`
+        return aecLit('Unknown desktop theme: {0}\nAvailable: {1}', arg, availableThemes.map(t => t.name).join(', '))
       }
 
       setTheme(target.name)
 
-      return `Desktop theme switched to ${target.label}.`
+      return aecLit('Desktop theme switched to {0}.', target.label)
     },
     [availableThemes, setTheme, themeName]
   )

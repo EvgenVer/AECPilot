@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/capabilities/catalog/catalog-discovery.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import './catalog-discovery.css'
 
@@ -23,6 +25,7 @@ import { CatalogDeveloper } from './catalog-developer'
 import { CatalogFeaturedSlider } from './catalog-featured-slider'
 import { CatalogMoreButton } from './catalog-more-button'
 import { catalogCategories } from './catalog-query'
+import { aecCatalogLabel, aecLit } from '../../../../shared/i18n/donor-literals'
 
 /** Fewest cards a category needs for its own shelf; smaller ones share "More to explore". */
 const MIN_SHELF = 3
@@ -102,7 +105,7 @@ const discoveryShelves = memoArgs(
     const sections: [string, string, CatalogEntry[]][] = (
       kind === 'plugins'
         ? groupCatalogPlugins(remaining).map(
-            ([key, items]) => [key, PLUGIN_CATEGORIES[key].label, items] as [string, string, CatalogEntry[]]
+            ([key, items]) => [key, aecCatalogLabel(key, PLUGIN_CATEGORIES[key].label), items] as [string, string, CatalogEntry[]]
           )
         : skillSections(remaining)
     ).sort((a, b) => topStars(b[2]) - topStars(a[2]))
@@ -224,7 +227,7 @@ export const CatalogDiscovery = memo(function CatalogDiscovery({ entries, kind, 
                     {catalogLabel(label)}
                   </Button>
                 </h2>
-                <p>{kind === 'plugins' ? PLUGIN_CATEGORIES[category]?.blurb : t.catalog.skillsFor(catalogLabel(label))}</p>
+                <p>{kind === 'plugins' ? aecLit(PLUGIN_CATEGORIES[category]?.blurb ?? '') : t.catalog.skillsFor(catalogLabel(label))}</p>
               </div>
               {items.length > packed.length && (
                 <Button onClick={() => onCategory(category)} size="inline" variant="text">

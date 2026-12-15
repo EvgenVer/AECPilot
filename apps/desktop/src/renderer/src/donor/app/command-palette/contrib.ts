@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/command-palette/contrib.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 /**
  * Command-palette contribution surface — `palette` data contributions become
@@ -16,6 +18,7 @@ import { useStore } from '@nanostores/react'
 import { useContributions } from '@/contrib/react/use-contributions'
 import type { IconComponent } from '@/lib/icons'
 import { $offeredKeybindActions, keybindAction, type KeybindActionMeta } from '@/lib/keybinds/actions'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 export const PALETTE_AREA = 'palette'
 
@@ -54,6 +57,7 @@ export function usePaletteContributions(): PaletteContributionRow[] {
 
   return useContributions(PALETTE_AREA)
     .map(c => ({ key: `${c.source ?? 'core'}:${c.id}`, ...(c.data as PaletteContribution) }))
+    .map(item => ({ ...item, label: item.label && aecLit(item.label) }))
     .filter(item => Boolean(item.label && item.run) && actionOffered(item.action, offered))
 }
 
@@ -75,7 +79,7 @@ export function paletteToggle(
 
   const data: PaletteContribution = {
     ...rest,
-    detail: () => (get() ? 'on' : 'off'),
+    detail: () => aecLit(get() ? 'on' : 'off'),
     detailVariant: 'state',
     keepOpen: true,
     keywords: [...keywords, 'on', 'off', 'enable', 'disable'],

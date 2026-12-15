@@ -119,7 +119,19 @@ const OVERRIDES: Record<string, string> = {
 
   // Их подсказка поиска тем обещает VS Code Marketplace — эта половина поля
   // снята правкой [3] в `appearance-settings.tsx` (HX14).
-  'settings.appearance.themeSearchPlaceholder': 'Поиск по вашим темам…'
+  'settings.appearance.themeSearchPlaceholder': 'Поиск по вашим темам…',
+
+  // Режимы нового вида (SPEC UR67): второй называется «Подробный», а не «Расширенный», и
+  // обращён к инженеру, а не к разработчику.
+  'interfaceMode.hint': 'Меняет то, что показано, а не то, что умеет агент.',
+  'interfaceMode.sessionNote':
+    'Задано простым режимом. Изменение здесь действует до конца сеанса; переключитесь в подробный, чтобы сделать его своим.',
+  'interfaceMode.simple.description': 'Боковая панель и чат; технические подробности спрятаны.',
+  'interfaceMode.advanced.label': 'Подробный',
+  'interfaceMode.advanced.description':
+    'Всё на виду: файлы, правки, строка состояния, подробности инструментов и раскладки, как вы их настроили.',
+  'interfaceMode.actions.switchToAdvanced': 'Переключиться в подробный режим',
+  'interfaceMode.actions.currentlyAdvanced': 'Сейчас подробный режим'
 }
 
 // Три строки предпросмотра, которых нет в их русском каталоге (он падал на

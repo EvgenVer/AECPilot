@@ -15,6 +15,7 @@
  *       (`aec/viewers/DocumentLink`) before the preview branches; a file outside
  *       the project falls back to their `PreviewAttachment` inside that
  *       component. Web pages, HTML and images keep their branches unchanged.
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 'use client'
@@ -92,6 +93,7 @@ import { LinearIssueLink } from './linear-issue-link'
 import { ResizableMarkdownTable, ResizableMarkdownTh } from './markdown-table'
 import { ToolMediaSlot } from './tool-media-slot'
 import { paragraphPlainText, TranscriptDirectiveLeaf, useResolvedParagraph } from './transcript-directive'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 // Math rendering plugin (KaTeX). Configured once at module scope — the
 // plugin is stateless beyond its internal cache so re-creating per-render
@@ -448,9 +450,9 @@ function MarkdownImageContent({
   if (image.failed) {
     return (
       <span className="my-2 block text-sm text-muted-foreground" data-slot="aui_markdown-image">
-        Couldn&apos;t load {name}.{' '}
+        {aecLit("Couldn't load")}{' '}{name}.{' '}
         <button className="ref font-medium text-foreground" onClick={open} type="button">
-          Open image
+          {aecLit('Open image')}
         </button>
         {openFailed && <OpenMediaFailedNote name={name} />}
       </span>
@@ -498,7 +500,7 @@ function MarkdownImageContent({
         />
       ) : (
         <span className={cn('block overflow-hidden text-sm text-muted-foreground', framed && 'absolute inset-0')}>
-          Loading {name}...
+          {aecLit('Loading {0}...', name)}
         </span>
       )}
     </span>

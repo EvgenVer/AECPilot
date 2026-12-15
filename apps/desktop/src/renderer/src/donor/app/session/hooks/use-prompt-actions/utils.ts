@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/session/hooks/use-prompt-actions/utils.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import type { AppendMessage } from '@assistant-ui/react'
 import { JsonRpcGatewayError } from '@hermes/shared'
@@ -20,6 +22,7 @@ import type { ComposerAttachment } from '@/store/composer'
 
 import { registerRecoveredRuntime, singleFlightSessionResume, takeRecoveredRuntime } from './single-flight-resume'
 import type { SubmissionDestination } from './submission-destination'
+import { aecLit } from '../../../../../shared/i18n/donor-literals'
 
 export type GatewayRequest = <T>(method: string, params?: Record<string, unknown>, timeoutMs?: number) => Promise<T>
 
@@ -687,22 +690,22 @@ export function renderRpcResult(response: unknown, name: string): string {
     const text = typeof r.text === 'string' ? r.text : ''
 
     if (r.status === 'queued') {
-      return text ? `Steered · "${text}" queued for next tool call` : 'Steered next tool call'
+      return text ? aecLit('Steered · "{0}" queued for next tool call', text) : aecLit('Steered next tool call')
     }
 
-    return 'Steer rejected — agent declined input'
+    return aecLit('Steer rejected — agent declined input')
   }
 
   // process.stop — { killed: number }
   if ('killed' in r && typeof r.killed === 'number') {
     return r.killed > 0
-      ? `Stopped ${r.killed} background process${r.killed === 1 ? '' : 'es'}.`
-      : 'No background processes to stop.'
+      ? aecLit('Stopped {0} background process{1}.', r.killed, r.killed === 1 ? '' : 'es')
+      : aecLit('No background processes to stop.')
   }
 
   // session.save — { file }
   if (typeof r.file === 'string' && r.file) {
-    return `Saved transcript to ${r.file}`
+    return aecLit('Saved transcript to {0}', r.file)
   }
 
   // session.status — { output }
@@ -735,7 +738,7 @@ export function renderRpcResult(response: unknown, name: string): string {
   // agents.list — { processes: [{ session_id, command, status, uptime }] }
   if (Array.isArray(r.processes)) {
     if (r.processes.length === 0) {
-      return 'No background tasks running.'
+      return aecLit('No background tasks running.')
     }
 
     return r.processes

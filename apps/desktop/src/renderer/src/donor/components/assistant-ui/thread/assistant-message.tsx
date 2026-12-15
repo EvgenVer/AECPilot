@@ -10,6 +10,7 @@
  *   [3] the per-answer "read aloud" button (and, since 0.23, its item in the
  *       touch actions menu) is not rendered — all voice is SPEC HX19 since the
  *       owner decision 2026-10-07
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 import { useActionBarReload } from '@assistant-ui/core/react'
@@ -119,6 +120,7 @@ import { sessionTileDelegate } from '@/store/session-states'
 import { setSettingsScope } from '@/store/settings-scope'
 import { notifyThreadEditOpen } from '@/store/thread-scroll'
 import { $voicePlayback } from '@/store/voice-playback'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 // Stable empty identity for the settled-parts selector — a fresh [] per render
 // would re-derive the changed-files card on every message re-render.
@@ -211,7 +213,7 @@ const InterAgentCollapsedNotice: FC<{ sender: string }> = ({ sender }) => (
   <div className="flex max-w-[min(86%,44rem)] flex-col gap-0.5 self-center px-2 py-0.5 text-xs leading-5 text-muted-foreground">
     <span className="flex items-center justify-center gap-1.5">
       <Codicon className="shrink-0 text-muted-foreground" name="arrow-small-right" size="0.8125rem" />
-      <span className="wrap-anywhere">Replied to {sender}</span>
+      <span className="wrap-anywhere">{aecLit('Replied to')}{' '}{sender}</span>
     </span>
     <details className="self-center">
       <summary className="cursor-pointer select-none text-center text-muted-foreground hover:text-foreground">

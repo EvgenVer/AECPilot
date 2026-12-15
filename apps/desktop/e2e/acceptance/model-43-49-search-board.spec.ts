@@ -49,7 +49,7 @@ async function ui(): Promise<Page> {
 /** В чат: новый сеанс из боковой панели — с экрана доски или навыков. */
 async function toChat(page: Page): Promise<void> {
   await page
-    .getByRole('button', { name: /^(Новый сеанс|New session)/ })
+    .getByRole('button', { name: /^(Новый (сеанс|чат)|New (session|chat))/ })
     .first()
     .click()
   await expect(page.getByRole('textbox', { name: /Message|Сообщение/ })).toBeVisible({

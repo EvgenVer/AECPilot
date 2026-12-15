@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/plugins/hermes-bots/recent-session.ts
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 /**
  * "Open recent session" (hermes-agent#93054): a bot row's left click always
@@ -27,6 +29,7 @@ import { prepareBotSource, resolveExpectHistory } from './canonical-chat'
 import { openRosterBot } from './roster-actions'
 import { botConnectionRoute, botWorkspaceOwnerKey, setBotsWorkspaceOwner } from './routing'
 import type { RosterRow } from './types'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 /** The listed session the menu item would open, or null when the profile has
  *  none yet (a brand-new bot whose only conversation is its hidden Bot Chat). */
@@ -79,7 +82,7 @@ export async function openBotRecentSession(bot: RosterRow): Promise<boolean> {
 
     return true
   } catch (error) {
-    host.notifyError?.(error, 'Could not open the recent session')
+    host.notifyError?.(error, aecLit('Could not open the recent session'))
 
     return false
   }

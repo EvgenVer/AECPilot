@@ -73,12 +73,25 @@ async function ui(): Promise<Page> {
     // («Не удалось загрузить этот сеанс») — жмём «Повторить», как человек.
     await reviveStrandedSession(page)
   }
-  const vaultTab = page.getByRole('tab', { name: /Vault/ })
-  await expect(vaultTab).toBeVisible({ timeout: 30000 })
-  if ((await vaultTab.getAttribute('aria-selected')) !== 'true') await vaultTab.click()
   const showRight = page.getByRole('button', { name: /Показать правую панель|Show right sidebar/ })
   if ((await showRight.count()) > 0) await showRight.click()
+  await expect(page.getByRole('tab', { name: /Vault/ })).toBeVisible({ timeout: 30000 })
+  // Новый вид (v1.0.3, задача T124): дерево и просмотрщик — вкладки одной правой полосы.
+  // Блок проверяет просмотрщик: впереди «Документ», когда он есть; шаги по дереву сами
+  // переходят на «Vault» (`showVault`).
+  const documentTab = page.getByRole('tab', { name: /^(Документ|Document)$/ })
+  if ((await documentTab.count()) > 0) await selectTab(documentTab)
+  else await showVault(page)
   return page
+}
+
+async function selectTab(tab: Locator): Promise<void> {
+  if ((await tab.first().getAttribute('aria-selected')) !== 'true') await tab.first().click()
+}
+
+/** Вкладка «Vault» правой полосы — перед каждым шагом по дереву. */
+async function showVault(page: Page): Promise<void> {
+  await selectTab(page.getByRole('tab', { name: /Vault/ }))
 }
 
 /** Строка дерева (vault или источника) по `title` — пути узла. */
@@ -94,6 +107,7 @@ function row(page: Page, title: string): Locator {
 
 /** Открыть файл кликом по строке дерева. */
 async function openFromTree(page: Page, title: string): Promise<void> {
+  await showVault(page)
   const target = row(page, title)
   await expect(target).toBeVisible({ timeout: 30000 })
   await target.locator('button').first().click()
@@ -101,6 +115,7 @@ async function openFromTree(page: Page, title: string): Promise<void> {
 
 /** Развернуть источник `source-a`, если свёрнут. */
 async function expandSourceA(page: Page): Promise<void> {
+  await showVault(page)
   if ((await row(page, SAMPLE.docx).count()) === 0) {
     await row(page, sample.sourceA).locator('button').first().click()
     await expect(row(page, SAMPLE.docx)).toBeVisible({ timeout: 30000 })
@@ -170,6 +185,7 @@ test('подготовка: проект открыт, источник подк
   await stand.get().app.evaluate(({ dialog }, target) => {
     dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [target] })) as never
   }, sample.sourceA)
+  await showVault(opened)
   await opened.getByRole('button', { name: /Connect a folder|Подключить папку/ }).click()
   await expect(row(opened, sample.sourceA)).toBeVisible({ timeout: 30000 })
   const sources = await opened.evaluate(() => window.aecpilot.listSources())
@@ -884,6 +900,7 @@ test('T74 файл, созданный снаружи, появляется в �
     'utf-8'
   )
   // Ни одного нажатия «обновить»: строка приходит по наблюдению за папкой.
+  await showVault(page)
   await expect(row(page, `notes/${LINKS_MD}`)).toBeVisible({ timeout: 30000 })
 })
 
@@ -1034,6 +1051,7 @@ test('T79 «Упомянуть в чате»: две плашки, агенту 
   const page = await ui()
   const composer = await reviveStrandedSession(page)
   await clearNotifications(page)
+  await showVault(page)
   await row(page, `notes/${LINKS_MD}`).click({ button: 'right' })
   await page.getByRole('menuitem', { name: /^(Упомянуть в чате|Mention in chat)$/ }).click()
   await row(page, 'notes').first().click({ button: 'right' })

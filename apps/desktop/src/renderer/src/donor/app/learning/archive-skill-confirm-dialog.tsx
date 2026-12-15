@@ -5,12 +5,14 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in the archive notice → ours (SPEC C12)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { deleteLearningNode, type ProfileScope } from '@/hermes'
 import { type Translations, useI18n } from '@/i18n'
 import { notify } from '@/store/notifications'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 export const ARCHIVE_SKILL_DESCRIPTION = 'The skill is archived and can be restored from the skills screen.'
 
@@ -63,7 +65,7 @@ export function ArchiveSkillConfirmDialog({
 
   return (
     <ConfirmDialog
-      confirmLabel="Archive"
+      confirmLabel={aecLit('Archive')}
       description={ARCHIVE_SKILL_DESCRIPTION}
       destructive
       dismissOnConfirm
@@ -81,7 +83,7 @@ export function ArchiveSkillConfirmDialog({
         )
       }}
       open={open}
-      title={`Archive ${skillName}?`}
+      title={aecLit('Archive {0}?', skillName)}
     />
   )
 }

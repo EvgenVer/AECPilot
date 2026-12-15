@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/chat/sidebar/split-submenu.tsx
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { Codicon } from '@/components/ui/codicon'
 import {
@@ -20,6 +22,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { triggerHaptic } from '@/lib/haptics'
 import type { SplitDir } from '@/store/session-states'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 /** The leaf + submenu components for one menu flavour, so the split submenu
  *  renders in either the `…` dropdown or a right-click context menu. */
@@ -90,7 +93,7 @@ export function SplitSubmenu({ close, disabled, kit, label, onSplit }: SplitSubm
         {SPLIT_DIRS.map(({ dir, icon, label: dirLabel }) => (
           <Item key={dir} onSelect={() => split(dir)}>
             <Codicon name={icon} size="0.875rem" />
-            <span>{dirLabel}</span>
+            <span>{aecLit(dirLabel)}</span>
           </Item>
         ))}
       </SubContent>

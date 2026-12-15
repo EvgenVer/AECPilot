@@ -17,6 +17,7 @@ import { CloseOnEscape } from '../CloseOnEscape'
 
 import { CHANNEL_DISCLOSURE_ITEMS, extraDisclosureItems } from './disclosure-pure'
 import { $channelConsent } from './store'
+import { ModalPortal } from '../shell/ModalPortal'
 
 export default function ChannelDisclosureDialog(): React.JSX.Element | null {
   const request = useStore($channelConsent)
@@ -27,42 +28,46 @@ export default function ChannelDisclosureDialog(): React.JSX.Element | null {
   const title = t('channels.disclosure.title', request.platformName)
 
   return (
-    <div
-      className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-black/40 p-4"
-      role="presentation"
-      onClick={() => request.answer(false)}
-    >
-      <CloseOnEscape onClose={() => request.answer(false)} />
+    <ModalPortal>
       <div
-        aria-label={title}
-        aria-modal="true"
-        className="flex w-full max-w-md flex-col gap-4 rounded-lg border border-(--stroke-nous) bg-(--ui-chat-bubble-background) p-5 shadow-lg"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
+        className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-black/40 p-4"
+        role="presentation"
+        onClick={() => request.answer(false)}
       >
-        <h2 className="text-sm font-semibold text-(--ui-text-primary)">{title}</h2>
+        <CloseOnEscape onClose={() => request.answer(false)} />
+        <div
+          aria-label={title}
+          aria-modal="true"
+          className="flex max-h-full w-full max-w-md flex-col gap-4 overflow-y-auto rounded-lg border border-(--stroke-nous) bg-(--ui-chat-bubble-background) p-5 shadow-lg"
+          onClick={(event) => event.stopPropagation()}
+          role="dialog"
+        >
+          <h2 className="text-sm font-semibold text-(--ui-text-primary)">{title}</h2>
 
-        <p className="text-xs text-(--ui-text-secondary)">{t('channels.disclosure.lead')}</p>
+          <p className="text-xs text-(--ui-text-secondary)">{t('channels.disclosure.lead')}</p>
 
-        <ul className="flex list-disc flex-col gap-1.5 pl-4 text-xs text-(--ui-text-secondary)">
-          {[...CHANNEL_DISCLOSURE_ITEMS, ...extraDisclosureItems(request.platformId)].map(
-            (item) => (
-              <li key={item}>{t(item)}</li>
-            )
-          )}
-        </ul>
+          <ul className="flex list-disc flex-col gap-1.5 pl-4 text-xs text-(--ui-text-secondary)">
+            {[...CHANNEL_DISCLOSURE_ITEMS, ...extraDisclosureItems(request.platformId)].map(
+              (item) => (
+                <li key={item}>{t(item)}</li>
+              )
+            )}
+          </ul>
 
-        <p className="text-xs text-(--ui-text-secondary)">{t('channels.disclosure.reversible')}</p>
+          <p className="text-xs text-(--ui-text-secondary)">
+            {t('channels.disclosure.reversible')}
+          </p>
 
-        <div className="flex justify-end gap-2">
-          <Button onClick={() => request.answer(false)} size="sm" variant="ghost">
-            {t('common.cancel')}
-          </Button>
-          <Button onClick={() => request.answer(true)} size="sm">
-            {t('channels.disclosure.confirm')}
-          </Button>
+          <div className="flex justify-end gap-2">
+            <Button onClick={() => request.answer(false)} size="sm" variant="ghost">
+              {t('common.cancel')}
+            </Button>
+            <Button onClick={() => request.answer(true)} size="sm">
+              {t('channels.disclosure.confirm')}
+            </Button>
+          </div>
         </div>
       </div>
-    </div>
+    </ModalPortal>
   )
 }

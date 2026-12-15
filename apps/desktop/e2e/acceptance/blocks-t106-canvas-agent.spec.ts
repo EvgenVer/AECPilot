@@ -158,12 +158,17 @@ test('AC18.5 правка в окне холста сразу видна в ок
 
   // The canvas window is a window of its own: it maximizes (a second screen is checked
   // by hand — the test machine has one).
-  const maximized = await stand.get().app.evaluate(({ BrowserWindow }, title) => {
-    const win = BrowserWindow.getAllWindows().find((one) => one.getTitle().includes(title))
-    if (!win) return null
-    win.maximize()
-    return new Promise<boolean>((resolve) => setTimeout(() => resolve(win.isMaximized()), 500))
-  }, NAME)
-  expect(maximized).toBe(true)
+  const canvasWindow = (action: 'maximize' | 'state') =>
+    stand.get().app.evaluate(
+      ({ BrowserWindow }, { title, action }) => {
+        const win = BrowserWindow.getAllWindows().find((one) => one.getTitle().includes(title))
+        if (action === 'maximize') win?.maximize()
+        return win?.isMaximized() ?? null
+      },
+      { title: NAME, action }
+    )
+  await canvasWindow('maximize')
+  // Windows reports the new state after its animation, so wait for it instead of a fixed pause.
+  await expect.poll(() => canvasWindow('state'), { timeout: 10000 }).toBe(true)
   await record(test.info(), board)
 })

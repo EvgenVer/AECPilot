@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/chat/sidebar/portal/portal-bot-agent-items.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { atom } from 'nanostores'
@@ -48,6 +50,7 @@ import { useAgentRosterRow } from '../agent-sections'
 import { agentOwner, type SimplifiedAgent } from '../use-simplified-agents'
 
 import { openAgentScreen, useScreenBot } from './portal-agent-screen'
+import { aecLit } from '../../../../../shared/i18n/donor-literals'
 
 const LazyEditProfileDialog = lazy(async () => ({
   default: (await import('@/plugins/hermes-bots/edit-profile-dialog')).EditProfileDialog
@@ -176,11 +179,11 @@ export function PortalBotAgentItems({ agent, kit }: { agent: SimplifiedAgent; ki
       <kit.Separator />
       <kit.Item onSelect={() => void openRosterBot(bot, { intent: 'tab', label: agent.label })}>
         <Codicon aria-hidden name="go-to-file" size="1rem" />
-        <span>Open in new tab</span>
+        <span>{aecLit('Open in new tab')}</span>
       </kit.Item>
       <kit.Item disabled={!hasRecent} onSelect={() => void openBotRecentSession(bot)}>
         <Codicon aria-hidden name="history" size="1rem" />
-        <span>Open recent session</span>
+        <span>{aecLit('Open recent session')}</span>
       </kit.Item>
       <kit.Item onSelect={togglePin}>
         <Codicon aria-hidden name="pin" size="1rem" />
@@ -224,7 +227,7 @@ export function PortalBotAgentItems({ agent, kit }: { agent: SimplifiedAgent; ki
         className="portal-agent-menu-setting"
         onSelect={() => setActivityToasts(!activityToasts)}
       >
-        Activity notifications
+        {aecLit('Activity notifications')}
       </kit.CheckboxItem>
     </>
   )

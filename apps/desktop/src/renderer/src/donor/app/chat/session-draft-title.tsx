@@ -3,13 +3,16 @@
  * Source:  apps/desktop/src/app/chat/session-draft-title.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useI18n } from '@/i18n'
 import { NEW_SESSION_TITLE } from '@/lib/chat-runtime'
 import { useStoreSelector } from '@/lib/use-session-slice'
 import { $draftTitles, draftTitleIn } from '@/store/composer'
 import { usePortalShell } from '@/store/shell-variant'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 export interface SessionDraftTitleProps {
   /** The draft's composer key — a tile's stored session id, or null for the
@@ -37,5 +40,5 @@ export function SessionDraftTitle({ scope }: SessionDraftTitleProps) {
   // Classic keeps main's fixed English placeholder. The redesign calls the
   // not-yet-named chat "Untitled chat" in every locale, matching its sidebar row
   // (HADESK-587).
-  return draft || (portal ? t.sidebar.row.untitledPlaceholder : NEW_SESSION_TITLE)
+  return draft || (portal ? t.sidebar.row.untitledPlaceholder : aecLit(NEW_SESSION_TITLE))
 }

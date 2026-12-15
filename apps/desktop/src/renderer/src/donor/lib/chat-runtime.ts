@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/lib/chat-runtime.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import type { ThreadMessage } from '@assistant-ui/react'
 import type { ModelOptionsResult } from '@hermes/shared'
@@ -16,6 +18,7 @@ import { branchRowSessions, type ChatMessage, type ChatMessagePart, chatMessageT
 import { foldPersonalityName } from '@/lib/personalities'
 import type { ComposerAttachment } from '@/store/composer'
 import type { SessionInfo } from '@/types/hermes'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 export { BUILTIN_PERSONALITIES } from '@/lib/personalities'
 
@@ -70,7 +73,7 @@ export function markReasoningEffortPending(state: ClientSessionState): ClientSes
 }
 
 export function sessionTitle(session: SessionInfo): string {
-  return session.title?.trim() || session.preview?.trim() || 'Untitled session'
+  return session.title?.trim() || session.preview?.trim() || aecLit('Untitled session')
 }
 
 /** What a session is called before it has been sent — and before its composer

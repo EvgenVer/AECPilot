@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/settings/memory/connect.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -15,6 +17,7 @@ import { notifyError } from '@/store/notifications'
 import type { MemoryProviderOAuthStatus } from '@/types/hermes'
 
 import { useSettingsRequestScope } from '../profile-scope'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 const POLL_MS = 1500
 const POLL_TIMEOUT_MS = 120_000
@@ -87,7 +90,7 @@ export function MemoryConnect({ profile: requestedProfile, provider }: { profile
     } catch (err) {
       setPhase('error')
       setDetail('Could not start the connection.')
-      notifyError(err, 'Failed to start connection')
+      notifyError(err, aecLit('Failed to start connection'))
 
       return
     }
@@ -136,7 +139,7 @@ export function MemoryConnect({ profile: requestedProfile, provider }: { profile
     return null
   }
 
-  const connectLabel = connected ? (auth === 'apikey' ? 'Connect via OAuth' : 'Reconnect') : 'Connect'
+  const connectLabel = connected ? (auth === 'apikey' ? aecLit('Connect via OAuth') : aecLit('Reconnect')) : aecLit('Connect')
 
   return (
     <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
@@ -150,10 +153,10 @@ export function MemoryConnect({ profile: requestedProfile, provider }: { profile
         <>
           <span className="inline-flex items-center gap-1.5 text-muted-foreground">
             <Loader2 className="size-3 animate-spin" />
-            Waiting for browser consent…
+            {aecLit('Waiting for browser consent…')}
           </span>
           <Button className="h-auto p-0 text-xs" onClick={cancel} size="sm" type="button" variant="link">
-            Cancel
+            {aecLit('Cancel')}
           </Button>
         </>
       ) : (

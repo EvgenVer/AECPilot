@@ -5,6 +5,7 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] removed the first-open real-profile consent dialog — SPEC HX36 (owner decision 2026-11-23)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 // Side-effect import: watches the turn edge so the overlay keeps a pulse while
@@ -96,6 +97,7 @@ import { type PreviewInputEvent } from './preview-input'
 import { PREVIEW_BROWSER_ATTR, registerPreviewNav } from './preview-nav'
 import { registerPreviewPageReader } from './preview-reader'
 import { watchPreviewDocumentLifecycle } from './preview-script-runner'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 type PreviewWebview = HTMLElement &
   PreviewNavigationSurface & {
@@ -627,7 +629,7 @@ export function PreviewPane({
       if (!result.ok) {
         notify({
           kind: 'warning',
-          message: result.error || 'Could not add Browser comments to the original chat.',
+          message: result.error || aecLit('Could not add Browser comments to the original chat.'),
           title: copy.annotate
         })
 

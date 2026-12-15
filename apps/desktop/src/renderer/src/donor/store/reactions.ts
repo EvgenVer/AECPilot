@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/store/reactions.ts
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import type { ChatMessage } from '@/lib/chat-messages'
 import { $gateway } from '@/store/gateway'
@@ -11,6 +13,7 @@ import { notifyError } from '@/store/notifications'
 import { $activeSessionId, $messages, $selectedStoredSessionId, setMessages } from '@/store/session'
 import { requestForOwnedSession } from '@/store/session-states'
 import type { MessageReaction } from '@/types/hermes'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 /** The six iOS Tapback defaults, in Apple's order. */
 export const QUICK_REACTIONS = ['❤️', '👍', '👎', '😂', '‼️', '❓'] as const
@@ -79,7 +82,7 @@ export async function toggleMessageReaction(
   const gateway = $gateway.get()
 
   if (!sessionId || !gateway) {
-    notifyError(new Error(!sessionId ? 'No active session' : 'Gateway not connected'), 'Could not react')
+    notifyError(new Error(!sessionId ? 'No active session' : 'Gateway not connected'), aecLit('Could not react'))
 
     return
   }
@@ -117,6 +120,6 @@ export async function toggleMessageReaction(
     // Be optimistic, THEN honest: a rejected write rolls back visibly and says
     // why, instead of the reaction quietly vanishing (desktop AGENTS.md).
     writeReactions(message.id, snapshot ?? [])
-    notifyError(err, 'Could not react')
+    notifyError(err, aecLit('Could not react'))
   }
 }

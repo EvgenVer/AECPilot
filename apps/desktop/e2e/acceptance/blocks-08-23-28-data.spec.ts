@@ -388,16 +388,13 @@ test('25.5.1 объяснение пустоты говорит ПОЧЕМУ: г
 
 // ───────────────── Блок 23. Список сессий ─────────────────
 
-/** Ручка перетаскивания строки сессии — единственная её часть с точным
- *  именем `Reorder <заголовок>` (имена обёрток растут с плотностью: в них
- *  попадают модель, число сообщений и предпросмотр). */
-function sessionHandle(page: Page, title: string): Locator {
-  return page.getByRole('button', { name: `Reorder ${title}`, exact: true })
-}
-
-/** Обёртка строки сессии (её высота меняется с плотностью). */
+/** Строка сессии — кнопка строки боковой панели. Новый вид (v1.0.3, задача T124): ручки
+ *  «Reorder …» у строки больше нет. Видимые только: такие же кнопки есть в скрытой панели. */
 function sessionRowShell(page: Page, title: string): Locator {
-  return sessionHandle(page, title).locator('xpath=ancestor::*[contains(@class,"row-hover")][1]')
+  return page
+    .locator('button[data-slot="row-button"]:visible')
+    .filter({ hasText: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) })
+    .first()
 }
 
 async function rowHeight(page: Page, title: string): Promise<number> {
@@ -411,7 +408,7 @@ async function openSettings(page: Page, query: string): Promise<void> {
   await page.evaluate((hash) => {
     location.hash = hash
   }, `#/settings?${query}`)
-  await expect(page.getByRole('button', { name: /Закрыть настройки|Close settings/ }))
+  await expect(page.locator('[data-slot="overlay-back"]'))
     .toBeVisible({ timeout: 15000 })
     .catch(() => undefined)
 }
@@ -425,12 +422,14 @@ async function closeSettings(page: Page): Promise<void> {
   })
 }
 
+/** Новый вид (задача T124): плотность списка — «Вид боковой панели» в «Внешнем виде»
+ *  (стандартный, компактный, сверхкомпактный). */
 async function pickDensity(page: Page, label: string): Promise<void> {
-  await openSettings(page, 'tab=config:appearance&page=window-layout')
-  const button = page.getByRole('button', { name: label, exact: true })
-  await expect(button).toBeVisible({ timeout: 15000 })
-  await button.click()
-  await expect(button).toHaveAttribute('aria-pressed', 'true')
+  await openSettings(page, 'tab=config:appearance')
+  const option = page.getByRole('radio', { name: label, exact: true })
+  await expect(option).toBeAttached({ timeout: 15000 })
+  await option.check({ force: true })
+  await expect(option).toBeChecked()
   await closeSettings(page)
 }
 
@@ -440,21 +439,29 @@ let detailedHeight = 0
 test('23.2.1 плотность списка сессий: строки стали компактнее/просторнее', async () => {
   const page = await ui()
   // Сессия «e2e» — строка, которая есть с самого начала.
-  await pickDensity(page, 'Компактно')
-  compactHeight = await rowHeight(page, 'e2e')
-  await pickDensity(page, 'Подробно')
+  // Последней выбирается НЕ умолчание: иначе проверка «пережила перезапуск» прошла бы и
+  // без сохранения.
+  await pickDensity(page, 'Стандартный')
   detailedHeight = await rowHeight(page, 'e2e')
-  expect(detailedHeight, `компактно ${compactHeight}, подробно ${detailedHeight}`).toBeGreaterThan(
-    compactHeight + 8
-  )
+  await pickDensity(page, 'Сверхкомпактный')
+  compactHeight = await rowHeight(page, 'e2e')
+  // Новый вид: сверхкомпактная строка — 32 px, стандартная — 40 px (замерено, T124).
+  expect(
+    detailedHeight,
+    `компактно ${compactHeight}, подробно ${detailedHeight}`
+  ).toBeGreaterThanOrEqual(compactHeight + 8)
 })
 
 /** Открыть меню фильтра списка сессий и его подменю сортировки. */
 async function openOrderingMenu(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: /^(Filters|Фильтры)$/ }).click()
-  const ordering = page.getByRole('menuitem', { name: /^(Ordering|Сортировка)/ })
-  await expect(ordering).toBeVisible()
-  await ordering.click()
+  // В сверхкомпактном виде (его оставляет 23.2.0) «Фильтры» живут в поле поиска чатов
+  // (`portal-sidebar-head.tsx`, useFilterInHeader) — сначала открыть поиск.
+  const filters = page.getByRole('button', { name: /^(Filters|Фильтры)$/ })
+  if (!(await filters.isVisible())) {
+    await page.getByRole('button', { name: /^(Search chats|Поиск чатов)$/ }).click()
+  }
+  await filters.click()
+  // Новый вид (v1.0.3, задача T124): сортировка — группа прямо в меню «Фильтры», без подменю.
   const created = page.getByRole('menuitemradio', { name: /^(Created|Создано)/ })
   await expect(created).toBeVisible()
   return created
@@ -505,7 +512,7 @@ test('23.1.1 сортировка Created меняет порядок, и он �
   // обновлена РАНЬШЕ (после неё в сессию правки уходит ещё один ход) — так
   // «Updated» и «Created» дают разный порядок внутри дня.
   await page
-    .getByRole('button', { name: /^Новый сеанс/ })
+    .getByRole('button', { name: /^Новый (сеанс|чат)/ })
     .first()
     .click()
   await send(page, SECOND_TITLE)
@@ -561,14 +568,11 @@ test('23.1.1 сортировка Created меняет порядок, и он �
 test('23.2.1 плотность списка сессий пережила перезапуск', async () => {
   const page = await ui()
   const height = await rowHeight(page, 'e2e')
-  expect(Math.abs(height - detailedHeight), `было ${detailedHeight}, стало ${height}`).toBeLessThan(
-    3
-  )
-  await openSettings(page, 'tab=config:appearance&page=window-layout')
-  await expect(page.getByRole('button', { name: 'Подробно', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  )
+  expect(Math.abs(height - compactHeight), `было ${compactHeight}, стало ${height}`).toBeLessThan(3)
+  await openSettings(page, 'tab=config:appearance')
+  await expect(page.getByRole('radio', { name: 'Сверхкомпактный', exact: true })).toBeChecked({
+    timeout: 15000
+  })
   await closeSettings(page)
 })
 
@@ -628,7 +632,12 @@ async function lastPickCall(): Promise<Record<string, unknown> | null> {
 
 async function pickFolder(page: Page): Promise<void> {
   await clearNotifications(page)
-  await page.getByRole('button', { name: /Add context|Добавить контекст/i }).click()
+  // Новый вид (v1.0.3, задача T124): кнопка «+» композера — «Добавить файлы или ссылки».
+  await page
+    .getByRole('button', {
+      name: /^(Add context|Add files or links|Добавить контекст|Добавить файлы или ссылки)$/i
+    })
+    .click()
   await page.getByRole('menuitem', { name: /^(Folder|Папка)/ }).click()
 }
 
@@ -743,6 +752,10 @@ test('26.2.1 лупа вложения: кнопка сохранения отк
   await expect(lightbox.locator('img')).toBeVisible({ timeout: 15000 })
   await lightbox.getByRole('button', { name: /Скачать изображение|Download image/ }).click()
   await expect.poll(async () => (await saveDialogCalls()).length, { timeout: 15000 }).toBe(1)
+  // Их сообщение живёт 5 секунд — проверяется сразу, а не в следующем тесте (как 26.6.1).
+  await expect(page.getByText(/Изображение сохранено|Image saved/)).toBeVisible({
+    timeout: 15000
+  })
 })
 
 test('26.2.2 в поле имени уже стоит `image.png`', async () => {
@@ -752,10 +765,6 @@ test('26.2.2 в поле имени уже стоит `image.png`', async () => 
 })
 
 test('26.3.1 сохранённый файл — та самая картинка', async () => {
-  const page = await mainWindow(stand.get())
-  await expect(page.getByText(/Изображение сохранено|Image saved/)).toBeVisible({
-    timeout: 15000
-  })
   const saved = join(outsideDir, 'saved-image.png')
   await expect.poll(() => existsSync(saved)).toBe(true)
   const bytes = readFileSync(saved)
@@ -841,8 +850,8 @@ test('26.6.1 экспорт профиля из палитры открывае�
   await page.keyboard.press('Control+k')
   const palette = page.getByRole('dialog').last()
   await expect(palette).toBeVisible()
-  await page.keyboard.type('Export profile')
-  const option = palette.getByRole('option', { name: /Export profile|Экспортировать профиль/ })
+  await page.keyboard.type('Экспорт профиля')
+  const option = palette.getByRole('option', { name: /Экспорт профиля/ })
   await expect(option).toBeVisible()
   // С 0.21.5 палитра ищет и по полям настроек, и первым может встать не этот
   // пункт — доводим выбор стрелкой, как с клавиатуры (мышь перехватывает
@@ -858,6 +867,16 @@ test('26.6.1 экспорт профиля из палитры открывае�
   await expect(option).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('Enter')
   await expect.poll(async () => (await saveDialogCalls()).length, { timeout: 15000 }).toBe(1)
+  // Уведомление с путём (позиция 26.6.3) проверяется здесь: их тихое сообщение в правом
+  // нижнем углу живёт 5 секунд (`store/notifications.ts`, defaultDuration) и в центр
+  // уведомлений не попадает — к следующему шагу его уже нет. С 1.0.3 оно зовёт профиль
+  // агентом: «Агент экспортирован» (новый вид, задача T124).
+  await expect(
+    page.getByText(/(Профиль|Агент) экспортирован|(Profile|Agent) exported/)
+  ).toBeVisible({
+    timeout: 30000
+  })
+  await expect(page.getByText(join(outsideDir, 'default.tar.gz'))).toBeVisible()
 })
 
 test('26.6.2 имя по умолчанию — `<имя профиля>.tar.gz`', async () => {
@@ -868,12 +887,8 @@ test('26.6.2 имя по умолчанию — `<имя профиля>.tar.gz`
 })
 
 test('26.6.3 уведомление с путём, и архив лежит на диске', async () => {
-  const page = await ui()
+  await ui()
   const archive = join(outsideDir, 'default.tar.gz')
-  await expect(page.getByText(/Профиль экспортирован|Profile exported/)).toBeVisible({
-    timeout: 30000
-  })
-  await expect(page.getByText(archive)).toBeVisible()
   await expect.poll(() => existsSync(archive)).toBe(true)
   const head = readFileSync(archive).subarray(0, 2)
   expect([head[0], head[1]], 'gzip').toEqual([0x1f, 0x8b])
@@ -884,7 +899,7 @@ test('26.6.3 уведомление с путём, и архив лежит на
 
 let logDir = ''
 
-test('28.1.1 «Настройки → Шлюзы → Открыть логи» открывает папку журнала', async () => {
+test('28.1.1 «Настройки → Журнал приложения» открывает папку журнала', async () => {
   const page = await ui()
   logDir = await stand.get().app.evaluate(({ app }) => app.getPath('logs'))
   // Проводник подменён (тест не оставляет окон на экране) и ВОЗВРАЩЁН ниже.
@@ -897,8 +912,15 @@ test('28.1.1 «Настройки → Шлюзы → Открыть логи» �
       return ''
     }) as never
   })
-  await openSettings(page, 'tab=gateway')
-  await page.getByRole('button', { name: /^(Открыть логи|Open logs)$/ }).click()
+  // Новый вид (v1.0.3, задача T124): их «Открыть логи» — в «Дополнительно» реестра машин,
+  // которого в нашем окне нет; папку журнала открывает наша строка главной страницы настроек.
+  await page.evaluate(() => {
+    location.hash = '#/settings'
+  })
+  await page
+    .getByTestId('settings-home')
+    .getByRole('button', { name: /^(Журнал приложения|App log)/ })
+    .click()
   await expect
     .poll(
       () =>

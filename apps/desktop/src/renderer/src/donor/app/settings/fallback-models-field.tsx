@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/settings/fallback-models-field.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { useQuery } from '@tanstack/react-query'
@@ -21,6 +23,7 @@ import { CONTROL_TEXT } from './constants'
 import { ModelSelect } from './model-select'
 import { useSettingsRequestScope } from './profile-scope'
 import { SettingsAddRow, SettingsCard, SettingsEmptyRow } from './settings-card'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 // An entry is `{provider, model}` plus whatever routing the user hand-wrote
 // (`base_url`, `api_key`, `key_env`, `api_mode`, ...). The editor only edits
@@ -169,7 +172,7 @@ export function FallbackModelsField({
       <div className={cn('fallback-models-row flex items-center gap-2', !isCard && 'flex-wrap')} key={id}>
         <div className="fallback-models-stepper" data-slot="fallback-reorder">
           <button
-            aria-label={`Move fallback ${index + 1} up`}
+            aria-label={aecLit('Move fallback {0} up', index + 1)}
             className="fallback-models-step"
             disabled={index === 0}
             onClick={() => moveRow(index, -1)}
@@ -181,7 +184,7 @@ export function FallbackModelsField({
             <ChevronUp aria-hidden className="size-3" />
           </button>
           <button
-            aria-label={`Move fallback ${index + 1} down`}
+            aria-label={aecLit('Move fallback {0} down', index + 1)}
             className="fallback-models-step"
             disabled={index === rows.length - 1}
             onClick={() => moveRow(index, 1)}
@@ -198,7 +201,7 @@ export function FallbackModelsField({
         </span>
         <Select onValueChange={provider => updateRow(index, { provider, model: '' })} value={entry.provider}>
           <SelectTrigger
-            aria-label={`Fallback ${index + 1} ${m.provider}`}
+            aria-label={aecLit('Fallback {0} {1}', index + 1, m.provider)}
             className={cn(isCard ? 'fallback-models-select min-w-32' : 'min-w-36', CONTROL_TEXT)}
           >
             <SelectValue placeholder={m.provider} />
@@ -217,7 +220,7 @@ export function FallbackModelsField({
           </span>
         ) : null}
         <ModelSelect
-          aria-label={`Fallback ${index + 1} ${m.model}`}
+          aria-label={aecLit('Fallback {0} {1}', index + 1, m.model)}
           className={cn(isCard ? 'fallback-models-select min-w-44 flex-1' : 'min-w-52 flex-1')}
           models={providerRow?.models ?? []}
           onValueChange={model => updateRow(index, { model })}

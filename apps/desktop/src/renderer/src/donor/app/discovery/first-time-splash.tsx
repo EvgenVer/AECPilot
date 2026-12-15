@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/discovery/first-time-splash.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [3] dropped the classic-view rollback (HX40: the new view is the only one)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react'
@@ -20,7 +22,6 @@ import {
   type FirstTimeSplashPlace,
   noteFirstTimeSplashRow
 } from '@/store/first-time-splash'
-import { PORTAL_SHELL_RELEASE_ENABLED, setPortalPreferred } from '@/store/shell-variant'
 import { $signUpRequired, startSignUp } from '@/store/visitor-access'
 
 import { requestComposerFocus } from '../chat/composer/focus'
@@ -174,18 +175,6 @@ function Places({ nextRef, onNext, subtitleId, titleId }: PlacesProps) {
         <Button className="discovery-welcome-action" onClick={onNext} ref={nextRef}>
           {copy.style.action}
         </Button>
-        {PORTAL_SHELL_RELEASE_ENABLED && (
-          <Button
-            className="discovery-welcome-action"
-            onClick={() => {
-              closeFirstTimeSplash('close')
-              setPortalPreferred(false)
-            }}
-            variant="ghost"
-          >
-            {t.simplifiedAgents.switchBackToClassic}
-          </Button>
-        )}
       </div>
       <WebAppNudge />
       {place && (
@@ -250,18 +239,6 @@ function Style({ onBack, reopened, subtitleId, titleId, titleRef }: StyleProps) 
         ) : (
           <Button className="discovery-welcome-action" onClick={() => leave('close', reopened)}>
             {copy.start}
-          </Button>
-        )}
-        {PORTAL_SHELL_RELEASE_ENABLED && (
-          <Button
-            className="discovery-welcome-action"
-            onClick={() => {
-              closeFirstTimeSplash('close')
-              setPortalPreferred(false)
-            }}
-            variant="ghost"
-          >
-            {t.simplifiedAgents.switchBackToClassic}
           </Button>
         )}
       </div>

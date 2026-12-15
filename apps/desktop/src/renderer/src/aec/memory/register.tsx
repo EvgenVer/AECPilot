@@ -23,6 +23,7 @@ import {
   type RouteContribution,
   type SidebarNavContribution
 } from '../../donor/app/routes'
+import { ContribBoundary } from '../../donor/contrib/react/boundary'
 import { registry } from '../../donor/contrib/registry'
 import { getRuntimeI18nLocale, subscribeRuntimeI18nLocale } from '../../donor/i18n/runtime'
 import { translatePlugin } from '../../donor/i18n/plugin-i18n'
@@ -64,7 +65,20 @@ export function registerMemoryScreen(): void {
     area: STATUSBAR_AREAS.left,
     source: 'core',
     order: -93,
-    render: () => <MemoryBadge />
+    // Task T124: a data item that owns its slot through `render`. Their new status bar names a
+    // chip by its `title` (`app/redesign/portal-status-bar.tsx`), and a bare `render` contribution
+    // carries only the id, so the chip was read aloud as 'aec-…'. The getter follows the language.
+    data: {
+      id: 'aec-memory',
+      get title() {
+        return t('statusBar.memory')
+      },
+      render: () => (
+        <ContribBoundary id="aec-memory" variant="chip">
+          <MemoryBadge />
+        </ContribBoundary>
+      )
+    }
   })
 
   registry.register({

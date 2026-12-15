@@ -3,13 +3,16 @@
  * Source:  apps/desktop/src/lib/browser-uploads.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import type { HermesApiRequest, HermesSelectPathsOptions, HermesStagedUpload } from '@/global'
 import { translateNow } from '@/i18n'
 import { blobToDataUrl } from '@/lib/base64'
 import { type BrowserBootstrap, browserFetch, endpointUrl } from '@/lib/browser-transport'
 import { notify, readableError } from '@/store/notifications'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 const STAGED_UPLOAD_CACHE_LIMIT = 256
 
@@ -123,8 +126,8 @@ function uploadFailure(status: number, detail: unknown): string {
   if (typeof detail === 'string' && detail) {return detail}
 
   return status === 413
-    ? 'File upload failed (413): the file is larger than the server or a proxy in front of it accepts'
-    : `File upload failed (${status})`
+    ? aecLit('File upload failed (413): the file is larger than the server or a proxy in front of it accepts')
+    : aecLit('File upload failed ({0})', status)
 }
 
 type OnStaged = (path: string, name: string, staged?: HermesStagedUpload) => void
@@ -233,7 +236,7 @@ function selectBrowserFiles(
           notify({
             kind: 'error',
             title: translateNow('desktop.attachFailed'),
-            message: `Could not attach ${failure.name}: ${reason}`
+            message: aecLit('Could not attach {0}: {1}', failure.name, reason)
           })
         }
 

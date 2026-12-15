@@ -5,6 +5,7 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 import { useStore } from '@nanostores/react'
@@ -22,6 +23,7 @@ import { $activeGatewayProfile, normalizeProfileKey } from '@/store/profile'
 import { usePortalShell } from '@/store/shell-variant'
 
 import { useOnProfileSwitch } from '../hooks/use-on-profile-switch'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 /** The profile roster the scope selector lists (warmed by ./prefetch). */
 export const CAPABILITY_PROFILES_KEY = ['capabilities-profiles'] as const
@@ -159,7 +161,7 @@ export function useCapabilityScope({
         key: `${agent.connectionId}::${agent.profile}`,
         label:
           agent.connectionId === activeId
-            ? `${agent.profile} — ${agent.connectionLabel} (current)`
+            ? aecLit('{0} — {1} (current)', agent.profile, agent.connectionLabel)
             : `${agent.profile} — ${agent.connectionLabel}`,
         value: `${agent.connectionId}::${agent.profile}`
       }))

@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/capabilities/plugins/plugins-tab.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { createElement, memo, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
@@ -88,6 +90,7 @@ import {
 } from './plugin-uninstall'
 import { runPluginUpdate, updateTargetLabel } from './plugin-update'
 import { checkPluginUpdates, PluginUpdateAllActions, updateAllPlugins } from './plugin-update-all'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 /** Deep-link anchor for a package row (`/capabilities?tab=plugins&plugin=<key>`).
  *  Accepts the agent key, the agent name, or the desktop record id. */
@@ -127,7 +130,7 @@ async function revealPluginsDir() {
     const dir = await window.hermesDesktop?.desktopPluginsRoot?.()
 
     if (!dir) {
-      notifyError('Desktop plugins are unavailable', 'Could not resolve the plugins folder')
+      notifyError(aecLit('Desktop plugins are unavailable'), aecLit('Could not resolve the plugins folder'))
 
       return
     }
@@ -135,10 +138,10 @@ async function revealPluginsDir() {
     const result = await window.hermesDesktop?.openDir?.(dir)
 
     if (result && !result.ok) {
-      notifyError(result.error ?? 'unknown error', 'Could not open the plugins folder')
+      notifyError(result.error ?? 'unknown error', aecLit('Could not open the plugins folder'))
     }
   } catch (err) {
-    notifyError(err, 'Could not resolve the plugins folder')
+    notifyError(err, aecLit('Could not resolve the plugins folder'))
   }
 }
 

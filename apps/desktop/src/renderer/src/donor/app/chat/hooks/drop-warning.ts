@@ -3,8 +3,11 @@
  * Source:  apps/desktop/src/app/chat/hooks/drop-warning.ts
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 /** A drop item the composer could not attach: what was dropped, and why when it is known. */
 export interface DropFailure {
   name: string
@@ -31,7 +34,7 @@ function middleEllipsis(text: string, max: number): string {
 }
 
 function failureText({ name, reason }: DropFailure, maxName = Infinity, joined = false): string {
-  const label = `Could not attach ${middleEllipsis(name, maxName)}`
+  const label = aecLit('Could not attach {0}', middleEllipsis(name, maxName))
   // A reason ends with a period, which reads '….;' before the '; ' that joins the next item.
   const text = joined ? reason?.replace(/\.$/, '') : reason
 

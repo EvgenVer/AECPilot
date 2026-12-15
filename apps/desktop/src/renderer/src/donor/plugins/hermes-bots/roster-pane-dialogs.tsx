@@ -5,6 +5,7 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in the delete confirmation -> ours (SPEC C12)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 import { ConfirmDialog, host } from '@hermes/plugin-sdk'
@@ -19,6 +20,7 @@ import { deleteBot } from './profile-ops'
 import type { GroupMember, RosterRow } from './types'
 import { createBotSection, moveGroupChatsToSection, renameBotSection, type SectionDialogState } from './user-sections'
 import { SectionNameDialog } from './user-sections-ui'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 interface renderRosterDialogsProps {
   b: ReturnType<typeof useBots>
@@ -112,20 +114,20 @@ export function renderRosterDialogs({
       />
       {grouping ? <GroupDialog bot={grouping} onClose={() => setGrouping(null)} onCreated={(group, origin) => openGroupChat(group, origin)} /> : null}
       <ConfirmDialog
-        busyLabel="Deleting…"
+        busyLabel={aecLit('Deleting…')}
         confirmLabel={t.common.delete}
         description={
           deleting ? (
             <span>
-              {'This will permanently delete the bot '}
+              {aecLit('This will permanently delete the bot ')}
               <span className="font-medium text-foreground">{deleting.name}</span>
-              {' and its associated AECPilot profile at '}
-              <span className="font-mono text-xs">{deleting.path}</span>. This cannot be undone.
+              {aecLit(' and its associated AECPilot profile at ')}
+              <span className="font-mono text-xs">{deleting.path}</span>{aecLit('. This cannot be undone.')}
             </span>
           ) : null
         }
         destructive
-        doneLabel="Deleted"
+        doneLabel={aecLit('Deleted')}
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) {
@@ -137,7 +139,7 @@ export function renderRosterDialogs({
           await refetch()
           host.notify({
             kind: 'success',
-            message: `Deleted profile ${name}`
+            message: aecLit('Deleted profile {0}', name)
           })
         }}
         open={Boolean(deleting)}

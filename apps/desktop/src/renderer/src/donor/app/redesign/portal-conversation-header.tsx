@@ -3,13 +3,15 @@
  * Source:  apps/desktop/src/app/redesign/portal-conversation-header.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [3] dropped the «Terminal» row: the human's live shell is not in the product (HX7, owner
+ *       decision 2026-10-12)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { useLocation, useNavigate } from 'react-router'
 
 import { hudTargetSessionId } from '@/app/hud/handoff'
-import { toggleTerminalPane } from '@/app/right-sidebar/terminal/reveal-focus'
 import { $workspaceIsPage, appViewForPath, isOverlayView, SETTINGS_ROUTE } from '@/app/routes'
 import { $openSheet, toggleShellSheet } from '@/app/shell/shell-sheet'
 import { useSidebarEdges } from '@/app/shell/titlebar-controls'
@@ -559,7 +561,6 @@ function PortalViewMenu() {
   const navigate = useNavigate()
   const { right } = useSidebarEdges()
   const compact = useStore($widthClass) === 'compact'
-  const terminalOpen = useStore($paneVisible('terminal'))
   const hud = canUseHud()
 
   return (
@@ -584,11 +585,7 @@ function PortalViewMenu() {
           <span className="flex-1">{t.titlebar.showRightSidebar.replace(/^Show\s+/i, '')}</span>
           {right.open && <Codicon className="text-(--portal-text-brand)" name="check" size="0.8125rem" />}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => toggleTerminalPane()}>
-          <Codicon name="terminal" />
-          <span className="flex-1">{t.sidebar.terminal}</span>
-          {terminalOpen && <Codicon className="text-(--portal-text-brand)" name="check" size="0.8125rem" />}
-        </DropdownMenuItem>
+        {/* EDIT [3]: the «Terminal» row — HX7 (owner decision 2026-10-12). */}
         {(!compact || hud) && <DropdownMenuSeparator />}
         {!compact && (
           <DropdownMenuItem onSelect={() => toggleLayoutEditMode()}>

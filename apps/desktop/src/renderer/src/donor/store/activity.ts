@@ -3,13 +3,16 @@
  * Source:  apps/desktop/src/store/activity.ts
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { atom } from 'nanostores'
 
 import { sessionTitle } from '@/lib/chat-runtime'
 import type { PreviewServerRestart } from '@/store/preview'
 import type { ActionStatusResponse, SessionInfo } from '@/types/hermes'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 const HISTORY_LIMIT = 8
 const COMPLETED_TTL_MS = 5 * 60 * 1000
@@ -48,7 +51,7 @@ export function buildRailTasks(
 
     return {
       id: `session:${id}`,
-      label: session ? sessionTitle(session) : 'Session task',
+      label: session ? sessionTitle(session) : aecLit('Session task'),
       detail: 'Agent task running',
       status: 'running',
       updatedAt: session?.last_active || Date.now() - index
@@ -59,7 +62,7 @@ export function buildRailTasks(
     ? [
         {
           id: `preview:${previewRestart.taskId}`,
-          label: 'Preview restart',
+          label: aecLit('Preview restart'),
           detail: previewRestart.message || previewRestart.url,
           status:
             previewRestart.status === 'error' ? 'error' : previewRestart.status === 'running' ? 'running' : 'success',
@@ -89,10 +92,10 @@ function actionStatus(status: ActionStatusResponse): RailTaskStatus {
 
 function actionDetail(status: ActionStatusResponse): string {
   if (status.running) {
-    return 'Running'
+    return aecLit('Running')
   }
 
-  return status.exit_code === 0 ? 'Completed' : `Failed (${status.exit_code ?? 'unknown'})`
+  return status.exit_code === 0 ? aecLit('Completed') : aecLit('Failed ({0})', status.exit_code ?? 'unknown')
 }
 
 function prune(tasks: Record<string, DesktopActionTask>): Record<string, DesktopActionTask> {

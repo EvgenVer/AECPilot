@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/components/assistant-ui/embeds/embed-consent.tsx
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 'use client'
 
@@ -15,6 +17,7 @@ import { allowProvider } from '@/store/embed-consent'
 
 import { EMBED_DEFAULT_H } from './embed-size'
 import type { EmbedDescriptor } from './providers/types'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 // Privacy placeholder shown before an embed reaches out to a third party. Sized
 // to the embed's footprint (no layout shift). The split control mirrors the
@@ -28,8 +31,8 @@ export function EmbedFacade({ descriptor, onLoad }: { descriptor: EmbedDescripto
     : { height: descriptor.height ?? EMBED_DEFAULT_H }
 
   const actions = [
-    { id: 'once', label: `Load ${descriptor.label}` },
-    { id: 'always', label: `Always allow ${descriptor.label}` }
+    { id: 'once', label: aecLit('Load {0}', descriptor.label) },
+    { id: 'always', label: aecLit('Always allow {0}', descriptor.label) }
   ]
 
   return (

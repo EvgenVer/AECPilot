@@ -3,12 +3,15 @@
  * Source:  apps/desktop/src/components/assistant-ui/embeds/alert.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { cloneElement, isValidElement, type ReactNode } from 'react'
 
 import { AlertCircle, AlertTriangle, type IconComponent, Info, Zap } from '@/lib/icons'
 import { cn } from '@/lib/utils'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 export type AlertType = 'caution' | 'important' | 'note' | 'tip' | 'warning'
 
@@ -124,7 +127,7 @@ export function MarkdownAlert({ children, type }: { children: ReactNode; type: A
     >
       <div className={cn('mb-1 flex items-center gap-1.5 text-[0.8125rem] font-semibold', style.accent)}>
         <Icon className="size-4 shrink-0" />
-        {style.label}
+        {aecLit(style.label)}
       </div>
       {children}
     </div>

@@ -47,7 +47,19 @@ const OVERRIDES: Record<string, string> = {
 
   // Их подсказка поиска тем обещает VS Code Marketplace — эта половина поля
   // снята правкой [3] в `appearance-settings.tsx` (HX14).
-  'settings.appearance.themeSearchPlaceholder': 'Search your themes…'
+  'settings.appearance.themeSearchPlaceholder': 'Search your themes…',
+
+  // Режимы нового вида (SPEC UR67): второй — «Подробный» (Detailed), для инженера.
+  'interfaceMode.hint': 'Changes what is shown, not what the agent can do.',
+  'interfaceMode.sessionNote':
+    'Set by Simple mode. A change here lasts for this session; switch to Detailed to make it yours.',
+  'interfaceMode.simple.description':
+    'Sidebar and chat; the technical details stay out of the way.',
+  'interfaceMode.advanced.label': 'Detailed',
+  'interfaceMode.advanced.description':
+    'Everything in view: files, edits, statusbar, tool details and layouts, as you set them.',
+  'interfaceMode.actions.switchToAdvanced': 'Switch to Detailed mode',
+  'interfaceMode.actions.currentlyAdvanced': 'Currently Detailed'
 }
 
 /** Подпись под логотипом пустого чата — убрана совсем (D-181, решение владельца

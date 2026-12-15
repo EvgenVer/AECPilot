@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/chat/composer/voice-activity.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { useEffect, useRef } from 'react'
@@ -17,6 +19,7 @@ import { stopVoicePlayback } from '@/lib/voice-playback'
 import { $voicePlayback } from '@/store/voice-playback'
 
 import type { VoiceActivityState } from './types'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 type BrowserAudioContext = typeof AudioContext
 
@@ -283,7 +286,7 @@ export function VoicePlaybackActivity() {
         variant="ghost"
       >
         <VolumeX className={iconSize.xs} />
-        Stop
+        {aecLit('Stop')}
       </Button>
     </div>
   )

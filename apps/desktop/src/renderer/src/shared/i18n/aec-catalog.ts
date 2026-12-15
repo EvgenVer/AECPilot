@@ -747,12 +747,24 @@ export const aecLocales: PluginLocaleBundles = {
       failed: 'It did not work',
       hud: 'Turn dictation on in the main AECPilot window first.'
     },
+    rail: { overview: 'Overview' },
+    statusBar: {
+      project: 'Project',
+      index: 'Index',
+      memory: 'Memory',
+      projectSkills: 'Project instructions'
+    },
+    appLog: {
+      title: 'App log',
+      homeRow: 'The folder with the app’s logs, for tracking down a problem'
+    },
     dataProviders: {
       errChoiceNotSaved: 'the choice was not saved',
       errListFailed: 'the list was not received',
       errKeyNotSaved: 'the key was not saved',
       command: 'Index and memory',
       title: 'Index and memory',
+      homeRow: 'Model and embeddings for document search and the agent’s memory',
       lead:
         'Search over the project documents (RAG) and the agent’s long-term memory call a ' +
         'model and embeddings with a key of their own. By default they use the agent’s provider.',
@@ -1814,12 +1826,26 @@ export const aecLocales: PluginLocaleBundles = {
       failed: 'Не получилось',
       hud: 'Сначала включите диктовку в главном окне AECPilot.'
     },
+    // Их вкладка «Обзор» правой полосы подписана английским литералом (T124, правка [2]).
+    rail: { overview: 'Обзор' },
+    // Имена наших элементов строки состояния: их новый вид читает их вслух (T124).
+    statusBar: {
+      project: 'Проект',
+      index: 'Индекс',
+      memory: 'Память',
+      projectSkills: 'Инструкции проекта'
+    },
+    appLog: {
+      title: 'Журнал приложения',
+      homeRow: 'Папка с журналами работы приложения — для поиска неисправностей'
+    },
     dataProviders: {
       errChoiceNotSaved: 'выбор не сохранён',
       errListFailed: 'список не получен',
       errKeyNotSaved: 'ключ не сохранён',
       command: 'Индекс и память',
       title: 'Индекс и память',
+      homeRow: 'Модель и эмбеддинги для поиска по документам и памяти агента',
       lead:
         'Поиск по документам проекта (RAG) и долговременная память агента вызывают модель и ' +
         'эмбеддинги своим ключом. По умолчанию — тот же провайдер, что у агента.',

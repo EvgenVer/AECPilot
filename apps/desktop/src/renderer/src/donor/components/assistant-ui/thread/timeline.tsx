@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/components/assistant-ui/thread/timeline.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useAui, useAuiState } from '@assistant-ui/react'
 import { useStore } from '@nanostores/react'
@@ -30,6 +32,7 @@ import { createTimelinePositionReader } from './timeline-position'
 import { TimelineRail } from './timeline-rail'
 import { useTranscriptWindow } from './transcript-window'
 import { useTimelineHistory } from './use-timeline-history'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 const VIEWPORT = '[data-slot="aui_thread-viewport"]'
 
@@ -375,7 +378,7 @@ const ActiveThreadTimeline: FC = () => {
 
   return (
     <div
-      aria-label="Conversation timeline"
+      aria-label={aecLit('Conversation timeline')}
       data-slot="thread-timeline"
       data-suppress-pane-reveal=""
       ref={root}

@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/settings/memory/provider-config-modal.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { useEffect, useState } from 'react'
@@ -29,6 +31,7 @@ import type { MemoryProviderConfig, MemoryProviderField } from '@/types/hermes'
 import { ListRow } from '../primitives'
 
 import { FieldControl, FieldTitle } from './field-control'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 // Secrets seed blank: values are write-only and blank keeps the stored one.
 function seedAll(config: MemoryProviderConfig): Record<string, string> {
@@ -90,11 +93,11 @@ export function ProviderConfigModal({
 
     try {
       await saveMemoryProviderConfig(provider, edited, profile)
-      notify({ kind: 'success', title: `${config.label} saved`, message: 'Memory provider configuration updated.' })
+      notify({ kind: 'success', title: aecLit('{0} saved', config.label), message: aecLit('Memory provider configuration updated.') })
       await onSaved()
       onOpenChange(false)
     } catch (err) {
-      notifyError(err, `Failed to save ${config.label} settings`)
+      notifyError(err, aecLit('Failed to save {0} settings', config.label))
     } finally {
       setSaving(false)
     }
@@ -104,14 +107,13 @@ export function ProviderConfigModal({
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent bodyClassName="dt-portal-scrollbar" className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle icon={SlidersHorizontal}>{config.label} — full configuration</DialogTitle>
+          <DialogTitle icon={SlidersHorizontal}>{config.label}{' '}{aecLit('— full configuration')}</DialogTitle>
           <DialogDescription>
-            Every {config.label} option for the{' '}
+            {aecLit('Every {0} option for the', config.label)}{' '}
             <span className="font-medium">
               {(typeof profile === 'string' ? profile : profile?.profile) ?? activeProfile}
             </span>{' '}
-            {shellCopy({ classic: 'profile', redesign: 'agent' })}. Blank fields fall back to the resolved host or
-            built-in default.
+            {aecLit(shellCopy({ classic: 'profile', redesign: 'agent' }))}{aecLit('. Blank fields fall back to the resolved host or built-in default.')}
           </DialogDescription>
           {config.docs_url && (
             <a
@@ -160,12 +162,12 @@ export function ProviderConfigModal({
         <DialogFooter>
           <DialogClose asChild>
             <Button size="sm" type="button" variant="ghost">
-              Cancel
+              {aecLit('Cancel')}
             </Button>
           </DialogClose>
           <Button disabled={saving} onClick={() => void save()} size="sm">
             {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save />}
-            Save changes
+            {aecLit('Save changes')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -88,8 +88,17 @@ export function createMinimizeToTray(options: Options) {
   const apply = async (on: boolean): Promise<MinimizeToTrayStatus> => {
     enabled = on
     if (!on) {
+      const hadTray = tray !== null
       restoreHidden()
       destroyTray()
+      // Событие «показано», пришедшее во время сворачивания, снимает окно с учёта, хотя оно
+      // осталось спрятанным: без значка в трее человек бы его больше не вернул (T124).
+      const visible = BrowserWindow.getAllWindows().some(
+        (win) => !win.isDestroyed() && win.isVisible()
+      )
+      if (hadTray && !visible) {
+        options.restoreMainWindow()
+      }
     } else if (!status().available && !quitting) {
       try {
         const icon = await options.getIcon()

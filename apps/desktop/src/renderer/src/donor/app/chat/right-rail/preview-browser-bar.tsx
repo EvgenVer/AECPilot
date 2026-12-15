@@ -5,8 +5,10 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] removed the saved-login key button (preview vault) — SPEC HX24
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
- */
+ */import { aecLit } from '../../../../shared/i18n/donor-literals'
+
 /**
  * BROWSER BAR: back / forward / reload / address / pop-out (or pop-in) for a
  * URL preview.
@@ -564,7 +566,7 @@ function BrowserMoreMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <PortalBarButton aria-label="More actions">
+        <PortalBarButton aria-label={aecLit('More actions')}>
           <Codicon name="ellipsis" size="0.8125rem" />
         </PortalBarButton>
       </DropdownMenuTrigger>
@@ -588,7 +590,7 @@ function BrowserMoreMenu({
         {advanced ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel data-slot="preview-browser-developer">Developer</DropdownMenuLabel>
+            <DropdownMenuLabel data-slot="preview-browser-developer">{aecLit('Developer')}</DropdownMenuLabel>
             <DropdownMenuItem onSelect={onToggleConsole}>
               <Codicon name="terminal" size="0.8125rem" />
               <span>{consoleOpen ? copy.hideConsole : copy.showConsole}</span>

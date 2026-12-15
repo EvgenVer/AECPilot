@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/components/chat/media-attachment.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { useState } from 'react'
@@ -13,6 +15,7 @@ import { TranscriptVideo } from '@/components/chat/transcript-video'
 import { useMediaPlaybackSrc } from '@/hooks/use-media-playback-src'
 import { openExternalLink } from '@/lib/external-link'
 import { downloadGatewayMediaFile, isRemoteGateway, mediaExternalUrl, mediaName } from '@/lib/media'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 /** Open a transcript file the way the OS would: locally through the system
  *  handler, on a remote gateway by downloading it over the authenticated API. */
@@ -40,7 +43,7 @@ export function useOpenMediaFile(path: string) {
 export function OpenMediaFailedNote({ name }: { name: string }) {
   return (
     <span className="mt-1 block text-xs text-muted-foreground">
-      Couldn&apos;t fetch {name} from the gateway (missing, unreadable, or too large).
+      {aecLit("Couldn't fetch {0} from the gateway (missing, unreadable, or too large).", name)}
     </span>
   )
 }
@@ -55,7 +58,7 @@ function OpenMediaButton({ kind, path }: { kind: 'audio' | 'video'; path: string
         onClick={open}
         type="button"
       >
-        Open {kind} file
+        {aecLit(kind === 'audio' ? 'Open audio file' : 'Open video file')}
       </button>
       {openFailed && <OpenMediaFailedNote name={mediaName(path)} />}
     </span>
@@ -76,7 +79,7 @@ export function OpenMediaAttachmentLink({ path }: { path: string }) {
           open()
         }}
       >
-        Open {name}
+        {aecLit('Open {0}', name)}
       </a>
       {openFailed && <OpenMediaFailedNote name={name} />}
     </span>
@@ -133,7 +136,7 @@ export function MediaPlaybackAttachment({ path }: { path: string }) {
           open()
         }}
       >
-        {failed ? `Open ${name}` : `Loading ${name}...`}
+        {failed ? aecLit('Open {0}', name) : aecLit('Loading {0}...', name)}
       </a>
       {openFailed && <OpenMediaFailedNote name={name} />}
     </span>

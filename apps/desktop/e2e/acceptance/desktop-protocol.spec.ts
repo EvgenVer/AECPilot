@@ -156,7 +156,7 @@ test('9.3.1 тёмная тема красит и системные элеме�
   await page.evaluate(() => {
     location.hash = '#/settings?tab=config:appearance&page=theme'
   })
-  await page.getByRole('button', { name: 'Тёмная' }).click()
+  await page.getByRole('button', { name: 'Тёмная', exact: true }).click()
   await expect
     .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme))
     .toBe('dark')
@@ -168,7 +168,7 @@ test('9.3.1 тёмная тема красит и системные элеме�
   await page.waitForTimeout(800)
   desktopShot('9.3.1', 'тёмная тема, весь экран: полосы прокрутки и рамка окна тёмные')
 
-  await page.getByRole('button', { name: 'Системная' }).click()
+  await page.getByRole('button', { name: /^(Системная|Авто)$/ }).click()
   await page.evaluate(() => {
     location.hash = '#/'
   })
@@ -223,8 +223,8 @@ test('26.6.1 экспорт профиля из палитры открывае�
   await page.keyboard.press('Control+k')
   const palette = page.getByRole('dialog').last()
   await expect(palette).toBeVisible()
-  await page.keyboard.type('Export profile')
-  const option = palette.getByRole('option', { name: /Export profile|Экспортировать профиль/ })
+  await page.keyboard.type('Экспорт профиля')
+  const option = palette.getByRole('option', { name: /Экспорт профиля/ })
   await expect(option).toBeVisible()
   for (
     let step = 0;

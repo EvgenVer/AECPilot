@@ -5,6 +5,7 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 import { useStore } from '@nanostores/react'
@@ -87,6 +88,7 @@ import type { SidebarNavItem } from '../../types'
 import { INBOX_NAV_ITEM, inboxNavShown } from './inbox-nav-badge'
 import { useIaNavigationMetrics } from './use-ia-navigation-metrics'
 import { useSimplifiedPluginPages } from './use-simplified-plugin-pages'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 interface SimplifiedGlobalNavProps {
   onNavigate: (item: SidebarNavItem) => void
@@ -269,7 +271,7 @@ function GlobalNavWingBadge({
       <button
         aria-controls={navId}
         aria-expanded={!collapsed}
-        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        aria-label={collapsed ? aecLit('Expand sidebar') : aecLit('Collapse sidebar')}
         className="portal-nav-wing-badge"
         data-slot="global-nav-badge"
         onClick={onToggle}
@@ -298,7 +300,7 @@ const COLLAPSING_LABEL_START = 0.45
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 
 function describeNavWidth(collapsed: boolean, width: number): string {
-  return collapsed ? 'Collapsed' : `Expanded, ${Math.round(width)} pixels wide`
+  return collapsed ? aecLit('Collapsed') : aecLit('Expanded, {0} pixels wide', Math.round(width))
 }
 
 type NavDirection = 'collapsing' | 'expanding'
@@ -762,7 +764,7 @@ function useGlobalNavResize() {
   }
 
   const collapsingPreview = !collapsed && dragging && dragWidth !== null && dragWidth < GLOBAL_NAV_COLLAPSE_SNAP_PX
-  const resizeHint = collapsed ? 'Drag to resize · click to expand' : 'Drag to resize · click to collapse'
+  const resizeHint = collapsed ? aecLit('Drag to resize · click to expand') : aecLit('Drag to resize · click to collapse')
 
   return {
     announcement,
@@ -999,7 +1001,7 @@ export function SimplifiedGlobalNav({ onNavigate, footer }: SimplifiedGlobalNavP
     >
       <div className="portal-nav-header" data-slot="global-nav-header">
         <GlobalNavWingBadge collapsed={collapsed} compact={compact} navId={navId} onToggle={toggleNav} />
-        <span className="portal-nav-brand">Hermes Agent</span>
+        <span className="portal-nav-brand">AECPilot</span>
         <Tip label={t.titlebar.search}>
           <Button
             aria-hidden={progress < 1 ? true : undefined}
@@ -1041,14 +1043,14 @@ export function SimplifiedGlobalNav({ onNavigate, footer }: SimplifiedGlobalNavP
         <>
           <div aria-hidden className="portal-nav-collapse-outline" data-slot="global-nav-collapse-outline" />
           <span aria-hidden className="portal-nav-drag-pill" data-slot="global-nav-drag-pill">
-            Release to collapse
+            {aecLit('Release to collapse')}
           </span>
         </>
       )}
       <Tip label={resizeHint} onOpenChange={onResizeTipOpenChange} open={tipOpen} placement="left-rail">
         <div
           aria-controls={navId}
-          aria-label={collapsed ? 'Expand sidebar' : 'Resize or collapse sidebar'}
+          aria-label={collapsed ? aecLit('Expand sidebar') : aecLit('Resize or collapse sidebar')}
           aria-orientation="vertical"
           aria-valuemax={GLOBAL_NAV_MAX_WIDTH}
           aria-valuemin={GLOBAL_NAV_COLLAPSED_WIDTH}

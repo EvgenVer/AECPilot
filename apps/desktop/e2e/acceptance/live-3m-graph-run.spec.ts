@@ -72,7 +72,7 @@ async function ui(): Promise<Page> {
 test('3M.4–3M.5 большой документ: ход по фрагментам, «Остановить построение» — сразу', async () => {
   const page = await ui()
   await page
-    .locator('[data-tour="sessions-sidebar"]')
+    .locator('[data-slot="global-nav"]')
     .getByRole('button', { name: /^Индекс/ })
     .first()
     .click()

@@ -127,10 +127,9 @@ async function ui(): Promise<Page> {
 }
 
 async function openGraphTab(page: Page): Promise<void> {
-  const sessionsTab = page.getByRole('tab', { name: 'Сеансы' })
-  if ((await sessionsTab.getAttribute('aria-selected')) !== 'true') await sessionsTab.click()
+  // Новый вид (v1.0.3, задача T124): строка «Индекс» — в глобальной навигации, без вкладки.
   await page
-    .locator('[data-tour="sessions-sidebar"]')
+    .locator('[data-slot="global-nav"]')
     .getByRole('button', { name: /^Индекс/ })
     .first()
     .click()

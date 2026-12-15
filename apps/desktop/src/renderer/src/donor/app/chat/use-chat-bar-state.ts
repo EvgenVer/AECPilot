@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/chat/use-chat-bar-state.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import type { ModelOptionsResult } from '@hermes/shared'
 import { useQuery } from '@tanstack/react-query'
@@ -15,6 +17,7 @@ import { quickModelOptions } from '@/lib/chat-runtime'
 import { currentModelCapabilities, modelOptionsQueryKey, requestModelOptions } from '@/lib/model-options'
 
 import type { ChatBarState } from './composer/types'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 interface ChatBarStateOptions {
   activeGatewayProfile: string
@@ -91,7 +94,7 @@ export function useChatBarState({
       },
       tools: {
         enabled: true,
-        label: 'Add context',
+        label: aecLit('Add context'),
         suggestions: contextSuggestions
       },
       voice: {

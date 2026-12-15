@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/messaging/telegram-qr-setup.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -31,6 +33,7 @@ import { usePortalShell } from '@/store/shell-variant'
 
 import { PageCard } from '../redesign/page-section'
 import { CREDENTIAL_CONTROL_CLASS } from '../settings/credential-key-ui'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 const TELEGRAM_USER_ID_RE = /^\d{3,20}$/
 
@@ -427,7 +430,7 @@ function TelegramQrPanel({ deepLink, expiresIn, onCancel, phase, qrDataUrl }: Te
 
   return (
     <div className="flex flex-col items-center gap-2">
-      <img alt="Telegram setup QR code" className="size-56 rounded-md bg-white p-2" src={qrDataUrl} />
+      <img alt={aecLit('Telegram setup QR code')} className="size-56 rounded-md bg-white p-2" src={qrDataUrl} />
       <Badge variant={expiresIn ? 'outline' : 'destructive'}>
         {expiresIn ? q.expiresIn(expiresIn) : q.expired}
       </Badge>

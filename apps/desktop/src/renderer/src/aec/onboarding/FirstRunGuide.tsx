@@ -278,8 +278,10 @@ function Guide({
 
           {pendingSource ? (
             <div className="flex flex-col gap-2">
-              <div className="text-xs text-amber-500">{pendingSource.warnings.join('\n')}</div>
-              <div className="flex gap-2">
+              <div className="text-xs [overflow-wrap:anywhere] whitespace-pre-line text-amber-500">
+                {pendingSource.warnings.join('\n')}
+              </div>
+              <div className="flex flex-wrap gap-2">
                 <Button
                   disabled={busy}
                   onClick={() => void addSource(pendingSource.rootPath, true)}

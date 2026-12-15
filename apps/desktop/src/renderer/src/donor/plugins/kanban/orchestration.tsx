@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/plugins/kanban/orchestration.tsx
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 /**
  * Orchestration settings — the dashboard's dispatcher-knobs panel, flat-styled:
@@ -40,6 +42,7 @@ import {
 } from './api'
 import type { KanbanProfile } from './types'
 import { errText, FIELD_LABEL, useKanban } from './ui'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 const DEFAULT_SENTINEL = '__default__'
 
@@ -97,7 +100,7 @@ function ProfileDescriptionRow({ profile }: { profile: KanbanProfile }) {
         setDraft(result.description ?? '')
         invalidate()
       } else {
-        host.notify({ kind: 'warning', message: result.reason || 'Auto-describe failed' })
+        host.notify({ kind: 'warning', message: result.reason || aecLit('Auto-describe failed') })
       }
     }
   })

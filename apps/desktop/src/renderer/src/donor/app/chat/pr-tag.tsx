@@ -3,13 +3,16 @@
  * Source:  apps/desktop/src/app/chat/pr-tag.tsx
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { Codicon } from '@/components/ui/codicon'
 import { Tip } from '@/components/ui/tooltip'
 import type { HermesBranchPullRequest } from '@/global'
 import { cn } from '@/lib/utils'
 import { pullRequestBucket } from '@/store/pull-requests'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 // GitHub's own colour language, mapped onto our tokens: open is the "go" green,
 // merged the purple everyone reads as landed, draft and closed muted since
@@ -46,7 +49,7 @@ export function PrTag({
   return (
     <Tip label={`#${pr.number} ${pr.title}`}>
       <button
-        aria-label={`Open pull request #${pr.number}`}
+        aria-label={aecLit('Open pull request #{0}', pr.number)}
         // A flex box doesn't pass text-decoration down to its items, so the
         // underline goes on the number itself rather than the chip.
         className={cn(

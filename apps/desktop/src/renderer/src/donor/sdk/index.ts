@@ -7,6 +7,7 @@
  *   [4] dropped the two `blobatar` re-exports (`blobatarSvg`, `Blobatar`) — the
  *       package is not installed; see the note at the file's end
  *   [5] their product name in user-visible strings → ours (SPEC C12)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 /**
@@ -131,6 +132,7 @@ import { sessionsHost } from './sessions'
 import { desktopSettings } from './settings'
 import { spellcheckHost } from './spellcheck'
 import { $viewport, type ViewportRect } from './viewport'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 /** Pane, status bar and titlebar slots; see `./areas` for the mount rules. */
 export * from './areas'
@@ -1149,7 +1151,7 @@ export const host = {
   newChat: async (profile?: null | string | PluginProfileRoute, options: PluginNewChatOptions = {}): Promise<void> => {
     if (options.workspaceMode === 'bots') {
       if (!profile || typeof profile === 'string' || !options.workspaceOwnerKey) {
-        notify({ kind: 'error', message: 'Select a Bot before starting another chat.' })
+        notify({ kind: 'error', message: aecLit('Select a Bot before starting another chat.') })
 
         return
       }
@@ -1159,7 +1161,7 @@ export const host = {
       const openTab = $newSessionTabAction.get()
 
       if (!openTab) {
-        notify({ kind: 'error', message: 'Update AECPilot to open another bot chat.' })
+        notify({ kind: 'error', message: aecLit('Update AECPilot to open another bot chat.') })
 
         return
       }

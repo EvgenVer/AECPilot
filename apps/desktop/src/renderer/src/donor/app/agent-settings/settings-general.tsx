@@ -6,6 +6,7 @@
  * Edits:
  *   [3] the agent avatar row offers no pet as a photo source (`PortalPetAvatarPicker`,
  *       its button and panel, and the `t` only the button read) — the pet is SPEC HX1
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 import { useStore } from '@nanostores/react'
@@ -55,6 +56,7 @@ import { useDefaultAgent } from './default-agent'
 import { useOverviewActionsCopy } from './overview-actions-copy'
 import { useAgentSettingsEditorCopy } from './settings-copy'
 import { agentSettingsSearch } from './settings-routes'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 interface AgentInstructionsDraft {
   text: string | null
@@ -411,7 +413,7 @@ function PortalColorSwatches({ owner, label }: PortalAppearanceProps) {
     <div aria-label={label} className="agent-color-swatches" data-variant="portal" role="group">
       {PORTAL_AGENT_MASKS.map(mask => (
         <button
-          aria-label={`${label}: ${mask.label}`}
+          aria-label={`${label}: ${aecLit(mask.label)}`}
           aria-pressed={mask.id === current}
           key={mask.id}
           onClick={() => void persistPortalAgentAppearance({ connectionId, profile }, { color: mask.hue })}
@@ -454,7 +456,7 @@ export function PortalAvatarRow({ owner, label }: PortalAppearanceProps) {
       const image = await normalizeAvatarPhoto(file)
       await applyAppearance({ image })
     } catch (error) {
-      notifyError(error, 'Could not save that photo.')
+      notifyError(error, aecLit('Could not save that photo.'))
     } finally {
       setUploading(false)
 
@@ -477,7 +479,7 @@ export function PortalAvatarRow({ owner, label }: PortalAppearanceProps) {
               type="button"
               variant="secondary"
             >
-              {picker === 'artwork' ? 'Done' : 'Choose artwork'}
+              {picker === 'artwork' ? aecLit('Done') : aecLit('Choose artwork')}
             </Button>
             {/* EDIT [3]: the pet-as-avatar button (HX1). */}
             <Button
@@ -487,7 +489,7 @@ export function PortalAvatarRow({ owner, label }: PortalAppearanceProps) {
               type="button"
               variant="secondary"
             >
-              {uploading ? 'Uploading…' : 'Upload photo'}
+              {uploading ? aecLit('Uploading…') : aecLit('Upload photo')}
             </Button>
             {resolved.image ? (
               <Button
@@ -497,7 +499,7 @@ export function PortalAvatarRow({ owner, label }: PortalAppearanceProps) {
                 type="button"
                 variant="ghost"
               >
-                Remove photo
+                {aecLit('Remove photo')}
               </Button>
             ) : null}
             <input
@@ -510,8 +512,8 @@ export function PortalAvatarRow({ owner, label }: PortalAppearanceProps) {
             />
           </div>
         }
-        description="Pick one of 256 cyanotype artworks and mask mode for this agent."
-        title="Artwork"
+        description={aecLit('Pick one of 256 cyanotype artworks and mask mode for this agent.')}
+        title={aecLit('Artwork')}
       />
       {picker === 'artwork' ? (
         <div className="agent-avatar-picker-panel">

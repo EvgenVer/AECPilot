@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/library/library-markdown-view.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useEffect, useRef, useState } from 'react'
 
@@ -24,6 +26,7 @@ import type { IndexedChat } from '../artifacts/item-index-snapshot'
 
 import { chatOfItem, itemOwner } from './library-actions'
 import { useLibraryCopy } from './library-copy'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 type MarkdownViewMode = 'rendered' | 'source'
 
@@ -117,8 +120,8 @@ export function MarkdownPreviewView({
           <SegmentedControl
             onChange={next => setMode(next as MarkdownViewMode)}
             options={[
-              { id: 'rendered', label: 'Preview' },
-              { id: 'source', label: 'Source' }
+              { id: 'rendered', label: aecLit('Preview') },
+              { id: 'source', label: aecLit('Source') }
             ]}
             value={mode}
           />
@@ -138,10 +141,10 @@ export function MarkdownPreviewView({
             <p>{state.error}</p>
             <div className="flex items-center gap-2">
               <Button onClick={() => setReloadKey(count => count + 1)} size="sm" variant="secondary">
-                Retry
+                {aecLit('Retry')}
               </Button>
               <Button onClick={() => onOpenExternal(item)} size="sm" variant="ghost">
-                Open file
+                {aecLit('Open file')}
               </Button>
             </div>
           </div>
@@ -187,7 +190,7 @@ export function MarkdownPreviewView({
             </Button>
           </Tip>
           <Button onClick={() => onOpenExternal(item)} size="sm" variant="secondary">
-            Open file
+            {aecLit('Open file')}
           </Button>
           <Button onClick={() => onOpenChat(item)}>{copy.openChat}</Button>
         </div>

@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/shell/model-catalog-menu.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import type { ModelOptionProvider, ModelOptionsResult, ModelPricing } from '@hermes/shared'
 import {
@@ -108,6 +110,7 @@ import {
   usePickerProviders,
   useSelectModelFamily
 } from './model-picker/use-model-picker-filters'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 // Lets the host dropdown (model-pill, a kanban field trigger, …) hand the panel
 // a way to dismiss itself so clicking a model row commits + closes, while the
@@ -920,7 +923,7 @@ export function ModelCatalogMenu({
       {!hideCatalog && shownMoaPresets.length > 0 ? (
         <div>
           {hasList ? <DropdownMenuSeparator className="mx-0" /> : null}
-          <DropdownMenuLabel className={dropdownMenuSectionLabel} data-model-picker-heading="true">MoA presets</DropdownMenuLabel>
+          <DropdownMenuLabel className={dropdownMenuSectionLabel} data-model-picker-heading="true">{aecLit('MoA presets')}</DropdownMenuLabel>
           {shownMoaPresets.map(preset => {
             const isCurrentMoa = current.provider === 'moa' && current.model === preset
 

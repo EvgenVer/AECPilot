@@ -112,6 +112,10 @@ Anything else is not an edit — it means the file does not belong in this zone.
    plaintext, and rule R2 puts provider keys in our safeStorage, so that one
    call goes to our bridge while the rest of their screen is untouched.
 2. **i18n** — their i18n import → our catalog. Their keys, our strings.
+   Text they write straight into a component goes through `aecLit('Their English')`
+   (`shared/i18n/donor-literals.ts`); the Russian pair is keyed by that text, so after a
+   re-copy only the wrapper has to come back. A table built at module load is wrapped where
+   it is shown. `shared/i18n/donor-literals.test.ts` lists what a re-copy left unwrapped.
 3. **Registration tables** — changing WHICH contributions are registered:
    removing one that SPEC excludes (§ Non-Goals, or a constraint like R2 that
    forbids the mechanism it is built on), or registering one of ours (a

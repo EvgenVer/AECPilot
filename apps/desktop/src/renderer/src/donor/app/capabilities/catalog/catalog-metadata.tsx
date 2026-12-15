@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/capabilities/catalog/catalog-metadata.tsx
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { compactNumber } from '@hermes/shared'
 import { useState } from 'react'
@@ -17,6 +19,7 @@ import { CheckCircle2 } from '@/lib/icons'
 import { fmtDateTime, relativeTime } from '@/lib/time'
 
 import { type CatalogEntry, catalogLabel } from './catalog-data'
+import { aecCatalogLabel } from '../../../../shared/i18n/donor-literals'
 
 /** Trust tiers read at a glance (same tones as the installed-plugin pill); the rest stay muted. */
 const SOURCE_TONE: Record<string, 'default' | 'success'> = { official: 'default', verified: 'success' }
@@ -48,7 +51,7 @@ export function CatalogHeaderMeta({ entry }: { entry: CatalogEntry }) {
       {entry.source && (
         <Badge className="max-w-full" size="xs" variant={SOURCE_TONE[entry.source] ?? 'muted'}>
           {entry.source === 'verified' && <CheckCircle2 aria-hidden className="size-3 shrink-0" />}
-          <span className="truncate">{catalogLabel(entry.source)}</span>
+          <span className="truncate">{aecCatalogLabel(entry.source, catalogLabel(entry.source))}</span>
         </Badge>
       )}
       {entry.updateAvailable && <CatalogUpdateBadge />}
@@ -105,7 +108,7 @@ export function CatalogMetadata({ entry, onCategory, onTag, onSearch, onOpen, li
   const primary: CatalogChip[] = [
     {
       id: 'category',
-      label: catalogLabel(entry.categoryLabel),
+      label: aecCatalogLabel(entry.category, catalogLabel(entry.categoryLabel)),
       onClick: onCategory ? () => onCategory(entry.category) : undefined
     },
     ...entry.platforms.map(value => ({

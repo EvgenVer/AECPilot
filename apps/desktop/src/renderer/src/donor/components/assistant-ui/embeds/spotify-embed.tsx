@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/components/assistant-ui/embeds/spotify-embed.tsx
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 'use client'
 
@@ -11,6 +13,7 @@ import { type CSSProperties, useMemo } from 'react'
 
 import type { FrameEmbed } from './providers/types'
 import { useIsDark } from './use-is-dark'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 const ALLOW = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'
 
@@ -46,7 +49,7 @@ export default function SpotifyEmbedRenderer({ descriptor }: { descriptor: Frame
       loading="lazy"
       src={src}
       style={style}
-      title="Spotify embed"
+      title={aecLit('Spotify embed')}
     />
   )
 }

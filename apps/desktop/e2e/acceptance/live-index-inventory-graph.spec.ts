@@ -117,7 +117,7 @@ async function ui(): Promise<Page> {
 /** Строка «Индекс» боковой панели (подпись может нести ход или «требует внимания»). */
 function indexRow(page: Page): Locator {
   return page
-    .locator('[data-tour="sessions-sidebar"]')
+    .locator('[data-slot="global-nav"]')
     .getByRole('button', { name: /^Индекс/ })
     .first()
 }

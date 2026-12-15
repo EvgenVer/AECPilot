@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/components/assistant-ui/tool/fallback-model/index.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { stripAnsi } from '@hermes/shared/ansi'
 
@@ -43,6 +45,7 @@ import type {
   ToolTone,
   ToolView
 } from './types'
+import { aecLit } from '../../../../../shared/i18n/donor-literals'
 
 export * from './format'
 export * from './targets'
@@ -609,7 +612,7 @@ function summarizeBrowserSnapshot(snapshot: string): string {
     .filter(Boolean)
     .slice(0, 4)
 
-  return labels.length ? `${stats}\nTop controls: ${labels.join(', ')}` : stats
+  return labels.length ? aecLit('{0}\nTop controls: {1}', stats, labels.join(', ')) : stats
 }
 
 function collectResultItems(value: unknown): unknown[] {
@@ -676,7 +679,7 @@ function toolErrorText(part: ToolPart, result: Record<string, unknown>): string 
       extractedError ||
       envelopeErrorText(part.toolResultMetadata) ||
       (typeof part.result === 'string' && part.result.trim()) ||
-      'Tool returned an error.'
+      aecLit('Tool returned an error.')
     )
   }
 
@@ -685,11 +688,11 @@ function toolErrorText(part: ToolPart, result: Record<string, unknown>): string 
   }
 
   if (result.success === false || result.ok === false) {
-    return firstStringField(result, ['message', 'reason', 'detail']) || 'Tool returned success=false.'
+    return firstStringField(result, ['message', 'reason', 'detail']) || aecLit('Tool returned success=false.')
   }
 
   if (typeof result.status === 'string' && /^(error|failed|failure|fatal|exception)$/i.test(result.status.trim())) {
-    return firstStringField(result, ['message', 'reason', 'detail']) || `Tool returned status "${result.status}".`
+    return firstStringField(result, ['message', 'reason', 'detail']) || aecLit('Tool returned status "{0}".', result.status)
   }
 
   // A non-zero exit code alone is a weak failure signal: grep returns 1 on
@@ -704,7 +707,7 @@ function toolErrorText(part: ToolPart, result: Record<string, unknown>): string 
   if (exit !== null && exit !== 0) {
     const hasOutput = Boolean(firstStringField(result, ['output', 'stdout', 'stderr', 'output_preview'])?.trim())
 
-    return hasOutput ? '' : `Command failed with exit code ${exit}.`
+    return hasOutput ? '' : aecLit('Command failed with exit code {0}.', exit)
   }
 
   return ''
@@ -1015,23 +1018,23 @@ function toolSubtitle(
       firstStringField(resultRecord, ['url']) ||
       findFirstUrl(argsRecord, resultRecord)
 
-    return url ? hostnameOf(url) : 'Navigated in browser'
+    return url ? hostnameOf(url) : aecLit('Navigated in browser')
   }
 
   if (toolName === 'browser_snapshot') {
     const snapshot = firstStringField(resultRecord, ['snapshot'])
 
-    return snapshot ? summarizeBrowserSnapshot(snapshot) : 'Captured a browser accessibility snapshot'
+    return snapshot ? summarizeBrowserSnapshot(snapshot) : aecLit('Captured a browser accessibility snapshot')
   }
 
   if (toolName === 'browser_click') {
     const clicked = firstStringField(resultRecord, ['clicked']) || firstStringField(argsRecord, ['ref', 'target'])
 
     if (!clicked) {
-      return 'Clicked on page'
+      return aecLit('Clicked on page')
     }
 
-    return clicked.startsWith('@') ? `Clicked page element (internal ref ${clicked})` : `Clicked ${clicked}`
+    return clicked.startsWith('@') ? aecLit('Clicked page element (internal ref {0})', clicked) : aecLit('Clicked {0}', clicked)
   }
 
   if (toolName === 'browser_fill' || toolName === 'browser_type') {
@@ -1039,15 +1042,15 @@ function toolSubtitle(
     const value = firstStringField(argsRecord, ['value', 'text'])
 
     return (
-      [field && `Field: ${field}`, value && `Value: ${compactPreview(value, 42)}`].filter(Boolean).join(' · ') ||
-      'Filled page input'
+      [field && aecLit('Field: {0}', field), value && aecLit('Value: {0}', compactPreview(value, 42))].filter(Boolean).join(' · ') ||
+      aecLit('Filled page input')
     )
   }
 
   if (toolName === 'web_search') {
     const query = firstStringField(argsRecord, ['search_term', 'query']) || contextValue(argsRecord)
 
-    return query ? `Query: ${query}` : 'Queried web sources'
+    return query ? aecLit('Query: {0}', query) : aecLit('Queried web sources')
   }
 
   if (toolName === 'terminal' || toolName === 'execute_code') {
@@ -1072,7 +1075,7 @@ function toolSubtitle(
 
     const command = firstStringField(argsRecord, ['context', 'preview', 'command', 'code']) || contextValue(argsRecord)
 
-    return command ? '' : 'Executed command'
+    return command ? '' : aecLit('Executed command')
   }
 
   if (toolName === 'read_file' || isFileEditTool(toolName)) {
@@ -1090,7 +1093,7 @@ function toolSubtitle(
       return fallbackDetailText(argsRecord, resultRecord)
     }
 
-    return inlineDiffFromResult(resultRecord) ? 'Changed file' : ''
+    return inlineDiffFromResult(resultRecord) ? aecLit('Changed file') : ''
   }
 
   if (toolName === 'web_extract') {
@@ -1099,7 +1102,7 @@ function toolSubtitle(
       firstStringField(resultRecord, ['url']) ||
       findFirstUrl(argsRecord, resultRecord)
 
-    return url ? hostnameOf(url) : 'Fetched webpage'
+    return url ? hostnameOf(url) : aecLit('Fetched webpage')
   }
 
   if (toolName === 'memory') {
@@ -1123,11 +1126,11 @@ function toolSubtitle(
 
 function toolDetailLabel(toolName: string): string {
   if (toolName === 'web_search') {
-    return 'Details'
+    return aecLit('Details')
   }
 
   if (toolName === 'browser_snapshot') {
-    return 'Snapshot summary'
+    return aecLit('Snapshot summary')
   }
 
   return ''

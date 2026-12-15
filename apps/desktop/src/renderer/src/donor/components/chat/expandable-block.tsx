@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/components/chat/expandable-block.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 'use client'
 
@@ -13,6 +15,7 @@ import { useResizeObserver } from '@/hooks/use-resize-observer'
 import { hostHas } from '@/lib/host-capabilities'
 import { ChevronDown } from '@/lib/icons'
 import { cn } from '@/lib/utils'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 interface ExpandableBlockProps {
   children: ReactNode
@@ -64,7 +67,7 @@ export function ExpandableBlock({ children, className }: ExpandableBlockProps) {
 
   useResizeObserver(measure, innerRef)
 
-  const toggleLabel = expanded ? 'Collapse' : 'Expand'
+  const toggleLabel = expanded ? aecLit('Collapse') : aecLit('Expand')
 
   return (
     <>

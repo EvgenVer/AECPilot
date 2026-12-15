@@ -33,7 +33,9 @@ function watch(page: Page): void {
 
 async function openTab(page: Page, kind: 'skills' | 'plugins'): Promise<void> {
   await page.evaluate((tab) => {
-    window.location.hash = tab === 'skills' ? '#/capabilities' : '#/capabilities?tab=plugins'
+    // v1.0.3 (задача T124): экран без вкладки открывается на «Плагинах»; навыки — своя вкладка.
+    window.location.hash =
+      tab === 'skills' ? '#/capabilities?tab=skills' : '#/capabilities?tab=plugins'
   }, kind)
   await expect
     .poll(() => listStatus.get(kind), { message: `the ${kind} list arrives`, timeout: 60_000 })
@@ -57,10 +59,14 @@ test('T109.2 каталог плагинов: карточки и их карт�
   await openTab(page, 'plugins')
   const cards = page.locator('[data-catalog-card]')
   await expect(cards.first()).toBeVisible({ timeout: 60_000 })
-  expect(
-    await cards.count(),
-    'the catalog shows many plugins, not only installed ones'
-  ).toBeGreaterThan(10)
+  // v1.0.3 (task T124): the page paints its featured strip first and the full list after;
+  // the list's cards are plain articles inside the catalog block.
+  await expect
+    .poll(() => page.locator('[data-catalog-card], [data-catalog-cards] article').count(), {
+      message: 'the catalog shows many plugins, not only installed ones',
+      timeout: 60_000
+    })
+    .toBeGreaterThan(10)
 
   // Pictures the window shows from GitHub hosts decode (a refused one has no width).
   const remote = page.locator('[data-catalog-card] img[src*="github"]')
@@ -73,6 +79,13 @@ test('T109.2 каталог плагинов: карточки и их карт�
       .toBeGreaterThan(0)
   }
   expect(cspRefusals).toEqual([])
+  // The agent's own plugin list (`plugins.manage list`) loads too: an error banner the stand
+  // leaves on screen in every run would hide the next real failure there (task T124).
+  await stand.get().waitForMockLine(/MOCK_PLUGINS_MANAGE list/)
+  await expect(
+    page.getByText(/Не удалось загрузить плагины агента|Could not load agent plugins/i),
+    'the agent plugin list must load without an error'
+  ).toHaveCount(0)
 
   await page.evaluate(() => {
     window.location.hash = '#/'

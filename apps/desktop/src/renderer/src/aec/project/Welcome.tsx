@@ -16,6 +16,7 @@ import type { RecentProject } from '../../../../shared/ipc'
 
 import CreateProjectDialog from './CreateProjectDialog'
 import { pickProjectFolder } from './pick-project-folder'
+import './welcome.css'
 
 export default function Welcome() {
   const t = useAecT()
@@ -62,9 +63,12 @@ export default function Welcome() {
   return (
     <div className="flex h-screen w-screen flex-col overflow-auto bg-(--ui-bg-primary) text-(--ui-text-primary)">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-16">
-        <div>
-          <div className="text-lg font-semibold">AECPilot</div>
-          <div className="text-sm text-(--ui-text-secondary)">{t('welcome.tagline')}</div>
+        <div className="aec-welcome-brand">
+          <span aria-hidden className="aec-welcome-mark" />
+          <div>
+            <div className="aec-welcome-wordmark">AECPilot</div>
+            <div className="text-sm text-(--ui-text-secondary)">{t('welcome.tagline')}</div>
+          </div>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">

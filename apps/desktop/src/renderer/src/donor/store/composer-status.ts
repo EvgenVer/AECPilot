@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/store/composer-status.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { atom, computed } from 'nanostores'
 
@@ -46,6 +48,7 @@ import { ambientRequestFor, sessionRebindCount } from './session-gone-latch'
 import { $sessionStates, requestForOwnedSession } from './session-states'
 import { $subagentsBySession, type SubagentProgress } from './subagents'
 import { $todosBySession } from './todos'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 export { $backgroundSettledAtByRuntime } from './durable-status-holds'
 export { isSessionGone, isSessionGoneForBackgroundPolling, markSessionGone } from './runtime-gone'
@@ -730,7 +733,7 @@ export async function stopBackgroundProcess(sid: string, id: string): Promise<vo
   }
 
   if (!gateway) {
-    notifyError(new Error('Gateway is not connected'), 'Could not stop the process')
+    notifyError(new Error('Gateway is not connected'), aecLit('Could not stop the process'))
 
     return
   }
@@ -746,7 +749,7 @@ export async function stopBackgroundProcess(sid: string, id: string): Promise<vo
       return
     }
 
-    notifyError(err, 'Could not stop the process')
+    notifyError(err, aecLit('Could not stop the process'))
   }
 }
 

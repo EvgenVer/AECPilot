@@ -3,11 +3,14 @@
  * Source:  apps/desktop/src/store/subagents.ts
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { atom } from 'nanostores'
 
 import { capitalize } from '@/lib/text'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 export type SubagentStatus = 'completed' | 'failed' | 'interrupted' | 'queued' | 'running'
 export type SubagentStreamKind = 'progress' | 'summary' | 'thinking' | 'tool'
@@ -172,7 +175,7 @@ const appendStream = (stream: SubagentStreamEntry[], entry: SubagentStreamEntry)
 const timeoutSummary = (payload: SubagentPayload): string => {
   const seconds = num(payload.duration_seconds)
 
-  return str(payload.status) === 'timeout' ? `Timed out after ${seconds ?? '?'}s` : ''
+  return str(payload.status) === 'timeout' ? aecLit('Timed out after {0}s', seconds ?? '?') : ''
 }
 
 function streamFromPayload(

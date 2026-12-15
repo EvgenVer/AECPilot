@@ -789,7 +789,8 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
       pending={plugins.pending}
       target={plugins.target}
     />
-
+  ) : activeView === 'backup' ? (
+    <BackupSettings key={`${activeConnectionId ?? ''}::${scopeProfile}`} />
   ) : (
     <SessionsSettings subpage={subpage} />
   )

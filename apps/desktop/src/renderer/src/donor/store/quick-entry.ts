@@ -5,6 +5,7 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 /**
@@ -25,6 +26,7 @@
  */
 
 import { atom } from 'nanostores'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 export interface QuickEntryState {
   enabled: boolean
@@ -220,14 +222,14 @@ export function quickEntryResultEvent(result: QuickEntrySubmitResult, submitId: 
 
   if (result.code === 'timeout') {
     return {
-      message: result.message || 'AECPilot has not confirmed the prompt yet — it may still be delivered.',
+      message: result.message || aecLit('AECPilot has not confirmed the prompt yet — it may still be delivered.'),
       submitId,
       type: 'submit-unknown'
     }
   }
 
   return {
-    message: result.message || 'Quick Entry could not deliver the prompt.',
+    message: result.message || aecLit('Quick Entry could not deliver the prompt.'),
     submitId,
     type: 'submit-error'
   }

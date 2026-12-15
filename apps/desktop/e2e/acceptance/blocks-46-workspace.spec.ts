@@ -28,13 +28,19 @@ async function ui(): Promise<Page> {
 }
 
 /** Вкладка панели живой оболочки — так её называл донор. */
+/** Строка состояния. Новый вид (v1.0.3, задача T124) рисует её без роли `contentinfo`,
+ *  под своим `data-slot`; прежний — `statusbar`. */
+function statusBar(page: Page) {
+  return page.locator('[data-slot="portal-status-bar"], [data-slot="statusbar"]').first()
+}
+
 function terminalTab(page: Page) {
   return page.getByText(/^(Терминал|Terminal)$/)
 }
 
 test('55.2.1 вкладки «Терминал» нет, и Ctrl+` её не открывает', async () => {
   const page = await ui()
-  await expect(page.getByRole('contentinfo')).toBeVisible()
+  await expect(statusBar(page)).toBeVisible()
   await expect(terminalTab(page)).toHaveCount(0)
   await page.keyboard.press('Control+Backquote')
   await page.keyboard.press('Control+Shift+Backquote')
@@ -46,7 +52,7 @@ test('55.2.1 вкладки «Терминал» нет, и Ctrl+` её не о�
 
 test('55.2.2 в строке состояния нет кнопки «Терминал»', async () => {
   const page = await ui()
-  const bar = page.locator('[data-slot="statusbar"]')
+  const bar = statusBar(page)
   await expect(bar.locator('button:has(svg.tabler-icon-terminal-2)')).toHaveCount(0)
   // Пункты строки, включаемые правым кликом, — там жил и переключатель.
   await bar.click({ button: 'right' })

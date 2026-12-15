@@ -5,6 +5,7 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 import { EmojiPicker } from 'frimousse'
@@ -17,6 +18,7 @@ import { Plus } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { QUICK_REACTIONS } from '@/store/reactions'
 import type { MessageReaction } from '@/types/hermes'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 // Served from the app's own origin (vite.config.ts `hermes:emojibase-assets`
 // plugin bundles emojibase-data): Electron must work offline, and the app
@@ -52,14 +54,14 @@ const FullEmojiPicker: FC<{ onSelect: (emoji: string) => void }> = ({ onSelect }
     <EmojiPicker.Search
       autoFocus
       className="mx-1 border-b border-(--ui-stroke-tertiary) bg-transparent px-1 pb-1 text-sm focus:outline-hidden focus:border-(--ui-stroke-secondary)"
-      placeholder="Search…"
+      placeholder={aecLit('Search…')}
     />
     <EmojiPicker.Viewport className="relative flex-1">
       <EmojiPicker.Loading className="absolute inset-0 grid place-items-center text-xs text-(--ui-text-tertiary)">
-        Loading emoji…
+        {aecLit('Loading emoji…')}
       </EmojiPicker.Loading>
       <EmojiPicker.Empty className="absolute inset-0 grid place-items-center text-xs text-(--ui-text-tertiary)">
-        No emoji found.
+        {aecLit('No emoji found.')}
       </EmojiPicker.Empty>
       <EmojiPicker.List
         className="select-none pb-1"
@@ -150,7 +152,7 @@ export const ReactionPicker: FC<{
                 {emoji}
               </Button>
             ))}
-            <Button aria-label="More emoji" onClick={() => setExpanded(true)} size="icon-sm" variant="ghost">
+            <Button aria-label={aecLit('More emoji')} onClick={() => setExpanded(true)} size="icon-sm" variant="ghost">
               <Plus />
             </Button>
           </>
@@ -185,7 +187,7 @@ export const ReactionBadge: FC<{
       {reactions.map(reaction =>
         reaction.author === 'user' && onRetract ? (
           <button
-            aria-label={`Remove ${reaction.emoji} reaction`}
+            aria-label={aecLit('Remove {0} reaction', reaction.emoji)}
             className="reaction-pop cursor-pointer leading-none transition-transform hover:scale-110 active:scale-95"
             key={`${reaction.author}-${reaction.emoji}`}
             onClick={event => {
@@ -206,7 +208,7 @@ export const ReactionBadge: FC<{
           <span
             className="reaction-pop leading-none"
             key={`${reaction.author}-${reaction.emoji}`}
-            title="Reacted by AECPilot"
+            title={aecLit('Reacted by AECPilot')}
           >
             {reaction.emoji}
           </span>

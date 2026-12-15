@@ -112,7 +112,10 @@ const DEAD_SURFACE_FILES = new Set([
   join('store', 'voice-prompts.ts'),
   join('app', 'chat', 'composer', 'portal', 'portal-voice-strip.tsx'),
   join('app', 'settings', 'update-channel-row.tsx'),
-  join('test', 'reset-worker-state.ts')
+  join('test', 'reset-worker-state.ts'),
+  // Ход их установщика ядра: оверлей ждёт `onBootstrapEvent`, а у нас этого члена моста нет
+  // (`hermes-desktop-shim.ts`) — ядро ставит наш установщик (задача T124).
+  join('components', 'desktop-install-overlay.tsx')
 ])
 
 /** Их каталоги, разрезанные по разделам (0.22.2, T20.7): `ar_boot.ts`,
@@ -255,6 +258,8 @@ const TECHNICAL = new RegExp(
 )
 
 const LITERAL = /'[^'\n]*'|"[^"\n]*"|`[^`\n]*`/g
+/** Текст между закрывающей скобкой тега и следующим тегом на той же строке. */
+const JSX_TEXT = />[^<>{}=]*[A-Za-z][^<>{}=]*</g
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
@@ -292,6 +297,28 @@ describe('в коде их экранов нет их имени на виду (
           if (!/hermes/i.test(literal)) continue
           if (TECHNICAL.test(literal)) continue
           offenders.push(`${file.slice(ZONE.length + 1)}:${index + 1} ${literal}`)
+        }
+      })
+    }
+
+    expect(offenders).toEqual([])
+  })
+
+  // Текст между тегами — не литерал в кавычках, и проверка выше его не видела: знак
+  // «Hermes Agent» в боковой панели v1.0.3 прошёл мимо неё (задача T124).
+  it('ни один текст между тегами JSX зоны донора не называет их продукт', () => {
+    const offenders: string[] = []
+
+    for (const file of sourceFiles(ZONE)) {
+      if (!file.endsWith('.tsx')) continue
+      const lines = readFileSync(file, 'utf-8').split(/\r?\n/)
+
+      lines.forEach((line, index) => {
+        const trimmed = line.trimStart()
+        if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return
+        for (const text of line.match(JSX_TEXT) ?? []) {
+          if (/hermes/i.test(text))
+            offenders.push(`${file.slice(ZONE.length + 1)}:${index + 1} ${text}`)
         }
       })
     }

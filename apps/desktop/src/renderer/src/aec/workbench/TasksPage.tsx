@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 
 import { Button } from '../../donor/components/ui/button'
 import { useAecT } from '../../shared/i18n'
+import { AecPage } from '../shell/AecPage'
 
 import { useWorkbench } from './use-workbench'
 
@@ -66,9 +67,7 @@ export default function TasksPage(): React.JSX.Element {
     .slice(0, 8)
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6" data-testid="tasks-page">
-      <h1 className="text-lg font-semibold">{t('workbench.title')}</h1>
-      <p className="text-muted-foreground text-sm">{t('workbench.intro')}</p>
+    <AecPage description={t('workbench.intro')} testId="tasks-page" title={t('workbench.title')}>
       <div className="flex flex-wrap gap-2">
         <Button disabled={off} onClick={() => void open('board')} data-testid="open-board">
           {t('workbench.openBoard')}
@@ -147,6 +146,6 @@ export default function TasksPage(): React.JSX.Element {
           </ul>
         </section>
       ) : null}
-    </div>
+    </AecPage>
   )
 }

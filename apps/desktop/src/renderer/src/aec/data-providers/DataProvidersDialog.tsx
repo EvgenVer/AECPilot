@@ -42,6 +42,7 @@ import {
   saveDataChoice,
   saveDataKey
 } from './store'
+import { ModalPortal } from '../shell/ModalPortal'
 
 type RagChoice = DataProvidersFile['rag']
 type MemoryChoice = DataProvidersFile['memory']
@@ -344,346 +345,355 @@ export default function DataProvidersDialog(): React.JSX.Element | null {
   ]
 
   return (
-    <div
-      className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-black/40 p-4"
-      onClick={() => $dataProvidersOpen.set(false)}
-      role="presentation"
-    >
-      <CloseOnEscape onClose={() => $dataProvidersOpen.set(false)} />
+    <ModalPortal>
       <div
-        aria-label={t('dataProviders.title')}
-        aria-modal="true"
-        className="flex max-h-[85vh] w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-lg border border-(--stroke-nous) bg-(--ui-chat-bubble-background) p-5 shadow-lg"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
+        className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-black/40 p-4"
+        onClick={() => $dataProvidersOpen.set(false)}
+        role="presentation"
       >
-        <h2 className="text-sm font-semibold text-(--ui-text-primary)">
-          {t('dataProviders.title')}
-        </h2>
-        <p className="text-xs text-(--ui-text-secondary)">{t('dataProviders.lead')}</p>
+        <CloseOnEscape onClose={() => $dataProvidersOpen.set(false)} />
+        <div
+          aria-label={t('dataProviders.title')}
+          aria-modal="true"
+          className="flex max-h-[85vh] w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-lg border border-(--stroke-nous) bg-(--ui-chat-bubble-background) p-5 shadow-lg"
+          onClick={(event) => event.stopPropagation()}
+          role="dialog"
+        >
+          <h2 className="text-sm font-semibold text-(--ui-text-primary)">
+            {t('dataProviders.title')}
+          </h2>
+          <p className="text-xs text-(--ui-text-secondary)">{t('dataProviders.lead')}</p>
 
-        {!state.profileRead ? (
-          <p className="text-xs text-(--ui-text-danger)">{t('dataProviders.profileUnread')}</p>
-        ) : (
-          <>
-            <p className="text-xs text-(--ui-text-primary)">
-              {state.agentProvider
-                ? t('dataProviders.agent', state.agentProvider)
-                : t('dataProviders.agentNone')}
-            </p>
-            {isSubscriptionProvider(state.agentProvider) && (
-              <p className="text-xs text-amber-500">{t('dataProviders.subscription')}</p>
-            )}
+          {!state.profileRead ? (
+            <p className="text-xs text-(--ui-text-danger)">{t('dataProviders.profileUnread')}</p>
+          ) : (
+            <>
+              <p className="text-xs text-(--ui-text-primary)">
+                {state.agentProvider
+                  ? t('dataProviders.agent', state.agentProvider)
+                  : t('dataProviders.agentNone')}
+              </p>
+              {isSubscriptionProvider(state.agentProvider) && (
+                <p className="text-xs text-amber-500">{t('dataProviders.subscription')}</p>
+              )}
 
-            <section className="flex flex-col gap-2">
-              <label className="text-xs font-semibold text-(--ui-text-primary)" htmlFor="data-rag">
-                {t('dataProviders.ragLabel')}
-              </label>
-              <select
-                className={selectClass}
-                id="data-rag"
-                onChange={(event) => {
-                  const provider = event.target.value as RagChoice['provider']
-                  setRag(
-                    provider === 'local'
-                      ? { provider, extraction_provider: draft.rag.extraction_provider ?? 'agent' }
-                      : { provider }
-                  )
-                  forget('rag')
-                  forget('extraction')
-                }}
-                value={draft.rag.provider}
-              >
-                {options(true, true)}
-              </select>
-              {local && <LocalEmbeddingsPanel />}
-              {draft.rag.provider === 'custom' && (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <Field
-                    id="data-rag-base-url"
-                    label={t('dataProviders.baseUrl')}
-                    onChange={(value) => setRag({ ...draft.rag, base_url: value })}
-                    value={draft.rag.base_url ?? ''}
-                  />
-                  <Field
-                    id="data-rag-key-env"
-                    label={t('dataProviders.keyEnv')}
-                    onChange={(value) => setRag({ ...draft.rag, key_env: value.toUpperCase() })}
-                    placeholder={t('dataProviders.keyEnvNone')}
-                    value={draft.rag.key_env ?? ''}
-                  />
-                </div>
-              )}
-              {ragHasProvider && (
-                <>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <Field
-                      id="data-rag-embedding"
-                      label={t('dataProviders.embedding')}
-                      models={models.rag}
-                      onChange={(value) => setRag({ ...draft.rag, embedding: value })}
-                      placeholder={ragPreset?.embedding}
-                      value={draft.rag.embedding ?? ''}
-                    />
-                    {!extractionSeparate && (
-                      <Field
-                        id="data-rag-extraction"
-                        label={t('dataProviders.extraction')}
-                        models={models.rag}
-                        onChange={(value) => setRag({ ...draft.rag, extraction: value })}
-                        placeholder={ragPreset?.extraction}
-                        value={draft.rag.extraction ?? ''}
-                      />
-                    )}
-                  </div>
-                  {modelsRow('rag')}
-                </>
-              )}
-              <label className="flex items-center gap-2 text-xs text-(--ui-text-primary)">
-                <input
-                  checked={extractionSeparate}
-                  disabled={local}
+              <section className="flex flex-col gap-2">
+                <label
+                  className="text-xs font-semibold text-(--ui-text-primary)"
+                  htmlFor="data-rag"
+                >
+                  {t('dataProviders.ragLabel')}
+                </label>
+                <select
+                  className={selectClass}
+                  id="data-rag"
                   onChange={(event) => {
-                    setRag({
-                      ...draft.rag,
-                      extraction: undefined,
-                      extraction_provider: event.target.checked ? 'agent' : undefined,
-                      extraction_base_url: undefined,
-                      extraction_key_env: undefined
-                    })
+                    const provider = event.target.value as RagChoice['provider']
+                    setRag(
+                      provider === 'local'
+                        ? {
+                            provider,
+                            extraction_provider: draft.rag.extraction_provider ?? 'agent'
+                          }
+                        : { provider }
+                    )
+                    forget('rag')
                     forget('extraction')
                   }}
-                  type="checkbox"
-                />
-                {t('dataProviders.extractionSeparate')}
-              </label>
-              {local && (
-                <p className="text-xs text-(--ui-text-secondary)">
-                  {t('dataProviders.local.needsExtraction')}
-                </p>
-              )}
-              {extractionSeparate && (
-                <>
-                  <label
-                    className="text-xs font-semibold text-(--ui-text-primary)"
-                    htmlFor="data-extraction"
-                  >
-                    {t('dataProviders.extractionLabel')}
-                  </label>
-                  <select
-                    className={selectClass}
-                    id="data-extraction"
+                  value={draft.rag.provider}
+                >
+                  {options(true, true)}
+                </select>
+                {local && <LocalEmbeddingsPanel />}
+                {draft.rag.provider === 'custom' && (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <Field
+                      id="data-rag-base-url"
+                      label={t('dataProviders.baseUrl')}
+                      onChange={(value) => setRag({ ...draft.rag, base_url: value })}
+                      value={draft.rag.base_url ?? ''}
+                    />
+                    <Field
+                      id="data-rag-key-env"
+                      label={t('dataProviders.keyEnv')}
+                      onChange={(value) => setRag({ ...draft.rag, key_env: value.toUpperCase() })}
+                      placeholder={t('dataProviders.keyEnvNone')}
+                      value={draft.rag.key_env ?? ''}
+                    />
+                  </div>
+                )}
+                {ragHasProvider && (
+                  <>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <Field
+                        id="data-rag-embedding"
+                        label={t('dataProviders.embedding')}
+                        models={models.rag}
+                        onChange={(value) => setRag({ ...draft.rag, embedding: value })}
+                        placeholder={ragPreset?.embedding}
+                        value={draft.rag.embedding ?? ''}
+                      />
+                      {!extractionSeparate && (
+                        <Field
+                          id="data-rag-extraction"
+                          label={t('dataProviders.extraction')}
+                          models={models.rag}
+                          onChange={(value) => setRag({ ...draft.rag, extraction: value })}
+                          placeholder={ragPreset?.extraction}
+                          value={draft.rag.extraction ?? ''}
+                        />
+                      )}
+                    </div>
+                    {modelsRow('rag')}
+                  </>
+                )}
+                <label className="flex items-center gap-2 text-xs text-(--ui-text-primary)">
+                  <input
+                    checked={extractionSeparate}
+                    disabled={local}
                     onChange={(event) => {
                       setRag({
                         ...draft.rag,
-                        extraction_provider: event.target.value as RagChoice['extraction_provider'],
+                        extraction: undefined,
+                        extraction_provider: event.target.checked ? 'agent' : undefined,
                         extraction_base_url: undefined,
                         extraction_key_env: undefined
                       })
                       forget('extraction')
                     }}
-                    value={draft.rag.extraction_provider}
-                  >
-                    {options(true)}
-                  </select>
-                  {draft.rag.extraction_provider === 'custom' && (
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <Field
-                        id="data-extraction-base-url"
-                        label={t('dataProviders.baseUrl')}
-                        onChange={(value) => setRag({ ...draft.rag, extraction_base_url: value })}
-                        value={draft.rag.extraction_base_url ?? ''}
-                      />
-                      <Field
-                        id="data-extraction-key-env"
-                        label={t('dataProviders.keyEnv')}
-                        onChange={(value) =>
-                          setRag({ ...draft.rag, extraction_key_env: value.toUpperCase() })
-                        }
-                        placeholder={t('dataProviders.keyEnvNone')}
-                        value={draft.rag.extraction_key_env ?? ''}
-                      />
-                    </div>
-                  )}
-                  {extractionHasProvider && (
-                    <>
-                      <Field
-                        id="data-rag-extraction"
-                        label={t('dataProviders.extraction')}
-                        models={models.extraction}
-                        onChange={(value) => setRag({ ...draft.rag, extraction: value })}
-                        placeholder={extractionPreset?.extraction}
-                        value={draft.rag.extraction ?? ''}
-                      />
-                      {modelsRow('extraction')}
-                    </>
-                  )}
-                </>
-              )}
-            </section>
-
-            <section className="flex flex-col gap-2">
-              <label className="flex items-center gap-2 text-xs text-(--ui-text-primary)">
-                <input
-                  checked={separate}
-                  onChange={(event) =>
-                    setMemory({ provider: event.target.checked ? 'agent' : 'rag' })
-                  }
-                  type="checkbox"
-                />
-                {t('dataProviders.separate')}
-              </label>
-              {separate && (
-                <>
-                  <label
-                    className="text-xs font-semibold text-(--ui-text-primary)"
-                    htmlFor="data-memory"
-                  >
-                    {t('dataProviders.memoryLabel')}
-                  </label>
-                  <select
-                    className={selectClass}
-                    id="data-memory"
-                    onChange={(event) => {
-                      setMemory({ provider: event.target.value as MemoryChoice['provider'] })
-                      forget('memory')
-                    }}
-                    value={draft.memory.provider}
-                  >
-                    {options(true)}
-                  </select>
-                  {draft.memory.provider === 'custom' && (
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <Field
-                        id="data-memory-base-url"
-                        label={t('dataProviders.baseUrl')}
-                        onChange={(value) => setMemory({ ...draft.memory, base_url: value })}
-                        value={draft.memory.base_url ?? ''}
-                      />
-                      <Field
-                        id="data-memory-key-env"
-                        label={t('dataProviders.keyEnv')}
-                        onChange={(value) =>
-                          setMemory({ ...draft.memory, key_env: value.toUpperCase() })
-                        }
-                        placeholder={t('dataProviders.keyEnvNone')}
-                        value={draft.memory.key_env ?? ''}
-                      />
-                    </div>
-                  )}
-                  {memoryHasProvider && (
-                    <>
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        <Field
-                          id="data-memory-llm"
-                          label={t('dataProviders.memoryLlm')}
-                          models={models.memory}
-                          onChange={(value) => setMemory({ ...draft.memory, llm: value })}
-                          placeholder={memoryPreset?.memoryLlm}
-                          value={draft.memory.llm ?? ''}
-                        />
-                        <Field
-                          id="data-memory-embedding"
-                          label={t('dataProviders.memoryEmbedding')}
-                          models={models.memory}
-                          onChange={(value) => setMemory({ ...draft.memory, embedding: value })}
-                          placeholder={memoryPreset?.memoryEmbedding}
-                          value={draft.memory.embedding ?? ''}
-                        />
-                      </div>
-                      {modelsRow('memory')}
-                    </>
-                  )}
-                </>
-              )}
-              {!separate && memoryPreset && (
-                <p className="text-xs text-(--ui-text-secondary)">
-                  {t(
-                    'dataProviders.memoryModels',
-                    memoryPreset.memoryLlm,
-                    memoryPreset.memoryEmbedding
-                  )}
-                </p>
-              )}
-            </section>
-
-            {neededKeys.length > 0 && (
-              <section className="flex flex-col gap-2 border-t border-(--ui-border) pt-3">
-                <h3 className="text-xs font-semibold text-(--ui-text-primary)">
-                  {t('dataProviders.keysTitle')}
-                </h3>
-                {!state.encryptionAvailable && (
-                  <p className="text-xs text-(--ui-text-danger)">
-                    {t('dataProviders.noEncryption')}
+                    type="checkbox"
+                  />
+                  {t('dataProviders.extractionSeparate')}
+                </label>
+                {local && (
+                  <p className="text-xs text-(--ui-text-secondary)">
+                    {t('dataProviders.local.needsExtraction')}
                   </p>
                 )}
-                {neededKeys.map((envVar) => {
-                  const known = state.keys.find((key) => key.envVar === envVar)
-                  return (
-                    <KeyRow
-                      canEncrypt={state.encryptionAvailable}
-                      envOverrides={known?.envOverrides ?? false}
-                      envVar={envVar}
-                      hasKey={known?.hasKey ?? false}
-                      key={envVar}
-                    />
-                  )
-                })}
-                <p className="text-xs text-(--ui-text-secondary)">{t('dataProviders.keyNote')}</p>
+                {extractionSeparate && (
+                  <>
+                    <label
+                      className="text-xs font-semibold text-(--ui-text-primary)"
+                      htmlFor="data-extraction"
+                    >
+                      {t('dataProviders.extractionLabel')}
+                    </label>
+                    <select
+                      className={selectClass}
+                      id="data-extraction"
+                      onChange={(event) => {
+                        setRag({
+                          ...draft.rag,
+                          extraction_provider: event.target
+                            .value as RagChoice['extraction_provider'],
+                          extraction_base_url: undefined,
+                          extraction_key_env: undefined
+                        })
+                        forget('extraction')
+                      }}
+                      value={draft.rag.extraction_provider}
+                    >
+                      {options(true)}
+                    </select>
+                    {draft.rag.extraction_provider === 'custom' && (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <Field
+                          id="data-extraction-base-url"
+                          label={t('dataProviders.baseUrl')}
+                          onChange={(value) => setRag({ ...draft.rag, extraction_base_url: value })}
+                          value={draft.rag.extraction_base_url ?? ''}
+                        />
+                        <Field
+                          id="data-extraction-key-env"
+                          label={t('dataProviders.keyEnv')}
+                          onChange={(value) =>
+                            setRag({ ...draft.rag, extraction_key_env: value.toUpperCase() })
+                          }
+                          placeholder={t('dataProviders.keyEnvNone')}
+                          value={draft.rag.extraction_key_env ?? ''}
+                        />
+                      </div>
+                    )}
+                    {extractionHasProvider && (
+                      <>
+                        <Field
+                          id="data-rag-extraction"
+                          label={t('dataProviders.extraction')}
+                          models={models.extraction}
+                          onChange={(value) => setRag({ ...draft.rag, extraction: value })}
+                          placeholder={extractionPreset?.extraction}
+                          value={draft.rag.extraction ?? ''}
+                        />
+                        {modelsRow('extraction')}
+                      </>
+                    )}
+                  </>
+                )}
               </section>
-            )}
 
-            <section className="flex flex-col gap-1 border-t border-(--ui-border) pt-3">
+              <section className="flex flex-col gap-2">
+                <label className="flex items-center gap-2 text-xs text-(--ui-text-primary)">
+                  <input
+                    checked={separate}
+                    onChange={(event) =>
+                      setMemory({ provider: event.target.checked ? 'agent' : 'rag' })
+                    }
+                    type="checkbox"
+                  />
+                  {t('dataProviders.separate')}
+                </label>
+                {separate && (
+                  <>
+                    <label
+                      className="text-xs font-semibold text-(--ui-text-primary)"
+                      htmlFor="data-memory"
+                    >
+                      {t('dataProviders.memoryLabel')}
+                    </label>
+                    <select
+                      className={selectClass}
+                      id="data-memory"
+                      onChange={(event) => {
+                        setMemory({ provider: event.target.value as MemoryChoice['provider'] })
+                        forget('memory')
+                      }}
+                      value={draft.memory.provider}
+                    >
+                      {options(true)}
+                    </select>
+                    {draft.memory.provider === 'custom' && (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <Field
+                          id="data-memory-base-url"
+                          label={t('dataProviders.baseUrl')}
+                          onChange={(value) => setMemory({ ...draft.memory, base_url: value })}
+                          value={draft.memory.base_url ?? ''}
+                        />
+                        <Field
+                          id="data-memory-key-env"
+                          label={t('dataProviders.keyEnv')}
+                          onChange={(value) =>
+                            setMemory({ ...draft.memory, key_env: value.toUpperCase() })
+                          }
+                          placeholder={t('dataProviders.keyEnvNone')}
+                          value={draft.memory.key_env ?? ''}
+                        />
+                      </div>
+                    )}
+                    {memoryHasProvider && (
+                      <>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <Field
+                            id="data-memory-llm"
+                            label={t('dataProviders.memoryLlm')}
+                            models={models.memory}
+                            onChange={(value) => setMemory({ ...draft.memory, llm: value })}
+                            placeholder={memoryPreset?.memoryLlm}
+                            value={draft.memory.llm ?? ''}
+                          />
+                          <Field
+                            id="data-memory-embedding"
+                            label={t('dataProviders.memoryEmbedding')}
+                            models={models.memory}
+                            onChange={(value) => setMemory({ ...draft.memory, embedding: value })}
+                            placeholder={memoryPreset?.memoryEmbedding}
+                            value={draft.memory.embedding ?? ''}
+                          />
+                        </div>
+                        {modelsRow('memory')}
+                      </>
+                    )}
+                  </>
+                )}
+                {!separate && memoryPreset && (
+                  <p className="text-xs text-(--ui-text-secondary)">
+                    {t(
+                      'dataProviders.memoryModels',
+                      memoryPreset.memoryLlm,
+                      memoryPreset.memoryEmbedding
+                    )}
+                  </p>
+                )}
+              </section>
+
+              {neededKeys.length > 0 && (
+                <section className="flex flex-col gap-2 border-t border-(--ui-border) pt-3">
+                  <h3 className="text-xs font-semibold text-(--ui-text-primary)">
+                    {t('dataProviders.keysTitle')}
+                  </h3>
+                  {!state.encryptionAvailable && (
+                    <p className="text-xs text-(--ui-text-danger)">
+                      {t('dataProviders.noEncryption')}
+                    </p>
+                  )}
+                  {neededKeys.map((envVar) => {
+                    const known = state.keys.find((key) => key.envVar === envVar)
+                    return (
+                      <KeyRow
+                        canEncrypt={state.encryptionAvailable}
+                        envOverrides={known?.envOverrides ?? false}
+                        envVar={envVar}
+                        hasKey={known?.hasKey ?? false}
+                        key={envVar}
+                      />
+                    )
+                  })}
+                  <p className="text-xs text-(--ui-text-secondary)">{t('dataProviders.keyNote')}</p>
+                </section>
+              )}
+
+              <section className="flex flex-col gap-1 border-t border-(--ui-border) pt-3">
+                <h3 className="text-xs font-semibold text-(--ui-text-primary)">
+                  {t('dataProviders.statusTitle')}
+                </h3>
+                {(
+                  [
+                    ['dataProviders.statusRag', state.rag],
+                    ['dataProviders.statusMemory', state.memory]
+                  ] as const
+                ).map(([label, status]) => (
+                  <p className="text-xs text-(--ui-text-secondary)" key={label}>
+                    {t(label)}
+                    {' — '}
+                    <span className={status.ok ? 'text-(--ui-text-primary)' : 'text-amber-500'}>
+                      {status.ok ? t('dataProviders.ready') : (status.reason ?? '')}
+                    </span>
+                  </p>
+                ))}
+              </section>
+            </>
+          )}
+
+          {warnings.length > 0 && (
+            <section className="flex flex-col gap-1 rounded border border-amber-500/50 p-2">
               <h3 className="text-xs font-semibold text-(--ui-text-primary)">
-                {t('dataProviders.statusTitle')}
+                {t('dataProviders.warningsTitle')}
               </h3>
-              {(
-                [
-                  ['dataProviders.statusRag', state.rag],
-                  ['dataProviders.statusMemory', state.memory]
-                ] as const
-              ).map(([label, status]) => (
-                <p className="text-xs text-(--ui-text-secondary)" key={label}>
-                  {t(label)}
-                  {' — '}
-                  <span className={status.ok ? 'text-(--ui-text-primary)' : 'text-amber-500'}>
-                    {status.ok ? t('dataProviders.ready') : (status.reason ?? '')}
-                  </span>
+              {warnings.map((warning) => (
+                <p className="text-xs text-(--ui-text-primary)" key={warning}>
+                  {warning}
                 </p>
               ))}
             </section>
-          </>
-        )}
+          )}
+          {error && <p className="text-xs text-(--ui-text-danger)">{error}</p>}
+          {message && <p className="text-xs text-(--ui-text-primary)">{message}</p>}
 
-        {warnings.length > 0 && (
-          <section className="flex flex-col gap-1 rounded border border-amber-500/50 p-2">
-            <h3 className="text-xs font-semibold text-(--ui-text-primary)">
-              {t('dataProviders.warningsTitle')}
-            </h3>
-            {warnings.map((warning) => (
-              <p className="text-xs text-(--ui-text-primary)" key={warning}>
-                {warning}
-              </p>
-            ))}
-          </section>
-        )}
-        {error && <p className="text-xs text-(--ui-text-danger)">{error}</p>}
-        {message && <p className="text-xs text-(--ui-text-primary)">{message}</p>}
-
-        <div className="flex justify-end gap-2">
-          <Button
-            disabled={busy || !state.profileRead}
-            onClick={() => void save(warnings.length > 0)}
-            size="sm"
-            variant="secondary"
-          >
-            {t(warnings.length > 0 ? 'dataProviders.saveAnyway' : 'dataProviders.save')}
-          </Button>
-          <Button onClick={() => $dataProvidersOpen.set(false)} size="sm" variant="ghost">
-            {t('common.close')}
-          </Button>
+          <div className="flex justify-end gap-2">
+            <Button
+              disabled={busy || !state.profileRead}
+              onClick={() => void save(warnings.length > 0)}
+              size="sm"
+              variant="secondary"
+            >
+              {t(warnings.length > 0 ? 'dataProviders.saveAnyway' : 'dataProviders.save')}
+            </Button>
+            <Button onClick={() => $dataProvidersOpen.set(false)} size="sm" variant="ghost">
+              {t('common.close')}
+            </Button>
+          </div>
         </div>
       </div>
-    </div>
+    </ModalPortal>
   )
 }

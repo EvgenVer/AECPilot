@@ -6,8 +6,11 @@
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
  *   [3] removed the /hatch and /pet slash commands (HX1)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
+import { aecLit } from '../../../../../shared/i18n/donor-literals'
+
 import { LOCAL_CONNECTION_ID, skillInvocationText } from '@hermes/shared'
 import { mergeUsage, parseCommandDispatch, parseSlashCommand, randomUuid } from '@hermes/shared'
 import { type MutableRefObject, useCallback, useRef } from 'react'
@@ -885,7 +888,7 @@ export function useSlashCommand(deps: SlashCommandDeps) {
             durationMs: 0,
             id: noticeId,
             kind: 'info',
-            message: focusTopic ? `compressing context for: ${focusTopic}` : 'compressing context...'
+            message: focusTopic ? aecLit('compressing context for: {0}', focusTopic) : 'compressing context...'
           })
 
           try {
@@ -1018,7 +1021,7 @@ export function useSlashCommand(deps: SlashCommandDeps) {
             }
 
             const removed = result?.removed ?? 0
-            const message = removed > 0 ? `compressed ${removed} messages` : 'nothing to compress'
+            const message = removed > 0 ? aecLit('compressed {0} messages', removed) : aecLit('nothing to compress')
             renderSlashOutput(message)
             notify({
               durationMs: 5_000,

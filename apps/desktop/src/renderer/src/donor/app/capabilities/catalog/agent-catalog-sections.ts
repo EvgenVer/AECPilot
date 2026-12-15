@@ -3,11 +3,14 @@
  * Source:  apps/desktop/src/app/capabilities/catalog/agent-catalog-sections.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import type { AgentCapabilityCopy } from '../ui/agent-capability-copy'
 
 import { type CatalogEntry, type CatalogKind, catalogLabel } from './catalog-data'
+import { aecCatalogLabel } from '../../../../shared/i18n/donor-literals'
 
 /** Built-in skills the card lists before "Show all" (895:14967 "Showing 7 of 58"). */
 export const BUILT_IN_PREVIEW = 7
@@ -88,7 +91,7 @@ export function agentCatalogSections({ kind, entries, isInstalled, copy }: Secti
 
 /** A row's tags: a skill's category, a plugin's provenance (895:14967, 895:16810). */
 export function agentCatalogTags(kind: CatalogKind, entry: CatalogEntry): string[] {
-  const tag = kind === 'skills' ? entry.categoryLabel : entry.source && catalogLabel(entry.source)
+  const tag = kind === 'skills' ? entry.categoryLabel : entry.source && aecCatalogLabel(entry.source, catalogLabel(entry.source))
 
   return tag ? [tag] : []
 }

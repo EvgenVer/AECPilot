@@ -5,6 +5,7 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 import type { ModelOptionProvider } from '@hermes/shared'
@@ -35,6 +36,7 @@ import { getNested } from './helpers'
 import { ModelSelect } from './model-select'
 import { ListRow } from './primitives'
 import { SettingsCard, SettingsGroup, SettingsLinkRow } from './settings-card'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 export type ModelSettingsSubpage = 'auxiliary' | 'delegation' | 'moa'
 
 /** Count complete `{ provider, model }` fallback pairs in `fallback_providers`. */
@@ -81,7 +83,7 @@ export function fallbackBadgeForProfile(
 
   const count = countConfiguredFallbacks(getNested(record, 'fallback_providers'))
 
-  return count > 0 ? `${count} fb` : 'no fb'
+  return count > 0 ? aecLit('{0} fb', count) : 'no fb'
 }
 
 export function FallbackModelsSection({
@@ -101,7 +103,7 @@ export function FallbackModelsSection({
     <SettingsGroup
       description={description}
       id="setting-field-fallback_providers"
-      meta={configured > 0 ? `${configured} configured` : 'None'}
+      meta={configured > 0 ? aecLit('{0} configured', configured) : aecLit('None')}
       title={title}
     >
       <FallbackModelsField onChange={onChange} value={value} variant="card" />
@@ -111,7 +113,7 @@ export function FallbackModelsSection({
 
 function auxiliarySummary(auxiliary: AuxiliaryModelsResponse | null): string {
   if (!auxiliary) {
-    return 'Auto'
+    return aecLit('Auto')
   }
 
   const custom = auxiliary.tasks.filter(task => {
@@ -120,12 +122,12 @@ function auxiliarySummary(auxiliary: AuxiliaryModelsResponse | null): string {
     return Boolean(provider && provider !== 'auto' && provider !== 'main')
   }).length
 
-  return custom > 0 ? `${custom} custom` : 'Auto'
+  return custom > 0 ? aecLit('{0} custom', custom) : aecLit('Auto')
 }
 
 function delegationSummary(config: HermesConfigRecord | undefined): string {
   if (!config) {
-    return 'Inherits main'
+    return aecLit('Inherits main')
   }
 
   const backend = asText(getNested(config, 'delegation.backend'))
@@ -136,19 +138,19 @@ function delegationSummary(config: HermesConfigRecord | undefined): string {
 
   const model = asText(getNested(config, 'delegation.model'))
 
-  return model || 'Inherits main'
+  return model || aecLit('Inherits main')
 }
 
 function moaSummary(moa: MoaConfigResponse | null): string {
   if (!moa) {
-    return 'Off'
+    return aecLit('Off')
   }
 
   const activeName = moa.active_preset || moa.default_preset
   const preset = activeName ? moa.presets[activeName] : undefined
 
   if (!preset || preset.enabled === false) {
-    return 'Off'
+    return aecLit('Off')
   }
 
   return activeName
@@ -169,24 +171,24 @@ export function MoreModelSettingsSection({
 
   return (
     <SettingsGroup
-      description="Specialized models for background tasks, delegation, and synthesis."
-      title="More model settings"
+      description={aecLit('Specialized models for background tasks, delegation, and synthesis.')}
+      title={aecLit('More model settings')}
     >
       <SettingsCard data-slot="more-model-settings-card">
         <SettingsLinkRow
-          description="Vision, compression, web extraction, and background tasks"
+          description={aecLit('Vision, compression, web extraction, and background tasks')}
           meta={auxiliarySummary(auxiliary)}
           onClick={() => onOpenSubpage('auxiliary')}
           title={t.settings.subpages.modelAuxiliary}
         />
         <SettingsLinkRow
-          description="Model, provider, and routing rules for delegated subagents"
+          description={aecLit('Model, provider, and routing rules for delegated subagents')}
           meta={delegationSummary(config)}
           onClick={() => onOpenSubpage('delegation')}
           title={t.settings.subpages.advancedDelegation}
         />
         <SettingsLinkRow
-          description="Combine multiple reference models and an aggregator preset"
+          description={aecLit('Combine multiple reference models and an aggregator preset')}
           meta={moaSummary(moa)}
           onClick={() => onOpenSubpage('moa')}
           title={t.settings.subpages.modelMoa}
@@ -202,20 +204,20 @@ export function AdvancedGlobalLinks() {
   const navigate = useNavigate()
 
   return (
-    <SettingsGroup description="Additional workspace-wide tools and plugin configuration." title="More settings">
+    <SettingsGroup description={aecLit('Additional workspace-wide tools and plugin configuration.')} title={aecLit('More settings')}>
       <SettingsCard data-slot="advanced-global-links">
         <SettingsLinkRow
-          description="Back up or transfer your AECPilot setup and agents"
+          description={aecLit('Back up or transfer your AECPilot setup and agents')}
           onClick={() => void navigate(`${SETTINGS_ROUTE}?tab=backup`)}
           title={t.settings.nav.backup}
         />
         <SettingsLinkRow
-          description="Tool credentials, provider keys, and custom environment variables"
+          description={aecLit('Tool credentials, provider keys, and custom environment variables')}
           onClick={() => void navigate(`${SETTINGS_ROUTE}?tab=keys`)}
           title={t.settings.nav.apiKeys}
         />
         <SettingsLinkRow
-          description="Configure installed desktop and agent plugins"
+          description={aecLit('Configure installed desktop and agent plugins')}
           onClick={() => void navigate(`${SETTINGS_ROUTE}?tab=plugins`)}
           title={t.settings.nav.plugins}
         />
@@ -327,13 +329,13 @@ function MainModelActionControl({
             onActivateApiKey()
           }
         }}
-        placeholder={`Paste ${selectedProviderRow?.key_env ?? 'API key'}`}
+        placeholder={aecLit('Paste {0}', selectedProviderRow?.key_env ?? 'API key')}
         type="password"
         value={apiKeyDraft}
       />
       <Button disabled={!apiKeyDraft.trim() || activating} onClick={onActivateApiKey} size="sm">
         {activating && <Loader2 className="size-3.5 animate-spin" />}
-        {activating ? 'Activating...' : 'Activate'}
+        {activating ? aecLit('Activating...') : aecLit('Activate')}
       </Button>
     </div>
   )
@@ -355,8 +357,8 @@ function MainModelSetupNote({
   return (
     <p className="mt-2 text-xs text-muted-foreground">
       {selectedProviderRow.auth_type === 'api_key'
-        ? `${selectedProviderRow.name} needs an API key — set it up to choose a model.`
-        : `${selectedProviderRow.name} signs in through your browser — AECPilot runs the flow for you.`}
+        ? aecLit('{0} needs an API key — set it up to choose a model.', selectedProviderRow.name)
+        : aecLit('{0} signs in through your browser — AECPilot runs the flow for you.', selectedProviderRow.name)}
     </p>
   )
 }

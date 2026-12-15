@@ -3,7 +3,13 @@
  * Source:  apps/desktop/src/app/settings/settings-home.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [3] dropped the Account & Plan row (HX2)
+ *   [3] registered our «Индекс и память» row in the models section (D-180), with the row
+ *       id type widened to take our `aec-…` ids
+ *   [3] registered our «Журнал приложения» row in the computers section (block 28, task T124):
+ *       their «Open logs» sits under the machine registry, which our window does not mount
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { type ReactNode } from 'react'
@@ -24,12 +30,13 @@ import {
   CloudUpload,
   Cpu,
   ExternalLink,
+  FileText,
   Gateway,
   Info,
   Keyboard,
   Palette,
+  Layers3,
   Settings2,
-  Users,
   Zap
 } from '@/lib/icons'
 import type { IconComponent } from '@/lib/icons'
@@ -39,6 +46,8 @@ import { openCommandPalettePage } from '@/store/command-palette'
 import { $activeConnectionId } from '@/store/connections'
 import { $activeGatewayProfile } from '@/store/profile'
 
+import { openDataProviders } from '../../../aec/data-providers/store'
+import { useAecT } from '../../../shared/i18n'
 import { useAgentSettingsEditorCopy } from '../agent-settings/settings-copy'
 import { agentSettingsHref } from '../agent-settings/settings-routes'
 import { PageHeader } from '../redesign/page-header'
@@ -62,7 +71,8 @@ export const $settingsHomeBannerDismissed = persistentAtom(
 type Edge = 'first' | 'last' | 'only'
 
 interface HomeRow {
-  id: SettingsHomeRowId
+  // EDIT [3]: our rows carry ids of their own (`aec-…`).
+  id: SettingsHomeRowId | `aec-${string}`
   label: string
   description: string
   icon: IconComponent
@@ -140,6 +150,7 @@ export function SettingsHome() {
   const copy = useSettingsHomeCopy()
   const labels = redesignSettingsLabels(t, redesignNavigationCopy(locale))
   const editorCopy = useAgentSettingsEditorCopy()
+  const aecT = useAecT()
   const dismissed = useStore($settingsHomeBannerDismissed)
   const activeConnectionId = useStore($activeConnectionId)
   const activeProfile = useStore($activeGatewayProfile)
@@ -167,13 +178,7 @@ export function SettingsHome() {
       title: copy.sections.account.title,
       description: copy.sections.account.description,
       rows: [
-        {
-          id: 'billing',
-          label: labels.billing,
-          description: copy.rows.billing,
-          icon: Users,
-          onSelect: () => openTab('billing')
-        },
+        // EDIT [3]: Account & Plan (billing, credits, subscriptions) is HX2.
         {
           id: 'usage',
           label: labels.usage,
@@ -215,6 +220,14 @@ export function SettingsHome() {
           description: copy.rows.providers,
           icon: Zap,
           onSelect: openProviders
+        },
+        // EDIT [3]: our provider dialog for the document index and the agent's memory (D-180).
+        {
+          id: 'aec-data-providers',
+          label: aecT('dataProviders.title'),
+          description: aecT('dataProviders.homeRow'),
+          icon: Layers3,
+          onSelect: openDataProviders
         }
       ]
     },
@@ -264,6 +277,16 @@ export function SettingsHome() {
           description: copy.rows.system,
           icon: Activity,
           onSelect: () => openTab('system')
+        },
+        // EDIT [3]: our row for the app's log folder (block 28). Their «Open logs» lives under
+        // the machine registry's Advanced, which our window does not mount (no `connections`
+        // bridge: one machine).
+        {
+          id: 'aec-app-log',
+          label: aecT('appLog.title'),
+          description: aecT('appLog.homeRow'),
+          icon: FileText,
+          onSelect: () => void window.hermesDesktop?.revealLogs?.().catch(() => undefined)
         }
       ]
     },

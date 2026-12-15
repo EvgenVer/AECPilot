@@ -5,6 +5,7 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 import { PLUGIN_CATEGORIES } from '@hermes/shared'
@@ -16,6 +17,7 @@ import { useI18n } from '@/i18n'
 import { type CatalogEntry, type CatalogKind, catalogLabel } from './catalog-data'
 import type { CatalogFacets, CatalogSortChoice } from './catalog-query'
 import { categoryKey, categoryLabel, type SkillCategoryGrouping } from './skills-category-groups'
+import { aecCatalogLabel, aecLit } from '../../../../shared/i18n/donor-literals'
 
 const MARKET_TITLE = 'AECPilot Market'
 
@@ -199,10 +201,12 @@ export function CatalogDrilldownHead({
         )
       : undefined
   const label =
-    (kind === 'plugins' ? PLUGIN_CATEGORIES[active.category]?.label : undefined) ??
+    (kind === 'plugins' && PLUGIN_CATEGORIES[active.category]
+      ? aecCatalogLabel(active.category, PLUGIN_CATEGORIES[active.category].label)
+      : undefined) ??
     grouped?.label ??
     (kind === 'skills' ? categoryLabel(active.category) : catalogLabel(active.category))
-  const blurb = kind === 'plugins' ? PLUGIN_CATEGORIES[active.category]?.blurb : t.catalog.skillsFor(label)
+  const blurb = kind === 'plugins' ? aecLit(PLUGIN_CATEGORIES[active.category]?.blurb ?? '') : t.catalog.skillsFor(label)
 
   return (
     <header className="catalog-drilldown-head">

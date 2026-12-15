@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/settings/toolset-oauth.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
@@ -13,6 +15,7 @@ import { cancelOAuthSession, pollOAuthSession, type ProfileScope, startOAuthLogi
 import { Loader2 } from '@/lib/icons'
 import { notify } from '@/store/notifications'
 import type { ToolProviderStatus } from '@/types/hermes'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 /** Credential-bootstrap post_setup keys handled in-app via device-code OAuth
  *  instead of spawning an interactive CLI prompt with stdin=DEVNULL. */
@@ -178,7 +181,7 @@ export function useToolsetOAuth({
         }
 
         if (start.flow !== 'device_code') {
-          notifyFailed(`unexpected flow: ${start.flow}`)
+          notifyFailed(aecLit('unexpected flow: {0}', start.flow))
 
           return
         }
@@ -212,7 +215,7 @@ export function useToolsetOAuth({
         }
 
         if (outcome === 'timeout') {
-          notifyFailed('Sign-in timed out')
+          notifyFailed(aecLit('Sign-in timed out'))
 
           return
         }

@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/session/new-session-route.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { NO_PROJECT_ID } from '@/app/chat/sidebar/projects/workspace-groups'
 import { $defaultProfileRoute, clearProfilePick, profilePickedInWindow } from '@/store/default-profile'
@@ -25,6 +27,7 @@ import {
   windowConnectionOverride,
   windowProfileOverride
 } from '@/store/windows'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 /** Only generic New Session actions consult this preference. Explicit profile,
  * agent, project and existing-session actions keep their captured owner, and
@@ -92,6 +95,6 @@ export function prepareNewSessionFor(
     : ensureGatewayProfile(target.profile, { forceLegacyRoute: true })
 
   void activation.then(onOpened).catch(error => {
-    notifyError(error, `Failed to open profile "${target.profile}"`)
+    notifyError(error, aecLit('Failed to open profile "{0}"', target.profile))
   })
 }

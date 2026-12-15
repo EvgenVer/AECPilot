@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/components/find-bar.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { useEffect, useRef, useState } from 'react'
@@ -23,6 +25,7 @@ import {
   setFindQuery
 } from '@/store/find-in-page'
 import { usePortalShell } from '@/store/shell-variant'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 /**
  * Find-in-page overlay (⌘F).
@@ -315,12 +318,12 @@ export function FindBar() {
       style={barStyle}
     >
       <input
-        aria-label={t.keybinds.actions['view.findInPage'] ?? 'Find in page'}
+        aria-label={t.keybinds.actions['view.findInPage'] ?? aecLit('Find in page')}
         autoComplete="off"
         className="h-6 w-40 bg-transparent text-xs text-(--ui-text-primary) placeholder:text-(--ui-text-tertiary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         onChange={onInput}
         onKeyDown={onKeyDown}
-        placeholder={t.keybinds.actions['view.findInPage'] ?? 'Find in page'}
+        placeholder={t.keybinds.actions['view.findInPage'] ?? aecLit('Find in page')}
         ref={inputRef}
         type="search"
         value={localQuery}

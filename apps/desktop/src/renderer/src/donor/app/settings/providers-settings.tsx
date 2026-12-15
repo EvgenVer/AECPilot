@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/settings/providers-settings.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { LOCAL_CONNECTION_ID } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
@@ -60,6 +62,7 @@ import {
 import { useSettingsPagesCopy } from './settings-pages-copy'
 import { SettingsSubviewTabs } from './settings-subview-tabs'
 import { useDeepLinkHighlight } from './use-deep-link-highlight'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 type RemoveMode = 'disconnect' | 'sign_out'
 
@@ -601,7 +604,7 @@ function ConnectedProviderRow({
         <div className="flex items-center gap-1 pr-2">
           {terminalDisconnect ? (
             <Button
-              aria-label={`${copy.disconnect} ${title} in terminal`}
+              aria-label={aecLit('{0} {1} in terminal', copy.disconnect, title)}
               onClick={() => onTerminalDisconnect(provider)}
               size="icon-xs"
               type="button"

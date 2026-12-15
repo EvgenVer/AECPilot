@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/components/assistant-ui/tool/fallback.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 'use client'
 
@@ -104,6 +106,7 @@ import {
   useToolOutputPreview
 } from './tool-output-preview'
 import { ranOnUserDevice, UserDeviceBadge, UserDeviceMark } from './user-device-badge'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 // `true` when a ToolEntry is rendered inside an embedding wrapper that owns
 // the per-row chrome (timer / preview). The flat ToolGroupSlot sets this
@@ -177,7 +180,7 @@ function ToolPayloadDisclosure({
         type="button"
       >
         <DisclosureCaret className="text-(--ui-text-tertiary)" open={open} size="0.625rem" />
-        Tool payload
+        {aecLit('Tool payload')}
       </button>
       {open && (
         <pre className={cn(TOOL_PAYLOAD_PRE_CLASS, 'mt-1 whitespace-pre-wrap wrap-anywhere')}>
@@ -661,7 +664,7 @@ function ToolEntry({ part }: ToolEntryProps) {
     (part.toolName === 'terminal' || part.toolName === 'execute_code' || part.toolName === 'read_file')
 
   const hasSearchHits = Boolean(view.searchHits?.length)
-  const searchResultsLabel = part.toolName === 'web_search' ? 'Search results' : view.detailLabel
+  const searchResultsLabel = part.toolName === 'web_search' ? aecLit('Search results') : view.detailLabel
 
   const hasExpandableContent = hasExpandableToolContent({
     hasSearchHits,
@@ -1000,7 +1003,7 @@ function ToolEntryBody({
         <div className="max-w-full text-[length:calc(0.75rem*var(--conversation-meta-scale,1))] leading-relaxed text-(--ui-text-secondary)">
           {view.searchQuery && (
             <p className="mb-1 flex min-w-0 gap-1.5 wrap-anywhere">
-              <span className="shrink-0 font-medium text-(--ui-text-tertiary)">Search</span>
+              <span className="shrink-0 font-medium text-(--ui-text-tertiary)">{aecLit('Search')}</span>
               <span>{view.searchQuery}</span>
             </p>
           )}

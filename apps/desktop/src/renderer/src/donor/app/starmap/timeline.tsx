@@ -3,13 +3,16 @@
  * Source:  apps/desktop/src/app/starmap/timeline.tsx
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { Codicon } from '@/components/ui/codicon'
 
 import type { TimeAxis } from './time-axis'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 interface TimelineProps {
   axis: TimeAxis
@@ -190,7 +193,7 @@ export const Timeline = memo(function Timeline({
   return (
     <div className="pointer-events-auto flex w-[28rem] max-w-full items-center gap-3 [-webkit-app-region:no-drag]">
       <button
-        aria-label={playing ? 'Pause' : 'Play timeline'}
+        aria-label={playing ? aecLit('Pause') : aecLit('Play timeline')}
         className="flex size-5 shrink-0 items-center justify-center text-foreground/75 transition-colors hover:text-foreground"
         onClick={onTogglePlay}
         type="button"
@@ -199,7 +202,7 @@ export const Timeline = memo(function Timeline({
       </button>
 
       <div
-        aria-label="Timeline scrubber"
+        aria-label={aecLit('Timeline scrubber')}
         aria-valuemax={100}
         aria-valuemin={0}
         aria-valuenow={Math.round(revealStore.get() * 100)}

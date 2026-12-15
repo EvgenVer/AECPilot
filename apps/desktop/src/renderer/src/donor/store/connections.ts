@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/store/connections.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { atom, computed } from 'nanostores'
 
@@ -59,6 +61,7 @@ import { isPeerInstanceWindow, windowProfileOverride } from '@/store/windows'
 import { activateConnectionSkins } from '@/themes/backend-sync'
 
 import { launchTargetUnreachable, servedProfileSet, startupProfileForConnection } from './startup-profile-restore'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 const LAST_PROFILE_STORAGE_KEY = 'hermes.desktop.lastProfileByConnection'
 
@@ -844,7 +847,7 @@ export async function selectConnection(connectionId: string, options: SelectConn
   let failedStage: ConnectionSwitchStage = 'failed_dial'
 
   try {
-    const timeoutMessage = `Timed out connecting to "${targetConnection.label}".`
+    const timeoutMessage = aecLit('Timed out connecting to "{0}".', targetConnection.label)
     // Open the target WITHOUT activating it, so a dead gateway fails here and
     // the one in front loses nothing — not even the draft. Every registered
     // gateway is normally connected already, so this resolves at once.

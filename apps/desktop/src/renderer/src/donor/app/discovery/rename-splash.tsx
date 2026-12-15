@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/discovery/rename-splash.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [3] dropped the classic-view rollback (HX40: the new view is the only one)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { useCallback, useId, useRef, useState } from 'react'
@@ -16,7 +18,6 @@ import { OLD_NAME_ALIASES, type RenamedDestination } from '@/lib/old-name-aliase
 import { $cronJobs } from '@/store/cron'
 import { dismissRenameSplash, noteRenameSplashRow, type RenameSplashRow } from '@/store/rename-splash'
 import { $sessionProfilesTruncated, $sessions } from '@/store/session'
-import { PORTAL_SHELL_RELEASE_ENABLED, setPortalPreferred } from '@/store/shell-variant'
 
 import { requestComposerFocus } from '../chat/composer/focus'
 import { useSimplifiedAgents } from '../chat/sidebar/use-simplified-agents'
@@ -138,18 +139,6 @@ export function RenameSplash({ reopened }: RenameSplashProps) {
             <Button className="discovery-welcome-action" onClick={() => leave('button', reopened)}>
               {copy.renameSplash.done}
             </Button>
-            {PORTAL_SHELL_RELEASE_ENABLED && (
-              <Button
-                className="discovery-welcome-action"
-                onClick={() => {
-                  dismissRenameSplash('button')
-                  setPortalPreferred(false)
-                }}
-                variant="ghost"
-              >
-                {t.simplifiedAgents.switchBackToClassic}
-              </Button>
-            )}
           </div>
         </div>
       </section>
@@ -199,18 +188,6 @@ export function RenameSplash({ reopened }: RenameSplashProps) {
           >
             {themeCopy.style.action}
           </Button>
-          {PORTAL_SHELL_RELEASE_ENABLED && (
-            <Button
-              className="discovery-welcome-action"
-              onClick={() => {
-                dismissRenameSplash('button')
-                setPortalPreferred(false)
-              }}
-              variant="ghost"
-            >
-              {t.simplifiedAgents.switchBackToClassic}
-            </Button>
-          )}
         </>
       }
       eyebrow={copy.renameSplash.eyebrow}

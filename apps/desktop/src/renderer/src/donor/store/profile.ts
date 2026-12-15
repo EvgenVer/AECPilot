@@ -5,6 +5,7 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 import { LOCAL_CONNECTION_ID, registryBackendScopeKey } from '@hermes/shared'
@@ -64,6 +65,7 @@ import { reloadOpenStarmapGraph, resetStarmapGraph } from '@/store/starmap'
 import type { ProfileInfo, UnfinishedProfileDelete } from '@/types/hermes'
 
 import { $sessionListSpansProfiles } from './shell-policy'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 // Canonical key for a profile: trimmed, empty → "default". Used everywhere we
 // compare a session's owning profile against the live gateway's profile.
@@ -1467,7 +1469,7 @@ export function newSessionInAgent(route: AgentProfileRoute): void {
         requestPreservedDraftReconcile()
       }
 
-      notifyError(error, `Failed to open profile "${captured.profile}"`)
+      notifyError(error, aecLit('Failed to open profile "{0}"', captured.profile))
     })
     .finally(() => {
       guard.dispose()

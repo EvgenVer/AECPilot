@@ -64,6 +64,7 @@ from mock_rest import (
     remember_message,
     rollback_mode,
     serve_in_thread,
+    sessions_revision,
     spend_ticket,
     transcript_messages,
     visible_sessions,
@@ -242,7 +243,6 @@ NOT_MODELLED = frozenset(
         "file.attach",
         "free_tier.status",
         "mcp.servers.status",
-        "plugins.manage",
         "process.list",
         "profiles.list",
         "projects.list",
@@ -890,6 +890,7 @@ async def handle(connection: ServerConnection) -> None:
 
     asyncio.create_task(stream_drive_turn(connection))
     asyncio.create_task(push_preview_open(connection))
+    asyncio.create_task(push_sessions_changed(connection))
 
     async for raw in connection:
         request_id = None
@@ -1106,6 +1107,27 @@ async def handle(connection: ServerConnection) -> None:
                         }
                     )
                 )
+            elif method == "plugins.manage":
+                # The Plugins Hub RPC (`tui_gateway/methods_tools.py`, `_PLUGINS_ACTIONS`), read
+                # actions only, in the core's own shapes: a profile with no agent plugins
+                # installed. Left unanswered it put "Не удалось загрузить плагины агента" on the
+                # plugins page in every run, which would hide the next real failure there
+                # (task T124). Writes (toggle, install, remove…) stay unmodelled and say so.
+                action = (request.get("params") or {}).get("action")
+                print(f"MOCK_PLUGINS_MANAGE {action}", flush=True)
+                read_results = {
+                    "list": {"plugins": [], "user_count": 0, "bundled_count": 0},
+                    "onboarding": {"onboarding": []},
+                    "presence": {"presence": []},
+                }
+                if action in read_results:
+                    reply = {"jsonrpc": "2.0", "id": request_id, "result": read_results[action]}
+                    await connection.send(json.dumps(reply))
+                else:
+                    print(f"MOCK_NOT_MODELLED plugins.manage {action}", flush=True)
+                    await send_error(
+                        connection, request_id, 5026, f"plugins.manage {action}: not modelled"
+                    )
             elif method in ("projects.tree", "projects.project_sessions"):
                 # Their project grouping (0.21.5 sidebar): the stand has no core
                 # projects, and says so the way the core does — an empty tree and
@@ -1148,7 +1170,9 @@ async def handle(connection: ServerConnection) -> None:
             # регулярных задач нет, комнат нет, виртуального экрана для браузера агента нет
             # (на Windows ядро и само отвечает `supported: false`).
             elif method == "inbox.list":
-                await checked_result(connection, request_id, method, {"items": [], "unread_count": 0})
+                await checked_result(
+                    connection, request_id, method, {"items": [], "unread_count": 0}
+                )
             elif method == "groups.list":
                 await checked_result(connection, request_id, method, {"rooms": []})
             elif method == "display.status":
@@ -1533,6 +1557,39 @@ async def push_preview_open(connection: ServerConnection) -> None:
 
         try:
             await emit(connection, "preview.open", {"url": url}, pause=0)
+        except Exception:
+            return
+
+
+async def push_sessions_changed(connection: ServerConnection) -> None:
+    """`sessions.changed` after a session-row write, as the core's change watcher sends it:
+    a session-less global frame (`tui_gateway/server.py` `_broadcast_global_event`) whose
+    entry asks for a full refresh (`change_notice_log.diff_profile_sessions`). Task T124."""
+    seen = sessions_revision()
+    broadcast = 0
+    while True:
+        await asyncio.sleep(0.5)
+        current = sessions_revision()
+        if current == seen:
+            continue
+        seen = current
+        broadcast += 1
+        payload = {
+            "profiles": ["default"],
+            "changes": [
+                {"profile": "default", "seq": broadcast, "full_refresh": True, "tree_changed": True}
+            ],
+            "broadcast_id": f"{REPLAY_EPOCH}:{broadcast}",
+            "full_refresh": True,
+        }
+        frame = {
+            "jsonrpc": "2.0",
+            "method": "event",
+            "params": {"type": "sessions.changed", "session_id": "", "payload": payload},
+        }
+        try:
+            await connection.send(json.dumps(frame))
+            print(f"MOCK_SESSIONS_CHANGED {current}", flush=True)
         except Exception:
             return
 

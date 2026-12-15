@@ -8,6 +8,7 @@
  *       OAuth provider (FEATURED_ID ''), read by «Settings → Providers» here and by our
  *       first-run picker (`aec/onboarding/OnboardingOverlay.tsx`), which replaces this
  *       file's overlay in the registration table
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 import type { ModelOptionProvider } from '@hermes/shared'
@@ -83,6 +84,7 @@ export {
 
 import { $gateway, activeGatewayConnectionId } from '@/store/gateway'
 import { captureOnboardingScope, requestOnboardingGateway } from '@/store/onboarding-scope'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 interface DesktopOnboardingOverlayProps {
   enabled: boolean
@@ -198,7 +200,7 @@ function useApiKeyCatalog(scope: OnboardingContext['scope']): ApiKeyOption[] {
         id: row.slug,
         name: row.name,
         envKey,
-        description: `Direct API access to ${row.name}.`,
+        description: aecLit('Direct API access to {0}.', row.name),
         docsUrl: ''
       })
     }

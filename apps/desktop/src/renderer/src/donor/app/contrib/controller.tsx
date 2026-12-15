@@ -7,6 +7,8 @@
  *   [3] dropped the 'terminal' pane, its tool-panel binding, the
  *       'view.showTerminal' ⌘K toggle and the imports only they used — the
  *       human's live shell is SPEC HX7-прим. (owner decision 2026-10-12)
+ *   [2] the Overview tab's English literal title → our catalog (`rail.overview`)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 import '../redesign/portal-stylesheets'
@@ -60,6 +62,10 @@ import { Slot } from '@/contrib/react/slot'
 import { registry } from '@/contrib/registry'
 import { discoverRuntimePlugins } from '@/contrib/runtime-loader'
 import { LocalizedTabTitle, translateNow } from '@/i18n'
+import { translatePlugin } from '@/i18n/plugin-i18n'
+import { getRuntimeI18nLocale } from '@/i18n/runtime'
+
+import { AEC_I18N_NAMESPACE } from '../../../shared/i18n/aec-catalog'
 import { NEW_SESSION_TITLE, sessionTitle as storedSessionTitle } from '@/lib/chat-runtime'
 import {
   Download,
@@ -145,6 +151,7 @@ import { ContribShellFrame } from './shell-frame'
 import { ContribWiring, WiredPane } from './wiring'
 import { WorkspaceFrame } from './workspace-frame'
 import { WorkspacePageHeaderHostContext } from './workspace-page-header'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 /**
  * Stripped-down app root (bb/contrib-areas) on the layout TREE model, mounting
@@ -248,7 +255,7 @@ registry.registerMany([
     id: 'workspace',
     area: 'panes',
     // Live-retitled to the loaded session by syncWorkspaceTitle below.
-    title: NEW_SESSION_TITLE,
+    title: aecLit(NEW_SESSION_TITLE),
     data: {
       placement: 'main',
       minWidth: '22vw',
@@ -269,11 +276,16 @@ const renderOverviewPane = () => idle(<OverviewPane />)
 const renderFilesPane = () => idle(<FilesPane />)
 const renderReviewPane = () => idle(<ReviewPaneContent />)
 
+// EDIT [2]: the Overview tab's title comes from our catalog — theirs has no key for it.
+const overviewTitle = (): string =>
+  translatePlugin(AEC_I18N_NAMESPACE, getRuntimeI18nLocale(), 'rail.overview', [])
+
 const toolPanes = (portal: boolean) => [
   {
     id: OVERVIEW_PANE_ID,
     area: 'panes',
-    title: 'Overview',
+    // EDIT [2]: their literal title → our catalog.
+    title: overviewTitle(),
     // Pinned leftmost tab of the consolidated right side panel (Figma M0–M6): uncloseable,
     // non-draggable, and hidden in classic shell.
     data: {
@@ -285,8 +297,8 @@ const toolPanes = (portal: boolean) => [
         ? developerToolSizing('17.5rem')
         : { width: FILE_BROWSER_DEFAULT_WIDTH, minWidth: FILE_BROWSER_MIN_WIDTH, maxWidth: FILE_BROWSER_MAX_WIDTH }),
       tabLead: portal ? () => <Codicon name="dashboard" size="0.8125rem" /> : undefined,
-      tabTitle: () => 'Overview',
-      tabTitleText: () => 'Overview'
+      tabTitle: () => overviewTitle(),
+      tabTitleText: () => overviewTitle()
     },
     render: renderOverviewPane
   },
@@ -553,7 +565,7 @@ const syncWorkspaceTitle = () => {
     // A bot chat reads as its BOT: every canonical Bot Chat is stored under
     // the same name, which told two open bots apart by nothing (#99152).
     title: workspaceOwnerTitle(
-      stored ? storedSessionTitle(stored) : NEW_SESSION_TITLE,
+      stored ? storedSessionTitle(stored) : aecLit(NEW_SESSION_TITLE),
       selected ? $botChatScopes.get()[selected] : undefined
     ),
     data: {
@@ -568,7 +580,7 @@ const syncWorkspaceTitle = () => {
                 title={
                   stored
                     ? storedSessionTitle(stored)
-                    : ($botChatScopes.get()[selected]?.workspaceTabTitle ?? NEW_SESSION_TITLE)
+                    : ($botChatScopes.get()[selected]?.workspaceTabTitle ?? aecLit(NEW_SESSION_TITLE))
                 }
               />
             )

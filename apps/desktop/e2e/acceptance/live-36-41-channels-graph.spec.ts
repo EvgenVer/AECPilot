@@ -456,7 +456,7 @@ test('36.7.1 экран вебхуков открывается из строк�
   await expect(menu).toBeHidden({ timeout: 15000 })
 
   await page
-    .getByRole('contentinfo')
+    .locator('[data-slot="portal-status-bar"]')
     .getByRole('button', { name: /Вебхуки/ })
     .first()
     .click()

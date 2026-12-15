@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/components/ui/agent-orb-picker.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useEffect, useRef } from 'react'
 
@@ -13,6 +15,7 @@ import { PORTAL_AGENT_MASKS, portalAgentSwatch } from '@/lib/portal-profile-colo
 import { clampAvatarIndex, PORTAL_AVATAR_COUNT } from '@/store/portal-agent-avatar'
 
 import { AgentOrb } from './agent-orb'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 const ALL_AVATAR_INDICES = Array.from({ length: PORTAL_AVATAR_COUNT }, (_, i) => i)
 
@@ -82,7 +85,7 @@ export function AgentOrbPicker({
         <div aria-label={colorLabel} className="portal-orb-mask-row" role="group">
           {PORTAL_AGENT_MASKS.map(mask => (
             <button
-              aria-label={mask.label}
+              aria-label={aecLit(mask.label)}
               aria-pressed={mask.id === currentMask.id}
               className="portal-orb-mask-btn"
               disabled={disableColors && mask.id !== currentMask.id}
@@ -103,10 +106,10 @@ export function AgentOrbPicker({
             type="button"
             variant={inverted ? 'default' : 'secondary'}
           >
-            Invert
+            {aecLit('Invert')}
           </Button>
           <Button
-            aria-label="Random artwork"
+            aria-label={aecLit('Random artwork')}
             className="text-sm"
             onClick={pickRandom}
             size="sm"
@@ -122,7 +125,7 @@ export function AgentOrbPicker({
         <div aria-label={artworkLabel} className="portal-orb-grid" ref={gridRef} role="group">
           {ALL_AVATAR_INDICES.map(i => (
             <button
-              aria-label={`Avatar ${i + 1}`}
+              aria-label={aecLit('Avatar {0}', i + 1)}
               aria-pressed={i === clampedIndex}
               className="portal-orb-grid-item"
               key={i}

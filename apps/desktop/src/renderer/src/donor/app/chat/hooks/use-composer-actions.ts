@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/chat/hooks/use-composer-actions.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useCallback } from 'react'
 
@@ -34,6 +36,7 @@ import { $messagingSessions, $selectedStoredSessionId, sessionMatchesStoredId } 
 import type { ImageDetachResponse } from '../../types'
 
 import { type DropFailure, dropWarning } from './drop-warning'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 const IMAGE_EXTENSION_PATTERN = /\.(png|jpe?g|gif|webp|bmp|tiff?|svg|ico)$/i
 // Formats accepted by POST /api/chat/image-upload (_CHAT_IMAGE_ALLOWED_EXTENSIONS in
@@ -826,7 +829,7 @@ export function useComposerActions({
 
       try {
         paths = await selectDesktopPaths({
-          title: kind === 'file' ? 'Add files as context' : 'Add folders as context',
+          title: kind === 'file' ? aecLit('Add files as context') : aecLit('Add folders as context'),
           defaultPath: currentCwd || undefined,
           // Multi-select in one dialog (HADESK-593); the browser input honors
           // this flag, native maps it to multiSelections.

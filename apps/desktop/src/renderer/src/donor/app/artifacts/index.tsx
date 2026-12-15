@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/artifacts/index.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import type * as React from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -59,6 +61,7 @@ import {
   openArtifactRecord,
   paginationItems
 } from './artifact-utils'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 function formatArtifactTime(timestamp: number): string {
   return fmtDayTime.format(new Date(timestamp))
@@ -160,7 +163,7 @@ function ClassicArtifactsView(props: React.ComponentProps<'section'>) {
           id: 'artifacts-partial-load',
           kind: 'warning',
           title: a.failedLoad,
-          message: `Skipped ${failures.length} of ${sessions.length} recent sessions while indexing artifacts.`,
+          message: aecLit('Skipped {0} of {1} recent sessions while indexing artifacts.', failures.length, sessions.length),
           detail,
           durationMs: 10_000
         })

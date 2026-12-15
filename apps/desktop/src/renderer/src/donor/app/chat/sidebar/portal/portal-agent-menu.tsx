@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/chat/sidebar/portal/portal-agent-menu.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import type { ReactNode } from 'react'
@@ -47,6 +49,7 @@ import {
   PortalBotAgentItems
 } from './portal-bot-agent-items'
 import { usePortalProjectsCopy } from './portal-projects-copy'
+import { aecLit } from '../../../../../shared/i18n/donor-literals'
 function HiddenAgentExplanation() {
   const c = useHiddenAgentCopy()
 
@@ -137,7 +140,7 @@ function PortalAgentMenuItems({
       </kit.Item>
       <kit.Item onSelect={() => openPortalCreateProjectDialog({ agentLabel: agent.label, owner })}>
         <Codicon aria-hidden name="folder" size="1rem" />
-        New project
+        {aecLit('New project')}
       </kit.Item>
       {showRetryImport && (
         <kit.Item

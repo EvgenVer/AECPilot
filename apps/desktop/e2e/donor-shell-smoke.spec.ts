@@ -2135,22 +2135,17 @@ test('the session list separates days, archives over PATCH, and knows what is un
   // Позиция 5: непрочитанное. Проверяется отметка В САМОЙ СТРОКЕ, а не пункт
   // меню: строка — то, что человек видит, не открывая ничего, и такая проверка
   // не зависит от попадания мышью по прокручиваемому списку.
-  // С 0.22.2 у сортируемой строки точка стоит в ручке перетаскивания
-  // (`SidebarRowGrab`), соседке кнопки строки, — поэтому ищется в их общем
-  // предке, а не внутри самой кнопки.
-  const rowShell = (line: typeof week) =>
-    line.locator('xpath=ancestor::*[.//*[@data-reorder-handle]][1]')
+  // В новом виде (v1.0.3, задача T124) отметка — часть имени самой строки: «Вчерашний разговор,
+  // Завершён — не прочитан». Отдельной точки в ручке перетаскивания у строки больше нет.
   await expect(
-    rowShell(yesterday).getByRole('status'),
+    yesterday,
     'у строки с непрочитанным ответом обязана быть отметка'
   ).toHaveAccessibleName(/unread|не прочитан/i)
-  // У прочитанной строки отметки НЕТ ВООБЩЕ — проверяется отсутствие элемента,
-  // а не его имя: `not.toHaveAccessibleName` на несуществующем элементе ждёт
-  // его появления и падает по таймауту, то есть красит тест там, где всё верно.
+  // У прочитанной строки отметки нет: строка есть, а слов о непрочитанном в её имени нет.
   await expect(
-    rowShell(week).getByRole('status'),
+    week,
     'у прочитанной строки отметки непрочитанного быть не должно'
-  ).toHaveCount(0)
+  ).not.toHaveAccessibleName(/unread|не прочитан/i)
 
   // Позиция 4, вторая половина: отправка в архив — их собственным жестом
   // Alt+Shift+щелчок (`session-row-gesture.ts`), а не через меню строки. Меню
@@ -2184,6 +2179,11 @@ test('the session list separates days, archives over PATCH, and knows what is un
   await page.getByRole('button', { name: /^(Filters|Фильтры)$/i }).click()
   await page.getByRole('menuitemcheckbox', { name: /^(Archived|В архиве|Архивные)$/i }).click()
   await page.keyboard.press('Escape')
+  // С v1.0.3 (задача T124) окно прячет убранную строку и из показа архивных, пока не
+  // получит от ядра `sessions.changed` (`store/session-removal.ts`, снятие — в
+  // `store/projects.ts` `applyProjectTreePayload`). Настоящее ядро шлёт его само, заметив
+  // запись в state.db; мок — после PATCH (`push_sessions_changed`).
+  await waitForMockLine(/MOCK_SESSIONS_CHANGED/)
   await expect(week, 'при включённом показе архивных строка возвращается').toBeVisible({
     timeout: 30000
   })
@@ -2308,7 +2308,12 @@ test('the composer attaches what the picker returns, asks it for the right thing
   const attachments = page.locator('[data-slot="composer-attachments"]')
   const openAttachMenu = async () => {
     await clearNotifications(page)
-    await page.getByRole('button', { name: /Add context/i }).click()
+    // Новый вид (v1.0.3, задача T124): кнопка «+» композера — «Добавить файлы или ссылки».
+    await page
+      .getByRole('button', {
+        name: /^(Add context|Add files or links|Добавить файлы или ссылки)$/i
+      })
+      .click()
   }
 
   // ── Файлы ──────────────────────────────────────────────────────────────────
@@ -2405,7 +2410,10 @@ test('в окне остался один роестр, и это их пане�
   // Их панель регистрируется под своим заголовком; наша называлась
   // «Специалисты» / «Specialists» — по каталогу `aec-catalog.ts`.
   const ours = page.getByText(/^(Специалисты|Specialists)$/)
-  const theirs = page.getByText(/^(Bots|Боты)$/)
+  // В новом виде (v1.0.3, задача T124) их роестр — раздел «Агенты» боковой панели.
+  const theirs = page
+    .getByRole('region', { name: /^(Agents|Агенты)$/ })
+    .or(page.getByText(/^(Bots|Боты)$/))
 
   await expect(
     theirs.first(),
@@ -2573,8 +2581,9 @@ test('из голоса в окне только диктовка: ни разг
   })
 
   // Узкая строка композера сворачивает микрофон в меню «Голос» — в нём одна строка.
+  // Новый вид (v1.0.3, задача T124): кнопка микрофона — «Диктовать».
   const microphone = page.getByRole('button', {
-    name: /^(Voice dictation|Голосовая диктовка|Voice|Голос)$/
+    name: /^(Voice dictation|Голосовая диктовка|Voice|Голос|Dictate|Диктовать)$/
   })
   await expect(microphone.first()).toBeVisible()
   if (/^(Voice|Голос)$/.test((await microphone.first().getAttribute('aria-label')) ?? '')) {
@@ -2624,38 +2633,20 @@ test('панель наборов открывается из окна и чес
   await hideFirstRunSurfaces(page)
   await clearNotifications(page)
 
+  // Новый вид (v1.0.3, задача T124): вкладки «Инструменты» на экране возможностей больше нет —
+  // инструменты агента включаются в его настройках. Адрес — их собственный
+  // (`app/capabilities/tools-route.ts`, `toolsRoute(portal)`): туда ведут их ссылки «Инструменты».
   await page.evaluate(() => {
-    window.location.hash = '#/capabilities'
+    window.location.hash = '#/settings?agentProfile=default&panel=capabilities&tab=toolsets'
   })
 
-  // Экран «Навыки» делится на три вкладки; наборы живут во второй, и счётчик
-  // рядом с её названием — их количество. Переключаемся ЩЕЛЧКОМ, как человек:
-  // маршрут (`#/capabilities?tab=toolsets`) тоже работает, но проверять надо дверь,
-  // а не ссылку на неё. Ярлыки — из их каталога, по-русски с пина 0.21.2
-  // (задача 3.B4в); до него русское окно падало на английский.
-  const toolsTab = page.getByRole('button', { name: /^(Tools|Инструменты)( \d+)?$/ }).first()
-
-  await expect(toolsTab, 'вкладка наборов обязана быть на экране «Навыки»').toBeVisible({
+  // Новый вид: наборы — строки списка «Действия» в настройках агента, у каждой — кнопка
+  // «Настройки: <набор>», которая открывает тот же их диалог провайдеров.
+  const settingsOfWeb = page.getByRole('button', { name: /^(Settings|Настройки): Web$/ })
+  await expect(settingsOfWeb, 'набор `web` обязан быть в списке инструментов агента').toBeVisible({
     timeout: 30000
   })
-  await toolsTab.click()
-
-  // С донором 0.23 наборы — карточки в подборках и темах. Человек находит набор
-  // поиском. В узкой средней колонке стенда (правые панели открыты) кнопка-название
-  // сжимается до нуля, а щелчок по середине карточки попадает в её переключатель —
-  // и выключил бы набор. Поэтому дверь открывается с клавиатуры: фокус на название
-  // набора и Enter (T52).
-  await page.getByRole('textbox', { name: /Search tools|Поиск инструментов/ }).fill('Web')
-  const card = page
-    .getByRole('article')
-    .filter({ has: page.getByRole('button', { name: /^Web\b/ }) })
-    .first()
-
-  await expect(card, 'набор `web` обязан быть в списке их экрана «Навыки»').toBeVisible({
-    timeout: 30000
-  })
-  await card.getByRole('button', { name: /^Web\b/ }).focus()
-  await page.keyboard.press('Enter')
+  await settingsOfWeb.click()
   await expect(page.getByRole('dialog')).toBeVisible({ timeout: 15000 })
 
   // «Search: ddgs» — выбор записан нами и подтверждён живой пробой (3E.2).

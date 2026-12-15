@@ -1,0 +1,26 @@
+/* Рамка наших страниц (AecPage.tsx) — по образцу их «Входящих» (`app/inbox/inbox.css`): страница
+   во всю высоту, сцена с их отступами сверху и снизу, тело под заголовком. */
+.aec-page {
+  position: relative;
+  display: flex;
+  height: 100%;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.aec-page-stage {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  padding-block: var(--portal-page-top, 1.5rem) var(--portal-page-end-space, 1.5rem);
+}
+
+.aec-page-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1rem;
+}

@@ -12,6 +12,7 @@ import { Button } from '../../donor/components/ui/button'
 import { useAecT } from '../../shared/i18n'
 import { CloseOnEscape } from '../CloseOnEscape'
 import { pickProjectFolder } from './pick-project-folder'
+import { ModalPortal } from '../shell/ModalPortal'
 
 export default function CreateProjectDialog({
   onClose,
@@ -75,93 +76,95 @@ export default function CreateProjectDialog({
   const title = isInit ? t('project.initTitle') : t('project.createTitle')
 
   return (
-    <div
-      className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-black/40 p-4"
-      role="presentation"
-      onClick={onClose}
-    >
-      <CloseOnEscape onClose={onClose} />
+    <ModalPortal>
       <div
-        aria-label={title}
-        aria-modal="true"
-        className="flex w-full max-w-md flex-col gap-4 rounded-lg border border-(--stroke-nous) bg-(--ui-chat-bubble-background) p-5 shadow-lg"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
+        className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-black/40 p-4"
+        role="presentation"
+        onClick={onClose}
       >
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-(--ui-text-primary)">{title}</h2>
-          <Button disabled={creating} onClick={onClose} size="icon-xs" variant="ghost">
-            <span aria-hidden="true">✕</span>
-            <span className="sr-only">{t('common.close')}</span>
-          </Button>
-        </div>
-
-        <label className="flex flex-col gap-1.5 text-xs text-(--ui-text-secondary)">
-          {t('project.nameLabel')}
-          <input
-            className="rounded-[4px] bg-(--ui-bg-quaternary) px-2 py-1.5 text-sm text-(--ui-text-primary) outline-none focus-visible:ring-[0.1875rem] focus-visible:ring-ring/50"
-            disabled={creating}
-            onChange={(event) => setName(event.target.value)}
-            placeholder={t('project.namePlaceholder')}
-            type="text"
-            value={name}
-          />
-        </label>
-
-        <div className="flex flex-col gap-1.5 text-xs text-(--ui-text-secondary)">
-          <span>{t('project.folderLabel')}</span>
-          <div className="flex items-center gap-2">
-            <div className="min-w-0 flex-1 truncate rounded-[4px] bg-(--ui-bg-quaternary) px-2 py-1.5 text-sm text-(--ui-text-primary)">
-              {dirPath ?? t('project.folderUnset')}
-            </div>
-            <Button
-              disabled={picking || creating}
-              onClick={() => void handlePick()}
-              variant="secondary"
-            >
-              {picking ? t('project.picking') : t('project.pick')}
+        <CloseOnEscape onClose={onClose} />
+        <div
+          aria-label={title}
+          aria-modal="true"
+          className="flex max-h-full w-full max-w-md flex-col gap-4 overflow-y-auto rounded-lg border border-(--stroke-nous) bg-(--ui-chat-bubble-background) p-5 shadow-lg"
+          onClick={(event) => event.stopPropagation()}
+          role="dialog"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-(--ui-text-primary)">{title}</h2>
+            <Button disabled={creating} onClick={onClose} size="icon-xs" variant="ghost">
+              <span aria-hidden="true">✕</span>
+              <span className="sr-only">{t('common.close')}</span>
             </Button>
           </div>
-        </div>
 
-        {error && <div className="text-xs text-destructive">{error}</div>}
+          <label className="flex flex-col gap-1.5 text-xs text-(--ui-text-secondary)">
+            {t('project.nameLabel')}
+            <input
+              className="rounded-[4px] bg-(--ui-bg-quaternary) px-2 py-1.5 text-sm text-(--ui-text-primary) outline-none focus-visible:ring-[0.1875rem] focus-visible:ring-ring/50"
+              disabled={creating}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={t('project.namePlaceholder')}
+              type="text"
+              value={name}
+            />
+          </label>
 
-        {conflicts && (
-          <div className="flex flex-col gap-1 text-xs text-(--ui-text-secondary)">
-            {conflicts.map((message) => (
-              <span key={message}>{message}</span>
-            ))}
+          <div className="flex flex-col gap-1.5 text-xs text-(--ui-text-secondary)">
+            <span>{t('project.folderLabel')}</span>
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1 truncate rounded-[4px] bg-(--ui-bg-quaternary) px-2 py-1.5 text-sm text-(--ui-text-primary)">
+                {dirPath ?? t('project.folderUnset')}
+              </div>
+              <Button
+                disabled={picking || creating}
+                onClick={() => void handlePick()}
+                variant="secondary"
+              >
+                {picking ? t('project.picking') : t('project.pick')}
+              </Button>
+            </div>
           </div>
-        )}
 
-        <div className="flex justify-end gap-2">
-          {conflicts ? (
-            <>
-              <Button disabled={creating} onClick={() => setConflicts(undefined)} variant="text">
-                {t('common.cancel')}
-              </Button>
-              <Button disabled={creating} onClick={() => void submitCreate(true)}>
-                {creating ? t('project.initializing') : t('project.initAnyway')}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button disabled={creating} onClick={onClose} variant="text">
-                {t('common.cancel')}
-              </Button>
-              <Button disabled={!canCreate} onClick={() => void submitCreate(false)}>
-                {creating
-                  ? isInit
-                    ? t('project.initializing')
-                    : t('project.creating')
-                  : isInit
-                    ? t('project.init')
-                    : t('project.create')}
-              </Button>
-            </>
+          {error && <div className="text-xs text-destructive">{error}</div>}
+
+          {conflicts && (
+            <div className="flex flex-col gap-1 text-xs text-(--ui-text-secondary)">
+              {conflicts.map((message) => (
+                <span key={message}>{message}</span>
+              ))}
+            </div>
           )}
+
+          <div className="flex justify-end gap-2">
+            {conflicts ? (
+              <>
+                <Button disabled={creating} onClick={() => setConflicts(undefined)} variant="text">
+                  {t('common.cancel')}
+                </Button>
+                <Button disabled={creating} onClick={() => void submitCreate(true)}>
+                  {creating ? t('project.initializing') : t('project.initAnyway')}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button disabled={creating} onClick={onClose} variant="text">
+                  {t('common.cancel')}
+                </Button>
+                <Button disabled={!canCreate} onClick={() => void submitCreate(false)}>
+                  {creating
+                    ? isInit
+                      ? t('project.initializing')
+                      : t('project.creating')
+                    : isInit
+                      ? t('project.init')
+                      : t('project.create')}
+                </Button>
+              </>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </ModalPortal>
   )
 }

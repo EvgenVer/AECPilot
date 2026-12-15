@@ -24,6 +24,7 @@ import { useAecT } from '../../shared/i18n'
 import { CloseOnEscape } from '../CloseOnEscape'
 
 import { $graphAccess, $graphAccessOpen, saveGraphKey } from './graph-access-store'
+import { ModalPortal } from '../shell/ModalPortal'
 
 /** Подпись поля по имени переменной. Имена принадлежат ядру, подписи — человеку. */
 const FIELD_LABELS: Record<string, string> = {
@@ -140,53 +141,57 @@ export default function GraphAccessDialog(): React.JSX.Element | null {
   if (!open) return null
 
   return (
-    <div
-      className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-black/40 p-4"
-      onClick={() => $graphAccessOpen.set(false)}
-      role="presentation"
-    >
-      <CloseOnEscape onClose={() => $graphAccessOpen.set(false)} />
+    <ModalPortal>
       <div
-        aria-label={t('graphAccess.title')}
-        aria-modal="true"
-        className="flex max-h-[85vh] w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-lg border border-(--stroke-nous) bg-(--ui-chat-bubble-background) p-5 shadow-lg"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
+        className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-black/40 p-4"
+        onClick={() => $graphAccessOpen.set(false)}
+        role="presentation"
       >
-        <h2 className="text-sm font-semibold text-(--ui-text-primary)">{t('graphAccess.title')}</h2>
-        <p className="text-xs text-(--ui-text-secondary)">{t('graphAccess.lead')}</p>
-        <p className="text-xs text-amber-500">{t('graphAccess.tenantWarning')}</p>
+        <CloseOnEscape onClose={() => $graphAccessOpen.set(false)} />
+        <div
+          aria-label={t('graphAccess.title')}
+          aria-modal="true"
+          className="flex max-h-[85vh] w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-lg border border-(--stroke-nous) bg-(--ui-chat-bubble-background) p-5 shadow-lg"
+          onClick={(event) => event.stopPropagation()}
+          role="dialog"
+        >
+          <h2 className="text-sm font-semibold text-(--ui-text-primary)">
+            {t('graphAccess.title')}
+          </h2>
+          <p className="text-xs text-(--ui-text-secondary)">{t('graphAccess.lead')}</p>
+          <p className="text-xs text-amber-500">{t('graphAccess.tenantWarning')}</p>
 
-        {!state.encryptionAvailable && (
-          <p className="text-xs text-(--ui-text-danger)">{t('graphAccess.noEncryption')}</p>
-        )}
+          {!state.encryptionAvailable && (
+            <p className="text-xs text-(--ui-text-danger)">{t('graphAccess.noEncryption')}</p>
+          )}
 
-        {state.keys.map((key) => (
-          <KeyRow
-            canEncrypt={state.encryptionAvailable}
-            envOverrides={key.envOverrides}
-            envVar={key.envVar}
-            hasKey={key.hasKey}
-            key={key.envVar}
-          />
-        ))}
+          {state.keys.map((key) => (
+            <KeyRow
+              canEncrypt={state.encryptionAvailable}
+              envOverrides={key.envOverrides}
+              envVar={key.envVar}
+              hasKey={key.hasKey}
+              key={key.envVar}
+            />
+          ))}
 
-        <p className="text-xs text-(--ui-text-secondary)">{t('graphAccess.restartNote')}</p>
+          <p className="text-xs text-(--ui-text-secondary)">{t('graphAccess.restartNote')}</p>
 
-        <section className="flex flex-col gap-1 border-t border-(--ui-border) pt-3">
-          <h3 className="text-xs font-semibold text-(--ui-text-primary)">
-            {t('graphAccess.readinessTitle')}
-          </h3>
-          <Readiness />
-          <p className="text-xs text-(--ui-text-secondary)">{t('graphAccess.noLiveCheck')}</p>
-        </section>
+          <section className="flex flex-col gap-1 border-t border-(--ui-border) pt-3">
+            <h3 className="text-xs font-semibold text-(--ui-text-primary)">
+              {t('graphAccess.readinessTitle')}
+            </h3>
+            <Readiness />
+            <p className="text-xs text-(--ui-text-secondary)">{t('graphAccess.noLiveCheck')}</p>
+          </section>
 
-        <div className="flex justify-end">
-          <Button onClick={() => $graphAccessOpen.set(false)} size="sm" variant="secondary">
-            {t('common.close')}
-          </Button>
+          <div className="flex justify-end">
+            <Button onClick={() => $graphAccessOpen.set(false)} size="sm" variant="secondary">
+              {t('common.close')}
+            </Button>
+          </div>
         </div>
       </div>
-    </div>
+    </ModalPortal>
   )
 }

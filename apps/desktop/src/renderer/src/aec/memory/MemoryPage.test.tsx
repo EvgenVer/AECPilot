@@ -17,6 +17,14 @@ import { AecI18nProvider } from '../../shared/i18n'
 import MemoryPage from './MemoryPage'
 import { $memoryFacts, $memoryFactsCount, $memoryNotes, EMPTY, FACTS_IDLE } from './store'
 
+// jsdom has no `CSS.escape`, and their page tabs (`app/redesign/page-header.tsx`) move focus with
+// it on an arrow key; the donor's own setup stubs it the same way (`donor/vitest.setup.ts`).
+globalThis.CSS ??= {
+  escape: (value: string) => value,
+  supports: () => false
+} as unknown as typeof CSS
+if (!globalThis.CSS.escape) globalThis.CSS.escape = (value: string) => value
+
 const writes: { target: string; content: string }[] = []
 const toggles: boolean[] = []
 const deletes: string[] = []
@@ -57,10 +65,14 @@ function show(): void {
   ).unmount
 }
 
-/** Вкладка «Записки»: записка ядра живёт второй вкладкой, факты — первой. */
+/** Вкладка «Записки»: записка ядра живёт второй вкладкой, факты — первой.
+ *
+ * Клавишей, как с клавиатуры (задача T124): вкладки — их `PageTabs`, которые меряют ширину и
+ * всё, что не влезло, уносят в меню «Ещё»; в jsdom ширина нулевая, и вторая вкладка видна
+ * только там. Стрелка вправо по полосе вкладок выбирает следующую при любой ширине. */
 async function showNotes(): Promise<void> {
   show()
-  fireEvent.click(screen.getAllByText('Записки')[0])
+  fireEvent.keyDown(screen.getAllByRole('tablist')[0], { key: 'ArrowRight' })
   await waitFor(() => expect(userBox().value).toBe(NOTES.user))
 }
 

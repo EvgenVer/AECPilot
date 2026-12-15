@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/components/ui/pane-tab.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import * as React from 'react'
 
@@ -14,6 +16,7 @@ import { OverflowTip, Tip } from '@/components/ui/tooltip'
 import { translateNow } from '@/i18n'
 import { isMetaClose, middleClickHandlers } from '@/lib/middle-click'
 import { cn } from '@/lib/utils'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 /** Inset stroke for a vertical tab rail — content-facing edge. */
 export const PANE_TAB_STRIP_LINE_LEFT = 'shadow-[inset_1px_0_0_var(--ui-stroke-tertiary)]'
@@ -482,7 +485,7 @@ export const PaneTabStrip = React.forwardRef<HTMLDivElement, PaneTabStripProps>(
     >
       {overflow.left ? (
         <button
-          aria-label="Scroll tabs left"
+          aria-label={aecLit('Scroll tabs left')}
           className="grid size-6 shrink-0 place-items-center self-center rounded-md text-(--ui-text-secondary) [-webkit-app-region:no-drag] hover:bg-(--ui-control-hover-background) hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ui-accent)"
           data-slot="pane-tab-scroll-left"
           onClick={() => scrollByDirection(-1)}
@@ -504,7 +507,7 @@ export const PaneTabStrip = React.forwardRef<HTMLDivElement, PaneTabStripProps>(
       </div>
       {overflow.right ? (
         <button
-          aria-label="Scroll tabs right"
+          aria-label={aecLit('Scroll tabs right')}
           className="grid size-6 shrink-0 place-items-center self-center rounded-md text-(--ui-text-secondary) [-webkit-app-region:no-drag] hover:bg-(--ui-control-hover-background) hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ui-accent)"
           data-slot="pane-tab-scroll-right"
           onClick={() => scrollByDirection(1)}

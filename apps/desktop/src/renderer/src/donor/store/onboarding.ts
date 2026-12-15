@@ -7,6 +7,7 @@
  *   [5] their product name in user-visible strings → ours (SPEC C12)
  *   [1] onboarding provider key → our safeStorage bridge (R2), the restart
  *       hidden from the window (keepConnection, D-177)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 import { LOCAL_CONNECTION_ID, type ModelOptionProvider } from '@hermes/shared'
@@ -51,6 +52,7 @@ import { requestRoute } from '@/store/recovery-requests'
 import { setModelPickerOpen } from '@/store/session'
 import { $setupGuideOnboarding } from '@/store/shell-policy'
 import type { AppHandoffStatus, OAuthPollResponse, OAuthProvider, OAuthStartResponse } from '@/types/hermes'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 type PkceStart = Extract<OAuthStartResponse, { flow: 'pkce' }>
 type DeviceStart = Extract<OAuthStartResponse, { flow: 'device_code' }>
@@ -367,17 +369,17 @@ function keepConfiguredWithLocalRuntimeDown(reason: string) {
   patch({ configured: true, reason })
   notify({
     action: pane
-      ? { label: 'Open Local models', onClick: () => requestRoute(LOCAL_MODELS_ROUTE) }
-      : { label: 'Choose another model', onClick: () => setModelPickerOpen(true) },
+      ? { label: aecLit('Open Local models'), onClick: () => requestRoute(LOCAL_MODELS_ROUTE) }
+      : { label: aecLit('Choose another model'), onClick: () => setModelPickerOpen(true) },
     id: LOCAL_RUNTIME_NOTICE_ID,
     kind: 'warning',
     message: pane ? DESKTOP_LOCAL_RUNTIME_DOWN : WEBAPP_LOCAL_RUNTIME_DOWN,
-    title: 'Local model unavailable'
+    title: aecLit('Local model unavailable')
   })
 }
 
 function notifyReady(provider: string) {
-  notify({ kind: 'success', title: 'AECPilot is ready', message: `${provider} connected.` })
+  notify({ kind: 'success', title: aecLit('AECPilot is ready'), message: aecLit('{0} connected.', provider) })
 }
 
 // Human-friendly labels for tools auto-routed through the Nous Tool Gateway,
@@ -405,8 +407,8 @@ function notifyGatewayTools(tools: string[] | undefined) {
   notify({
     durationMs: 8000,
     kind: 'info',
-    message: `${list} now run through your Nous subscription — no separate API keys needed.`,
-    title: 'Tool Gateway enabled'
+    message: aecLit('{0} now run through your Nous subscription — no separate API keys needed.', list),
+    title: aecLit('Tool Gateway enabled')
   })
 }
 
@@ -669,8 +671,8 @@ function providerResolutionFailure(reason: null | string) {
   const detail = reason?.trim()
 
   return detail
-    ? `Connected, but AECPilot still cannot resolve a usable provider. ${detail}`
-    : 'Connected, but AECPilot still cannot resolve a usable provider.'
+    ? aecLit('Connected, but AECPilot still cannot resolve a usable provider. {0}', detail)
+    : aecLit('Connected, but AECPilot still cannot resolve a usable provider.')
 }
 
 /** Re-read the OAuth provider list into the onboarding cache. Exported so a
@@ -965,9 +967,9 @@ export async function refreshOnboarding(ctx: OnboardingContext, stillWanted?: ()
       notify({
         id: 'runtime-not-ready',
         kind: 'info',
-        title: 'Runtime not ready',
+        title: aecLit('Runtime not ready'),
         message:
-          'AECPilot could not verify the running backend on startup. Some features may be unavailable until the gateway is reachable.'
+          aecLit('AECPilot could not verify the running backend on startup. Some features may be unavailable until the gateway is reachable.')
       })
     }
 
@@ -1340,7 +1342,7 @@ export async function recheckExternalSignin(ctx: OnboardingContext) {
       provider,
       message:
         reason?.trim() ||
-        `AECPilot still cannot reach ${provider.name}. Run \`${provider.cli_command}\` in a terminal first.`
+        aecLit('AECPilot still cannot reach {0}. Run `{1}` in a terminal first.', provider.name, provider.cli_command)
     })
   )
 }
@@ -1367,7 +1369,7 @@ export async function saveOnboardingApiKey(
   const trimmed = value.trim()
 
   if (!trimmed) {
-    return { ok: false, message: 'Enter a value first.' }
+    return { ok: false, message: aecLit('Enter a value first.') }
   }
 
   // The "Local / custom endpoint" option carries a base URL (in `value`) plus
@@ -1412,7 +1414,7 @@ export async function saveOnboardingApiKey(
 
     return { ok: true }
   } catch (error) {
-    notifyError(error, `Could not save ${label}`)
+    notifyError(error, aecLit('Could not save {0}', label))
 
     return { ok: false, message: errMessage(error) }
   }
@@ -1460,7 +1462,7 @@ export async function saveOnboardingLocalEndpoint(
   const manualModel = modelName?.trim() ?? ''
 
   if (!url) {
-    return { ok: false, message: 'Enter the endpoint URL first.' }
+    return { ok: false, message: aecLit('Enter the endpoint URL first.') }
   }
 
   // Probe connectivity + discover the served models. Any HTTP response proves
@@ -1480,17 +1482,17 @@ export async function saveOnboardingLocalEndpoint(
     }
 
     if (!probe.ok && probe.reachable) {
-      return { ok: false, message: probe.message || 'Could not reach that endpoint.' }
+      return { ok: false, message: probe.message || aecLit('Could not reach that endpoint.') }
     }
 
     if (!probe.reachable) {
-      return { ok: false, message: probe.message || `Could not reach ${url}.` }
+      return { ok: false, message: probe.message || aecLit('Could not reach {0}.', url) }
     }
 
     model = (probe.models?.[0] ?? '').trim()
     resolvedUrl = probe.resolved_base_url?.trim() || url
   } catch {
-    return { ok: false, message: `Could not reach ${url}.` }
+    return { ok: false, message: aecLit('Could not reach {0}.', url) }
   }
 
   // Prefer the user-supplied model name when present; fall back to discovery.
@@ -1507,7 +1509,7 @@ export async function saveOnboardingLocalEndpoint(
     return {
       ok: false,
       needsModelInput: true,
-      message: `Connected to ${url}, but it didn't enumerate any models at /v1/models. Enter a model name below (e.g. command-a-plus-05-2026) to continue.`
+      message: aecLit("Connected to {0}, but it didn't enumerate any models at /v1/models. Enter a model name below (e.g. command-a-plus-05-2026) to continue.", url)
     }
   }
 
@@ -1535,16 +1537,16 @@ export async function saveOnboardingLocalEndpoint(
     if (!runtime.ready) {
       const detail = (runtime.reason ?? '').trim()
 
-      return { ok: false, message: detail || `Saved, but AECPilot still cannot reach ${resolvedUrl}.` }
+      return { ok: false, message: detail || aecLit('Saved, but AECPilot still cannot reach {0}.', resolvedUrl) }
     }
 
-    notifyReady('Local / custom endpoint')
+    notifyReady(aecLit('Local / custom endpoint'))
     completeDesktopOnboarding(true)
     ctx.onCompleted?.()
 
     return { ok: true }
   } catch (error) {
-    notifyError(error, 'Could not save local endpoint')
+    notifyError(error, aecLit('Could not save local endpoint'))
 
     return { ok: false, message: errMessage(error) }
   }
@@ -1599,7 +1601,7 @@ export async function setOnboardingModel(model: string, providerSlug: string, la
       return
     }
 
-    notifyError(error, 'Could not change model')
+    notifyError(error, aecLit('Could not change model'))
     const current = $desktopOnboarding.get().flow
 
     if (current.status === 'confirming_model') {
@@ -1638,7 +1640,7 @@ export async function confirmOnboardingModel(ctx: OnboardingContext) {
 
       notifyGatewayTools(res.gateway_tools)
     } catch (error) {
-      notifyError(error, 'Could not save the selected model.')
+      notifyError(error, aecLit('Could not save the selected model.'))
     }
   }
 

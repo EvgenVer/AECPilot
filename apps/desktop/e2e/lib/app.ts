@@ -333,6 +333,10 @@ export async function launchStand(options: LaunchOptions): Promise<Stand> {
             env
           }
     )
+    // Сразу после запуска: за время настройки окна ниже главный процесс успевает написать
+    // «quick entry on …», и под нагрузкой строка терялась (12.1.1 падал через раз).
+    started.process().stdout?.on('data', (chunk: Buffer) => (mainOutput += chunk.toString()))
+    started.process().stderr?.on('data', (chunk: Buffer) => (mainOutput += chunk.toString()))
     // Окно рабочего размера: в низком окне нижние строки боковой панели
     // перехватывает прокручиваемый контейнер (замер smoke, 3D.3).
     // Изредка (замер 24.09.2026, 2 из ~10 запусков) вызов попадает в момент
@@ -349,8 +353,6 @@ export async function launchStand(options: LaunchOptions): Promise<Stand> {
         await new Promise((resolve) => setTimeout(resolve, 1000))
       }
     }
-    started.process().stdout?.on('data', (chunk: Buffer) => (mainOutput += chunk.toString()))
-    started.process().stderr?.on('data', (chunk: Buffer) => (mainOutput += chunk.toString()))
     return started
   }
 
@@ -482,9 +484,22 @@ export async function settleRenameSplash(page: Page): Promise<void> {
     } catch {
       ledger = {}
     }
-    if (ledger.renameSplash) return false
-    window.localStorage.setItem(key, JSON.stringify({ ...ledger, renameSplash: 'seen' }))
-    return true
+    let changed = false
+    if (!ledger.renameSplash) {
+      window.localStorage.setItem(key, JSON.stringify({ ...ledger, renameSplash: 'seen' }))
+      changed = true
+    }
+    // Задача T124: наше умолчание — режим «Простой» (`aec/appearance/view-defaults.ts`), он
+    // прячет строку состояния и панели, на которых стоят проверки прошлых версий. Набор один
+    // раз на профиль переключает окно в «Подробный», как это сделал бы человек; тест, который
+    // сам выберет «Простой», так и останется в нём. Умолчание проверяет свой тест модуля.
+    const detailed = 'aecpilot.e2e.detailedModeSet'
+    if (window.localStorage.getItem(detailed) === null) {
+      window.localStorage.removeItem('hermes.desktop.interfaceMode.v1')
+      window.localStorage.setItem(detailed, '1')
+      changed = true
+    }
+    return changed
   })
   if (!seeded) return
   await page.reload()

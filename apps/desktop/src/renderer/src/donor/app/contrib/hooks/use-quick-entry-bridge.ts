@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/contrib/hooks/use-quick-entry-bridge.ts
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useEffect, useRef } from 'react'
 
@@ -18,6 +20,7 @@ import {
 import { $gatewayState, $sessions } from '@/store/session'
 import { sessionTileDelegate } from '@/store/session-states'
 import { isAuxiliaryWindow } from '@/store/windows'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 interface QuickEntryBridgeParams {
   submitText: (
@@ -49,7 +52,7 @@ export function quickEntrySubmitAck(
   if (!submitted) {
     return {
       code: 'submit-rejected',
-      message: 'The prompt was not accepted.',
+      message: aecLit('The prompt was not accepted.'),
       ok: false,
       retryable: true
     }
@@ -154,7 +157,7 @@ export function useQuickEntryBridge({ submitText, submitTextToNewSession }: Quic
               // did not prove it used.
               ack({
                 code: 'submit-identity-mismatch',
-                message: 'The prompt was accepted by a different session than the one requested.',
+                message: aecLit('The prompt was accepted by a different session than the one requested.'),
                 ok: false,
                 retryable: false
               })
@@ -167,7 +170,7 @@ export function useQuickEntryBridge({ submitText, submitTextToNewSession }: Quic
             if (promptDispatched) {
               ack({
                 code: 'submit-failed',
-                message: 'The selected session prompt was dispatched, but backend acceptance is unknown.',
+                message: aecLit('The selected session prompt was dispatched, but backend acceptance is unknown.'),
                 ok: false,
                 retryable: false
               })
@@ -188,7 +191,7 @@ export function useQuickEntryBridge({ submitText, submitTextToNewSession }: Quic
 
         ack({
           code: 'submit-unavailable',
-          message: 'The selected session submit path is unavailable.',
+          message: aecLit('The selected session submit path is unavailable.'),
           ok: false,
           retryable: true
         })

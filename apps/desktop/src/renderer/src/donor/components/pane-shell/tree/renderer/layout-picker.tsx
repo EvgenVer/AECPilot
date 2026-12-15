@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/components/pane-shell/tree/renderer/layout-picker.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 /**
  * Layout picker — the preset card grid inside the edit palette. Thumbnails
@@ -47,6 +49,7 @@ import {
 } from '../presets'
 import { $activePresetId } from '../store'
 import { $zoneEditorOpen } from '../zone-editor'
+import { aecLit } from '../../../../../shared/i18n/donor-literals'
 
 /** Miniature render of a layout tree — the preset card thumbnail. A zone whose
  *  every pane the preset leaves resting is drawn as a ghost: the slot is there,
@@ -118,12 +121,12 @@ function PresetCard({ preset }: { preset: Contribution }) {
         <span
           className={cn('truncate text-[0.68rem] font-medium', active ? 'text-foreground' : 'text-muted-foreground/80')}
         >
-          {preset.title ?? preset.id}
+          {aecLit(preset.title ?? preset.id)}
         </span>
       </button>
       {isUserPreset(preset.id) && (
         <button
-          aria-label={t.zones.deletePreset(preset.title ?? preset.id)}
+          aria-label={t.zones.deletePreset(aecLit(preset.title ?? preset.id))}
           // Hover-reveal (opacity, not display) — stays laid out + clickable,
           // appears on card hover or keyboard focus.
           className="absolute right-1 top-1 z-10 grid size-5 place-items-center rounded-md bg-(--ui-bg-elevated) text-(--ui-text-tertiary) opacity-0 transition-opacity hover:bg-(--ui-control-hover-background) hover:text-foreground focus-visible:opacity-100 group-hover/preset:opacity-100"

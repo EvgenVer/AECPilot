@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/components/assistant-ui/embeds/social-embed.tsx
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 'use client'
 
@@ -12,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { EMBED_DEFAULT_H } from './embed-size'
 import type { EmbedDescriptor, EmbedProvider } from './providers/types'
 import { useIsDark } from './use-is-dark'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 // X and Instagram render in the provider's own cross-origin iframe, like every
 // other embed. Their widget scripts (widgets.js / embed.js) must never run in
@@ -119,7 +122,7 @@ export default function SocialEmbedRenderer({ descriptor }: { descriptor: EmbedD
       scrolling="no"
       src={src}
       style={{ colorScheme: 'light', height }}
-      title={`${descriptor.label} embed`}
+      title={aecLit('{0} embed', descriptor.label)}
     />
   )
 }

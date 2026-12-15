@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/components/assistant-ui/embeds/frame-embed.tsx
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 'use client'
 
@@ -12,6 +14,7 @@ import { type CSSProperties } from 'react'
 import type { FrameEmbed } from './providers/types'
 import { ScrollGate } from './scroll-gate'
 import { useIsDark } from './use-is-dark'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 const ALLOW = 'autoplay; encrypted-media; picture-in-picture; clipboard-write; fullscreen'
 
@@ -39,7 +42,7 @@ export default function FrameEmbedRenderer({ descriptor }: { descriptor: FrameEm
           referrerPolicy="strict-origin-when-cross-origin"
           src={descriptor.embedUrl}
           style={{ colorScheme }}
-          title={`${descriptor.label} embed`}
+          title={aecLit('{0} embed', descriptor.label)}
         />
         <ScrollGate />
       </div>
@@ -56,7 +59,7 @@ export default function FrameEmbedRenderer({ descriptor }: { descriptor: FrameEm
       scrolling="no"
       src={descriptor.embedUrl}
       style={style}
-      title={`${descriptor.label} embed`}
+      title={aecLit('{0} embed', descriptor.label)}
     />
   )
 }

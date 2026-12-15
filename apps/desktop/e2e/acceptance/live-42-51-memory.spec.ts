@@ -55,16 +55,16 @@ async function openMemory(page: Page, tab: 'facts' | 'notes' = 'facts'): Promise
   const memory = memoryPage(page)
   if (!(await memory.isVisible())) {
     await page
-      .getByRole('contentinfo')
+      .locator('[data-slot="portal-status-bar"]')
       .getByRole('button', { name: /Память/ })
       .first()
       .click()
   }
   await expect(memory).toBeVisible({ timeout: 15000 })
-  const tabButton = memory
-    .getByRole('button', { name: tab === 'facts' ? 'Что запомнил агент' : 'Записки' })
-    .first()
-  if ((await tabButton.getAttribute('data-active')) !== 'true') {
+  const tabButton = memory.getByRole('tab', {
+    name: tab === 'facts' ? 'Что запомнил агент' : 'Записки'
+  })
+  if ((await tabButton.getAttribute('aria-selected')) !== 'true') {
     await dismissToasts(page)
     await tabButton.click()
   }
@@ -121,11 +121,11 @@ async function openFacts(page: Page): Promise<Locator> {
   return dialog
 }
 
-/** Строка «Память» боковой панели. Строки живут на вкладке «Сеансы» левой колонки. */
+/** Строка «Память» глобальной навигации (новый вид v1.0.3, задача T124: вкладки «Сеансы»
+ *  больше нет). */
 async function memoryNav(page: Page): Promise<Locator> {
-  await page.getByRole('tab', { name: 'Сеансы' }).click()
   return page
-    .locator('[data-tour="sessions-sidebar"]')
+    .locator('[data-slot="global-nav"]')
     .getByRole('button', { name: /^Память/ })
     .first()
 }
@@ -334,7 +334,7 @@ test('42.5.2 прежний разговор с фразой из шага 1 н�
   await record(test.info(), page)
   // Дальше — не в прежнем разговоре: ход в нём вернул бы факт (D-161).
   await page
-    .getByRole('button', { name: /^Новый сеанс/ })
+    .getByRole('button', { name: /^Новый (сеанс|чат)/ })
     .first()
     .click()
   await expect(page.getByText('Запомни: резерв мощности')).toHaveCount(0, { timeout: 15000 })

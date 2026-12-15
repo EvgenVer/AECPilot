@@ -6,6 +6,7 @@
 // формулировка задачи. Строка состояния — потому что решение обратимо, и отзыв
 // доверия должен быть под рукой, а не только в тот момент, когда о нём спросили.
 
+import { ContribBoundary } from '../../donor/contrib/react/boundary'
 import { registry } from '../../donor/contrib/registry'
 import { STATUSBAR_AREAS } from '../../donor/sdk'
 import { translatePlugin } from '../../donor/i18n/plugin-i18n'
@@ -56,5 +57,18 @@ registry.register({
   area: STATUSBAR_AREAS.left,
   source: 'core',
   order: -94,
-  render: () => <ProjectSkillsBadge />
+  // Task T124: a data item that owns its slot through `render`. Their new status bar names a
+  // chip by its `title` (`app/redesign/portal-status-bar.tsx`), and a bare `render` contribution
+  // carries only the id, so the chip was read aloud as 'aec-…'. The getter follows the language.
+  data: {
+    id: 'aec-project-skills',
+    get title() {
+      return t('statusBar.projectSkills')
+    },
+    render: () => (
+      <ContribBoundary id="aec-project-skills" variant="chip">
+        <ProjectSkillsBadge />
+      </ContribBoundary>
+    )
+  }
 })

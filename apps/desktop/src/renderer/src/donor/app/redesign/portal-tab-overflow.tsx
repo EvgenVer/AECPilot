@@ -3,12 +3,15 @@
  * Source:  apps/desktop/src/app/redesign/portal-tab-overflow.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ *   [3] dropped the «Terminal» row: the human's live shell is not in the product (HX7, owner
+ *       decision 2026-10-12)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { toggleTerminalPane } from '@/app/right-sidebar/terminal/reveal-focus'
 import { toggleLayoutEditMode } from '@/components/pane-shell/edit-mode'
 import { $paneVisible, activateTreePane, closeTabPane, revealTreePane } from '@/components/pane-shell/tree/store'
 import { Button } from '@/components/ui/button'
@@ -31,6 +34,7 @@ import { focusedReviewOrigin, openReview } from '@/store/review'
 
 import { $widthClass } from './breakpoints'
 import { prepareDeveloperToolPanel, toggleDeveloperToolPanel } from './developer-tool-panel'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 export interface OverflowTabEntry {
   active: boolean
   closeable: boolean
@@ -98,7 +102,7 @@ export function PortalTabOverflowChip({
       <DropdownMenuTrigger asChild>
         <button
           aria-expanded={open}
-          aria-label={`${hiddenCount} more tabs`}
+          aria-label={aecLit('{0} more tabs', hiddenCount)}
           className="portal-tab-overflow-chip [-webkit-app-region:no-drag]"
           data-open={open || undefined}
           data-slot="portal-tab-overflow-chip"
@@ -132,10 +136,10 @@ export function PortalTabOverflowChip({
           <div className="portal-tab-overflow-search">
             <Codicon name="search" size="0.75rem" />
             <input
-              aria-label={`Search ${tabs.length} tabs`}
+              aria-label={aecLit('Search {0} tabs', tabs.length)}
               onChange={event => setQuery(event.target.value)}
               onKeyDown={event => event.stopPropagation()}
-              placeholder={`Search ${tabs.length} tabs`}
+              placeholder={aecLit('Search {0} tabs', tabs.length)}
               ref={inputRef}
               type="text"
               value={query}
@@ -166,7 +170,7 @@ export function PortalTabOverflowChip({
                 </span>
                 {entry.closeable && entry.onClose && (
                   <button
-                    aria-label={`Close ${entry.label}`}
+                    aria-label={aecLit('Close {0}', entry.label)}
                     className="portal-tab-overflow-close"
                     onClick={event => {
                       event.stopPropagation()
@@ -192,7 +196,7 @@ export function PortalTabOverflowChip({
               }}
               type="button"
             >
-              Close all
+              {aecLit('Close all')}
             </button>
           </>
         )}
@@ -268,7 +272,6 @@ export function PortalPanelAddToolMenu({ groupId, shownPanes }: { groupId: strin
   const { t } = useI18n()
   const filesOpen = useStore($paneVisible('files'))
   const reviewOpen = useStore($paneVisible('review'))
-  const terminalOpen = useStore($paneVisible('terminal'))
   const previewTabs = useStore($visiblePreviewTabs)
   const activeTabId = useStore($rightRailActiveTabId)
   const browserTab = browserTabFor(previewTabs, activeTabId)
@@ -302,20 +305,14 @@ export function PortalPanelAddToolMenu({ groupId, shownPanes }: { groupId: strin
     {
       icon: 'globe',
       id: 'browser',
-      label: 'Browser',
+      label: aecLit('Browser'),
       open: browserOpen,
       // With a Browser already a tab in this panel, in front or behind
       // Overview, this is the panel's way to a SECOND page (fronting the one
       // you have is its tab's job); else it brings the Browser back.
       onSelect: () => showBrowserInPanel(panelHasBrowser)
     },
-    {
-      icon: 'terminal',
-      id: 'terminal',
-      label: t.sidebar.terminal,
-      open: terminalOpen,
-      onSelect: () => openOrFocus('terminal', terminalOpen, () => toggleTerminalPane())
-    },
+    // EDIT [3]: the 'terminal' tool — HX7 (owner decision 2026-10-12).
     {
       icon: 'git-compare',
       id: 'review',
@@ -332,10 +329,10 @@ export function PortalPanelAddToolMenu({ groupId, shownPanes }: { groupId: strin
 
   return (
     <DropdownMenu>
-      <Tip label="Open in this panel" placement="toolbar">
+      <Tip label={aecLit('Open in this panel')} placement="toolbar">
         <DropdownMenuTrigger asChild>
           <Button
-            aria-label="Open in this panel"
+            aria-label={aecLit('Open in this panel')}
             className="portal-panel-add-tool [-webkit-app-region:no-drag]"
             data-slot="portal-panel-add-tool"
             onPointerDown={event => event.stopPropagation()}
@@ -348,7 +345,7 @@ export function PortalPanelAddToolMenu({ groupId, shownPanes }: { groupId: strin
         </DropdownMenuTrigger>
       </Tip>
       <DropdownMenuContent align="end" className="portal-panel-add-menu" sideOffset={6}>
-        <DropdownMenuLabel className="normal-case tracking-normal">Open in this panel</DropdownMenuLabel>
+        <DropdownMenuLabel className="normal-case tracking-normal">{aecLit('Open in this panel')}</DropdownMenuLabel>
         {tools.map(tool => (
           <DropdownMenuItem key={tool.id} onSelect={tool.onSelect}>
             <Codicon name={tool.icon} size="0.875rem" />
@@ -369,10 +366,10 @@ export function PortalPanelMoreMenu({ shownPanes }: { shownPanes: readonly strin
 
   return (
     <DropdownMenu>
-      <Tip label="More panel actions" placement="toolbar">
+      <Tip label={aecLit('More panel actions')} placement="toolbar">
         <DropdownMenuTrigger asChild>
           <Button
-            aria-label="More panel actions"
+            aria-label={aecLit('More panel actions')}
             className="portal-panel-more-tool [-webkit-app-region:no-drag]"
             data-slot="portal-panel-more-tool"
             onPointerDown={event => event.stopPropagation()}
@@ -392,7 +389,7 @@ export function PortalPanelMoreMenu({ shownPanes }: { shownPanes: readonly strin
         {closeable.length > 0 && (
           <DropdownMenuItem onSelect={() => closeable.forEach(id => closeTabPane(id))}>
             <Codicon name="close-all" size="0.875rem" />
-            <span>Close tool tabs</span>
+            <span>{aecLit('Close tool tabs')}</span>
           </DropdownMenuItem>
         )}
         {!compact && (

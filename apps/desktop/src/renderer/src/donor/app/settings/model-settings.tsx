@@ -5,8 +5,10 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [1] provider key → our safeStorage bridge instead of the core's env store (R2)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
- */
+ */import { aecLit } from '../../../shared/i18n/donor-literals'
+
 import type { ModelOptionProvider } from '@hermes/shared'
 import { DEFAULT_REASONING_EFFORT, REASONING_EFFORT_VALUES } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
@@ -502,7 +504,7 @@ function MainModelDefaults({ config, extraRows, mainModel, onChange, providers, 
               </SelectContent>
             </Select>
           }
-          description={unifiedLayout ? 'How hard the main model thinks before responding.' : undefined}
+          description={unifiedLayout ? aecLit('How hard the main model thinks before responding.') : undefined}
           title={m.reasoning}
         />
       )}
@@ -695,7 +697,7 @@ function AuxiliaryModelsSection({
                             onValueChange={value => onSetDraft(prev => ({ ...prev, provider: value, model: '' }))}
                             value={findCatalogProvider(providers, auxDraft.provider)?.slug ?? auxDraft.provider}
                           >
-                            <SelectTrigger aria-label={`${copy.label} provider`} className={cn('min-w-32', CONTROL_TEXT)}>
+                            <SelectTrigger aria-label={aecLit('{0} provider', copy.label)} className={cn('min-w-32', CONTROL_TEXT)}>
                               <SelectValue placeholder={m.provider} />
                             </SelectTrigger>
                             <SelectContent>
@@ -707,7 +709,7 @@ function AuxiliaryModelsSection({
                             </SelectContent>
                           </Select>
                           <ModelSelect
-                            aria-label={`${copy.label} model`}
+                            aria-label={aecLit('{0} model', copy.label)}
                             className="min-w-48"
                             models={auxDraftProviderModels}
                             onValueChange={value => onSetDraft(prev => ({ ...prev, model: value }))}
@@ -723,7 +725,7 @@ function AuxiliaryModelsSection({
                             value={auxDraft.reasoningEffort}
                           >
                             <SelectTrigger
-                              aria-label={`${copy.label} reasoning effort`}
+                              aria-label={aecLit('{0} reasoning effort', copy.label)}
                               className={cn('min-w-32', CONTROL_TEXT)}
                             >
                               <SelectValue />

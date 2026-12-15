@@ -39,6 +39,7 @@ import { useState } from 'react'
 import { Button } from '../../donor/components/ui/button'
 import { useAecT } from '../../shared/i18n'
 import { CloseOnEscape } from '../CloseOnEscape'
+import { ModalPortal } from '../shell/ModalPortal'
 
 const SETTINGS_KEY = ['aec', 'project-settings'] as const
 const AGENT_LANGUAGE_KEY = ['aec', 'agent-language'] as const
@@ -181,178 +182,180 @@ export default function ProjectSettingsDialog({ onClose }: { onClose: () => void
   const title = t('project.settingsTitle')
 
   return (
-    <div
-      className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-black/40 p-4"
-      role="presentation"
-      onClick={onClose}
-    >
-      <CloseOnEscape onClose={onClose} />
+    <ModalPortal>
       <div
-        aria-label={title}
-        aria-modal="true"
-        className="flex w-full max-w-md flex-col gap-4 rounded-lg border border-(--stroke-nous) bg-(--ui-chat-bubble-background) p-5 shadow-lg"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
+        className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-black/40 p-4"
+        role="presentation"
+        onClick={onClose}
       >
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-(--ui-text-primary)">{title}</h2>
-          <Button disabled={saving} onClick={onClose} size="icon-xs" variant="ghost">
-            <span aria-hidden="true">✕</span>
-            <span className="sr-only">{t('common.close')}</span>
-          </Button>
-        </div>
+        <CloseOnEscape onClose={onClose} />
+        <div
+          aria-label={title}
+          aria-modal="true"
+          className="flex max-h-full w-full max-w-md flex-col gap-4 overflow-y-auto rounded-lg border border-(--stroke-nous) bg-(--ui-chat-bubble-background) p-5 shadow-lg"
+          onClick={(event) => event.stopPropagation()}
+          role="dialog"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-(--ui-text-primary)">{title}</h2>
+            <Button disabled={saving} onClick={onClose} size="icon-xs" variant="ghost">
+              <span aria-hidden="true">✕</span>
+              <span className="sr-only">{t('common.close')}</span>
+            </Button>
+          </div>
 
-        {/* Пользовательская настройка стоит ВНЕ блока проекта: она правится и
+          {/* Пользовательская настройка стоит ВНЕ блока проекта: она правится и
             тогда, когда проект не открыт, — иначе язык ответов агента зависел бы
             от того, открыта ли папка. */}
-        <div className="flex flex-col gap-1.5 text-xs text-(--ui-text-secondary)">
-          <label htmlFor="aec-agent-lang">{t('project.langAgentLabel')}</label>
-          <select
-            className="rounded-[4px] bg-(--ui-bg-quaternary) px-2 py-1.5 text-sm text-(--ui-text-primary) outline-none focus-visible:ring-[0.1875rem] focus-visible:ring-ring/50"
-            disabled={saving}
-            id="aec-agent-lang"
-            onChange={(event) => setAgentLang(event.target.value)}
-            value={agentLang ?? storedAgentLang}
-          >
-            {AGENT_LANGS.map((option) => (
-              <option key={option.value || 'unset'} value={option.value}>
-                {t(option.label)}
-              </option>
-            ))}
-          </select>
-          <span className="text-(--ui-text-tertiary)">{t('project.langAgentHint')}</span>
-        </div>
+          <div className="flex flex-col gap-1.5 text-xs text-(--ui-text-secondary)">
+            <label htmlFor="aec-agent-lang">{t('project.langAgentLabel')}</label>
+            <select
+              className="rounded-[4px] bg-(--ui-bg-quaternary) px-2 py-1.5 text-sm text-(--ui-text-primary) outline-none focus-visible:ring-[0.1875rem] focus-visible:ring-ring/50"
+              disabled={saving}
+              id="aec-agent-lang"
+              onChange={(event) => setAgentLang(event.target.value)}
+              value={agentLang ?? storedAgentLang}
+            >
+              {AGENT_LANGS.map((option) => (
+                <option key={option.value || 'unset'} value={option.value}>
+                  {t(option.label)}
+                </option>
+              ))}
+            </select>
+            <span className="text-(--ui-text-tertiary)">{t('project.langAgentHint')}</span>
+          </div>
 
-        {isPending && (
-          <div className="text-xs text-(--ui-text-secondary)">{t('common.loading')}</div>
-        )}
+          {isPending && (
+            <div className="text-xs text-(--ui-text-secondary)">{t('common.loading')}</div>
+          )}
 
-        {!isPending && !settings && (
-          <div className="text-xs text-(--ui-text-secondary)">{t('project.langNoProject')}</div>
-        )}
+          {!isPending && !settings && (
+            <div className="text-xs text-(--ui-text-secondary)">{t('project.langNoProject')}</div>
+          )}
 
-        {settings && (
-          <>
-            {/* Подпись и подсказка — разные узлы: внутри одного `label` они
+          {settings && (
+            <>
+              {/* Подпись и подсказка — разные узлы: внутри одного `label` они
                 склеились бы в одно имя поля, и «Язык вики» перестал бы им
                 называться ни для читалки, ни для теста. */}
-            <div className="flex flex-col gap-1.5 text-xs text-(--ui-text-secondary)">
-              <label htmlFor="aec-wiki-lang">{t('project.langWikiLabel')}</label>
-              <select
-                className="rounded-[4px] bg-(--ui-bg-quaternary) px-2 py-1.5 text-sm text-(--ui-text-primary) outline-none focus-visible:ring-[0.1875rem] focus-visible:ring-ring/50"
-                disabled={saving}
-                id="aec-wiki-lang"
-                onChange={(event) => setWikiLang(event.target.value)}
-                value={wikiLang ?? settings.wiki_lang}
-              >
-                {WIKI_LANGS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {t(option.label)}
-                  </option>
-                ))}
-              </select>
-              <span className="text-(--ui-text-tertiary)">{t('project.langWikiHint')}</span>
-            </div>
-
-            <div className="flex flex-col gap-1.5 text-xs text-(--ui-text-secondary)">
-              <label htmlFor="aec-graph-lang">{t('project.langGraphLabel')}</label>
-              <select
-                className="rounded-[4px] bg-(--ui-bg-quaternary) px-2 py-1.5 text-sm text-(--ui-text-primary) outline-none focus-visible:ring-[0.1875rem] focus-visible:ring-ring/50"
-                disabled={saving}
-                id="aec-graph-lang"
-                onChange={(event) => setGraphLang(event.target.value)}
-                value={graphLang ?? settings.extraction_language}
-              >
-                {GRAPH_LANGS.map((option) => (
-                  <option key={option.value || 'default'} value={option.value}>
-                    {t(option.label)}
-                  </option>
-                ))}
-              </select>
-              <span className="text-(--ui-text-tertiary)">{t('project.langGraphHint')}</span>
-            </div>
-
-            {graphChanged && (
-              <div
-                className="rounded-[4px] bg-(--ui-bg-quaternary) p-3 text-xs text-(--ui-text-primary)"
-                role="alert"
-              >
-                {t('project.langGraphWarning')}
+              <div className="flex flex-col gap-1.5 text-xs text-(--ui-text-secondary)">
+                <label htmlFor="aec-wiki-lang">{t('project.langWikiLabel')}</label>
+                <select
+                  className="rounded-[4px] bg-(--ui-bg-quaternary) px-2 py-1.5 text-sm text-(--ui-text-primary) outline-none focus-visible:ring-[0.1875rem] focus-visible:ring-ring/50"
+                  disabled={saving}
+                  id="aec-wiki-lang"
+                  onChange={(event) => setWikiLang(event.target.value)}
+                  value={wikiLang ?? settings.wiki_lang}
+                >
+                  {WIKI_LANGS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {t(option.label)}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-(--ui-text-tertiary)">{t('project.langWikiHint')}</span>
               </div>
-            )}
 
-            {/* Находка D-57. Интервал показывается в МИНУТАХ, а хранится в
+              <div className="flex flex-col gap-1.5 text-xs text-(--ui-text-secondary)">
+                <label htmlFor="aec-graph-lang">{t('project.langGraphLabel')}</label>
+                <select
+                  className="rounded-[4px] bg-(--ui-bg-quaternary) px-2 py-1.5 text-sm text-(--ui-text-primary) outline-none focus-visible:ring-[0.1875rem] focus-visible:ring-ring/50"
+                  disabled={saving}
+                  id="aec-graph-lang"
+                  onChange={(event) => setGraphLang(event.target.value)}
+                  value={graphLang ?? settings.extraction_language}
+                >
+                  {GRAPH_LANGS.map((option) => (
+                    <option key={option.value || 'default'} value={option.value}>
+                      {t(option.label)}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-(--ui-text-tertiary)">{t('project.langGraphHint')}</span>
+              </div>
+
+              {graphChanged && (
+                <div
+                  className="rounded-[4px] bg-(--ui-bg-quaternary) p-3 text-xs text-(--ui-text-primary)"
+                  role="alert"
+                >
+                  {t('project.langGraphWarning')}
+                </div>
+              )}
+
+              {/* Находка D-57. Интервал показывается в МИНУТАХ, а хранится в
                 секундах: обход папок источника — не та работа, которую заводят
                 на секунды, и поле в секундах приглашает вписать туда 5. */}
-            <div className="flex flex-col gap-1.5 text-xs text-(--ui-text-secondary)">
-              <label htmlFor="aec-scan-interval">{t('project.scanLabel')}</label>
-              <div className="flex items-center gap-2">
-                <input
-                  className="w-24 rounded-[4px] bg-(--ui-bg-quaternary) px-2 py-1.5 text-sm text-(--ui-text-primary) outline-none focus-visible:ring-[0.1875rem] focus-visible:ring-ring/50"
-                  disabled={saving}
-                  id="aec-scan-interval"
-                  min={MIN_SCAN_MINUTES}
-                  onChange={(event) => setScanMinutes(event.target.value)}
-                  type="number"
-                  value={scanMinutes ?? storedMinutes}
-                />
-                <span className="text-(--ui-text-tertiary)">{t('project.scanUnit')}</span>
+              <div className="flex flex-col gap-1.5 text-xs text-(--ui-text-secondary)">
+                <label htmlFor="aec-scan-interval">{t('project.scanLabel')}</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    className="w-24 rounded-[4px] bg-(--ui-bg-quaternary) px-2 py-1.5 text-sm text-(--ui-text-primary) outline-none focus-visible:ring-[0.1875rem] focus-visible:ring-ring/50"
+                    disabled={saving}
+                    id="aec-scan-interval"
+                    min={MIN_SCAN_MINUTES}
+                    onChange={(event) => setScanMinutes(event.target.value)}
+                    type="number"
+                    value={scanMinutes ?? storedMinutes}
+                  />
+                  <span className="text-(--ui-text-tertiary)">{t('project.scanUnit')}</span>
+                </div>
+                <span className="text-(--ui-text-tertiary)">{t('project.scanHint')}</span>
               </div>
-              <span className="text-(--ui-text-tertiary)">{t('project.scanHint')}</span>
-            </div>
 
-            {/* Свободное поле, а не список: имя модели задаёт ядро, и закрытый
+              {/* Свободное поле, а не список: имя модели задаёт ядро, и закрытый
                 список здесь устарел бы на следующем их релизе. Пустое значение
                 законно — оно и означает «как в ядре». */}
-            <div className="flex flex-col gap-1.5 text-xs text-(--ui-text-secondary)">
-              <label htmlFor="aec-embedding-model">{t('project.embeddingLabel')}</label>
-              <input
-                className="rounded-[4px] bg-(--ui-bg-quaternary) px-2 py-1.5 text-sm text-(--ui-text-primary) outline-none focus-visible:ring-[0.1875rem] focus-visible:ring-ring/50"
-                disabled={saving}
-                id="aec-embedding-model"
-                onChange={(event) => setEmbedding(event.target.value)}
-                placeholder={t('project.embeddingPlaceholder')}
-                type="text"
-                value={embedding ?? settings.embedding_model}
-              />
-              <span className="text-(--ui-text-tertiary)">{t('project.embeddingHint')}</span>
-            </div>
-
-            {embeddingChanged && (
-              <div
-                className="rounded-[4px] bg-(--ui-bg-quaternary) p-3 text-xs text-(--ui-text-primary)"
-                role="alert"
-              >
-                {t('project.embeddingWarning')}
+              <div className="flex flex-col gap-1.5 text-xs text-(--ui-text-secondary)">
+                <label htmlFor="aec-embedding-model">{t('project.embeddingLabel')}</label>
+                <input
+                  className="rounded-[4px] bg-(--ui-bg-quaternary) px-2 py-1.5 text-sm text-(--ui-text-primary) outline-none focus-visible:ring-[0.1875rem] focus-visible:ring-ring/50"
+                  disabled={saving}
+                  id="aec-embedding-model"
+                  onChange={(event) => setEmbedding(event.target.value)}
+                  placeholder={t('project.embeddingPlaceholder')}
+                  type="text"
+                  value={embedding ?? settings.embedding_model}
+                />
+                <span className="text-(--ui-text-tertiary)">{t('project.embeddingHint')}</span>
               </div>
-            )}
 
-            {/* Четвёртый уровень G7 — не наше поле, но человек ищет его здесь. */}
-            <div className="flex flex-col gap-1 border-t border-(--ui-border-primary) pt-3 text-xs text-(--ui-text-tertiary)">
-              <span>{t('project.langUiWhere')}</span>
-            </div>
-          </>
-        )}
+              {embeddingChanged && (
+                <div
+                  className="rounded-[4px] bg-(--ui-bg-quaternary) p-3 text-xs text-(--ui-text-primary)"
+                  role="alert"
+                >
+                  {t('project.embeddingWarning')}
+                </div>
+              )}
 
-        {error && <div className="text-xs text-destructive">{error}</div>}
+              {/* Четвёртый уровень G7 — не наше поле, но человек ищет его здесь. */}
+              <div className="flex flex-col gap-1 border-t border-(--ui-border-primary) pt-3 text-xs text-(--ui-text-tertiary)">
+                <span>{t('project.langUiWhere')}</span>
+              </div>
+            </>
+          )}
 
-        <div className="flex justify-end gap-2">
-          <Button
-            disabled={saving}
-            onClick={confirming ? () => setConfirming(false) : onClose}
-            variant="text"
-          >
-            {t('common.cancel')}
-          </Button>
-          <Button disabled={!dirty || saving} onClick={() => void save()}>
-            {saving
-              ? t('project.langSaving')
-              : confirming
-                ? t('project.langConfirmReindex')
-                : t('project.langSave')}
-          </Button>
+          {error && <div className="text-xs text-destructive">{error}</div>}
+
+          <div className="flex justify-end gap-2">
+            <Button
+              disabled={saving}
+              onClick={confirming ? () => setConfirming(false) : onClose}
+              variant="text"
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button disabled={!dirty || saving} onClick={() => void save()}>
+              {saving
+                ? t('project.langSaving')
+                : confirming
+                  ? t('project.langConfirmReindex')
+                  : t('project.langSave')}
+            </Button>
+          </div>
         </div>
       </div>
-    </div>
+    </ModalPortal>
   )
 }

@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/capabilities/catalog/catalog-filter-bar.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { type ReactNode, useId, useMemo, useState } from 'react'
 
@@ -31,6 +33,7 @@ import {
   skillCategoryGrouping
 } from './skills-category-groups'
 import { CatalogCategoryFacet } from './skills-category-menu'
+import { aecCatalogLabel } from '../../../../shared/i18n/donor-literals'
 
 interface CatalogFilterBarProps {
   kind: CatalogKind
@@ -109,7 +112,7 @@ function CatalogFacetFields({
     if (!grouping) {
       return categories.map(([value, meta]) => ({
         value,
-        label: catalogLabel(meta.label),
+        label: aecCatalogLabel(value, catalogLabel(meta.label)),
         values: [value] as readonly string[]
       }))
     }
@@ -120,7 +123,7 @@ function CatalogFacetFields({
   }, [grouping, categories])
   const sourceRows = sources.map(value => ({
     value,
-    label: tierLabel(value) ?? catalogLabel(value),
+    label: tierLabel(value) ?? aecCatalogLabel(value, catalogLabel(value)),
     values: [value] as readonly string[]
   }))
 
@@ -210,7 +213,7 @@ export function CatalogFilterBar(props: CatalogFilterBarProps) {
     if (!grouping) {
       return props.categories.map(([value, meta]) => ({
         value,
-        label: catalogLabel(meta.label),
+        label: aecCatalogLabel(value, catalogLabel(meta.label)),
         values: [value] as readonly string[]
       }))
     }
@@ -221,7 +224,7 @@ export function CatalogFilterBar(props: CatalogFilterBarProps) {
   }, [grouping, props.categories])
   const sourceRows = props.sources.map(value => ({
     value,
-    label: tierLabel(value) ?? catalogLabel(value),
+    label: tierLabel(value) ?? aecCatalogLabel(value, catalogLabel(value)),
     values: [value] as readonly string[]
   }))
   const rows = mode === 'categories' ? categoryRows : sourceRows
@@ -423,7 +426,7 @@ function catalogConstraintChips({
         }))
     : facets.categories.map(value => ({
         key: `category:${value}`,
-        label: catalogLabel(value),
+        label: aecCatalogLabel(value, catalogLabel(value)),
         remove: () => onCategory(value)
       }))
   const sort: CatalogConstraint[] = sortActive ? [{ key: 'sort', label: sortChip, remove: onClearSort }] : []
@@ -508,8 +511,8 @@ export function CatalogToolbar({
   const tiers = kind === 'plugins'
   const facetLabel = (value: string) =>
     tiers
-      ? (c.tierLabels[value as keyof typeof c.tierLabels] ?? catalogLabel(value))
-      : catalogLabel(value)
+      ? (c.tierLabels[value as keyof typeof c.tierLabels] ?? aecCatalogLabel(value, catalogLabel(value)))
+      : aecCatalogLabel(value, catalogLabel(value))
 
   // A merged skills category folds several raw keys; the badge counts the points the user picked,
   // not the keys behind them (the same rule as the classic bar's).

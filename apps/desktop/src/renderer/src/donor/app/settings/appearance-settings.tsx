@@ -9,6 +9,8 @@
  *       results (both HX14). The search box stays as the filter of installed
  *       themes; its Marketplace half in the placeholder is dropped by our
  *       catalogs' OVERRIDES (`shared/i18n/en.ts`, `ru.ts`), not here
+ *   [3] dropped the classic-view rollback (HX40: the new view is the only one)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 import { useStore } from '@nanostores/react'
@@ -102,8 +104,7 @@ import { MODE_OPTIONS } from './constants'
 import { setNested } from './helpers'
 import {
   InterfaceModeFeedbackContext,
-  InterfaceModeSettings,
-  RedesignedInterfaceToggle
+  InterfaceModeSettings
 } from './interface-mode-settings'
 import { MinimizeToTraySetting } from './minimize-to-tray-setting'
 import { ListRow, RowFootnoteAction, SectionHeading, SettingsContent, ToggleRow } from './primitives'
@@ -118,6 +119,7 @@ import {
 import { SimplifiedAgentFeedback } from './simplified-agent-feedback'
 import { TerminalFontSetting } from './terminal-font-setting'
 import { useSettingDeepLink } from './use-setting-deep-link'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 // display.resume_last_session lives in the backend config record (shared with
 // config.yaml and the cold-start restore in use-desktop-integrations), not a
@@ -279,7 +281,7 @@ function MarketplaceThemeResults({
 
   const header = (
     <p className="mb-2 mt-4 text-[length:var(--conversation-caption-font-size)] font-medium text-(--ui-text-tertiary)">
-      From the VS Code Marketplace
+      {aecLit('From the VS Code Marketplace')}
     </p>
   )
 
@@ -548,7 +550,7 @@ function AppearanceThemeSettings({
             {filteredThemes.length === 0 ? (
               needle ? (
                 <p className="text-[length:var(--conversation-caption-font-size)] text-(--ui-text-tertiary)">
-                  No installed themes match "{query.trim()}".
+                  {aecLit('No installed themes match "{0}".', query.trim())}
                 </p>
               ) : null
             ) : (
@@ -584,7 +586,7 @@ function AppearanceThemeSettings({
                             </div>
                           )}
                           <div className="mt-0.5 line-clamp-2 text-[length:var(--conversation-caption-font-size)] leading-(--conversation-caption-line-height) text-(--ui-text-tertiary)">
-                            {theme.description}
+                            {aecLit(theme.description)}
                           </div>
                         </div>
                       </button>
@@ -1460,7 +1462,6 @@ function AppearanceSettingsDetail({ search, subpage }: AppearanceSettingsDetailP
     <>
       {show('general') && (
         <>
-          <RedesignedInterfaceToggle />
           {showFeedback && metricsGate === 'on' && <SimplifiedAgentFeedback />}
         </>
       )}

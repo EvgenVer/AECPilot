@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/library/library-collections.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { memo, useEffect, useState } from 'react'
 
@@ -20,6 +22,7 @@ import { PageCard } from '../redesign/page-section'
 
 import { chatOfItem, itemOwner } from './library-actions'
 import { type LibraryCopy, useLibraryCopy } from './library-copy'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 export const formatItemTime = (timestamp: number) => fmtDayTime.format(new Date(timestamp))
 
@@ -184,9 +187,9 @@ const ItemTableRow = memo(function ItemTableRow({ chat, copyPathLabel, item, onO
             appearance="icon"
             buttonSize="icon-xs"
             className="shrink-0"
-            label={link ? 'Copy URL' : copyPathLabel}
+            label={link ? aecLit('Copy URL') : copyPathLabel}
             text={item.value}
-            title={link ? 'Copy URL' : copyPathLabel}
+            title={link ? aecLit('Copy URL') : copyPathLabel}
           />
         </div>
       </td>

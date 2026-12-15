@@ -6,6 +6,7 @@
  * Edits:
  *   [1] the recording goes only to the core's relay, never from the window straight to a
  *       cloud recogniser with its key (SPEC UR49, C9)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 /**
@@ -103,6 +104,7 @@ import { SessionActionsMenu, SessionContextMenu } from './sidebar/session-action
 import { lastVisibleMessageIsUser } from './thread-loading'
 
 import { ChatView } from '.'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 const NO_MESSAGES: ChatMessage[] = []
 
@@ -128,10 +130,10 @@ export function sessionTileResumeFailure(
   }
 
   if (durableSessionFound) {
-    return 'Session is still available — retry resuming it.'
+    return aecLit('Session is still available — retry resuming it.')
   }
 
-  return 'Session unavailable — you can retry resuming it.'
+  return aecLit('Session unavailable — you can retry resuming it.')
 }
 
 /** True when a persisted tile's owner is a different backend than the one that
@@ -608,11 +610,11 @@ export function SessionTilePane({ storedSessionId }: { storedSessionId: string }
         <div className="max-w-[24rem] space-y-2 text-center font-mono text-[11px]">
           {/* Classic keeps its fixed English; the redesign speaks the app's language. */}
           <div className="text-(--ui-danger,#f87171)">
-            {portal ? t.desktop.sessionOpenFailed : "Couldn't open this session"}
+            {portal ? t.desktop.sessionOpenFailed : aecLit("Couldn't open this session")}
           </div>
           <div className="break-words text-(--ui-text-quaternary)">{tile.error}</div>
           <Button onClick={() => patchSessionTile(storedSessionId, { error: undefined })} size="sm" variant="outline">
-            {portal ? t.common.retry : 'Retry'}
+            {portal ? t.common.retry : aecLit('Retry')}
           </Button>
         </div>
       </div>
@@ -767,7 +769,7 @@ export function tileTitle(storedSessionId: string): string {
       return explicit
     }
 
-    return $portalShell.get() ? runtimeTranslations().sidebar.row.untitledPlaceholder : NEW_SESSION_TITLE
+    return $portalShell.get() ? runtimeTranslations().sidebar.row.untitledPlaceholder : aecLit(NEW_SESSION_TITLE)
   }
 
   // An unsent draft's stub (or a listed row whose first send has not named it)
@@ -822,7 +824,7 @@ function tileDragPayload(storedSessionId: string): SessionDragPayload {
       ? sessionTitle(stored)
       : tile?.workspaceTabTitle ||
         draftTitleFor(storedSessionId) ||
-        ($portalShell.get() ? runtimeTranslations().sidebar.row.untitledPlaceholder : NEW_SESSION_TITLE)
+        ($portalShell.get() ? runtimeTranslations().sidebar.row.untitledPlaceholder : aecLit(NEW_SESSION_TITLE))
 
   return { id: storedSessionId, profile: stored?.profile ?? '', title: workspaceOwnerTitle(title, tile) }
 }

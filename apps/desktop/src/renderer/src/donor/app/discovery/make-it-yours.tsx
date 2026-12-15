@@ -3,7 +3,10 @@
  * Source:  apps/desktop/src/app/discovery/make-it-yours.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [3] dropped the artwork picker (HX40: their artworks are not taken)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -29,6 +32,7 @@ import {
 import { appearanceAdvancedCopy } from '../settings/appearance-advanced-copy'
 
 import { useFirstTimeCopy } from './first-time-copy'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 // Automatic follows the OS (`prefers-color-scheme`), the default for someone who has never picked.
 const MODES = ['system', 'light', 'dark'] as const
 
@@ -102,7 +106,6 @@ export function MakeItYours() {
           </fieldset>
         </div>
       </div>
-      {ownsArtwork && <ArtworkPicker />}
     </>
   )
 }
@@ -208,7 +211,7 @@ export function ArtworkPicker() {
                   return (
                     <label className="discovery-artwork" data-artwork="none" key={NO_ARTWORK}>
                       <input
-                        aria-label="No background"
+                        aria-label={aecLit('No background')}
                         checked={noArtworkSelected}
                         className="sr-only"
                         name={`${group}-artwork`}
@@ -226,7 +229,7 @@ export function ArtworkPicker() {
                         </span>
                       )}
                       <span aria-hidden className="discovery-artwork-none-label">
-                        No background
+                        {aecLit('No background')}
                       </span>
                     </label>
                   )
@@ -260,7 +263,7 @@ export function ArtworkPicker() {
             </div>
             {scrollEdges.left && (
               <button
-                aria-label="Scroll backgrounds left"
+                aria-label={aecLit('Scroll backgrounds left')}
                 className="discovery-artworks-nav"
                 data-dir="prev"
                 onClick={() => scrollTrack(-1)}
@@ -271,7 +274,7 @@ export function ArtworkPicker() {
             )}
             {scrollEdges.right && (
               <button
-                aria-label="Scroll backgrounds right"
+                aria-label={aecLit('Scroll backgrounds right')}
                 className="discovery-artworks-nav"
                 data-dir="next"
                 onClick={() => scrollTrack(1)}

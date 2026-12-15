@@ -128,38 +128,53 @@ interface WinInfo {
 
 /** Окно приложения по признаку в адресе — как его видит главный процесс. */
 async function winInfo(includes: string, excludes = ''): Promise<WinInfo | null> {
-  return stand.get().app.evaluate(
-    ({ BrowserWindow, screen }, [inc, exc]) => {
-      const win = BrowserWindow.getAllWindows().find((candidate) => {
-        if (candidate.isDestroyed()) return false
-        const url = candidate.webContents.getURL()
-        return url.includes(inc) && (exc === '' || !url.includes(exc))
-      })
-      if (!win) return null
-      const bounds = win.getBounds()
-      const topLeft = screen.dipToScreenPoint({ x: bounds.x, y: bounds.y })
-      const bottomRight = screen.dipToScreenPoint({
-        x: bounds.x + bounds.width,
-        y: bounds.y + bounds.height
-      })
-      return {
-        url: win.webContents.getURL(),
-        visible: win.isVisible(),
-        focused: win.isFocused(),
-        minimized: win.isMinimized(),
-        onTop: win.isAlwaysOnTop(),
-        bounds,
-        screen: {
-          x: topLeft.x,
-          y: topLeft.y,
-          width: bottomRight.x - topLeft.x,
-          height: bottomRight.y - topLeft.y
-        },
-        hwnd: win.getNativeWindowHandle().readBigUInt64LE(0).toString()
-      }
-    },
-    [includes, excludes] as const
-  )
+  return stand
+    .get()
+    .app.evaluate(
+      ({ BrowserWindow, screen }, [inc, exc]) => {
+        // A window that closes while it is polled (the strip on its second Ctrl+Shift+H, task
+        // T124) is destroyed between the check and the read: it counts as no window.
+        const alive = (candidate: Electron.BrowserWindow): boolean =>
+          !candidate.isDestroyed() && !candidate.webContents.isDestroyed()
+        const win = BrowserWindow.getAllWindows().find((candidate) => {
+          if (!alive(candidate)) return false
+          try {
+            const url = candidate.webContents.getURL()
+            return url.includes(inc) && (exc === '' || !url.includes(exc))
+          } catch {
+            return false
+          }
+        })
+        if (!win || !alive(win)) return null
+        const bounds = win.getBounds()
+        const topLeft = screen.dipToScreenPoint({ x: bounds.x, y: bounds.y })
+        const bottomRight = screen.dipToScreenPoint({
+          x: bounds.x + bounds.width,
+          y: bounds.y + bounds.height
+        })
+        return {
+          url: win.webContents.getURL(),
+          visible: win.isVisible(),
+          focused: win.isFocused(),
+          minimized: win.isMinimized(),
+          onTop: win.isAlwaysOnTop(),
+          bounds,
+          screen: {
+            x: topLeft.x,
+            y: topLeft.y,
+            width: bottomRight.x - topLeft.x,
+            height: bottomRight.y - topLeft.y
+          },
+          hwnd: win.getNativeWindowHandle().readBigUInt64LE(0).toString()
+        }
+      },
+      [includes, excludes] as const
+    )
+    .catch((error: unknown) => {
+      // Destroyed halfway through the read: the window is closing, so there is none.
+      if (error instanceof Error && /Object has been destroyed/.test(error.message)) return null
+      throw error
+    })
 }
 
 /** Главное окно — `index.html` без флага `win=`. */
@@ -228,7 +243,7 @@ async function openSettings(page: Page, query: string): Promise<void> {
   await page.evaluate((hash) => {
     location.hash = hash
   }, `#/settings?${query}`)
-  await expect(page.getByRole('button', { name: /Закрыть настройки|Close settings/ }))
+  await expect(page.locator('[data-slot="overlay-back"]'))
     .toBeVisible({ timeout: 15000 })
     .catch(() => undefined)
 }
@@ -371,9 +386,10 @@ test('12.3.1 «в новую сессию»: создаётся новая се�
   const target = sessionIdOfPrompt('say: в новую')
   expect(target, 'не та сессия, что была открыта').not.toBe(current)
   // Новая сессия появилась в списке — под именем вопроса.
-  await expect(page.getByRole('button', { name: 'Reorder say: в новую', exact: true })).toBeVisible(
-    { timeout: 30000 }
-  )
+  // Новый вид (T124): у строки нет ручки «Reorder …»; ищется сама кнопка строки.
+  await expect(
+    page.locator('button[data-slot="row-button"]:visible').filter({ hasText: 'say: в новую' })
+  ).toBeVisible({ timeout: 30000 })
   await expect.poll(async () => (await quickInfo())?.visible).toBe(false)
   // Окно ввода назад в «текущую» — следующий вызов начинается с чистого листа.
   await summonQuickEntry()
@@ -648,7 +664,11 @@ test('27.2.1 окно свёрнуто, ход закончился: уведо�
     .poll(async () => (await toasts()).length, { timeout: 30000, message: 'тост отдан системе' })
     .toBeGreaterThan(0)
   const [toast] = await toasts()
-  expect(toast.title, 'название продукта — наше').toContain('AECPilot')
+  // С v1.0.3 (задача T124) их заголовок — «Агент завершил ответ», без имени продукта вовсе.
+  // Имя, которое Windows пишет над тостом, берётся из ярлыка приложения по его
+  // AppUserModelID (`main/native-notify.ts`), а не из заголовка; здесь проверяется, что
+  // чужого имени нет нигде и что заголовок есть.
+  expect(toast.title, 'у тоста есть заголовок').not.toBe('')
   expect(`${toast.title} ${toast.body}`, 'чужого названия нет').not.toMatch(/hermes/i)
   expect(toast.body).toContain('фоновый ответ')
   await page.waitForTimeout(1500)
@@ -682,7 +702,7 @@ test('27.3.2 на экране та самая сессия, о которой �
   // Уйти в другую сессию, затем «щёлкнуть» по уведомлению ещё раз: окно обязано
   // вернуться к сессии уведомления, а не остаться где было.
   await page
-    .getByRole('button', { name: /^Новый сеанс/ })
+    .getByRole('button', { name: /^Новый (сеанс|чат)/ })
     .first()
     .click()
   await expect(thread(page).getByText('фоновый ответ', { exact: true })).toHaveCount(0)
@@ -768,27 +788,33 @@ test('32.1.1 Ctrl+Shift+N: второе полноценное окно с бо�
   )
   expect(secondPage, 'обычное окно, без флага win=').toBeTruthy()
   await hideFirstRunSurfaces(secondPage!)
-  await expect(secondPage!.getByRole('button', { name: /^Новый сеанс/ }).first()).toBeVisible({
-    timeout: 60000
-  })
+  await expect(secondPage!.getByRole('button', { name: /^Новый (сеанс|чат)/ }).first()).toBeVisible(
+    {
+      timeout: 60000
+    }
+  )
   await expect(secondPage!.getByRole('textbox', { name: /Message|Сообщение/ })).toBeVisible({
     timeout: 60000
   })
 })
 
-/** Заголовки строк сессий окна — по ручкам перетаскивания. */
+/** Заголовки строк сессий окна — первая строка текста кнопки строки. Новый вид (v1.0.3,
+ *  задача T124): ручек «Reorder …» у строк больше нет. Видимые только: такие же кнопки есть
+ *  в скрытых панелях. */
 async function sessionTitles(page: Page): Promise<string[]> {
-  const handles = page.locator('[data-reorder-handle][aria-label^="Reorder "]')
-  await expect(handles.first()).toBeVisible({ timeout: 30000 })
-  return handles.evaluateAll((els) =>
-    els.map((el) => (el.getAttribute('aria-label') ?? '').replace(/^Reorder /, ''))
+  const rows = page.locator('button[data-slot="row-button"]:visible')
+  await expect(rows.first()).toBeVisible({ timeout: 30000 })
+  return rows.evaluateAll((els) =>
+    els.map((el) => ((el as HTMLElement).innerText ?? '').split('\n')[0].trim())
   )
 }
 
 test('32.1.2 во втором окне тот же проект и те же сессии', async () => {
   const page = await ui()
   await expect(
-    secondPage!.getByRole('contentinfo').getByRole('button', { name: 'e2e', exact: true })
+    secondPage!
+      .locator('[data-slot="portal-status-bar"]')
+      .getByRole('button', { name: 'e2e', exact: true })
   ).toBeVisible({ timeout: 30000 })
   // Оба списка читаются в одном опросе: первое окно тоже ещё может дорисовывать
   // строки (сессии блока 27 только что появились).
@@ -840,7 +866,7 @@ test('32.2.1 вопрос во втором окне: ответ идёт в н�
   await hideFirstRunSurfaces(secondPage!)
   // Свой разговор во втором окне: по его названию 32.3.1 найдёт строку.
   await secondPage!
-    .getByRole('button', { name: /^Новый сеанс/ })
+    .getByRole('button', { name: /^Новый (сеанс|чат)/ })
     .first()
     .click()
   await send(secondPage!, 'say: второе окно')
@@ -866,9 +892,11 @@ test('32.2.2 звук конца хода прозвучал один раз, а
 test('32.3.1 «открыть в новом окне» у строки сессии: окно одного разговора, без боковой панели', async () => {
   const page = await ui()
   const before = appWindows(stand.get()).length
+  // Новый вид (T124): ручки «Reorder …» у строки нет — меню вызывается на самой строке.
   const row = page
-    .getByRole('button', { name: 'Reorder say: второе окно', exact: true })
-    .locator('xpath=ancestor::*[contains(@class,"row-hover")][1]')
+    .locator('button[data-slot="row-button"]:visible')
+    .filter({ hasText: 'say: второе окно' })
+    .first()
   await expect(row).toBeVisible({ timeout: 30000 })
   await row.click({ button: 'right' })
   await page.getByRole('menuitem', { name: /^(Новое окно|New window)$/ }).click()
@@ -884,16 +912,19 @@ test('32.3.1 «открыть в новом окне» у строки сесс�
   // До 0.21.5 в ней стояла одна строка (заметка 3F.7); с 0.21.5 их окно
   // показывает общий список, и разговор этого окна в нём есть. Проверяется
   // то, что осталось их обещанием: окно — про этот разговор.
-  const rows = sessionWindow.locator('.group.row-hover.relative')
+  // Новый вид (v1.0.3, задача T124): строка списка — кнопка строки.
+  const rows = sessionWindow.locator('button[data-slot="row-button"]:visible')
   await expect(rows.filter({ hasText: 'say: второе окно' }).first()).toBeVisible({ timeout: 30000 })
 })
 
 test('32.3.2 повторный вызов на ту же сессию не открывает вторую копию', async () => {
   const page = await ui()
   const before = appWindows(stand.get()).length
+  // Новый вид (T124): ручки «Reorder …» у строки нет — меню вызывается на самой строке.
   const row = page
-    .getByRole('button', { name: 'Reorder say: второе окно', exact: true })
-    .locator('xpath=ancestor::*[contains(@class,"row-hover")][1]')
+    .locator('button[data-slot="row-button"]:visible')
+    .filter({ hasText: 'say: второе окно' })
+    .first()
   await row.click({ button: 'right' })
   await page.getByRole('menuitem', { name: /^(Новое окно|New window)$/ }).click()
   await page.waitForTimeout(1500)
@@ -919,6 +950,10 @@ test('32.4.1 панель переезжает за заголовок в дру
   await expect(tab).toBeVisible({ timeout: 30000 })
   const home = await groupOfTab(tab)
   expect(home).not.toBe('')
+  // Место до переезда: в новом виде (v1.0.3, задача T124) «Изменения» — одна в своей группе,
+  // и опустевшая группа после переезда исчезает; вернуть вкладку — бросить её туда, где она
+  // стояла.
+  const homeBox = (await page.locator(`[data-tree-group="${home}"]`).boundingBox())!
   const groups = page.locator('[data-tree-group]')
   const targets: { id: string; box: { x: number; y: number; width: number; height: number } }[] = []
   for (const group of await groups.all()) {
@@ -946,38 +981,57 @@ test('32.4.1 панель переезжает за заголовок в дру
     .poll(() => groupOfTab(tab), { timeout: 10000, message: 'вкладка переехала' })
     .not.toBe(home)
 
-  const homeGroup = page.locator(`[data-tree-group="${home}"]`)
-  const homeBox = (await homeGroup.boundingBox())!
   await drag(tab, { x: homeBox.x + homeBox.width / 2, y: homeBox.y + homeBox.height / 2 })
   await expect
-    .poll(() => groupOfTab(tab), { timeout: 10000, message: 'вкладка вернулась' })
-    .toBe(home)
+    .poll(() => groupOfTab(tab), { timeout: 10000, message: 'вкладка ушла из чужой группы' })
+    .not.toBe(target.id)
+  const back = (await tab.boundingBox())!
+  const centre = back.x + back.width / 2
+  expect(
+    centre >= homeBox.x && centre <= homeBox.x + homeBox.width,
+    `вкладка вернулась на прежнее место: ${centre} в ${homeBox.x}…${homeBox.x + homeBox.width}`
+  ).toBe(true)
 })
+
+/** Граница боковой панели нового вида (v1.0.3, задача T124) — глобальной навигации слева.
+ *  Замер T124 (все разделители окна, сдвиг каждого мышью): эта граница тянется и сворачивает
+ *  панель, а границы колонок чатов, чата и правой полосы в тестовом окне стоят на наименьшей
+ *  ширине и не двигаются — двигать их некуда. */
+function navSash(page: Page): Locator {
+  return page.getByRole('separator', { name: /sidebar|боков/i }).first()
+}
 
 test('32.5.1 раскладка пережила перезапуск', async () => {
   let page = await ui()
   const tab = page.getByRole('tab', { name: /^(Изменения|Changes)/ })
   await expect(tab).toBeVisible()
   const home = await groupOfTab(tab)
-  const sash = page.getByRole('separator').first()
+  // Новый вид (v1.0.3, задача T124): первый разделитель — черта глобальной навигации; тянется
+  // граница колонки чатов.
+  const sash = navSash(page)
   const before = (await sash.boundingBox())!
-  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(before.x + 90, before.y + before.height / 2, { steps: 8 })
-  await page.mouse.up()
+  const dragBy = async (dx: number): Promise<void> => {
+    const from = (await sash.boundingBox())!
+    const y = from.y + from.height / 2
+    await page.mouse.move(from.x + from.width / 2, y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + from.width / 2 + dx, y, { steps: 8 })
+    await page.mouse.up()
+  }
+  await dragBy(60)
   const moved = (await sash.boundingBox())!
-  expect(moved.x - before.x).toBeGreaterThan(60)
+  expect(Math.abs(moved.x - before.x), `было ${before.x}, стало ${moved.x}`).toBeGreaterThan(30)
   const treeBefore = await page.evaluate(() => localStorage.getItem('hermes.desktop.layoutTree.v2'))
 
   await stand.get().relaunch()
   page = await ui()
   // Ширина боковой панели — та, что оставили.
   await expect
-    .poll(async () => (await page.getByRole('separator').first().boundingBox())?.x ?? -1, {
+    .poll(async () => Math.abs(((await navSash(page).boundingBox())?.x ?? -1000) - moved.x), {
       timeout: 30000
     })
-    .toBeGreaterThan(moved.x - 3)
-  const restored = (await page.getByRole('separator').first().boundingBox())!
+    .toBeLessThan(3)
+  const restored = (await navSash(page).boundingBox())!
   expect(Math.abs(restored.x - moved.x)).toBeLessThan(3)
   // Дерево панелей — то же (их хранилище `layoutTree.v2`).
   expect(await page.evaluate(() => localStorage.getItem('hermes.desktop.layoutTree.v2'))).toBe(
@@ -1002,7 +1056,7 @@ test('32.5.2 окно одной сессии не переписало раск
   const page = await ui()
   // После перезапуска (в котором до закрытия жило окно одной сессии — без
   // боковой панели) у главного окна боковая панель и открытая панель на месте.
-  await expect(page.getByRole('button', { name: /^Новый сеанс/ }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Новый (сеанс|чат)/ }).first()).toBeVisible()
   await expect(page.getByRole('tab', { name: /^(Изменения|Changes)/ })).toBeVisible()
   expect(
     appWindows(stand.get()).filter((candidate) => candidate.url().includes('win=secondary'))

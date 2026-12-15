@@ -3,11 +3,14 @@
  * Source:  apps/desktop/src/lib/reasoning-effort.ts
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { DEFAULT_REASONING_EFFORT, isReasoningEffort, type ReasoningEffort } from '@hermes/shared'
 
 import { normalize } from '@/lib/text'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 /** Compact labels for chrome where space is tight (pill, picker rows). Menus
  *  and settings use the translated `shell.modelOptions` strings instead. */
@@ -52,10 +55,10 @@ export function reasoningEffortLabel(effort: string, wire?: string): string {
   const clamp = reasoningEffortClamp(effort, wire)
 
   if (clamp) {
-    return `${SHORT_LABELS[clamp.effort]}→${SHORT_LABELS[clamp.wire]}`
+    return `${aecLit(SHORT_LABELS[clamp.effort])}→${aecLit(SHORT_LABELS[clamp.wire])}`
   }
 
-  return key ? (SHORT_LABELS[key] ?? effort) : ''
+  return key ? aecLit(SHORT_LABELS[key] ?? effort) : ''
 }
 
 /** Thinking is on unless a level explicitly says otherwise; an empty value

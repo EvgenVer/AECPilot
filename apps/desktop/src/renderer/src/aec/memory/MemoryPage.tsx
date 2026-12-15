@@ -21,7 +21,7 @@ import { useStore } from '@nanostores/react'
 import { useEffect, useState } from 'react'
 
 import type { MemoryFact } from '../../../../shared/ipc'
-import { PageSearchShell } from '../../donor/app/page-search-shell'
+import { AecPage } from '../shell/AecPage'
 import { Button } from '../../donor/components/ui/button'
 import { useAecT } from '../../shared/i18n'
 
@@ -247,22 +247,16 @@ export default function MemoryPage(): React.JSX.Element {
   }, [])
 
   return (
-    <PageSearchShell
-      activeTab={tab}
-      aria-label={t('memoryScreen.title')}
-      onSearchChange={() => undefined}
-      onTabChange={(id) => setTab(id as MemoryTab)}
-      searchHidden
-      searchPlaceholder=""
-      searchValue=""
+    <AecPage
+      onTab={(id) => setTab(id as MemoryTab)}
+      tab={tab}
       tabs={[
         { id: 'facts', label: t('memoryScreen.tabFacts') },
         { id: 'notes', label: t('memoryScreen.tabNotes') }
       ]}
+      title={t('memoryScreen.title')}
     >
-      <div className="h-full overflow-y-auto px-6 pb-6 pt-2">
-        <div className="max-w-2xl">{tab === 'facts' ? <ProjectFacts /> : <Notes />}</div>
-      </div>
-    </PageSearchShell>
+      <div className="max-w-2xl">{tab === 'facts' ? <ProjectFacts /> : <Notes />}</div>
+    </AecPage>
   )
 }

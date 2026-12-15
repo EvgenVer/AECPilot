@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/session/workspace-session-target.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import type { MutableRefObject } from 'react'
 
@@ -32,6 +34,7 @@ import {
   setCurrentCwd,
   setNewChatWorkspaceTarget
 } from '@/store/session'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 interface WorkspaceSessionOptions {
   activeSessionIdRef: MutableRefObject<string | null>
@@ -165,7 +168,7 @@ function activateWorkspaceDraftOwner(route: AgentProfileRoute): void {
     })
     .catch((error: unknown) => {
       if (!activation.signal.aborted && currentNewChatIntent() === intent) {
-        notifyError(error, `Failed to open profile "${route.profile}"`)
+        notifyError(error, aecLit('Failed to open profile "{0}"', route.profile))
       }
     })
     .finally(() => {

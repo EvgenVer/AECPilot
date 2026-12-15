@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/chat/sidebar/session-actions-menu.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import type * as React from 'react'
@@ -92,6 +94,7 @@ import { usePortalShell } from '@/store/shell-variant'
 import { canOpenSessionInTerminal, canOpenSessionWindow, openSessionInTerminal } from '@/store/windows'
 
 import type { SessionTitleResponse } from '../../types'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 // Rename a session, preferring the gateway's session.title RPC over REST.
 //
@@ -394,12 +397,12 @@ function PortalMoveToProjectItems({
 
                 notify({
                   action: {
-                    label: 'Undo',
+                    label: aecLit('Undo'),
                     onClick: () => void restorePortalSessionMembershipSynced(owner, sessionId, prior)
                   },
                   durationMs: 4_000,
                   kind: 'success',
-                  message: `Moved to ${project.name}.`
+                  message: aecLit('Moved to {0}.', project.name)
                 })
               })
             }}
@@ -435,18 +438,18 @@ function PortalMoveToProjectItems({
 
               notify({
                 action: {
-                  label: 'Undo',
+                  label: aecLit('Undo'),
                   onClick: () => void restorePortalSessionMembershipSynced(owner, sessionId, prior)
                 },
                 durationMs: 4_000,
                 kind: 'info',
-                message: 'Removed from project.'
+                message: aecLit('Removed from project.')
               })
             })
           }}
         >
           <Codicon aria-hidden name="close" size="0.875rem" />
-          <span>Remove from project</span>
+          <span>{aecLit('Remove from project')}</span>
         </kit.Item>
       ) : null}
       {activeProjects.length > 0 && <kit.Separator />}
@@ -462,7 +465,7 @@ function PortalMoveToProjectItems({
         }}
       >
         <Codicon aria-hidden name="add" size="0.875rem" />
-        <span>New project…</span>
+        <span>{aecLit('New project…')}</span>
       </kit.Item>
     </>
   )

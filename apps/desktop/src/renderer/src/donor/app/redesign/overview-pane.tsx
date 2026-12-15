@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/redesign/overview-pane.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import './overview-pane.css'
 
@@ -67,6 +69,7 @@ import { $sessionStates } from '@/store/session-states'
 import { $toolProgress } from '@/store/tool-progress'
 
 import { OVERVIEW_STATUS_LABELS, useDebouncedOverviewStatus } from './overview-status'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 export const OVERVIEW_PANE_ID = 'portal-overview'
 
@@ -103,7 +106,7 @@ const approvalLabel = (request: { command?: string; description?: string; risk?:
     }
   }
 
-  return request.description?.trim() || request.command?.trim() || request.risk?.trim() || 'Approval needed'
+  return request.description?.trim() || request.command?.trim() || request.risk?.trim() || aecLit('Approval needed')
 }
 
 function useNeedsItems(runtimeId: null | string, focusedId: null | string): NeedsItem[] {
@@ -395,7 +398,7 @@ function OverviewRoutinesSection({
     <section className="portal-overview-section" data-section="routines">
       <h3 className="portal-overview-section-label portal-overview-routines-label">
         <button className="portal-overview-heading-link" onClick={onOpenPage} type="button">
-          Routines
+          {aecLit('Routines')}
           <span aria-hidden className="portal-overview-chevron">
             ›
           </span>
@@ -540,7 +543,7 @@ function OverviewPaneContent() {
 
   return (
     <section
-      aria-label="Overview"
+      aria-label={aecLit('Overview')}
       className="portal-overview"
       // Simple mode draws no zone header above the overview-only side panel, so the pane gets a
       // thin drag band at its top edge; Advanced already has the strip's drag band above it.
@@ -567,14 +570,14 @@ function OverviewPaneContent() {
 
         {needs.length > 0 && (
           <section className="portal-overview-section" data-section="needs">
-            <h3 className="portal-overview-section-label">Needs you</h3>
+            <h3 className="portal-overview-section-label">{aecLit('Needs you')}</h3>
             <div className="portal-overview-needs">
               {needs.map(item => (
                 <div className="portal-overview-need" key={item.key}>
                   <PixelIcon className="portal-overview-need-icon" name="warning-diamond" />
                   <span className="portal-overview-need-label">{item.label}</span>
                   <button className="portal-overview-review" onClick={focusReviewTarget} type="button">
-                    Review
+                    {aecLit('Review')}
                   </button>
                 </div>
               ))}
@@ -628,7 +631,7 @@ function OverviewPaneContent() {
           )}
           <div className="portal-overview-card">
             {visibleItems.length === 0 ? (
-              <p className="portal-overview-empty">Files from this chat show up here</p>
+              <p className="portal-overview-empty">{aecLit('Files from this chat show up here')}</p>
             ) : (
               visibleItems.map(row => (
                 <button className="portal-overview-row" key={row.key} onClick={row.onOpen} type="button">
@@ -648,7 +651,7 @@ function OverviewPaneContent() {
 /** The row's short kind tag: the file extension where it has one, else its kind. */
 function itemType(item: { kind: string; value: string }): string {
   if (item.kind === 'link') {
-    return 'LINK'
+    return aecLit('LINK')
   }
 
   const path = item.value.split(/[?#]/)[0] ?? ''

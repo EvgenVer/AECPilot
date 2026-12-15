@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/chat/chat-header.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 
@@ -21,6 +23,7 @@ import { titlebarHeaderBaseClass, titlebarHeaderShadowClass, titlebarHeaderTitle
 
 import { ProfileTag } from './profile-tag'
 import { SessionActionsMenu } from './sidebar/session-actions-menu'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 export interface ChatHeaderProps {
   activeSessionId: null | string
@@ -43,7 +46,7 @@ function chatHeaderTitle(
 
   const scoped = selectedSessionId ? botChatScopes[selectedSessionId]?.workspaceTabTitle : undefined
 
-  return scoped || NEW_SESSION_TITLE
+  return scoped || aecLit(NEW_SESSION_TITLE)
 }
 
 /** Pins live on the durable lineage-root id, but selectedSessionId is the live

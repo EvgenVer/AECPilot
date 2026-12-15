@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/plugins/hermes-bots/roster-actions.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 /**
  * The two roster actions that reach outside a component: the unread/toast
@@ -37,6 +39,7 @@ import { botRosterMeta, botWorkspaceOwnerKey, setBotsWorkspaceOwner } from './ro
 import { botCanonicalSessionId, hydrateRosterBot } from './row-helpers'
 import { bumpBotOpenGeneration, getBotOpenGeneration, getPluginCtx } from './shared'
 import type { RosterRow } from './types'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 // last_active watermark per source-qualified bot, seeded on first poll so a
 // fresh mount doesn't mark ancient history unread.
@@ -234,8 +237,8 @@ export function trackInboundActivity(roster: RosterRow[]) {
       const inbound = /^Message from/i.test(preview)
       host.notify({
         kind: 'info',
-        title: inbound ? `\uD83E\uDD16 New message for ${label}` : `${label} has new activity`,
-        message: preview.slice(0, 140) || 'Open the chat to see it.'
+        title: inbound ? aecLit('🤖 New message for {0}', label) : aecLit('{0} has new activity', label),
+        message: preview.slice(0, 140) || aecLit('Open the chat to see it.')
       })
     }
   }

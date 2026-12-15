@@ -3,7 +3,10 @@
  * Source:  apps/desktop/src/app/settings/appearance-overview.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [3] dropped the classic-view rollback (HX40: the new view is the only one)
+ *   [3] dropped the artwork picker (HX40: their artworks are not taken)
+ * (no other edits)
  */
 import '../discovery/discovery.css'
 import './appearance-overview.css'
@@ -21,12 +24,11 @@ import { $spentTipCount, $tipsEnabled, resetTips, setTipsEnabled } from '@/store
 import { $toursEnabled, setToursEnabled } from '@/store/tours'
 import { useTheme } from '@/themes/context'
 
-import { ArtworkPicker } from '../discovery/make-it-yours'
 import { $artworkChoice, NO_ARTWORK, setArtworkShown } from '../redesign/artwork'
 
 import { appearanceOverviewCopy } from './appearance-overview-copy'
 import { AccentRow, ColorModeRow, SidebarViewRow } from './appearance-theme-rows'
-import { InterfaceModeSettings, RedesignedInterfaceToggle } from './interface-mode-settings'
+import { InterfaceModeSettings } from './interface-mode-settings'
 import { ListRow, RowFootnoteAction, SettingsContent, ToggleRow } from './primitives'
 import { SettingsCard, SettingsDisclosure, SettingsGroup, SettingsPageDescription } from './settings-card'
 import { SETTING_IDS, settingElementId } from './settings-manifest'
@@ -107,7 +109,6 @@ export function AppearanceOverview({ advanced, search }: AppearanceOverviewProps
             <AccentRow />
             <SidebarViewRow />
           </SettingsCard>
-          {ownsArtwork && <ArtworkPicker />}
         </section>
 
         <SettingsGroup meta={forHost(pages.savedHere)} title={copy.reading}>
@@ -115,7 +116,6 @@ export function AppearanceOverview({ advanced, search }: AppearanceOverviewProps
             {/* Simple | Advanced sits on the overview itself: switching modes must never require
                 opening Advanced or finding Window & layout. */}
             <InterfaceModeSettings includeShellToggle={false} />
-            <RedesignedInterfaceToggle />
             <ListRow
               action={
                 <SegmentedControl
@@ -160,18 +160,6 @@ export function AppearanceOverview({ advanced, search }: AppearanceOverviewProps
                 }}
               />
             </div>
-            {ownsArtwork && (
-              <ToggleRow
-                checked={artworkChoice !== NO_ARTWORK}
-                description={copy.artworkDescription}
-                id={settingElementId(ids.artwork)}
-                label={copy.artwork}
-                onChange={shown => {
-                  setArtworkShown(shown)
-                  recordIaAction(shown ? 'ia.theme_pick.art_default' : 'ia.theme_pick.art_none')
-                }}
-              />
-            )}
           </SettingsCard>
         </SettingsGroup>
 

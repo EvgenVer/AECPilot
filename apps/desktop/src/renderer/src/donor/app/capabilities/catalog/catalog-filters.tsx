@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/capabilities/catalog/catalog-filters.tsx
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { compactNumber } from '@hermes/shared'
 import type { ReactNode } from 'react'
@@ -17,6 +19,7 @@ import { useI18n } from '@/i18n'
 
 import { catalogLabel } from './catalog-data'
 import type { CatalogFacets } from './catalog-query'
+import { aecCatalogLabel } from '../../../../shared/i18n/donor-literals'
 
 export interface FacetRow {
   value: string
@@ -133,14 +136,14 @@ export function CatalogFilters({
         }
         label={c.source}
         onSelect={onSource}
-        rows={sources.map(value => ({ value, label: catalogLabel(value) }))}
+        rows={sources.map(value => ({ value, label: aecCatalogLabel(value, catalogLabel(value)) }))}
       />
       <Facet
         active={facets.categories}
         all={c.allCategories}
         label={c.category}
         onSelect={onCategory}
-        rows={categories.map(([value, { label, count }]) => ({ value, label: catalogLabel(label), count }))}
+        rows={categories.map(([value, { label, count }]) => ({ value, label: aecCatalogLabel(value, catalogLabel(label)), count }))}
       />
       <Facet active={facets.tags} label={c.tags} onSelect={onTag} rows={tags} />
       {sidebarActions}

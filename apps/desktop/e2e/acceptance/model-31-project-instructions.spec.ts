@@ -99,7 +99,7 @@ async function askFresh(page: Page): Promise<string> {
 
 async function askFreshTurn(page: Page): Promise<{ text: string; transcript: string }> {
   await page
-    .getByRole('button', { name: /^(Новый сеанс|New session)/ })
+    .getByRole('button', { name: /^(Новый (сеанс|чат)|New (session|chat))/ })
     .first()
     .click()
   await expect(page.getByRole('textbox', { name: /Message|Сообщение/ })).toBeVisible({
@@ -159,7 +159,7 @@ async function askUntrustedTurn(
   page: Page
 ): Promise<{ events: ChatEvent[]; text: string; transcript: string }> {
   await page
-    .getByRole('button', { name: /^(Новый сеанс|New session)/ })
+    .getByRole('button', { name: /^(Новый (сеанс|чат)|New (session|chat))/ })
     .first()
     .click()
   await expect(page.getByRole('textbox', { name: /Message|Сообщение/ })).toBeVisible({

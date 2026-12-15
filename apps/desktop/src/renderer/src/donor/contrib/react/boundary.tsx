@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/contrib/react/boundary.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { createElement, memo, type ReactNode } from 'react'
 
@@ -12,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { ErrorState } from '@/components/ui/error-state'
 import { Tip } from '@/components/ui/tooltip'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 interface ContribBoundaryProps {
   children: ReactNode
@@ -62,10 +65,10 @@ export function ContribBoundary({ children, id, variant = 'pane' }: ContribBound
           </Tip>
         ) : (
           <div className="grid h-full place-items-center p-6">
-            <ErrorState description={error.message} title={`“${id}” failed to render`}>
+            <ErrorState description={error.message} title={aecLit('“{0}” failed to render', id)}>
               <Button className="justify-self-center" onClick={reset} size="sm" variant="outline">
                 <Codicon name="refresh" size="0.8rem" />
-                Retry
+                {aecLit('Retry')}
               </Button>
             </ErrorState>
           </div>

@@ -3,9 +3,12 @@
  * Source:  apps/desktop/src/components/assistant-ui/tool/fallback-model/format.ts
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { extractToolErrorMessage } from '@/lib/tool-result-summary'
+import { aecLit } from '../../../../../shared/i18n/donor-literals'
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
@@ -85,7 +88,7 @@ export function clampForDisplay(value: string, max = MAX_TOOL_RENDER_CHARS): str
 
   const omitted = value.length - max
 
-  return `${value.slice(0, max)}\n\n… ${omitted.toLocaleString()} more characters truncated — use Copy for the full output.`
+  return aecLit('{0}\n\n… {1} more characters truncated — use Copy for the full output.', value.slice(0, max), omitted.toLocaleString())
 }
 
 export function prettyJson(value: unknown): string {
@@ -171,7 +174,7 @@ export function formatDurationSeconds(seconds: number): string {
   if (seconds < 1) {
     const ms = Math.max(1, Math.round(seconds * 1000))
 
-    return `${ms}ms`
+    return aecLit('{0}ms', ms)
   }
 
   if (seconds < 60) {

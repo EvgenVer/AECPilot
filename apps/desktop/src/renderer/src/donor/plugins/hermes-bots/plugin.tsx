@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/plugins/hermes-bots/plugin.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 /**
  * Hermes Bot Mode — a "one chat per agent" roster for the Hermes desktop.
@@ -100,6 +102,7 @@ import { bumpBotOpenGeneration, getBotOpenGeneration, ID, setPluginCtx } from '.
 import { TeammateWaits } from './teammate-waits'
 import type { GroupChat, RosterRow } from './types'
 import { loadBotSections } from './user-sections'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 // ── plugin ───────────────────────────────────────────────────────────────────
 
@@ -829,7 +832,7 @@ export default {
       area: PALETTE_AREA,
       data: {
         id: `${ID}.new-agent`,
-        label: 'New bot…',
+        label: aecLit('New bot…'),
         keywords: ['bot', 'agent', 'profile', 'teammate', 'create'],
         run: () => {
           host.notify({
@@ -879,7 +882,7 @@ export default {
             if (activeBot && isCanonicalChatOnScreen(row, host.state.focusedStoredSessionId.get())) {
               host.notify({
                 kind: 'info',
-                title: 'This chat never resets',
+                title: aecLit('This chat never resets'),
                 message:
                   'Bot chats are one continuous conversation — compacting instead. ' +
                   'For a throwaway session with this bot, use Sessions mode.'

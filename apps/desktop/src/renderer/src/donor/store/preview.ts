@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/store/preview.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { pathToFileUrl, randomUuid } from '@hermes/shared'
 import { atom, computed } from 'nanostores'
@@ -52,6 +54,7 @@ import { $activeSessionId, $connection, $sessions, getSessionOwnerHint, sessionM
 import { $focusedSessionIsTile, $focusedStoredSessionId } from './session-focus'
 import { $portalShell } from './shell-variant'
 import { canOpenBrowserWindow, isBrowserWindow, openBrowserInNewWindow, windowBrowserTabId } from './windows'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 /**
  * PREVIEW RAIL — one list of tabs, one way in.
@@ -1539,7 +1542,7 @@ export function openPreview(
  *  a narrow overlay sheet even when the tab was already selected. */
 export const $previewReveal = atom<null | { id: string; seq: number }>(null)
 
-const blankPage = (): PreviewTarget => ({ kind: 'url', label: 'Browser', source: 'about:blank', url: 'about:blank' })
+const blankPage = (): PreviewTarget => ({ kind: 'url', label: aecLit('Browser'), source: 'about:blank', url: 'about:blank' })
 
 /** Tombstone the tabs for a confirmed-missing file: keep them open this
  *  session (the pane shows "file no longer exists"), but flag the target so

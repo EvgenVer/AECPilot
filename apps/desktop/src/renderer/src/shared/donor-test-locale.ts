@@ -1,3 +1,5 @@
+import { vi } from 'vitest'
+
 // Их тесты написаны под английскую систему: `lib/time.ts` строит
 // `Intl.RelativeTimeFormat(undefined, …)`, то есть берёт локаль ОС, и их
 // проверки ждут «… ago» (с пином 0.21.5 — `cron-detail.test.tsx`). На машине с
@@ -15,4 +17,14 @@ Object.defineProperty(Intl, 'RelativeTimeFormat', {
       super(locales ?? 'en-US', options)
     }
   }
+})
+
+// Их строки, вписанные прямо в код, идут через `aecLit` (задача T124), а язык окна до
+// привязки — русский (SPEC C7). Их тесты описывают английский текст, поэтому здесь язык
+// закрепляется английским. Подмена, а не вызов `bindAecLocale`: она переживает их
+// `vi.resetModules()`, после которого модуль загружается заново без привязки.
+vi.mock(import('./i18n/aec-translate'), async (importOriginal) => {
+  const module = await importOriginal()
+  module.bindAecLocale(() => 'en')
+  return module
 })

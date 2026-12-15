@@ -3,10 +3,13 @@
  * Source:  apps/desktop/src/app/capabilities/plugins/plugin-packages.ts
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import type { PluginRecord } from '@/contrib/plugins-store'
 import type { AgentPluginRow } from '@/store/agent-plugins'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 /**
  * One row per PACKAGE on the Plugins page. A package may have a desktop half
@@ -80,7 +83,7 @@ export function mergePluginPackages(
     byKey.set(key, {
       key,
       name: row.name,
-      description: row.description,
+      description: aecLit(row.description),
       kind: row.has_desktop_half ? 'both' : 'agent',
       desktop: null,
       agent: row,
@@ -103,7 +106,7 @@ export function mergePluginPackages(
         // vs the folder-shaped agent name); keep the title stable whichever
         // profile is selected.
         existing.name = record.name
-        existing.description ||= record.description ?? ''
+        existing.description ||= aecLit(record.description ?? '')
 
         continue
       }
@@ -112,7 +115,7 @@ export function mergePluginPackages(
       byKey.set(pkg, {
         key: pkg,
         name: record.name,
-        description: record.description ?? '',
+        description: aecLit(record.description ?? ''),
         kind: 'both',
         desktop: record,
         agent: null,
@@ -126,7 +129,7 @@ export function mergePluginPackages(
     byKey.set(`desktop:${record.id}`, {
       key: `desktop:${record.id}`,
       name: record.name,
-      description: record.description ?? '',
+      description: aecLit(record.description ?? ''),
       kind: 'desktop',
       desktop: record,
       agent: null,

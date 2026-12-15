@@ -4,12 +4,13 @@
 // значок инструкций. Какой проект открыт, должно быть видно всегда:
 // им ограничены все файловые операции, сканы и ходы агента. Их строка боковой
 // панели умеет только вести на маршрут, поэтому вход — строка «Проект: <имя>»,
-// а действия меню — здесь. Шапка — как у страницы «Индекс».
+// а действия меню — здесь. Рамка — общая для наших страниц (`shell/AecPage`, T124).
 
 import { useStore } from '@nanostores/react'
 
 import { Button } from '../../donor/components/ui/button'
 import { useAecT } from '../../shared/i18n'
+import { AecPage } from '../shell/AecPage'
 import { $cronContinuity, setCronContinuity } from '../cron-continuity/store'
 import { ProjectSkillsBadge } from '../project-skills/ProjectSkillsBadge'
 
@@ -22,22 +23,18 @@ export default function ProjectPage(): React.JSX.Element {
     useProjectActions()
 
   return (
-    <section
-      aria-label={t('project.pageTitle')}
-      className="flex h-full min-w-0 flex-col overflow-hidden bg-(--ui-chat-surface-background)"
-    >
-      <div className="shrink-0 px-6 pb-2 pt-[calc(var(--titlebar-height)+0.5rem)]">
-        <h1 className="text-base font-semibold text-(--ui-text-primary)">
-          {project?.name ?? t('project.none')}
-        </h1>
-        {project && (
-          <p className="truncate text-xs text-(--ui-text-secondary)" title={project.vaultPath}>
+    <AecPage
+      description={
+        project ? (
+          <span className="block truncate" title={project.vaultPath}>
             {project.vaultPath}
-          </p>
-        )}
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+          </span>
+        ) : undefined
+      }
+      label={t('project.pageTitle')}
+      title={project?.name ?? t('project.none')}
+    >
+      <div className="min-h-0 flex-1">
         <div className="flex max-w-2xl flex-col gap-5">
           <div className="flex flex-wrap gap-2">
             <Button onClick={create} size="sm" variant="secondary">
@@ -101,6 +98,6 @@ export default function ProjectPage(): React.JSX.Element {
       </div>
 
       {dialogs}
-    </section>
+    </AecPage>
   )
 }

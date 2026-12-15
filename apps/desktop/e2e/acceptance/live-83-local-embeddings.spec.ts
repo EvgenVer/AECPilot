@@ -66,9 +66,12 @@ function llamaServers(): number {
 
 async function openProviders(page: Page): Promise<void> {
   await page.evaluate(() => {
-    location.hash = '#/settings?tab=about'
+    location.hash = '#/settings'
   })
-  await page.locator('[data-tour="nav-aec-data-providers"]').click()
+  await page
+    .getByTestId('settings-home')
+    .getByRole('button', { name: /^Индекс и память/ })
+    .click()
   await expect(page.getByRole('dialog', { name: 'Индекс и память' })).toBeVisible()
 }
 

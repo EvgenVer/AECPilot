@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/session/routed-draft-owner.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { LOCAL_CONNECTION_ID } from '@hermes/shared'
 
@@ -32,6 +34,7 @@ import {
 import { $profileSwitchPending } from '@/store/profile-switch-state'
 import { exitProjectScope } from '@/store/project-scope'
 import { $activeSessionId, $freshDraftKey, $selectedStoredSessionId } from '@/store/session'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 function matchesOwner(
   route: null | { connectionId: string; profile: string; targetProfile?: string },
@@ -159,7 +162,7 @@ export function adoptRoutedNewChatOwner(
     })
     .catch((error: unknown) => {
       if (!activation.signal.aborted && isStillCurrent()) {
-        notifyError(error, `Failed to open profile "${captured.profile}"`)
+        notifyError(error, aecLit('Failed to open profile "{0}"', captured.profile))
       }
     })
     .finally(() => {

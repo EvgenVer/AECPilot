@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/store/goals.ts
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { atom } from 'nanostores'
 
@@ -13,6 +15,7 @@ import { $gateway } from './gateway'
 import { isSessionGone, isSessionGoneForBackgroundPolling, markSessionGone } from './runtime-gone'
 import { ambientRequestFor } from './session-gone-latch'
 import { requestForOwnedSession } from './session-states'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 export type GoalStatus = 'active' | 'done' | 'paused' | 'waiting'
 
@@ -109,7 +112,7 @@ function nextGoalFromText(text: string, previous?: SessionGoal): SessionGoal | n
     return {
       detail: line.replace(/^↻\s*/, ''),
       status: 'active',
-      title: previous?.title || 'Standing goal',
+      title: previous?.title || aecLit('Standing goal'),
       updatedAt: now
     }
   }
@@ -118,7 +121,7 @@ function nextGoalFromText(text: string, previous?: SessionGoal): SessionGoal | n
     return {
       detail: line.replace(/^⏳\s*/, ''),
       status: 'waiting',
-      title: previous?.title || 'Standing goal',
+      title: previous?.title || aecLit('Standing goal'),
       updatedAt: now
     }
   }
@@ -127,7 +130,7 @@ function nextGoalFromText(text: string, previous?: SessionGoal): SessionGoal | n
     return {
       detail: line.replace(/^⏸\s*/, ''),
       status: 'paused',
-      title: previous?.title || 'Standing goal',
+      title: previous?.title || aecLit('Standing goal'),
       updatedAt: now
     }
   }
@@ -136,7 +139,7 @@ function nextGoalFromText(text: string, previous?: SessionGoal): SessionGoal | n
     return {
       detail: line.replace(/^✓\s*/, ''),
       status: 'done',
-      title: previous?.title || 'Standing goal',
+      title: previous?.title || aecLit('Standing goal'),
       updatedAt: now
     }
   }

@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/settings/memory/provider-config-panel.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { useCallback, useEffect, useState } from 'react'
 
@@ -21,6 +23,7 @@ import { useSettingsRequestScope } from '../profile-scope'
 
 import { FieldControl, FieldTitle } from './field-control'
 import { ProviderConfigModal } from './provider-config-modal'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 // Inline fields only: the compact panel must never re-write modal-owned keys.
 function seedValues(config: MemoryProviderConfig): Record<string, string> {
@@ -48,7 +51,7 @@ export function ProviderConfigPanel({ profile: requestedProfile, provider }: { p
       setLoadError(null)
     } catch (err) {
       setConfig(null)
-      setLoadError(err instanceof Error ? err.message : 'Memory provider settings failed to load')
+      setLoadError(err instanceof Error ? err.message : aecLit('Memory provider settings failed to load'))
     }
   }, [profile, provider])
 
@@ -87,7 +90,7 @@ export function ProviderConfigPanel({ profile: requestedProfile, provider }: { p
           setSaved(current => ({ ...current, [field.key]: value }))
         }
       } catch (err) {
-        notifyError(err, `Failed to save ${field.label}`)
+        notifyError(err, aecLit('Failed to save {0}', field.label))
       }
     },
     [profile, provider, saved]
@@ -103,16 +106,16 @@ export function ProviderConfigPanel({ profile: requestedProfile, provider }: { p
       return (
         <div className="flex items-center justify-between gap-3 py-2">
           <span className="text-[length:var(--conversation-caption-font-size)] text-muted-foreground">
-            Memory provider settings failed to load: {loadError}
+            {aecLit('Memory provider settings failed to load:')}{' '}{loadError}
           </span>
           <Button onClick={() => void refresh()} size="sm" type="button" variant="secondary">
-            Retry
+            {aecLit('Retry')}
           </Button>
         </div>
       )
     }
 
-    return <PageLoader className="min-h-24" label="Loading memory provider settings..." />
+    return <PageLoader className="min-h-24" label={aecLit('Loading memory provider settings...')} />
   }
 
   const inlineFields = config.fields.filter(field => field.inline)
@@ -133,13 +136,13 @@ export function ProviderConfigPanel({ profile: requestedProfile, provider }: { p
             {config.label} settings
           </span>
           {secretFields.map(field => (
-            <Pill key={field.key}>{field.is_set ? `${field.label} set` : `${field.label} not set`}</Pill>
+            <Pill key={field.key}>{field.is_set ? aecLit('{0} set', field.label) : aecLit('{0} not set', field.label)}</Pill>
           ))}
         </button>
         {hasFullConfig && (
           <Button onClick={() => setShowModal(true)} size="sm" type="button" variant="secondary">
             <SlidersHorizontal className="size-3.5" />
-            Full config…
+            {aecLit('Full config…')}
           </Button>
         )}
       </div>

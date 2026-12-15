@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/store/portal-projects-sync.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { isDefinitiveSessionMutationRejection, randomUuid } from '@hermes/shared'
 
@@ -103,6 +105,7 @@ import {
   sessionRemovalIntersected,
   tombstoneRowIds
 } from '@/store/session-removal'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 interface InFlightPortalJob {
   epoch: PortalSyncEpoch
@@ -664,9 +667,9 @@ async function writePortalSessionMembership(
     }
 
     if (isInvalidProjectError(err)) {
-      notifyError(err, 'Project no longer exists or is archived')
+      notifyError(err, aecLit('Project no longer exists or is archived'))
     } else {
-      notifyError(err, 'Could not update chat project')
+      notifyError(err, aecLit('Could not update chat project'))
     }
 
     return isDefinitiveSessionMutationRejection(err) ? 'refused' : 'unknown'
@@ -1156,7 +1159,7 @@ export async function createPortalProjectSynced(
 
       if (options.moveSessionId && mapped.path) {
         void moveWorkspaceSession(owner, options.moveSessionId, mapped.path).catch(err =>
-          notifyError(err, 'Could not move chat folder')
+          notifyError(err, aecLit('Could not move chat folder'))
         )
       }
 
@@ -1166,7 +1169,7 @@ export async function createPortalProjectSynced(
     }
   } catch (err) {
     if (!isOfflineOrUnsupportedRpc(err)) {
-      notifyError(err, 'Could not create project')
+      notifyError(err, aecLit('Could not create project'))
 
       return null
     }
@@ -1226,7 +1229,7 @@ export function deletePortalProjectSynced(
   )
     .then(() => refreshActiveProjectStores(owner))
     .catch(err => {
-      notifyError(err, 'Could not delete project')
+      notifyError(err, aecLit('Could not delete project'))
       void syncPortalAgentProjects(owner)
     })
 }
@@ -1253,7 +1256,7 @@ export function renamePortalProjectSynced(
   )
     .then(() => refreshActiveProjectStores(owner))
     .catch(err => {
-      notifyError(err, 'Could not rename project')
+      notifyError(err, aecLit('Could not rename project'))
       void syncPortalAgentProjects(owner)
     })
 
@@ -1287,7 +1290,7 @@ export function setPortalProjectAppearanceSynced(
   )
     .then(() => refreshActiveProjectStores(owner))
     .catch(err => {
-      notifyError(err, 'Could not update project appearance')
+      notifyError(err, aecLit('Could not update project appearance'))
       void syncPortalAgentProjects(owner)
     })
 }
@@ -1327,7 +1330,7 @@ export function addPortalProjectFolderSynced(
   )
     .then(() => refreshActiveProjectStores(owner))
     .catch(err => {
-      notifyError(err, 'Could not attach folder')
+      notifyError(err, aecLit('Could not attach folder'))
       void syncPortalAgentProjects(owner)
     })
 }
@@ -1383,7 +1386,7 @@ export async function moveSessionToPortalProjectSynced(
       await moveWorkspaceSession(owner, sessionId, project.path)
       void syncPortalAgentProjects(owner)
     } catch (err) {
-      notifyError(err, 'Could not move chat folder')
+      notifyError(err, aecLit('Could not move chat folder'))
 
       return false
     }

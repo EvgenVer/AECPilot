@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/store/session-control.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { atom } from 'nanostores'
 
@@ -14,6 +16,7 @@ import { refreshSessionGoal } from './goals'
 import { isSessionGone, isSessionGoneForBackgroundPolling, markSessionGone } from './runtime-gone'
 import { ambientRequestFor } from './session-gone-latch'
 import { requestForOwnedSession } from './session-states'
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 export type SessionControlGoalStatus = 'active' | 'done' | 'paused'
 export type SessionControlLoopMode = 'interval' | 'self_paced'
@@ -675,9 +678,9 @@ function boundedError(error: unknown): string {
       ? error.message
       : isRecord(error) && typeof error.message === 'string'
         ? error.message
-        : 'Session control request failed')
+        : aecLit('Session control request failed'))
 
-  return message.trim().slice(0, ERROR_LIMIT) || 'Session control request failed'
+  return message.trim().slice(0, ERROR_LIMIT) || aecLit('Session control request failed')
 }
 
 function publishFailure(sessionId: string, token: number, error: unknown, clearPendingAction: boolean): void {

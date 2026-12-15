@@ -3,7 +3,10 @@
  * Source:  apps/desktop/src/app/settings/computer-use-panel.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ *   [5] their product name in a user-visible string → ours (SPEC C12)
+ * (no other edits)
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -16,6 +19,7 @@ import { notify, notifyError } from '@/store/notifications'
 import type { ComputerUseStatus } from '@/types/hermes'
 
 import { Pill } from './primitives'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 interface ComputerUsePanelProps {
   /** Re-read the parent toolset list after a permission/install change so the
@@ -50,7 +54,7 @@ function PermissionRow({ granted, label, hint }: { granted: boolean | null; labe
       </div>
       <Pill tone={tone(granted)}>
         <GrantIcon granted={granted} />
-        {granted === true ? 'Granted' : granted === false ? 'Not granted' : 'Unknown'}
+        {granted === true ? aecLit('Granted') : granted === false ? aecLit('Not granted') : aecLit('Unknown')}
       </Pill>
     </div>
   )
@@ -80,7 +84,7 @@ export function ComputerUsePanel({ onConfiguredChange, profile }: ComputerUsePan
     try {
       setStatus(await getComputerUseStatus(profile))
     } catch (err) {
-      notifyError(err, 'Could not read Computer Use status')
+      notifyError(err, aecLit('Could not read Computer Use status'))
     } finally {
       setLoading(false)
     }
@@ -101,15 +105,15 @@ export function ComputerUsePanel({ onConfiguredChange, profile }: ComputerUsePan
       const started = await grantComputerUsePermissions(profile)
 
       if (!started.ok) {
-        notifyError(new Error('spawn failed'), 'Could not request permissions')
+        notifyError(new Error('spawn failed'), aecLit('Could not request permissions'))
 
         return
       }
 
       notify({
         kind: 'info',
-        title: 'Approve in System Settings',
-        message: 'macOS will show a permission dialog attributed to CuaDriver. Approve it, then return here.'
+        title: aecLit('Approve in System Settings'),
+        message: aecLit('macOS will show a permission dialog attributed to CuaDriver. Approve it, then return here.')
       })
 
       // The driver waits for the user to flip the switch — poll until it exits.
@@ -134,7 +138,7 @@ export function ComputerUsePanel({ onConfiguredChange, profile }: ComputerUsePan
       }
     } catch (err) {
       if (activeRef.current) {
-        notifyError(err, 'Could not request permissions')
+        notifyError(err, aecLit('Could not request permissions'))
       }
     } finally {
       if (activeRef.current) {
@@ -147,7 +151,7 @@ export function ComputerUsePanel({ onConfiguredChange, profile }: ComputerUsePan
     return (
       <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
         <Loader2 className="size-3.5 animate-spin" />
-        Checking Computer Use status…
+        {aecLit('Checking Computer Use status…')}
       </div>
     )
   }
@@ -159,7 +163,7 @@ export function ComputerUsePanel({ onConfiguredChange, profile }: ComputerUsePan
   if (!status.platform_supported) {
     return (
       <p className="px-1 text-xs text-muted-foreground">
-        Computer Use isn&apos;t supported on this platform ({status.platform}).
+        {aecLit("Computer Use isn't supported on this platform (")}{status.platform}).
       </p>
     )
   }
@@ -167,8 +171,8 @@ export function ComputerUsePanel({ onConfiguredChange, profile }: ComputerUsePan
   if (!status.installed) {
     return (
       <p className="px-1 text-xs text-muted-foreground">
-        Install the cua-driver backend below to drive this machine.
-        {status.can_grant && ' Then grant Accessibility and Screen Recording here.'}
+        {aecLit('Install the cua-driver backend below to drive this machine.')}
+        {status.can_grant && aecLit(' Then grant Accessibility and Screen Recording here.')}
       </p>
     )
   }
@@ -181,8 +185,7 @@ export function ComputerUsePanel({ onConfiguredChange, profile }: ComputerUsePan
         <div className="min-w-0">
           {status.can_grant ? (
             <p className="text-[0.72rem] text-muted-foreground">
-              Grants attach to CuaDriver&apos;s own identity (com.trycua.driver), not Hermes — so the dialog is
-              attributed to the process that drives your Mac.
+              {aecLit("Grants attach to CuaDriver's own identity (com.trycua.driver), not AECPilot — so the dialog is attributed to the process that drives your Mac.")}
             </p>
           ) : (
             <p className="text-[0.72rem] text-muted-foreground">{PLATFORM_NOTE[status.platform] ?? ''}</p>
@@ -191,7 +194,7 @@ export function ComputerUsePanel({ onConfiguredChange, profile }: ComputerUsePan
         </div>
         <Button onClick={() => void refresh()} size="sm" variant="text">
           <RefreshCw className="size-3.5" />
-          Recheck
+          {aecLit('Recheck')}
         </Button>
       </div>
 
@@ -199,12 +202,12 @@ export function ComputerUsePanel({ onConfiguredChange, profile }: ComputerUsePan
         <>
           <PermissionRow
             granted={status.accessibility}
-            hint="Lets cua-driver post clicks, keystrokes, and read the accessibility tree."
+            hint={aecLit('Lets cua-driver post clicks, keystrokes, and read the accessibility tree.')}
             label={t.settings.computerUse.accessibility}
           />
           <PermissionRow
             granted={status.screen_recording}
-            hint="Lets cua-driver capture screenshots of app windows."
+            hint={aecLit('Lets cua-driver capture screenshots of app windows.')}
             label={t.settings.computerUse.screenRecording}
           />
         </>
@@ -213,7 +216,7 @@ export function ComputerUsePanel({ onConfiguredChange, profile }: ComputerUsePan
           <span className="text-sm font-medium">{t.settings.computerUse.driverHealth}</span>
           <Pill tone={tone(status.ready)}>
             <GrantIcon granted={status.ready} />
-            {status.ready === true ? 'Ready' : status.ready === false ? 'Not ready' : 'Unknown'}
+            {status.ready === true ? aecLit('Ready') : status.ready === false ? aecLit('Not ready') : aecLit('Unknown')}
           </Pill>
         </div>
       )}
@@ -235,13 +238,13 @@ export function ComputerUsePanel({ onConfiguredChange, profile }: ComputerUsePan
       {status.ready ? (
         <div className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
           <Check className="size-3.5" />
-          Computer Use is ready. Ask the agent to capture an app and click around.
+          {aecLit('Computer Use is ready. Ask the agent to capture an app and click around.')}
         </div>
       ) : (
         status.can_grant && (
           <Button disabled={granting} onClick={() => void grant()} size="sm">
             {granting ? <Loader2 className="size-3.5 animate-spin" /> : <ExternalLink className="size-3.5" />}
-            {granting ? 'Waiting for approval…' : 'Grant permissions'}
+            {granting ? aecLit('Waiting for approval…') : aecLit('Grant permissions')}
           </Button>
         )
       )}

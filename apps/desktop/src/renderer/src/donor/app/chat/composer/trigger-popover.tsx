@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/chat/composer/trigger-popover.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import type { Unstable_TriggerItem } from '@assistant-ui/core'
 import { Fragment, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -20,6 +22,7 @@ import { cn } from '@/lib/utils'
 
 import { CompletionDrawerEmpty } from './completion-drawer'
 import type { DirectiveScope } from './text-utils'
+import { aecLit } from '../../../../shared/i18n/donor-literals'
 
 interface RowMeta {
   display?: string
@@ -343,7 +346,7 @@ export function ComposerTriggerPopover({
         box ? { left: box.left, maxHeight: box.maxHeight, top: box.top, width: box.width } : { visibility: 'hidden' }
       }
     >
-      {scope && <div className={cn(GROUP_HEADER_CLASS, 'pt-0.5')}>{referenceStyle(scope).label}</div>}
+      {scope && <div className={cn(GROUP_HEADER_CLASS, 'pt-0.5')}>{aecLit(referenceStyle(scope).label)}</div>}
       {items.length === 0 ? (
         loading ? (
           <div className="flex items-center gap-2 px-2 py-1.5 text-(--ui-text-tertiary)">

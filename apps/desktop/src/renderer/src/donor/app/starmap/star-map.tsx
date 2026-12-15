@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/starmap/star-map.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ * (no other edits)
  */
 import { type Simulation } from 'd3-force'
 import { atom, type WritableAtom } from 'nanostores'
@@ -28,6 +30,7 @@ import { formatDate } from './text'
 import { buildTimeAxis, dateAtReveal, type TimeAxis } from './time-axis'
 import { Timeline } from './timeline'
 import type { FadeBuckets, MemoryCard, Palette, Ring, RingLabelRect, SimLink, SimNode, Viewport } from './types'
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 // How long a full play-through sweep takes (ms), reveal 0 → 1. Longer = the
 // build-up breathes; the eased middle no longer rushes past in a blink.
@@ -206,7 +209,7 @@ export function StarMap({
 
         return null
       } catch (err) {
-        return err instanceof ShareCodeError ? err.message : 'Could not read that map code.'
+        return err instanceof ShareCodeError ? err.message : aecLit('Could not read that map code.')
       }
     },
     [onImport]
@@ -992,7 +995,7 @@ export function StarMap({
         <span className="flex items-center gap-1.5">
           <span className="inline-block size-2 rotate-45" style={{ backgroundColor: memoryColor }} /> memory
         </span>
-        <span className="text-[0.58rem] text-muted-foreground/65">core = oldest · outer = newer</span>
+        <span className="text-[0.58rem] text-muted-foreground/65">{aecLit('core = oldest · outer = newer')}</span>
         <RevealLabel axis={timeAxis} revealStore={revealStore} />
       </div>
     </div>

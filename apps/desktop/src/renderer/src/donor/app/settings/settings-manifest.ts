@@ -6,6 +6,7 @@
  * Edits:
  *   [3] registration table: dropped the pet setting (HX1)
  *   [3] registration table: dropped the keychain-encryption setting (HX20)
+ *   [3] registration table: the classic-view switch and the artwork row are not offered (HX40)
  * (no other edits)
  */
 import type { Translations } from '@/i18n'
@@ -188,7 +189,8 @@ export const SETTINGS_MANIFEST = {
     ),
     simplifiedAgents: {
       subpage: 'general',
-      available: () => PORTAL_SHELL_RELEASE_ENABLED,
+      // EDIT [3]: the classic-view switch is HX40 — not offered, so search never finds it.
+      available: () => false,
       keywords: ['redesign', 'interface', 'classic', 'layout', 'agents', 'sidebar', 'bots'],
       copy: t => ({ label: t.simplifiedAgents.title, description: t.simplifiedAgents.description })
     },
@@ -348,7 +350,8 @@ export const SETTINGS_MANIFEST = {
     artwork: {
       subpage: 'general',
       keywords: ['artwork', 'art', 'background', 'wallpaper', 'canvas', 'visual', 'paint'],
-      available: portal => portal,
+      // EDIT [3]: their artworks are HX40 — not offered.
+      available: () => false,
       copy: (_t, _portal, locale) => {
         const overview = appearanceOverviewCopy(locale)
 

@@ -28,6 +28,7 @@ import type { GraphAddState } from '../../../../shared/ipc'
 
 import { $graphTarget, closeGraphAdd } from './graph-add-store'
 import { followState } from '../follow-state'
+import { ModalPortal } from '../shell/ModalPortal'
 
 const IDLE: GraphAddState = {
   error: null,
@@ -85,39 +86,41 @@ export function GraphAddDialog(): React.JSX.Element | null {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-black/40 p-4"
-      onClick={close}
-      role="presentation"
-    >
-      <CloseOnEscape onClose={close} />
+    <ModalPortal>
       <div
-        aria-label={t('graphAdd.title')}
-        aria-modal="true"
-        className="flex w-full max-w-md flex-col gap-3 rounded-lg border border-(--stroke-nous) bg-(--ui-chat-bubble-background) p-5 shadow-lg"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
+        className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-black/40 p-4"
+        onClick={close}
+        role="presentation"
       >
-        <h2 className="text-sm font-semibold text-(--ui-text-primary)">{t('graphAdd.title')}</h2>
-        <p className="text-xs text-(--ui-text-secondary)">{t('graphAdd.target', target.label)}</p>
+        <CloseOnEscape onClose={close} />
+        <div
+          aria-label={t('graphAdd.title')}
+          aria-modal="true"
+          className="flex max-h-full w-full max-w-md flex-col gap-3 overflow-y-auto rounded-lg border border-(--stroke-nous) bg-(--ui-chat-bubble-background) p-5 shadow-lg"
+          onClick={(event) => event.stopPropagation()}
+          role="dialog"
+        >
+          <h2 className="text-sm font-semibold text-(--ui-text-primary)">{t('graphAdd.title')}</h2>
+          <p className="text-xs text-(--ui-text-secondary)">{t('graphAdd.target', target.label)}</p>
 
-        <Body mine={mine} preview={preview} run={run} />
+          <Body mine={mine} preview={preview} run={run} />
 
-        {startError && <p className="text-xs text-destructive">{startError}</p>}
-        {run.error && <p className="text-xs text-destructive">{run.error}</p>}
+          {startError && <p className="text-xs text-destructive">{startError}</p>}
+          {run.error && <p className="text-xs text-destructive">{run.error}</p>}
 
-        <div className="flex justify-end gap-2">
-          <Button onClick={close} size="sm" variant="text">
-            {t('common.close')}
-          </Button>
-          {canRun(preview, run) && (
-            <Button onClick={() => void start()} size="sm">
-              {t('graphAdd.confirm')}
+          <div className="flex justify-end gap-2">
+            <Button onClick={close} size="sm" variant="text">
+              {t('common.close')}
             </Button>
-          )}
+            {canRun(preview, run) && (
+              <Button onClick={() => void start()} size="sm">
+                {t('graphAdd.confirm')}
+              </Button>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </ModalPortal>
   )
 }
 
