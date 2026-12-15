@@ -15,16 +15,11 @@
 import type { OpenProject } from '../../../../shared/ipc'
 import { requestFreshSession } from '../../donor/store/profile'
 import { createProject, goToProject, projectProfile } from '../../donor/store/projects'
-import { $gatewayState } from '../../donor/store/session'
+import { $gatewayState, applyConfiguredDefaultProjectDir } from '../../donor/store/session'
 import type { ProjectInfo, ProjectsPayload } from '../../donor/types/hermes'
 import { gatewayBridge } from '../../shared/gateway-bridge'
 
-/** Одна папка — независимо от направления косых черт, хвостовой черты и, у
- *  пути с буквой диска, регистра. */
-export function folderKey(path: string): string {
-  const slashed = path.trim().replace(/\\/g, '/').replace(/\/+$/, '')
-  return /^[a-zA-Z]:/.test(slashed) ? slashed.toLowerCase() : slashed
-}
+import { $openProject, folderKey } from './project-list'
 
 /** Проект ядра, заведённый на папку этого проекта, если он есть. */
 export function projectForVault(
@@ -57,6 +52,26 @@ export async function scopeSessionsToProject(project: OpenProject): Promise<void
       primaryPath: project.vaultPath
     }))
   if (core) goToProject(core.id)
+  await listRecentProjectsInCore(project, listed.projects ?? [])
+}
+
+/** Строка в списке проектов боковой панели есть у проекта ядра (задача T125, UR68),
+ *  поэтому он заводится и на папки недавних проектов, которые при этой версии ещё не
+ *  открывали. Когда ядро на сервере, недавние этой машины к нему не относятся. */
+async function listRecentProjectsInCore(
+  open: OpenProject,
+  listed: readonly ProjectInfo[]
+): Promise<void> {
+  if ((await window.aecpilot.getConnection()).mode !== 'local') return
+  for (const recent of await window.aecpilot.listRecentProjects()) {
+    if (folderKey(recent.vaultPath) === folderKey(open.vaultPath)) continue
+    if (projectForVault(listed, recent.vaultPath)) continue
+    await createProject({
+      folders: [recent.vaultPath],
+      name: recent.name,
+      primaryPath: recent.vaultPath
+    })
+  }
 }
 
 /** Держать панель сеансов на открытом проекте. Шаги идут по одному: открытие
@@ -102,12 +117,17 @@ export function followOpenProjectSessions(): void {
 
   void window.aecpilot.getCurrentProject().then((project) => {
     current = project ?? null
+    $openProject.set(current)
+    applyConfiguredDefaultProjectDir(current?.vaultPath)
     sync()
   })
   window.aecpilot.onProjectOpened((project) => {
     const switched =
       current !== null && folderKey(current.vaultPath) !== folderKey(project.vaultPath)
     current = project
+    $openProject.set(project)
+    // Папка нового чата у донора: черновик сразу стоит в строке открытого проекта.
+    applyConfiguredDefaultProjectDir(project.vaultPath)
     sync(switched)
   })
   $gatewayState.listen((state) => {

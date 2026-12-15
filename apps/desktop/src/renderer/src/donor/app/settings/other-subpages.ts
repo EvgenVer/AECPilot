@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/settings/other-subpages.ts
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [3] dropped the «default directory» page: new chats start in the open project (T125, UR46)
+ * (no other edits)
  */
 import { hostHas } from '@/lib/host-capabilities'
 
@@ -32,8 +34,7 @@ export const OTHER_SUBPAGES: Record<string, SettingsSubpage[]> = {
     { id: 'sounds', labelKey: 'notificationSounds' }
   ],
   sessions: [
-    { id: 'archived', labelKey: 'archivedSessions' },
-    { id: 'default-directory', labelKey: 'defaultDirectory' }
+    { id: 'archived', labelKey: 'archivedSessions' }
   ],
   vault: [
     { id: 'credentials', labelKey: 'vaultCredentials' },

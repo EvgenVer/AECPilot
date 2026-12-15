@@ -3,7 +3,11 @@
  * Source:  apps/desktop/src/app/chat/composer/workspace-controls.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [3] the pill is about the folder of THIS chat (task T125, UR68): dropped Home, the list of
+ *       projects, New project, Rename and Add folder — projects live in the sidebar list;
+ *       registered «Show in the file manager» from their removed status-bar menu
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { useEffect, useMemo, useState } from 'react'
@@ -25,10 +29,9 @@ import {
 import { releaseTypingFocus } from '@/components/ui/keyboard-first'
 import { HOVERABLE_TIP_DELAY_MS, Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
-import { selectDesktopPaths } from '@/lib/desktop-fs'
+import { isDesktopFsRemoteMode, selectDesktopPaths } from '@/lib/desktop-fs'
 import { displayPath, pathLeaf } from '@/lib/display-path'
-import { AlertTriangle, Check, ChevronDown, FolderOpen, Pencil, Plus, Shield, ShieldOff } from '@/lib/icons'
-import { isSamePath } from '@/lib/path-compare'
+import { AlertTriangle, ChevronDown, FolderOpen, Shield, ShieldOff } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import {
   $approvalModes,
@@ -38,21 +41,14 @@ import {
   type ApprovalOwner,
   setApprovalModeForOwner
 } from '@/store/approval-mode'
-import { copyFilePath } from '@/store/file-actions'
+import { copyFilePath, revealFile } from '@/store/file-actions'
 import { revealFileInTree } from '@/store/layout'
 import { $activeGatewayProfile } from '@/store/profile'
 import {
   $projectTree,
-  openProjectAddFolder,
-  openProjectCreate,
-  openProjectRename,
-  projectIdForCwd,
   projectNameForCwd,
-  projectRootCwd,
   refreshProjectTree,
-  requestStartHomeSession,
-  scanAndRecordRepos,
-  setActiveProject
+  scanAndRecordRepos
 } from '@/store/projects'
 import { $currentCwd, $gatewayState } from '@/store/session'
 
@@ -125,15 +121,8 @@ export function ComposerProjectPill({
 
   const isHome = !effectiveCwd
   const projectName = isHome ? '' : projectNameForCwd(effectiveCwd)
-  const activeProjectId = projectIdForCwd(effectiveCwd)
-  const activeProject = activeProjectId ? projects.find(project => project.id === activeProjectId) : undefined
   const label = isHome ? t.sidebar.projects.home : projectName || pathLeaf(effectiveCwd)
   const fullPath = isHome ? t.sidebar.projects.home : displayPath(effectiveCwd)
-
-  const pickableProjects = projects
-    .filter(project => !project.isNoProject)
-    .map(project => ({ cwd: projectRootCwd(project), project }))
-    .filter(entry => Boolean(entry.cwd))
 
   const setMenuOpen = (next: boolean) => {
     setOpen(next)
@@ -191,81 +180,21 @@ export function ComposerProjectPill({
           {fullPath}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          disabled={busy}
-          onSelect={() => {
-            if (!isHome) {
-              requestStartHomeSession({ openTab: true })
-            }
-          }}
-        >
-          <Codicon className="shrink-0 opacity-70" name="home" size="0.875rem" />
-          <span className="min-w-0 flex-1 truncate">{t.sidebar.projects.home}</span>
-          {isHome && <Check className="size-3.5 shrink-0 opacity-80" />}
-        </DropdownMenuItem>
-        {onChangeCwd && pickableProjects.length > 0 && (
-          <>
-            {pickableProjects.slice(0, 8).map(({ cwd: projectCwd, project }) => {
-              const isCurrent = !isHome && project.id === activeProjectId
-              // A worktree or subfolder chat belongs to the project without
-              // sitting at its root, so picking the project still moves it.
-              const atProjectRoot = !isHome && isSamePath(projectCwd, effectiveCwd)
-
-              return (
-                <DropdownMenuItem
-                  disabled={busy}
-                  key={project.id}
-                  onSelect={() => {
-                    if (atProjectRoot) {
-                      return
-                    }
-
-                    if (!project.isAuto) {
-                      void setActiveProject(project.id).catch(() => undefined)
-                    }
-
-                    void onChangeCwd(projectCwd, sessionId ?? undefined)
-                  }}
-                >
-                  <FolderOpen className="size-3.5 shrink-0 opacity-70" />
-                  <span className="min-w-0 flex-1 truncate">{project.label}</span>
-                  {isCurrent && <Check className="size-3.5 shrink-0 opacity-80" />}
-                </DropdownMenuItem>
-              )
-            })}
-            <DropdownMenuSeparator />
-          </>
-        )}
         {onChangeCwd && (
           <DropdownMenuItem disabled={busy} onSelect={() => void pickDirectory()}>
             <FolderOpen className="size-3.5 shrink-0 opacity-70" />
             <span>{t.rightSidebar.changeCwdTitle}</span>
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onSelect={() => openProjectCreate()}>
-          <Plus className="size-3.5 shrink-0 opacity-70" />
-          <span>{t.sidebar.projects.newButton}</span>
-        </DropdownMenuItem>
-        {activeProject && !activeProject.isAuto && (
-          <>
-            <DropdownMenuItem
-              onSelect={() => openProjectRename({ id: activeProject.id, name: activeProject.label })}
-            >
-              <Pencil className="size-3.5 shrink-0 opacity-70" />
-              <span>{t.sidebar.projects.menuRename}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => openProjectAddFolder({ id: activeProject.id, name: activeProject.label })}
-            >
-              <FolderOpen className="size-3.5 shrink-0 opacity-70" />
-              <span>{t.sidebar.projects.menuAddFolder}</span>
-            </DropdownMenuItem>
-          </>
-        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={isHome} onSelect={() => void copyFilePath(effectiveCwd)}>
           <span>{t.fileMenu.copyPath}</span>
         </DropdownMenuItem>
+        {!isDesktopFsRemoteMode() && (
+          <DropdownMenuItem disabled={isHome} onSelect={() => void revealFile(effectiveCwd)}>
+            <span>{t.fileMenu.revealFileManager}</span>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem disabled={isHome} onSelect={() => revealFileInTree(effectiveCwd)}>
           <span>{t.fileMenu.revealInSidebar}</span>
         </DropdownMenuItem>

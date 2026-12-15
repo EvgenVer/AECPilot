@@ -7,6 +7,8 @@
  *   [3] removed the pet page and the two pet commands (HX1)
  *   [3] removed the Backup entries (backup and transfer to Hermes Cloud, HX3; task T86)
  *   [5] their product name in user-visible strings → ours (SPEC C12)
+ *   [1] a project row opens OUR project and starts a chat in it (task T125, UR68)
+ *   [3] only our projects are listed: no Home row and no repositories found on disk (T125)
  * (no other edits)
  */
 import { useStore } from '@nanostores/react'
@@ -88,7 +90,7 @@ import { $bindings, bindingsFor } from '@/store/keybinds'
 import { $dismissedAutoProjectIds, $pinnedSessionIds, filterVisibleProjects } from '@/store/layout'
 
 import { toggleBrowserTab } from '@/store/preview'
-import { $activeGatewayProfile, requestFreshSession } from '@/store/profile'
+import { $activeGatewayProfile } from '@/store/profile'
 import {
   $projectTree,
   goToProject,
@@ -110,6 +112,7 @@ import { luminance } from '@/themes/color'
 import { type ThemeMode, useTheme } from '@/themes/context'
 import { isUserTheme, resolveTheme } from '@/themes/user-themes'
 
+import { openProjectRow } from '../../../aec/project/project-list'
 import type { SidebarProjectTree } from '../chat/sidebar/projects/workspace-groups'
 import { buildSessionByAnyId, resolvePinnedSessions } from '../chat/sidebar/session-index'
 import { openSessionFromPicker, openSessionIntentFromModifiers } from '../open-session'
@@ -146,13 +149,7 @@ import { useUpdateRowLabel } from './use-update-row-label'
 /** Portal has no project scope to enter: its sidebar never shows `$projectScope`, so a project row
  *  is only a chat opener. Classic keeps `goToProject`'s scope switch. */
 function startPortalProjectChat(project: SidebarProjectTree): void {
-  const cwd = projectRootCwd(project)
-
-  if (cwd) {
-    requestStartWorkSession(cwd, undefined, { openTab: true })
-  } else {
-    requestFreshSession()
-  }
+  void openProjectRow({ path: projectRootCwd(project) }, { newChat: true })
 }
 
 function runProjectRow(
@@ -947,7 +944,7 @@ function CommandPaletteBody({ onExited }: { onExited: () => void }) {
           label: cc.openFolder,
           run: () => void openFolderAsProject()
         },
-        ...filterVisibleProjects(projectTree, dismissedAutoProjects).map(project => ({
+        ...filterVisibleProjects(projectTree, dismissedAutoProjects).filter(project => !project.isNoProject && !project.isAuto).map(project => ({
           comboHint: 'mod+enter',
           icon: codiconIcon(project.icon || (project.isNoProject ? 'home' : 'folder-library')),
           id: `project-${project.id}`,

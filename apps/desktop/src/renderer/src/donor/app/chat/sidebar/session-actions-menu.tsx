@@ -5,6 +5,7 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ *   [3] dropped «New project…» from Move to project: a project is created in one place (T125)
  * (no other edits)
  */
 import { useStore } from '@nanostores/react'
@@ -52,7 +53,6 @@ import {
   $portalProjectSessions,
   agentPortalProjectsFor,
   DETACHED_PORTAL_PROJECT,
-  openPortalCreateProjectDialog,
   ownerSupportsProjectMembership,
   portalOptimisticKey,
   resolvePortalProjectForSession
@@ -452,21 +452,6 @@ function PortalMoveToProjectItems({
           <span>{aecLit('Remove from project')}</span>
         </kit.Item>
       ) : null}
-      {activeProjects.length > 0 && <kit.Separator />}
-      <kit.Item
-        onSelect={() => {
-          triggerHaptic('selection')
-          openPortalCreateProjectDialog({
-            agentLabel,
-            owner,
-            session: { id: sessionId, title },
-            unrouted: !ownerRoute
-          })
-        }}
-      >
-        <Codicon aria-hidden name="add" size="0.875rem" />
-        <span>{aecLit('New project…')}</span>
-      </kit.Item>
     </>
   )
 }

@@ -51,7 +51,6 @@ export const DONOR_LITERALS_RU: Record<string, string> = {
   "Couldn't open this session": 'Не удалось открыть этот чат',
   Retry: 'Повторить',
   'New project': 'Новый проект',
-  'New project…': 'Новый проект…',
   'Open in new tab': 'Открыть в новой вкладке',
   'Open recent session': 'Открыть недавний чат',
   'Could not open the recent session': 'Не удалось открыть недавний чат',

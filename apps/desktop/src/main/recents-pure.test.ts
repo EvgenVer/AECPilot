@@ -1,7 +1,13 @@
 // Unit tests for task 1.3's recent-projects merge/parse logic.
 
 import { describe, expect, it } from 'vitest'
-import { addRecent, parseRecentsJson, type RecentProject } from './recents-pure'
+import {
+  addRecent,
+  parseRecentsJson,
+  removeRecent,
+  renameRecent,
+  type RecentProject
+} from './recents-pure'
 
 const A: RecentProject = { name: 'A', vaultPath: 'C:/vaults/a', openedAt: '2026-07-16T10:00:00Z' }
 const B: RecentProject = { name: 'B', vaultPath: 'C:/vaults/b', openedAt: '2026-07-16T11:00:00Z' }
@@ -27,6 +33,19 @@ describe('parseRecentsJson', () => {
   it('passes through a valid array unchanged', () => {
     const raw = JSON.stringify([A, B])
     expect(parseRecentsJson(raw)).toEqual([A, B])
+  })
+})
+
+describe('removeRecent and renameRecent (T125)', () => {
+  const spelled = B.vaultPath.replace(/\\/g, '/').toUpperCase() + '/'
+
+  it('finds the project by folder however the path is spelled', () => {
+    expect(removeRecent([A, B], spelled)).toEqual([A])
+    expect(renameRecent([A, B], spelled, 'Новое')).toEqual([A, { ...B, name: 'Новое' }])
+  })
+
+  it('leaves the list alone when the folder is not on it', () => {
+    expect(removeRecent([A, B], 'C:/elsewhere')).toEqual([A, B])
   })
 })
 

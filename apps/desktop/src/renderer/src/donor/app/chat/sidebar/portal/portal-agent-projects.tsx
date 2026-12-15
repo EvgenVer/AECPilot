@@ -3,7 +3,13 @@
  * Source:  apps/desktop/src/app/chat/sidebar/portal/portal-agent-projects.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [1] a project row acts on OUR projects (task T125, UR68): a click on a project that is not
+ *       open opens it, only the open project unfolds, New chat opens the project first, Rename
+ *       and Delete go through our `project:*` channels
+ *   [2] the wording of Delete → ours («Убрать из списка»: the folder stays)
+ *   [3] dropped the second notion of a project: Add / Attach folder, Set / Clear active
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react'
@@ -54,21 +60,13 @@ import {
 import { $portalProjectImporting, importLegacyPortalProjectMemberships } from '@/store/portal-projects-import'
 import { fetchLocalPortalProjectSessions } from '@/store/portal-projects-local'
 import {
-  addPortalProjectFolderSynced,
   deletePortalProjectSynced,
   fetchPortalProjectSessions,
   loadMorePortalProjectSessions,
   renamePortalProjectSynced,
   setPortalProjectAppearanceSynced
 } from '@/store/portal-projects-sync'
-import {
-  $activeProjectId,
-  copyPath,
-  pickProjectFolder,
-  requestStartWorkSession,
-  revealPath,
-  setActiveProject
-} from '@/store/projects'
+import { copyPath, requestStartWorkSession, revealPath } from '@/store/projects'
 import { $selectedStoredSessionId } from '@/store/session'
 
 import type { NewSessionSplitHandler } from '../../new-session-drag'
@@ -80,6 +78,15 @@ import { formatCollapsedRollupSpoken, PortalCollapsedRollup } from './portal-col
 import { useCollapsedLiveSummary } from './portal-live-mark'
 import { buildProjectWorktreeTags, type PortalWorktreeTags } from './portal-project-worktree-tags'
 import { usePortalProjectsCopy } from './portal-projects-copy'
+import {
+  $openProject,
+  forgetProjectRow,
+  isOpenProjectRow,
+  openProjectRow,
+  projectRowExpanded,
+  renameProjectRow
+} from '../../../../../aec/project/project-list'
+import { useAecT } from '../../../../../shared/i18n'
 
 /** Custom MIME type keeps project reorders from claiming agent, machine, or session drags. */
 const PROJECT_DRAG_TYPE = 'application/x-hermes-portal-project'
@@ -133,7 +140,6 @@ interface ProjectRowProps {
 interface PortalProjectMenuProps {
   moveDownDisabled: boolean
   moveUpDisabled: boolean
-  onAttachFolder: () => void
   onCloseAutoFocus?: (event: Event) => void
   onCopyPath: () => void
   onMove?: (delta: -1 | 1) => void
@@ -149,7 +155,6 @@ function PortalProjectMenuItems({
   kit,
   moveDownDisabled,
   moveUpDisabled,
-  onAttachFolder,
   onCopyPath,
   onMove,
   onRequestDelete,
@@ -161,7 +166,8 @@ function PortalProjectMenuItems({
   const { t } = useI18n()
   const p = t.sidebar.projects
   const copy = usePortalProjectsCopy()
-  const activeProjectId = useStore($activeProjectId)
+  const aecT = useAecT()
+  const openProject = useStore($openProject)
 
   return (
     <>
@@ -185,10 +191,6 @@ function PortalProjectMenuItems({
           </kit.Item>
         </>
       ) : null}
-      <kit.Item onSelect={() => void onAttachFolder()}>
-        <Codicon aria-hidden name="new-folder" size="0.875rem" />
-        {project.path ? copy.addFolder : copy.attachFolder}
-      </kit.Item>
       <kit.Sub>
         <kit.SubTrigger>
           <Codicon aria-hidden name="symbol-color" size="0.875rem" />
@@ -209,19 +211,6 @@ function PortalProjectMenuItems({
         <Pencil aria-hidden className="size-3.5" />
         {p.menuRename}
       </kit.Item>
-      {project.backend ? (
-        activeProjectId === project.id ? (
-          <kit.Item onSelect={() => void setActiveProject(null)}>
-            <Codicon aria-hidden name="circle-slash" size="0.875rem" />
-            {p.menuClearActive}
-          </kit.Item>
-        ) : (
-          <kit.Item onSelect={() => void setActiveProject(project.id)}>
-            <Codicon aria-hidden name="target" size="0.875rem" />
-            {p.menuSetActive}
-          </kit.Item>
-        )
-      ) : null}
       {onMove && (
         <>
           <kit.Separator />
@@ -236,11 +225,12 @@ function PortalProjectMenuItems({
       <kit.Separator />
       <kit.Item
         className="text-destructive focus:text-destructive"
+        disabled={isOpenProjectRow(project, openProject)}
         onSelect={onRequestDelete}
         variant="destructive"
       >
         <Trash2 aria-hidden className="size-3.5" />
-        {copy.deleteProject}
+        {aecT('project.listRemove')}
       </kit.Item>
     </>
   )
@@ -559,6 +549,8 @@ function PortalProjectRow({
   const [renaming, setRenaming] = useState(false)
   const [draft, setDraft] = useState(project.name)
   const suppressCloseFocusRef = useRef(false)
+  const aecT = useAecT()
+  const openProject = useStore($openProject)
 
   const checkTruncation = (node: HTMLSpanElement | null) => {
     if (node) {
@@ -586,6 +578,12 @@ function PortalProjectRow({
   }, [gatewayOpen, localFiledKey, open, owner, ownerConnecting, project.backend, project.id, searching])
 
   const startChatInProject = (event?: { ctrlKey?: boolean; metaKey?: boolean }) => {
+    if (project.path && !isOpenProjectRow(project, openProject)) {
+      void openProjectRow(project, { newChat: true })
+
+      return
+    }
+
     armPortalProjectNewChat(owner, project.id, allAgentSessionIds, $selectedStoredSessionId.get(), {
       backend: Boolean(project.backend)
     })
@@ -614,25 +612,16 @@ function PortalProjectRow({
     requestComposerFocus()
   }
 
-  const attachFolder = async () => {
-    try {
-      const picked = await pickProjectFolder()
-
-      if (picked) {
-        addPortalProjectFolderSynced(owner, project, picked)
-        notify({ durationMs: 3_000, kind: 'success', message: copy.attachedFolderToast(project.name) })
-      }
-    } catch {
-      // Picker cancelled or unavailable.
-    }
-  }
-
   const commitRename = () => {
     suppressCloseFocusRef.current = false
     const trimmed = draft.trim()
 
     if (trimmed && trimmed.length <= PORTAL_PROJECT_NAME_MAX && trimmed !== project.name) {
-      renamePortalProjectSynced(owner, project, trimmed)
+      void renameProjectRow(project, trimmed).then(ok => {
+        if (ok) {
+          renamePortalProjectSynced(owner, project, trimmed)
+        }
+      })
     }
 
     setRenaming(false)
@@ -649,19 +638,23 @@ function PortalProjectRow({
   }
 
   const confirmDelete = async () => {
+    if (!(await forgetProjectRow(project))) {
+      return
+    }
+
     deletePortalProjectSynced(owner, project)
-    notify({ durationMs: 3_000, kind: 'info', message: copy.deletedToast(project.name) })
+    notify({ durationMs: 3_000, kind: 'info', message: aecT('project.listRemoved', project.name) })
   }
 
   // One shell-level confirm host keeps the question alive across the narrow
   // breakpoint, where this row (and its sidebar) unmounts.
   const requestDelete = () =>
     void confirm({
-      confirmLabel: p.menuDelete,
-      description: p.deleteConfirm,
+      confirmLabel: aecT('project.listRemove'),
+      description: aecT('project.listRemoveBody'),
       destructive: true,
       onConfirm: confirmDelete,
-      title: copy.deleteConfirmTitle(project.name)
+      title: aecT('project.listRemoveTitle', project.name)
     })
 
   const requestRename = () => {
@@ -685,7 +678,6 @@ function PortalProjectRow({
   const menuProps: PortalProjectMenuProps = {
     moveDownDisabled,
     moveUpDisabled,
-    onAttachFolder: attachFolder,
     onCloseAutoFocus: onMenuCloseAutoFocus,
     onCopyPath: copyProjectPath,
     onMove,
@@ -721,7 +713,11 @@ function PortalProjectRow({
             onCancelRename={cancelRename}
             onCommitRename={commitRename}
             onDraftChange={setDraft}
-            onToggle={() => setPortalProjectExpanded(project.id, !open)}
+            onToggle={() =>
+              isOpenProjectRow(project, openProject)
+                ? setPortalProjectExpanded(project.id, !open)
+                : void openProjectRow(project)
+            }
             open={open}
             project={project}
             renameLabel={copy.renameLabel(project.name)}
@@ -812,6 +808,7 @@ export function PortalAgentProjects({
   sessionsByProject
 }: PortalAgentProjectsProps) {
   const expanded = useStore($portalProjectExpanded)
+  const openProject = useStore($openProject)
   const projectOrder = useStore($portalProjectOrderByAgent)
   const allProjects = useStore($portalAgentProjects)
   const backendSupport = useStore($portalProjectBackendSupport)
@@ -958,7 +955,7 @@ export function PortalAgentProjects({
           return null
         }
 
-        const open = searching || (expanded[project.id] ?? false)
+        const open = searching || projectRowExpanded(project, openProject, expanded[project.id])
         const order = orderFor(project.id, index)
         const localFiledKey = project.backend
           ? ''

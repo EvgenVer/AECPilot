@@ -5,6 +5,9 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] dropped the 'terminal' statusbar toggle — SPEC HX7-прим. (owner decision 2026-10-12)
+ *   [3] dropped the workspace menu («Главная»): projects live in the sidebar list, the actions
+ *       on the chat's folder in our project menu, which gets their re-home action from here
+ *       (`useProvideChatFolder`; task T125, UR68)
  * (no other edits)
  */
 import { gaugeTitle, type ModelOptionsResult } from '@hermes/shared'
@@ -23,17 +26,15 @@ import { ContextMeterDetail, ContextUsagePanel } from '@/app/shell/context-usage
 import { GatewayMenuPanel } from '@/app/shell/gateway-menu-panel'
 import { useCompactConversation } from '@/app/shell/hooks/use-compact-conversation'
 import { useContextBreakdown } from '@/app/shell/hooks/use-context-breakdown'
-import { rowOnOtherGateway, useFocusedSessionRow } from '@/app/shell/hooks/use-focused-session-row'
+import { useFocusedSessionRow } from '@/app/shell/hooks/use-focused-session-row'
 import { usePromptCacheStatusbarItem } from '@/app/shell/prompt-cache-statusbar'
 import { useSystemResourcesStatusbarItem } from '@/app/shell/system-resources-statusbar'
-import { useWorkspaceStatusbarItem } from '@/app/shell/workspace-statusbar-item'
 import { $paneVisible } from '@/components/pane-shell/tree/store'
 import { Badge } from '@/components/ui/badge'
 import { Codicon } from '@/components/ui/codicon'
 import { GlyphSpinner } from '@/components/ui/glyph-spinner'
 import type { DesktopUpdateStatus } from '@/global'
 import { type Translations, useI18n } from '@/i18n'
-import { shouldOfferLocalReveal } from '@/lib/desktop-fs'
 import { statusBarGatewayHealth } from '@/lib/gateway-health-pill'
 import {
   Activity,
@@ -69,17 +70,14 @@ import {
   $activeSessionId,
   $busy,
   $connection,
-  $currentCwd,
   $currentUsage,
   $selectedStoredSessionId,
-  $sessions,
   $sessionStartedAt,
   $tileSessionFocusStartedAt,
-  $turnStartedAt,
-  idsShareLineage
+  $turnStartedAt
 } from '@/store/session'
 import { $focusedStoredSessionId } from '@/store/session-focus'
-import { $focusedRuntimeId, $focusedSessionState, $sessionTiles, isSessionRemote } from '@/store/session-states'
+import { $focusedRuntimeId, $focusedSessionState } from '@/store/session-states'
 import { usePortalShell } from '@/store/shell-variant'
 import { $statusbarHiddenIds } from '@/store/statusbar-prefs'
 import { $subagentsBySession, activeSubagentCount, failedSubagentCount } from '@/store/subagents'
@@ -98,6 +96,7 @@ import {
 } from '@/store/updates'
 import type { FreeTierStatus, StatusResponse, UsageStats } from '@/types/hermes'
 
+import { useProvideChatFolder } from '../../../../aec/project/chat-folder'
 import { CRON_ROUTE, SETTINGS_ROUTE, WEBHOOKS_ROUTE } from '../../routes'
 import { STATUSBAR_WAITING, type StatusbarItem } from '../statusbar-controls'
 
@@ -255,7 +254,7 @@ export function useStatusbarItems({
   // Draft / primary composer atom — used only while the focused surface is the
   // primary (or a draft with no runtime slice yet). A focused TILE keeps its
   // own cwd in `$sessionStates` and must not paint the primary's workspace.
-  const primaryCwd = useStore($currentCwd)
+  useProvideChatFolder(changeSessionCwd)
   const primaryUsage = useStore($currentUsage)
   const gatewayRestarting = useStore($gatewayRestarting)
   // The active profile's sandbox starting / restarting / stopping on purpose.
@@ -314,11 +313,6 @@ export function useStatusbarItems({
   // clicking into a tile makes the statusbar describe THAT session.
   const focusedStoredSessionId = useStore($focusedStoredSessionId)
   const focusedRuntimeId = useStore($focusedRuntimeId)
-  // Whether the FOCUSED session's workspace lives on another machine: a
-  // Connections-tagged tile on a remote gateway inside a local-primary window
-  // (and vice versa) is decided by the tile's owner route, falling back to the
-  // ambient connection only when no owner is known (#115167).
-  const focusedWorkspaceRemote = useStoreSelector($sessionTiles, () => isSessionRemote(focusedStoredSessionId))
   // `$focusedSessionState` is a projection of `$sessionStates`, which is
   // republished on EVERY message delta — tens of times a second during a turn.
   // Only the fields read here are selected, so an unchanged readout bails out
@@ -333,14 +327,6 @@ export function useStatusbarItems({
   // reports new usage — far rarer than a delta — so its reference is a valid
   // bail-out key on its own.
   const focusedUsage = useStoreSelector($focusedSessionState, state => state?.usage ?? null)
-  const focusedStateCwd = useStoreSelector($focusedSessionState, state => state?.cwd?.trim() || '')
-
-  // Runtime slices carry the stored id they were bound for. During a primary
-  // tab switch the runtime id can lag a frame behind the new selection — the
-  // slice still describes the PREVIOUS chat. Gate live cwd on ownership so we
-  // never paint session A's workspace while the tab already shows session B.
-  const focusedStateStoredId = useStoreSelector($focusedSessionState, state => state?.storedSessionId?.trim() || null)
-
   const selectedStoredSessionId = useStore($selectedStoredSessionId)
   const primaryFocused = !focusedStoredSessionId || focusedStoredSessionId === selectedStoredSessionId
 
@@ -355,52 +341,6 @@ export function useStatusbarItems({
 
   // A tile's stored row: cold/fallback start and cwd, and which backend it runs on.
   const { focusedRowConnectionId, focusedRowCwd, focusedRowStartedAt } = useFocusedSessionRow(focusedStoredSessionId)
-
-  const offerLocalReveal = shouldOfferLocalReveal(focusedRowConnectionId, connection?.mode === 'remote')
-  const focusedOnOtherGateway = rowOnOtherGateway(focusedRowConnectionId, connection?.connectionId)
-
-  // Live runtime cwd is authoritative once it belongs to the focused chat
-  // (agent can relocate mid-turn). Until then — cold tabs, mid-switch lag —
-  // the stored session row is the selection's project. Primary drafts fall
-  // through to `$currentCwd`. A focused TILE must never inherit the primary's
-  // workspace — an empty tile cwd stays empty rather than lying about another
-  // project's path.
-  //
-  // Lineage match is a pure derivation of ($sessions + the two ids). Select it
-  // so a session-list write only re-renders when the answer actually flips —
-  // not on every title/archive refresh of an unrelated row.
-  const liveCwdSharesFocusLineage = useStoreSelector($sessions, sessions => {
-    if (!focusedStoredSessionId || !focusedStateStoredId) {
-      return false
-    }
-
-    return idsShareLineage(focusedStoredSessionId, focusedStateStoredId, sessions)
-  })
-
-  const liveCwdBelongsToFocus =
-    Boolean(focusedStateCwd) &&
-    (!focusedStoredSessionId ||
-      !focusedStateStoredId ||
-      focusedStateStoredId === focusedStoredSessionId ||
-      liveCwdSharesFocusLineage)
-
-  const currentCwd = (
-    (liveCwdBelongsToFocus ? focusedStateCwd : '') ||
-    focusedRowCwd ||
-    (primaryFocused ? primaryCwd : '') ||
-    ''
-  ).trim()
-
-  const workspaceItem = useWorkspaceStatusbarItem({
-    busy,
-    changeSessionCwd,
-    currentCwd,
-    focusedOnOtherGateway,
-    focusedRuntimeId,
-    focusedWorkspaceRemote,
-    offerLocalReveal,
-    primaryFocused
-  })
 
   const sessionStartedAt = resolveSessionTimerSince({
     focusedStoredSessionId,
@@ -688,7 +628,6 @@ export function useStatusbarItems({
         toggleLabel: copy.toggleFreeTier,
         variant: 'action'
       },
-      workspaceItem,
       {
         className: cn(
           agentsOpen && 'bg-accent/55 text-foreground',
@@ -752,8 +691,7 @@ export function useStatusbarItems({
       showLegacySelectors,
       subagentsFailed,
       subagentsRunning,
-      toggleCommandCenter,
-      workspaceItem
+      toggleCommandCenter
     ]
   )
 

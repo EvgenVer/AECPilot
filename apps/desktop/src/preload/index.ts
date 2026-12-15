@@ -304,6 +304,8 @@ const api: AecpilotApi = {
     ipcRenderer.invoke('project:create', { dirPath, name, confirmed }),
   getCurrentProject: () => ipcRenderer.invoke('project:get-current'),
   listRecentProjects: () => ipcRenderer.invoke('project:list-recents'),
+  renameProject: (vaultPath, name) => ipcRenderer.invoke('project:rename', { vaultPath, name }),
+  forgetProject: (vaultPath) => ipcRenderer.invoke('project:forget', { vaultPath }),
   openProject: (vaultPath) => ipcRenderer.invoke('project:open', { vaultPath }),
   listSources: () => ipcRenderer.invoke('sources:list'),
   addSource: (rootPath, confirmed) => ipcRenderer.invoke('sources:add', { rootPath, confirmed }),

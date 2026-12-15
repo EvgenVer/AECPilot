@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/chat/sidebar/portal/portal-agent-groups.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] the inline English count of projects → our catalog (task T125)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import {
@@ -96,6 +98,7 @@ import { useCollapsedLiveSummary } from './portal-live-mark'
 import { useRevealWhenSelected } from './portal-reveal'
 import { PortalSectionHeader } from './portal-section-header'
 import { useAgentOutline, useCaretFlip } from './portal-sidebar-motion'
+import { useAecT } from '../../../../../shared/i18n'
 
 interface PortalAgentGroupsProps {
   agents: ReturnType<typeof useSimplifiedAgents>
@@ -225,6 +228,7 @@ function AgentCard({
   children
 }: AgentCardProps) {
   const { t } = useI18n()
+  const aecT = useAecT()
   const c = useHiddenAgentCopy()
   const selected = useStoreSelector($focusedStoredSessionId, focused => viewedAgentKeyOf(focused) === agentKey(agent))
   const caretRef = useCaretFlip(open)
@@ -252,7 +256,7 @@ function AgentCard({
         ? t.common.loading
         : t.simplifiedAgents.noChats
   const summary =
-    projectCount > 0 ? `${projectCount === 1 ? '1 project' : `${projectCount} projects`} · ${chatSummary}` : chatSummary
+    projectCount > 0 ? `${aecT('project.listCount', projectCount)} · ${chatSummary}` : chatSummary
   const bareCount = useCondensedChatCount(chats)
   const headerItems = useContributions(SIDEBAR_PROFILE_GROUP_HEADER_AREA)
   // The disclosure is offered only when folding would hide something: chats or plugin chrome.

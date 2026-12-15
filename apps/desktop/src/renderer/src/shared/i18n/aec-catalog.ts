@@ -218,6 +218,15 @@ export const aecLocales: PluginLocaleBundles = {
       // Task 3H.28 (D-191): the project page and its sidebar row.
       pageTitle: 'Project',
       navLabel: (name: string) => `Project: ${name}`,
+      // Task T125 (UR68): the project list in the sidebar.
+      openFolder: 'Open a project folder…',
+      chatFolder: 'Folder of this chat',
+      listCount: (count: number) => (count === 1 ? '1 project' : `${count} projects`),
+      listRemove: 'Remove from the list',
+      listRemoveTitle: (name: string) => `Remove “${name}” from the list?`,
+      listRemoveBody:
+        'The folder, its files and its chats stay. To bring the project back, open its folder again.',
+      listRemoved: (name: string) => `“${name}” is off the list.`,
       pageBadges: 'Project instructions',
       pageBadgesHint:
         'The same badge as in the status bar: it shows up when the project has instructions.',
@@ -1302,6 +1311,15 @@ export const aecLocales: PluginLocaleBundles = {
       settingsTitle: 'Настройки проекта',
       pageTitle: 'Проект',
       navLabel: (name: string) => `Проект: ${name}`,
+      openFolder: 'Открыть папку проекта…',
+      chatFolder: 'Папка этого чата',
+      listCount: (count: number) =>
+        `${count} ${{ one: 'проект', few: 'проекта' }[new Intl.PluralRules('ru').select(count) as 'few' | 'one'] ?? 'проектов'}`,
+      listRemove: 'Убрать из списка',
+      listRemoveTitle: (name: string) => `Убрать «${name}» из списка?`,
+      listRemoveBody:
+        'Папка, файлы и чаты останутся. Чтобы вернуть проект, откройте его папку снова.',
+      listRemoved: (name: string) => `Проект «${name}» убран из списка.`,
       pageBadges: 'Инструкции проекта',
       pageBadgesHint:
         'Тот же значок, что в строке состояния: появляется, когда в проекте есть инструкции.',

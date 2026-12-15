@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/settings/sessions-settings.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [3] dropped the «default directory» row: new chats start in the open project (task T125, UR46)
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useId, useState } from 'react'
@@ -63,14 +65,6 @@ interface SessionsSettingsProps {
 export function SessionsSettings({ subpage }: SessionsSettingsProps = {}) {
   useSettingDeepLink('sessions', page => subpage === undefined || page === subpage)
   const redesign = usePortalShell()
-
-  if (subpage === 'default-directory') {
-    return (
-      <SettingsContent>
-        <DefaultProjectDirSetting />
-      </SettingsContent>
-    )
-  }
 
   return <ArchivedSessionsSettings includeDefaultDirectory={redesign || subpage === undefined} />
 }
@@ -312,13 +306,6 @@ function ArchivedSessionsSettings({ includeDefaultDirectory }: { includeDefaultD
             </>
           )}
         </SettingsGroup>
-        {includeDefaultDirectory && redesign && (
-          <SettingsGroup title={pages.newSessions}>
-            <SettingsCard>
-              <DefaultProjectDirSetting compact />
-            </SettingsCard>
-          </SettingsGroup>
-        )}
       </SettingsOverview>
     </SettingsContent>
   )

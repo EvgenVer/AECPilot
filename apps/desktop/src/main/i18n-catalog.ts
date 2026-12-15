@@ -299,6 +299,10 @@ const ru = {
     '«.aecpilot» занят файлом — переместите или переименуйте его, чтобы продолжить',
   'project.createFailed': (message: string) => `Не удалось создать проект: ${message}`,
   'project.nameEmpty': 'название проекта не может быть пустым',
+  'project.pickInDialog': 'папку проекта нужно выбрать в диалоге выбора папки',
+  'project.forgetOpen': 'открытый проект нельзя убрать из списка — сначала откройте другой',
+  'remoteProject.renameOnServer':
+    'проект лежит на сервере — переименуйте его на той машине, где работает сервер',
   'project.templateReadFailed': (message: string) =>
     `не удалось прочитать шаблон AGENTS.md: ${message}`,
   'project.alreadyProject':
@@ -833,6 +837,10 @@ const en: Catalog = {
   'project.aecpilotIsFile': '“.aecpilot” is occupied by a file — move or rename it to continue',
   'project.createFailed': (message) => `Could not create the project: ${message}`,
   'project.nameEmpty': 'the project name cannot be empty',
+  'project.pickInDialog': 'the project folder has to be picked in the folder dialog',
+  'project.forgetOpen': 'the open project cannot be taken off the list — open another one first',
+  'remoteProject.renameOnServer':
+    'the project lives on the server — rename it on the machine the server runs on',
   'project.templateReadFailed': (message) => `could not read the AGENTS.md template: ${message}`,
   'project.alreadyProject':
     'This folder is already an AECPilot project — open it through “Open project”',

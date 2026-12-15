@@ -19,6 +19,7 @@ import { AEC_I18N_NAMESPACE } from '../../shared/i18n/aec-catalog'
 import { PROJECT_PAGE } from '../workspace-pages'
 
 import ProjectPage from './ProjectPage'
+import { folderKey } from './project-list'
 import { closeAllDocuments } from '../viewers/viewer-store'
 
 const t = (key: string, ...args: unknown[]): string =>
@@ -38,6 +39,7 @@ export function registerProjectPage(): void {
   })
 
   let name: string | null = null
+  let folder: string | null = null
   const registerNav = (): void => {
     registry.register({
       id: 'aec-project-nav',
@@ -56,6 +58,7 @@ export function registerProjectPage(): void {
   subscribeRuntimeI18nLocale(registerNav)
   void window.aecpilot.getCurrentProject().then((project) => {
     name = project?.name ?? null
+    folder = project?.vaultPath ?? null
     registerNav()
   })
   window.aecpilot.onProjectOpened((project) => {
@@ -63,6 +66,9 @@ export function registerProjectPage(): void {
     registerNav()
     // Full review 2026-12-02 (M13): a document tab names its file relative to the project,
     // so a tab left open would show — and save into — the same path of the new project.
-    closeAllDocuments()
+    // A rename (task T125) comes through the same event: the files stay, the tabs stay.
+    const moved = folder === null || folderKey(folder) !== folderKey(project.vaultPath)
+    folder = project.vaultPath
+    if (moved) closeAllDocuments()
   })
 }

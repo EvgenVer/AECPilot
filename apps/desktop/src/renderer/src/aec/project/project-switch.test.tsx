@@ -31,5 +31,10 @@ describe('project switch', () => {
     listener.opened?.({ name: 'Б', vaultPath: 'D:/Б' })
 
     expect($tabs.get()).toHaveLength(0)
+
+    // A rename arrives through the same event (task T125) and leaves the tabs alone.
+    openDocument({ locator: {}, relPath: 'wiki/index.md' })
+    listener.opened?.({ name: 'Б — корпус 2', vaultPath: 'D:/Б' })
+    expect($tabs.get()).toHaveLength(1)
   })
 })

@@ -17,8 +17,9 @@ const { createProject, goToProject, request, requestFreshSession } = vi.hoisted(
 
 vi.mock('../../donor/store/session', async () => {
   const { atom } = await import('nanostores')
-  return { $gatewayState: atom('idle') }
+  return { $gatewayState: atom('idle'), applyConfiguredDefaultProjectDir: vi.fn() }
 })
+vi.mock('../../donor/store/notifications', () => ({ notify: vi.fn() }))
 vi.mock('../../donor/store/profile', () => ({
   requestFreshSession: () => requestFreshSession()
 }))
@@ -31,12 +32,8 @@ vi.mock('../../shared/gateway-bridge', () => ({
   gatewayBridge: () => ({ request: (...args: unknown[]) => request(...args) })
 }))
 
-import {
-  folderKey,
-  followOpenProjectSessions,
-  projectForVault,
-  scopeSessionsToProject
-} from './session-scope'
+import { $openProject, folderKey } from './project-list'
+import { followOpenProjectSessions, projectForVault, scopeSessionsToProject } from './session-scope'
 
 const coreProject = (id: string, path: string, archived = false): ProjectInfo => ({
   archived,
@@ -52,7 +49,20 @@ const coreProject = (id: string, path: string, archived = false): ProjectInfo =>
   slug: id
 })
 
+/** Мост окна: недавние проекты и где работает ядро (задача T125). */
+function bridge(recents: string[] = [], mode = 'local'): void {
+  Object.defineProperty(window, 'aecpilot', {
+    configurable: true,
+    value: {
+      getConnection: async () => ({ mode }),
+      listRecentProjects: async () =>
+        recents.map((vaultPath) => ({ name: vaultPath.slice(3), openedAt: '', vaultPath }))
+    }
+  })
+}
+
 beforeEach(() => {
+  bridge()
   request.mockReset()
   createProject.mockReset()
   goToProject.mockReset()
@@ -66,6 +76,7 @@ async function openedWith(first: { name: string; vaultPath: string }) {
   Object.defineProperty(window, 'aecpilot', {
     configurable: true,
     value: {
+      ...window.aecpilot,
       getCurrentProject: async () => first,
       onProjectOpened: (cb: typeof opened) => {
         opened = cb
@@ -113,6 +124,29 @@ describe('проект ядра на папку проекта (3L.1)', () => {
     expect(goToProject).toHaveBeenCalledWith('p_new')
   })
 
+  it('недавние проекты попадают в список, уже заведённые — не дважды (T125)', async () => {
+    bridge(['d:/мост', 'D:\\Тоннель', 'D:\\Депо'])
+    request.mockResolvedValue({
+      active_id: null,
+      projects: [coreProject('p_a', 'D:\\Мост'), coreProject('p_b', 'D:\\Тоннель')]
+    })
+    await scopeSessionsToProject({ name: 'Мост', vaultPath: 'D:\\Мост' })
+    expect(createProject).toHaveBeenCalledTimes(1)
+    expect(createProject).toHaveBeenCalledWith({
+      folders: ['D:\\Депо'],
+      name: 'Депо',
+      primaryPath: 'D:\\Депо'
+    })
+    expect(goToProject).toHaveBeenCalledTimes(1)
+  })
+
+  it('ядро на сервере — недавние этой машины туда не уходят (T125)', async () => {
+    bridge(['D:\\Депо'], 'remote')
+    request.mockResolvedValue({ active_id: null, projects: [coreProject('p_a', '/srv/Мост')] })
+    await scopeSessionsToProject({ name: 'Мост', vaultPath: '/srv/Мост' })
+    expect(createProject).not.toHaveBeenCalled()
+  })
+
   it('список не прочитался — проект не заводится вслепую', async () => {
     request.mockRejectedValue(new Error('gateway is not connected'))
     await expect(scopeSessionsToProject({ name: 'Мост', vaultPath: 'D:\\Мост' })).rejects.toThrow()
@@ -124,6 +158,7 @@ describe('проект ядра на папку проекта (3L.1)', () => {
     Object.defineProperty(window, 'aecpilot', {
       configurable: true,
       value: {
+        ...window.aecpilot,
         getCurrentProject: async () => ({ name: 'Мост', vaultPath: 'D:\\Мост' }),
         onProjectOpened: (cb: typeof opened) => {
           opened = cb
@@ -162,6 +197,7 @@ describe('проект ядра на папку проекта (3L.1)', () => {
 
     open({ name: 'Тоннель', vaultPath: 'D:\\Тоннель' })
     await vi.waitFor(() => expect(requestFreshSession).toHaveBeenCalledTimes(1))
+    expect($openProject.get()?.name).toBe('Тоннель')
     expect(goToProject).toHaveBeenLastCalledWith('p_b')
     expect(goToProject.mock.invocationCallOrder.at(-1)).toBeLessThan(
       requestFreshSession.mock.invocationCallOrder[0]

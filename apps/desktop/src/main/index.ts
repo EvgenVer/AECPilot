@@ -360,6 +360,7 @@ import {
   listProjectSources,
   openProject,
   removeSourceFromProject,
+  renameProject,
   renameSource,
   type OpenProject
 } from './project-manager'
@@ -374,7 +375,13 @@ import {
   parseProfileList,
   refuseProfileDeletion
 } from './profiles-pure'
-import { loadRecents, recordRecent } from './recents'
+import {
+  forgetRecent,
+  knownProjectFolders,
+  loadRecents,
+  recordRecent,
+  renameInRecents
+} from './recents'
 import { restoreLastProject } from './restore-project'
 import { runDetach, runScan } from './scan-runner'
 import { ScanScheduler } from './scan-scheduler'
@@ -5336,14 +5343,7 @@ ipcMain.handle('project:open', async (_event, payload: unknown) => {
   // сломала бы открытие из недавних — там диалога не было; а доверять списку
   // можно потому, что ведёт его сам главный процесс: `recordRecent` зовётся
   // здесь, уже после успешного открытия, и окну до него не дотянуться.
-  if (
-    !wasPickedOrIsKnown(
-      vaultPath,
-      loadRecents().map((entry) => entry.vaultPath)
-    )
-  ) {
-    return { ok: false, error: 'папку проекта нужно выбрать в диалоге выбора папки' }
-  }
+  if (!isKnownProject(vaultPath)) return { ok: false, error: mainT('project.pickInDialog') }
 
   // Task 1.5.4: a vaultPath with no .aecpilot/project.json yet comes back as
   // `needsInit` (not an error) — surfaced as-is, without touching
@@ -5451,6 +5451,51 @@ ipcMain.handle('project:list-recents', () => loadRecents())
 // Task 1.7: lists the current project's connected sources. Empty array if no
 // project is open or the config can't be read/validated.
 ipcMain.handle('sources:list', () => {
+/** A folder the person picked in a dialog or this installation already opened as a project.
+ *  Both lists are written by the main process only (finding D-47, task T125). */
+function isKnownProject(vaultPath: string): boolean {
+  return wasPickedOrIsKnown(vaultPath, [
+    ...loadRecents().map((entry) => entry.vaultPath),
+    ...knownProjectFolders()
+  ])
+}
+
+const sameFolder = (a: string, b: string): boolean =>
+  resolve(a).toLowerCase() === resolve(b).toLowerCase()
+
+// Task T125 (UR68): a row of the sidebar's project list can be renamed and taken off the
+// list. Neither touches the project's folder beyond the name in its `project.json`.
+ipcMain.handle('project:rename', (_event, payload: unknown) => {
+  const { vaultPath, name } = (payload ?? {}) as Record<string, unknown>
+  if (typeof vaultPath !== 'string' || typeof name !== 'string') {
+    return { ok: false, error: 'invalid payload' }
+  }
+  if (filesAreRemote()) return { ok: false, error: mainT('remoteProject.renameOnServer') }
+  if (!isAbsolute(vaultPath) || !isKnownProject(vaultPath)) {
+    return { ok: false, error: mainT('project.pickInDialog') }
+  }
+  const result = renameProject(vaultPath, name)
+  if (!result.ok) return result
+  renameInRecents(vaultPath, result.project.name)
+  if (currentProject && sameFolder(currentProject.vaultPath, vaultPath)) {
+    currentProject = { ...currentProject, name: result.project.name }
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.webContents.send('project:opened', currentProject)
+    }
+  }
+  return result
+})
+
+ipcMain.handle('project:forget', (_event, payload: unknown) => {
+  const { vaultPath } = (payload ?? {}) as Record<string, unknown>
+  if (typeof vaultPath !== 'string') return { ok: false, error: 'invalid payload' }
+  if (currentProject && sameFolder(currentProject.vaultPath, vaultPath)) {
+    return { ok: false, error: mainT('project.forgetOpen') }
+  }
+  forgetRecent(vaultPath)
+  return { ok: true }
+})
+
   // Источники — это папки ЭТОЙ машины, которые читают наши расширения. Их
   // запускает само ядро, значит при удалённом ядре они живут там же, и здешний
   // список к его работе отношения не имеет (решение 3.13a: серверная поставка,

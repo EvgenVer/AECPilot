@@ -5,6 +5,8 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ *   [1] New project → our project dialog (task T125, UR68: there is one notion of a project)
+ *   [3] registered our «Открыть папку проекта…» next to it
  * (no other edits)
  */
 import { useStore } from '@nanostores/react'
@@ -29,7 +31,6 @@ import {
   $portalProjectImportDismissed,
   agentPortalProjectsFor,
   legacyPortalProjectImportCandidates,
-  openPortalCreateProjectDialog,
   ownerSupportsProjectMembership,
   resetPortalProjectImportDismissed
 } from '@/store/portal-projects'
@@ -49,6 +50,8 @@ import {
   PortalBotAgentItems
 } from './portal-bot-agent-items'
 import { usePortalProjectsCopy } from './portal-projects-copy'
+import { createProjectDialog, openProjectFolder } from '../../../../../aec/project/project-list'
+import { useAecT } from '../../../../../shared/i18n'
 import { aecLit } from '../../../../../shared/i18n/donor-literals'
 function HiddenAgentExplanation() {
   const c = useHiddenAgentCopy()
@@ -96,6 +99,7 @@ function PortalAgentMenuItems({
   pending
 }: PortalAgentMenuProps & { kit: AgentMenuKit }) {
   const { t } = useI18n()
+  const aecT = useAecT()
   const c = useHiddenAgentCopy()
   const owner = agentOwner(agent)
   const ownerKey = agentSidebarKey(owner)
@@ -138,9 +142,13 @@ function PortalAgentMenuItems({
         <FigmaAgentIcon className="portal-agent-menu-icon" color="transparent" variant="outline" />
         {c.manageAgent}
       </kit.Item>
-      <kit.Item onSelect={() => openPortalCreateProjectDialog({ agentLabel: agent.label, owner })}>
+      <kit.Item onSelect={createProjectDialog}>
         <Codicon aria-hidden name="folder" size="1rem" />
         {aecLit('New project')}
+      </kit.Item>
+      <kit.Item onSelect={() => void openProjectFolder()}>
+        <Codicon aria-hidden name="folder-opened" size="1rem" />
+        {aecT('project.openFolder')}
       </kit.Item>
       {showRetryImport && (
         <kit.Item

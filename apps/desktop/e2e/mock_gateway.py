@@ -245,7 +245,6 @@ NOT_MODELLED = frozenset(
         "mcp.servers.status",
         "process.list",
         "profiles.list",
-        "projects.list",
         "reload.mcp",
         "session.control.read",
         "setup.runtime_check",
@@ -1128,14 +1127,19 @@ async def handle(connection: ServerConnection) -> None:
                     await send_error(
                         connection, request_id, 5026, f"plugins.manage {action}: not modelled"
                     )
-            elif method in ("projects.tree", "projects.project_sessions"):
-                # Their project grouping (0.21.5 sidebar): the stand has no core
-                # projects, and says so the way the core does — an empty tree and
-                # no project — instead of -32601, which their drill-in reads as
-                # "the session list failed to load".
-                result = {"projects": []} if method == "projects.tree" else {"project": None}
-                reply = {"jsonrpc": "2.0", "id": request_id, "result": result}
-                await connection.send(json.dumps(reply))
+            elif method in mock_projects.METHODS:
+                # Their project grouping: the projects the window itself creates (task T125).
+                params = request.get("params") or {}
+                if method in ("projects.create", "projects.update", "projects.delete"):
+                    what = params.get("name") or params.get("id")
+                    print(f"MOCK_PROJECTS {method} {what}", flush=True)
+                try:
+                    result = mock_projects.answer(method, params)
+                except mock_projects.NoSuchProject:
+                    await send_error(connection, request_id, 5062, "no such project")
+                else:
+                    reply = {"jsonrpc": "2.0", "id": request_id, "result": result}
+                    await connection.send(json.dumps(reply))
             elif method == "connection.respond":
                 # The consent card's answer (SPEC UR23), printed so the test can
                 # prove the refusal travelled; then the turn the core held open ends.

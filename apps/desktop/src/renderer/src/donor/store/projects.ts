@@ -5,6 +5,8 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
+ *   [1] `openFolderAsProject` opens OUR project (task T125, UR68): the palette, the shortcut, the
+ *       menu command and the file panel all come here
  * (no other edits)
  */
 import { replaceEqualDeep } from '@tanstack/react-query'
@@ -71,6 +73,8 @@ import {
   tombstoneRowIds
 } from '@/store/session-removal'
 import type { ProjectInfo, ProjectsPayload } from '@/types/hermes'
+
+import { openProjectFolder } from '../../aec/project/project-list'
 
 import { recordFeatureUse } from './desktop-metrics'
 
@@ -1958,40 +1962,5 @@ export async function addProjectFolders(id: string, paths: string[]): Promise<vo
 // one-keystroke version of new project → enter → new session. Like goToProject,
 // this is an open-from-nowhere: an occupied main gets a stacked tab, not stolen.
 export async function openFolderAsProject(dir?: string): Promise<void> {
-  const target = (dir ?? (await pickProjectFolder()) ?? '').trim()
-
-  if (!target) {
-    return
-  }
-
-  // Refresh first so the membership check runs against live truth — a repo
-  // cloned since the last scan should enter its auto project, not double-create.
-  await refreshProjectTree()
-
-  const existing = projectIdForCwd(target)
-
-  if (existing) {
-    setSidebarAgentsGrouped(true)
-    enterProject(existing)
-  } else {
-    const name =
-      target
-        .replace(/[/\\]+$/, '')
-        .split(/[/\\]/)
-        .pop() || target
-
-    try {
-      const created = await createProject({ name, folders: [target], primaryPath: target, use: true })
-
-      if (created) {
-        enterProject(created.id)
-      }
-    } catch (err) {
-      // Stale backend (no projects.* RPC) or a failed write: still open the
-      // folder as a plain workspace session below — the project row can wait.
-      notify({ kind: 'warning', message: err instanceof Error ? err.message : String(err) })
-    }
-  }
-
-  requestStartWorkSession(target, undefined, { openTab: true })
+  await openProjectFolder(dir)
 }

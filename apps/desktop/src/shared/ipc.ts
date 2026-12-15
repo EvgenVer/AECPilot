@@ -1133,6 +1133,14 @@ export interface AecpilotApi {
   getCurrentProject(): Promise<OpenProject | null>
   /** Lists recently created/opened projects, most-recent first. */
   listRecentProjects(): Promise<RecentProject[]>
+  /** Task T125 (UR68): renames a project — the name in its `project.json` — open or not. */
+  renameProject(
+    vaultPath: string,
+    name: string
+  ): Promise<{ ok: true; project: OpenProject } | { ok: false; error: string }>
+  /** Task T125: takes a project off the list. The folder is not touched; the open project
+   *  is refused. */
+  forgetProject(vaultPath: string): Promise<{ ok: true } | { ok: false; error: string }>
   /** Subscribes to "a project was created/opened" events (task 1.3/1.4).
    * Returns an unsubscribe function. */
   onProjectOpened(cb: (project: OpenProject) => void): () => void

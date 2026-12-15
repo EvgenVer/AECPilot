@@ -19,6 +19,7 @@ import {
   listProjectSources,
   openProject,
   removeSourceFromProject,
+  renameProject,
   renameSource,
   updateProjectSettings
 } from './project-manager'
@@ -735,6 +736,41 @@ describe('getScanIntervalSeconds', () => {
 // это поле СТИРАЛОСЬ. Валидатор пересобирает `settings` из известных ему полей,
 // а `updateProjectSettings` пишет обратно пересобранное — значит язык,
 // проставленный руками, исчезал при первой же правке интервала через окно.
+describe('renameProject (T125)', () => {
+  let parent: string
+  let vaultPath: string
+
+  beforeEach(() => {
+    parent = makeTempDir('aecpilot-rename-project-')
+    vaultPath = path.join(parent, 'vault')
+    generateVault({
+      vaultPath,
+      projectName: 'Объект-X',
+      agentsTemplate: AGENTS_TEMPLATE,
+      nowIso: '2026-07-14T12:00:00.000Z'
+    })
+  })
+
+  afterEach(() => {
+    fs.rmSync(parent, { recursive: true, force: true })
+  })
+
+  it('writes the new name and nothing else', () => {
+    const file = path.join(vaultPath, '.aecpilot', 'project.json')
+    const before = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, unknown>
+    expect(renameProject(vaultPath, '  Объект-Y ')).toEqual({
+      ok: true,
+      project: { name: 'Объект-Y', vaultPath }
+    })
+    expect(JSON.parse(fs.readFileSync(file, 'utf-8'))).toEqual({ ...before, name: 'Объект-Y' })
+  })
+
+  it('refuses an empty name and a folder that is not a project', () => {
+    expect(renameProject(vaultPath, '  ').ok).toBe(false)
+    expect(renameProject(parent, 'Имя').ok).toBe(false)
+  })
+})
+
 describe('updateProjectSettings — язык извлечения', () => {
   let parent: string
   let vaultPath: string

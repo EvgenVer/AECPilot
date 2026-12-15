@@ -8,6 +8,7 @@
 
 import { type ReactNode, useEffect, useState } from 'react'
 
+import { ProjectActionsHost } from './ProjectActionsHost'
 import Welcome from './Welcome'
 
 export function ProjectGate({ children }: { children: ReactNode }) {
@@ -36,5 +37,10 @@ export function ProjectGate({ children }: { children: ReactNode }) {
   if (hasProject === undefined) return null
   if (!hasProject) return <Welcome />
 
-  return <>{children}</>
+  return (
+    <>
+      {children}
+      <ProjectActionsHost />
+    </>
+  )
 }

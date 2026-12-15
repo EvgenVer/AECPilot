@@ -2,6 +2,7 @@
 // contract is: never show the wrong one, and never flash.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 
 import { ProjectGate } from './ProjectGate'
@@ -31,11 +32,13 @@ afterEach(() => {
 
 function renderGate() {
   return render(
-    <AecI18nProvider>
-      <ProjectGate>
-        <div>их приложение</div>
-      </ProjectGate>
-    </AecI18nProvider>
+    <QueryClientProvider client={new QueryClient()}>
+      <AecI18nProvider>
+        <ProjectGate>
+          <div>их приложение</div>
+        </ProjectGate>
+      </AecI18nProvider>
+    </QueryClientProvider>
   )
 }
 

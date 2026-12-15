@@ -16,6 +16,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   renameSync,
   rmSync,
   statSync,
@@ -409,6 +410,140 @@ test('2.3.1 переключение на другой проект перери
   // на живом ядре (блок 6).
   await expect(page.getByText('метка-второго.md')).toHaveCount(0)
   await expect(row(page, 'notes')).toBeVisible({ timeout: 30000 })
+})
+
+// Задача T125 (UR68): список проектов боковой панели — это наши проекты. К этому месту
+// заведены оба: «Объект» открыт, «Второй» — нет.
+function listRow(page: Page, name: string): Locator {
+  return page.locator('[data-slot="portal-project-item"]').filter({ hasText: name })
+}
+
+test('2.4.1 строки проектов в списке чатов: щелчок открывает наш проект', async () => {
+  const page = await ui()
+  await page.getByRole('tab', { name: /Vault/ }).click()
+  await expect(listRow(page, PROJECT_NAME)).toBeVisible({ timeout: 30000 })
+  await expect(listRow(page, SECOND_NAME)).toBeVisible()
+  const disclosure = (name: string): Locator =>
+    listRow(page, name).locator('[data-slot="portal-project-row"]')
+  // Развёрнут только открытый проект.
+  await expect(disclosure(PROJECT_NAME)).toHaveAttribute('aria-expanded', 'true')
+  await expect(disclosure(SECOND_NAME)).toHaveAttribute('aria-expanded', 'false')
+
+  await disclosure(SECOND_NAME).click()
+  await expect(projectMenu(page, SECOND_NAME)).toBeVisible({ timeout: 30000 })
+  await expect(page.getByText('метка-второго.md')).toBeVisible({ timeout: 30000 })
+  await expect(disclosure(SECOND_NAME)).toHaveAttribute('aria-expanded', 'true')
+  await expect(disclosure(PROJECT_NAME)).toHaveAttribute('aria-expanded', 'false')
+
+  // «Новый чат» у неоткрытого проекта сначала открывает его.
+  await listRow(page, PROJECT_NAME).hover()
+  await listRow(page, PROJECT_NAME)
+    .getByRole('button', { name: new RegExp(`(New chat in|Новый чат в) ${PROJECT_NAME}`) })
+    .click()
+  await expect(projectMenu(page, PROJECT_NAME)).toBeVisible({ timeout: 30000 })
+  await expect(page.getByText('метка-второго.md')).toHaveCount(0)
+  // Черновик стоит в своём проекте ещё до первого сообщения.
+  await expect(
+    page
+      .locator('[data-slot="portal-project-group"]')
+      .filter({ hasText: PROJECT_NAME })
+      .getByText('Чат без названия')
+  ).toBeVisible({ timeout: 15000 })
+})
+
+test('2.4.2 меню строки: ничего от второго понятия «проект», имя меняется в project.json', async () => {
+  const page = await ui()
+  await listRow(page, SECOND_NAME).click({ button: 'right' })
+  const menu = page.getByRole('menu').last()
+  await expect(menu).toBeVisible()
+  const items = (await menu.getByRole('menuitem').allInnerTexts()).map((text) => text.trim())
+  expect(items.join('|')).not.toMatch(/Добавить папку|Прикрепить папку|активн/i)
+  expect(items.join('|')).toMatch(/Копировать путь/)
+  expect(items.join('|')).toMatch(/Убрать из списка/)
+  await menu.getByRole('menuitem', { name: /Rename|Переименовать/ }).click()
+  const field = page.locator('.portal-project-rename-input')
+  await field.fill('Второй корпус')
+  await field.press('Enter')
+  await expect(listRow(page, 'Второй корпус')).toBeVisible({ timeout: 15000 })
+  const config = join(sample.root, 'второй-проект', '.aecpilot', 'project.json')
+  await expect
+    .poll(() => (JSON.parse(readFileSync(config, 'utf-8')) as { name: string }).name)
+    .toBe('Второй корпус')
+  const recents = await page.evaluate(() => window.aecpilot.listRecentProjects())
+  expect(recents.map((entry) => entry.name)).toContain('Второй корпус')
+})
+
+test('2.4.3 «Убрать из списка» не трогает папку; открытый проект убрать нельзя', async () => {
+  const page = await ui()
+  await listRow(page, PROJECT_NAME).click({ button: 'right' })
+  await expect(page.getByRole('menuitem', { name: 'Убрать из списка' })).toBeDisabled()
+  // Клавиша во время анимации открытия до меню не доходит.
+  await expect(async () => {
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0, { timeout: 1000 })
+  }).toPass({ timeout: 15000 })
+
+  await listRow(page, 'Второй корпус').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Убрать из списка' }).click()
+  const question = page.getByRole('dialog').or(page.getByRole('alertdialog')).last()
+  await expect(question).toContainText('Папка, файлы и чаты останутся')
+  await question.getByRole('button', { name: 'Убрать из списка' }).click()
+  await expect(listRow(page, 'Второй корпус')).toHaveCount(0)
+  expect(existsSync(join(sample.root, 'второй-проект', 'метка-второго.md'))).toBe(true)
+  const recents = await page.evaluate(() => window.aecpilot.listRecentProjects())
+  expect(recents.map((entry) => entry.name)).not.toContain('Второй корпус')
+
+  // Вернуть — открыть папку снова: меню специалиста, «Открыть папку проекта…».
+  await pickFolder(join(sample.root, 'второй-проект'))
+  await page.locator('[data-slot="agent-heading"]').first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Открыть папку проекта…' }).click()
+  await expect(projectMenu(page, 'Второй корпус')).toBeVisible({ timeout: 30000 })
+  await expect(listRow(page, 'Второй корпус')).toBeVisible({ timeout: 30000 })
+  const result = await page.evaluate(
+    async ([dir, name]) => {
+      const renamed = await window.aecpilot.renameProject(dir, name)
+      return renamed
+    },
+    [join(sample.root, 'второй-проект'), SECOND_NAME]
+  )
+  expect(result).toMatchObject({ ok: true })
+  await expect(projectRow(page, SECOND_NAME)).toBeVisible()
+  await listRow(page, PROJECT_NAME).locator('[data-slot="portal-project-row"]').click()
+  await expect(projectMenu(page, PROJECT_NAME)).toBeVisible({ timeout: 30000 })
+})
+
+test('2.4.4 меню «Главная» нет; папка чата — в меню проекта, проекты — в палитре', async () => {
+  const page = await ui()
+  const bar = page.locator('[data-slot="portal-status-bar"]')
+  await expect(bar.getByRole('button', { name: /Рабочее пространство|Главная/ })).toHaveCount(0)
+
+  // Действия над папкой чата из снятого меню — в нашем меню проекта.
+  await projectMenu(page, PROJECT_NAME).click()
+  const menu = page.getByRole('menu').last()
+  await expect(menu.getByText('Папка этого чата')).toBeVisible()
+  const items = (await menu.getByRole('menuitem').allInnerTexts()).map((text) => text.trim())
+  const from = items.indexOf('Изменить рабочий каталог')
+  expect(from).toBeGreaterThan(-1)
+  expect(items[from + 1]).toBe('Копировать путь')
+  expect(items.slice(from)).toHaveLength(4)
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+
+  await page.keyboard.press('Control+k')
+  const palette = page.getByRole('dialog').last()
+  await palette.getByRole('combobox').fill(SECOND_NAME)
+  const found = palette.getByRole('option', { name: new RegExp(`^${SECOND_NAME}`) }).first()
+  await expect(found).toBeVisible()
+  // Их список не слушает мышь, пока она стоит на месте, поэтому выбор — с клавиатуры.
+  for (let step = 0; step < 10; step += 1) {
+    if ((await found.getAttribute('aria-selected')) === 'true') break
+    await page.keyboard.press('ArrowDown')
+  }
+  await expect(found).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  await expect(projectMenu(page, SECOND_NAME)).toBeVisible({ timeout: 30000 })
+  await listRow(page, PROJECT_NAME).locator('[data-slot="portal-project-row"]').click()
+  await expect(projectMenu(page, PROJECT_NAME)).toBeVisible({ timeout: 30000 })
 })
 
 // Задача 3H.28 (D-191, решение владельца 2026-10-08): в простом режиме строки

@@ -22,6 +22,7 @@ import {
 import { useAecT } from '../../shared/i18n'
 import { $cronContinuity, setCronContinuity } from '../cron-continuity/store'
 
+import { ChatFolderItems } from './chat-folder'
 import { useProjectActions } from './use-project-actions'
 
 export function ProjectMenu() {
@@ -77,6 +78,8 @@ export function ProjectMenu() {
               ))}
             </>
           )}
+
+          <ChatFolderItems />
 
           {/* Задача 3.5а. Общий переключатель, а не галочка на задаче: поля
               `context_from` нет в их редакторе расписаний, а вшить его туда

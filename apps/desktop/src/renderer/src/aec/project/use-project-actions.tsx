@@ -28,28 +28,31 @@ export function useProjectActions() {
   })
 
   const open = useCallback(
-    async (vaultPath: string) => {
+    async (vaultPath: string): Promise<boolean> => {
       setError(undefined)
       const result = await window.aecpilot.openProject(vaultPath)
       if ('needsInit' in result) {
         // Same rule as the Welcome screen: a folder that is not a project yet
         // opens the create dialog pre-filled instead of erroring.
         setDialog({ dirPath: vaultPath, name: result.suggestedName })
-        return
+        return false
       }
       if (!result.ok) {
         setError(result.error)
-        return
+        return false
       }
       await queryClient.invalidateQueries()
+      return true
     },
     [queryClient]
   )
 
   const pickAndOpen = useCallback(async () => {
     const picked = await pickProjectFolder()
-    if (picked) await open(picked)
+    return picked ? open(picked) : false
   }, [open])
+
+  const create = useCallback(() => setDialog({}), [])
 
   const dialogs = (
     <>
@@ -74,7 +77,7 @@ export function useProjectActions() {
     error,
     open,
     pickAndOpen,
-    create: () => setDialog({}),
+    create,
     openSettings: () => setSettingsOpen(true),
     dialogs
   }

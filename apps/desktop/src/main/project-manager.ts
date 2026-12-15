@@ -384,6 +384,27 @@ export function updateProjectSettings(
   return { ok: true, settings }
 }
 
+/** Renames a project (task T125): the name lives in its `project.json`, the folder and
+ * everything else in the file stay as they are. */
+export function renameProject(
+  vaultPath: string,
+  name: string
+): { ok: true; project: OpenProject } | { ok: false; error: string } {
+  const trimmed = name.trim()
+  if (trimmed.length === 0) return { ok: false, error: mainT('project.nameEmpty') }
+  const result = readProjectConfigFile(vaultPath)
+  if (!result.ok) return { ok: false, error: result.error }
+  try {
+    writeProjectConfigFile(vaultPath, { ...result.config, name: trimmed })
+  } catch (error: unknown) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : mainT('project.jsonWriteFailed')
+    }
+  }
+  return { ok: true, project: { name: trimmed, vaultPath } }
+}
+
 /** Reads a project's configured scan interval (task 1.14, backs the scan
  * scheduler's `start`/`restart` on project open/create). Falls back to
  * `DEFAULT_SCAN_INTERVAL_S` if `project.json` can't be read/validated. */

@@ -5,7 +5,13 @@
 import { app } from 'electron'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { addRecent, parseRecentsJson, type RecentProject } from './recents-pure'
+import {
+  addRecent,
+  parseRecentsJson,
+  removeRecent,
+  renameRecent,
+  type RecentProject
+} from './recents-pure'
 import { installRoot } from './aec-rag-command'
 import { installedDataDir } from './data-root-pure'
 import { renameWithRetry, writeFileAtomicSync } from './atomic-file'
@@ -40,7 +46,20 @@ export function loadRecents(): RecentProject[] {
  * updated list. */
 export function recordRecent(entry: RecentProject): RecentProject[] {
   recordIndexLocation(entry.vaultPath)
-  const next = addRecent(loadRecents(), entry)
+  return saveRecents(addRecent(loadRecents(), entry))
+}
+
+/** Takes a project off the list; its folder stays as it is (task T125). */
+export function forgetRecent(vaultPath: string): RecentProject[] {
+  return saveRecents(removeRecent(loadRecents(), vaultPath))
+}
+
+/** Renames a project on the list (task T125). */
+export function renameInRecents(vaultPath: string, name: string): RecentProject[] {
+  return saveRecents(renameRecent(loadRecents(), vaultPath, name))
+}
+
+function saveRecents(next: RecentProject[]): RecentProject[] {
   const target = recentsPath()
   mkdirSync(dirname(target), { recursive: true })
   const tmpPath = `${target}.tmp-${process.pid}-${Date.now()}`
@@ -61,6 +80,16 @@ export function recordRecent(entry: RecentProject): RecentProject[] {
 function indexLocationsPath(): string {
   const dataDir = installedDataDir({ root: installRoot(), exists: existsSync })
   return join(dataDir ?? app.getPath('userData'), 'index-locations.txt')
+}
+
+/** Folders this installation opened as projects, beyond the ten recent ones (task T125):
+ *  only the main process writes the list, so `project:open` may trust it. */
+export function knownProjectFolders(): string[] {
+  try {
+    return parseIndexLocations(readFileSync(indexLocationsPath()))
+  } catch {
+    return []
+  }
 }
 
 function recordIndexLocation(vaultPath: string): void {

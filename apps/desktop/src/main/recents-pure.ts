@@ -47,6 +47,24 @@ function normalizePathForCompare(vaultPath: string): string {
   return normalized.toLowerCase()
 }
 
+/** `list` without the project of this folder (task T125: «Убрать из списка»). */
+export function removeRecent(list: RecentProject[], vaultPath: string): RecentProject[] {
+  const key = normalizePathForCompare(vaultPath)
+  return list.filter((entry) => normalizePathForCompare(entry.vaultPath) !== key)
+}
+
+/** `list` with the project of this folder renamed in place (task T125). */
+export function renameRecent(
+  list: RecentProject[],
+  vaultPath: string,
+  name: string
+): RecentProject[] {
+  const key = normalizePathForCompare(vaultPath)
+  return list.map((entry) =>
+    normalizePathForCompare(entry.vaultPath) === key ? { ...entry, name } : entry
+  )
+}
+
 /** Adds `entry` to the front of `list` (most-recently-used order),
  * de-duplicating by `vaultPath` (normalized — see `normalizePathForCompare`)
  * and capping the result at `MAX_RECENTS` entries. */

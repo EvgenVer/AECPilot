@@ -511,7 +511,17 @@ const IMPLEMENTED: Record<string, unknown> = {
   getPathForFile: undefined,
   glassSupported: undefined,
   quickEntry: undefined,
-  settings: undefined,
+  // Their «default directory of new chats» is the open project's folder (task T125, UR46):
+  // the draft is shown in its project before the first message. There is nothing to pick,
+  // so the settings row that writes it is not registered.
+  settings: {
+    async getDefaultProjectDir() {
+      const dir = (await window.aecpilot.getCurrentProject())?.vaultPath ?? null
+      return { defaultLabel: '', dir, resolvedCwd: dir ?? '' }
+    },
+    pickDefaultProjectDir: () => Promise.resolve({ canceled: true, dir: null }),
+    setDefaultProjectDir: () => Promise.reject(new Error('the open project is the default folder'))
+  },
   translucencySupported: undefined,
   uninstall: undefined,
   updates: undefined,
