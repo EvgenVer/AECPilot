@@ -30,6 +30,8 @@ export interface GatewayClientOptions {
   url?: string
   /** A fresh dial per connection attempt (the single gateway); wins over `url`. */
   dial?: () => Promise<GatewayDial>
+  /** This app and the core are on one machine (task T126): declared on every connection. */
+  desktopLocal?: boolean
   /** Default timeout (ms) for `request()` calls that don't override it. */
   requestTimeoutMs?: number
   /** Reconnect backoff floor (ms). Default 500. */
@@ -174,6 +176,7 @@ function openRequestsOf(result: unknown): GatewayServerRequest[] {
 export class GatewayClient {
   private readonly url: string | undefined
   private readonly dial: (() => Promise<GatewayDial>) | undefined
+  private readonly desktopLocal: boolean
   private readonly defaultRequestTimeoutMs: number
   private readonly reconnectMinDelayMs: number
   private readonly reconnectMaxDelayMs: number
@@ -197,6 +200,7 @@ export class GatewayClient {
   constructor(options: GatewayClientOptions) {
     this.url = options.url
     this.dial = options.dial
+    this.desktopLocal = options.desktopLocal ?? false
     if (!this.url && !this.dial) throw new Error('GatewayClient needs a url or a dial')
     this.defaultRequestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS
     this.reconnectMinDelayMs = options.reconnectMinDelayMs ?? DEFAULT_RECONNECT_MIN_DELAY_MS
@@ -406,6 +410,12 @@ export class GatewayClient {
         // `gateway.ready`, в том числе после переподключения. Старое ядро
         // отвечает -32601 — это не ошибка.
         this.request('client.capabilities', { server_requests: true }).catch(() => undefined)
+        // Core 1.0 (task T126, UR69): only a client that says it is the app on the core's own
+        // machine may answer a finished routine from the Inbox. A call of its own, as in their
+        // client: a core without the field refuses just this one.
+        if (this.desktopLocal) {
+          this.request('client.capabilities', { desktop_local: true }).catch(() => undefined)
+        }
         this.connectResolve?.()
         this.connectResolve = undefined
         this.connectReject = undefined

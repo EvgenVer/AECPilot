@@ -1449,7 +1449,10 @@ async function connectGateway(url: GatewayTarget): Promise<void> {
   // main, so a re-dial after the machine wakes (task 3.28) has something to
   // dial; it never crosses IPC and is never logged.
   gatewayUrl = url
-  gateway = new GatewayClient(typeof url === 'string' ? { url } : { dial: url.dial })
+  // A dial with tickets is the gateway of this machine; an address may be anyone's.
+  gateway = new GatewayClient(
+    typeof url === 'string' ? { url } : { dial: url.dial, desktopLocal: true }
+  )
   replayWatermark = EMPTY_WATERMARK
   lastGatewayReady = null
   gateway.onEvent((event: GatewayEvent) => {
@@ -5448,9 +5451,6 @@ ipcMain.handle('scan:get-state', async () => {
 
 ipcMain.handle('project:list-recents', () => loadRecents())
 
-// Task 1.7: lists the current project's connected sources. Empty array if no
-// project is open or the config can't be read/validated.
-ipcMain.handle('sources:list', () => {
 /** A folder the person picked in a dialog or this installation already opened as a project.
  *  Both lists are written by the main process only (finding D-47, task T125). */
 function isKnownProject(vaultPath: string): boolean {
@@ -5496,6 +5496,9 @@ ipcMain.handle('project:forget', (_event, payload: unknown) => {
   return { ok: true }
 })
 
+// Task 1.7: lists the current project's connected sources. Empty array if no
+// project is open or the config can't be read/validated.
+ipcMain.handle('sources:list', () => {
   // Источники — это папки ЭТОЙ машины, которые читают наши расширения. Их
   // запускает само ядро, значит при удалённом ядре они живут там же, и здешний
   // список к его работе отношения не имеет (решение 3.13a: серверная поставка,

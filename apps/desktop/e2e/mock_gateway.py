@@ -54,6 +54,8 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
+import mock_inbox
+import mock_projects
 from mock_rest import (
     FORM_PAGE_SERVED,
     PREVIEW_OPEN_REQUESTS,
@@ -1174,9 +1176,13 @@ async def handle(connection: ServerConnection) -> None:
             # регулярных задач нет, комнат нет, виртуального экрана для браузера агента нет
             # (на Windows ядро и само отвечает `supported: false`).
             elif method == "inbox.list":
-                await checked_result(
-                    connection, request_id, method, {"items": [], "unread_count": 0}
-                )
+                await checked_result(connection, request_id, method, mock_inbox.listing())
+            elif method == "inbox.read":
+                marked = mock_inbox.mark(request.get("params") or {})
+                if marked is None:
+                    await send_error(connection, request_id, 4004, "not_found")
+                else:
+                    await checked_result(connection, request_id, method, marked)
             elif method == "groups.list":
                 await checked_result(connection, request_id, method, {"rooms": []})
             elif method == "display.status":
@@ -1201,6 +1207,9 @@ async def handle(connection: ServerConnection) -> None:
                 # which it never takes against the core. Listed, so a NEW method the
                 # window starts calling shows up as MOCK_UNKNOWN_METHOD instead.
                 print("MOCK_NOT_MODELLED " + method, flush=True)
+                if (request.get("params") or {}).get("desktop_local") is True:
+                    # Without it the core refuses a reply to an Inbox result (task T126).
+                    print("MOCK_DESKTOP_LOCAL", flush=True)
                 await send_error(connection, request_id, -32601, f"method not found: {method}")
             elif method == "session.close":
                 await connection.send(

@@ -186,6 +186,10 @@ export const CORE_OPT_OUTS: readonly CoreOptOut[] = [
     value: false,
     what: 'the external-login adoption opt-out'
   },
+  // Core 1.0 (task T126): for a window that declares itself local the core's first boot would
+  // record its own first-run guide as due and reserve the Nous trial outside the profile
+  // (`latch_first_install`). We have our own first-run window; an explicit `false` stops both.
+  { path: ['onboarding', 'run'], value: false, what: 'the core first-run guide opt-out' },
   // Размещённые коннекторы Nous — HX3; MCP-серверы во вкладке остаются.
   { path: ['tools', 'connectors', 'enabled'], value: false, what: 'the Nous connectors opt-out' },
   // Общая телеметрия для Nous — HX31. У ядра уже `false`; закреплено, чтобы смена

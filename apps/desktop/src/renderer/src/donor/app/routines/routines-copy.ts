@@ -4,6 +4,7 @@
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
+ *   [2] the «nothing selected» note (en, ru) names our default, the Inbox (task T126, UR69)
  *   [5] their product name in user-visible strings → ours (SPEC C12)
  * (no other edits)
  */
@@ -248,7 +249,8 @@ const en: RoutinesCopy = {
   customHint: 'Say it in plain words, like “every 2 hours” or “every monday 9am”.',
   customHintDeveloper: 'Plain words like “every 2 hours”, or a cron expression like “0 9 * * 1-5”.',
   everyRunKept: 'Every run is also kept in Runs',
-  nothingSelected: 'Nothing selected? Results are still saved in Runs.',
+  nothingSelected:
+    'Nothing selected? A new routine reports to the Inbox; an existing one keeps its results in Runs.',
   agentChat: agent => `Chat with ${agent}`,
   needsHomeChannel: 'Set a home channel first',
   noChannels: 'No messaging channel is connected to this agent yet.',
@@ -1272,7 +1274,8 @@ const ru: RoutinesCopy = {
   customHint: 'Опишите простыми словами, например «every 2 hours» или «every monday 9am».',
   customHintDeveloper: 'Простые слова, например «every 2 hours», или cron-выражение, например «0 9 * * 1-5».',
   everyRunKept: 'Каждый запуск сохраняется в истории',
-  nothingSelected: 'Ничего не выбрано? Результаты всё равно сохранятся в истории запусков.',
+  nothingSelected:
+    'Ничего не выбрано? Новая задача пришлёт результаты во «Входящие»; у уже созданной они останутся в истории запусков.',
   agentChat: agent => `Чат с ${agent}`,
   needsHomeChannel: 'Сначала задайте основной канал',
   noChannels: 'К этому агенту пока не подключён ни один мессенджер.',

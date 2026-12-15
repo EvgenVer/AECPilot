@@ -121,6 +121,20 @@ describe('GatewayClient event parsing (fixture frames, no network)', () => {
     )
   })
 
+  it('says it is on the core’s machine only when told so (T126)', () => {
+    const declared = (desktopLocal?: boolean): boolean => {
+      FakeWebSocket.instances = []
+      // @ts-expect-error — fake transport is intentionally not a full WebSocket
+      globalThis.WebSocket = FakeWebSocket
+      void new GatewayClient({ url: 'ws://fixture', desktopLocal }).connect()
+      const socket = FakeWebSocket.instances[0]
+      socket.emit(frame('gateway.ready'))
+      return socket.sent.some((raw) => raw.includes('"desktop_local":true'))
+    }
+    expect(declared(true)).toBe(true)
+    expect(declared()).toBe(false)
+  })
+
   it('dispatches message.delta with typed payload.text', () => {
     const { socket, client } = makeConnectedClient()
     const events: GatewayEvent[] = []

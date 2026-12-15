@@ -69,4 +69,10 @@ const OVERRIDES: Record<string, string> = {
  *  личности, `custom` — любую названную. */
 export const NO_INTRO_LINE: Translations['intro'] = { stock: { none: [''] }, custom: () => [''] }
 
-export const en = debrandTranslations({ ...donorEn, intro: NO_INTRO_LINE }, OVERRIDES)
+/** T126 (UR69): the Inbox is a destination of a routine; their catalog names only channels. */
+const cron: Translations['cron'] = {
+  ...donorEn.cron,
+  deliveryLabels: { ...donorEn.cron.deliveryLabels, inbox: 'Inbox' }
+}
+
+export const en = debrandTranslations({ ...donorEn, cron, intro: NO_INTRO_LINE }, OVERRIDES)

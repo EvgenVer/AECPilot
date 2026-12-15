@@ -151,8 +151,14 @@ export const RU_FILL: TranslationOverride<Translations> = {
     lastRunFailed: 'Последний запуск не удался:',
     editJob: 'Изменить задание',
     runAgain: 'Запустить снова',
-    deliveryLabels: { email: 'Эл. почта' },
+    deliveryLabels: { email: 'Эл. почта', inbox: 'Входящие' },
     overdueSince: 'Просрочено с:'
+  },
+  // Task T126: their Inbox texts keep the old name of the section («Запланированные задачи»).
+  inbox: {
+    emptyDesc:
+      'Здесь появляются результаты регулярных задач, которые отправляют их во «Входящие». Куда отправлять результат, выбирается в самой задаче — раздел «Регулярные задачи».',
+    newResultsTitle: (count: number) => `Новых результатов регулярных задач: ${count}`
   },
   sidebar: {
     storageCorrupt: {
@@ -215,6 +221,14 @@ export const RU_FILL: TranslationOverride<Translations> = {
     bundledLocalDesc: 'Ядро агента, встроенное в приложение, — это и есть локальная установка.'
   },
   settings: {
+    notifications: {
+      kinds: {
+        inbox: {
+          label: 'Результаты регулярных задач',
+          description: 'Регулярная задача завершилась, её результат во «Входящих».'
+        }
+      }
+    },
     nav: { providerLocalModels: 'Локальные модели' },
     config: { showOptions: 'Показать параметры' },
     appearance: {

@@ -30,6 +30,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import mock_inbox
+
 DAY = 86400
 
 # A page with something to click and something to type into — the target for
@@ -57,6 +59,11 @@ SESSIONS_REVISION = 0
 
 def sessions_revision() -> int:
     return SESSIONS_REVISION
+
+
+def touch_sessions() -> None:
+    global SESSIONS_REVISION
+    SESSIONS_REVISION += 1
 
 
 FORM_PAGE = """<!doctype html>
@@ -284,6 +291,7 @@ def _env_row(description: str, provider: str, label: str, redacted: str | None =
 
 
 SESSION_PATH = re.compile(r"^/api/sessions/([^/]+)$")
+CRON_JOB_PATH = re.compile(r"^/api/cron/jobs/([^/]+)(/runs|/trigger)?$")
 EXPORT_PATH = re.compile(r"^/api/profiles/([^/]+)/export$")
 MESSAGES_PATH = re.compile(r"^/api/sessions/([^/]+)/messages$")
 
@@ -553,7 +561,18 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/api/cron/jobs":
             # Ядро отдаёт список задач массивом (их `api/cron.ts`); объект ронял
             # страницу расписаний в границу ошибок (проход языков T27, 2026-10-20).
-            self._send(200, [])
+            self._send(200, mock_inbox.JOBS)
+            return
+
+        if route == "/api/cron/delivery-targets":
+            local = {"id": "local", "name": "Local (save only)", "home_target_set": True}
+            self._send(200, {"targets": [{**local, "home_env_var": None}]})
+            return
+
+        match = CRON_JOB_PATH.match(route)
+        if match and mock_inbox.find(match.group(1)):
+            runs = match.group(2) == "/runs"
+            self._send(200, {"runs": []} if runs else mock_inbox.find(match.group(1)))
             return
 
         # Модельные маршруты. Отвечать на них надо не ради самих экранов
@@ -835,8 +854,7 @@ class Handler(BaseHTTPRequestHandler):
                     for field in ("archived", "pinned", "unread"):
                         if field in body:
                             row[field] = bool(body[field])
-                    global SESSIONS_REVISION
-                    SESSIONS_REVISION += 1
+                    touch_sessions()
                     self._send(200, {"ok": True})
                     return
 
@@ -884,6 +902,25 @@ class Handler(BaseHTTPRequestHandler):
 
         if route == "/api/profiles/active":
             self._send(200, {"ok": True, "active": "default"})
+            return
+
+        # Task T126 (UR69): a routine made in the window, and its run on demand.
+        if route == "/api/cron/jobs":
+            job = mock_inbox.create(body)
+            print(f"MOCK_CRON create deliver={job['deliver']}", flush=True)
+            self._send(200, job)
+            return
+
+        match = CRON_JOB_PATH.match(route)
+        if match and match.group(2) == "/trigger" and mock_inbox.find(match.group(1)):
+            job = mock_inbox.find(match.group(1))
+            filed = mock_inbox.run(job)
+            if filed:
+                register_session(filed)
+                remember_message(filed, "user", job["prompt"])
+                remember_message(filed, "assistant", mock_inbox.ANSWER)
+                touch_sessions()
+            self._send(200, job)
             return
 
         # Task 3F.6, position 26.6.3. `POST /api/profiles/{name}/export`: the

@@ -45,6 +45,7 @@ import { askWebhookConsent } from '../aec/webhook-consent/store'
 import { cronWriteKind } from '../aec/cron-tick-notice/cron-tick-notice-pure'
 import { cronContinuityEnabled } from '../aec/cron-continuity/store'
 import { withContinuity } from '../aec/cron-continuity/continuity-pure'
+import { withInboxDelivery, withInboxTarget } from '../aec/cron-inbox/inbox-delivery'
 
 import { noticePreviewLeftSandbox } from '../aec/preview-export/left-sandbox-notice'
 import { localPreviewTarget } from '../donor/lib/local-preview'
@@ -428,8 +429,11 @@ const IMPLEMENTED: Record<string, unknown> = {
     // the create their screen already makes, rather than in a form field we are
     // not allowed to add to a vendored file. An existing `context_from` is left
     // alone: a job chained to ANOTHER job is not this switch's business.
+    // T126 (UR69): a new routine without a destination reports to the Inbox.
     const body =
-      cronWrite === 'create' ? withContinuity(request.body, cronContinuityEnabled()) : request.body
+      cronWrite === 'create'
+        ? withInboxDelivery(request.path, withContinuity(request.body, cronContinuityEnabled()))
+        : request.body
 
     const answer = gatewayBridge().rest<T>(request.path, {
       method: method as 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
@@ -442,6 +446,9 @@ const IMPLEMENTED: Record<string, unknown> = {
     // по той же причине, что и оба гейта выше: правка вендорного файла умерла бы
     // при следующем переносе. Уже ВКЛЮЧЁННЫЙ канал не прячется никогда — иначе
     // у человека пропал бы выключатель от того, что прямо сейчас работает.
+    if (method === 'GET' && restPath(request.path).endsWith('/api/cron/delivery-targets')) {
+      return answer.then((value) => withInboxTarget(value) as T)
+    }
     return isPlatformListing(request)
       ? answer.then((value) => {
           rememberPlatformNames(value)
