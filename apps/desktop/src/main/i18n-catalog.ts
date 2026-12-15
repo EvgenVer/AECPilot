@@ -528,6 +528,10 @@ const ru = {
     `локальная модель падала трижды за 10 минут и больше не перезапускается: ${detail}`,
   'provider.noMemoryModels': (place: string) =>
     `у своего адреса не выбраны модели памяти — укажите их в ${place}`,
+  'provider.noMemoryLlm': (place: string) =>
+    `не выбрана модель, которая записывает факты памяти, — укажите её в ${place}`,
+  'provider.localNotStarted': (model: string) =>
+    `локальная модель «${model}» ещё ни разу не запускалась — память заработает, как только она поднимется`,
   'provider.dimsUnknown': (model: string, place: string) =>
     `ширина вектора модели «${model}» не измерена — выберите модель заново в ${place}`,
   'provider.warnIndexModel': (from: string, to: string) =>
@@ -536,7 +540,8 @@ const ru = {
     'в индикаторе индекса, с ценой до запуска.',
   'provider.warnMemoryModel': (from: string, to: string) =>
     `Память записана моделью «${from}», с этим выбором — «${to}». ` +
-    'Прежние факты не будут видны, пока модель не возвращена; удалены они не будут.',
+    `После сохранения «${to}» пересчитает все запомненные факты: тексты не меняются, а пока ` +
+    'пересчёт идёт, агент вспоминает не всё.',
   'provider.notHttp': (url: string) => `адрес «${url}» не http(s)`,
   'provider.keyNotSet': (envVar: string) => `ключ ${envVar} не задан`,
   'provider.answered': (status: number) => `провайдер ответил ${status}`,
@@ -1058,6 +1063,10 @@ const en: Catalog = {
     `the local model crashed three times in 10 minutes and is no longer restarted: ${detail}`,
   'provider.noMemoryModels': (place) =>
     `no memory models are chosen for the custom address — set them in ${place}`,
+  'provider.noMemoryLlm': (place) =>
+    `no model is chosen to write memory facts — set it in ${place}`,
+  'provider.localNotStarted': (model) =>
+    `the local model “${model}” has never been started — memory works as soon as it is up`,
   'provider.dimsUnknown': (model, place) =>
     `the vector width of the model “${model}” has not been measured — choose the model again in ${place}`,
   'provider.warnIndexModel': (from, to) =>
@@ -1066,7 +1075,8 @@ const en: Catalog = {
     'in the index indicator, with the cost shown before it starts.',
   'provider.warnMemoryModel': (from, to) =>
     `Memory was written with the model “${from}”; with this choice — “${to}”. ` +
-    'The earlier facts will not be visible until the model is restored; they will not be deleted.',
+    `After saving, “${to}” re-embeds every remembered fact: the texts stay the same, and ` +
+    'until it is done the agent does not recall everything.',
   'provider.notHttp': (url) => `the address “${url}” is not http(s)`,
   'provider.keyNotSet': (envVar) => `the key ${envVar} is not set`,
   'provider.answered': (status) => `the provider answered ${status}`,

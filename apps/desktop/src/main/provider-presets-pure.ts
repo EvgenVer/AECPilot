@@ -197,6 +197,10 @@ export interface MemoryProviderSettings {
   llmModel: string
   embeddingModel: string
   embeddingDims: number
+  /** Task T127 (UR70): the vectors may come from the app's own model while the facts are
+   *  written by the provider. Absent — the same address and key as the LLM. */
+  embeddingBaseUrl?: string
+  embeddingKeyEnvVar?: string
 }
 
 /** Memory embedders per preset, with the vector width. OpenAI keeps the model the
@@ -270,6 +274,8 @@ export interface MemoryChoice {
   baseUrl?: string
   keyEnvVar?: string
   llm?: string
+  /** Task T127 (UR70): vectors from the app's own model, facts from `provider`. */
+  embeddingProvider?: typeof LOCAL_PROVIDER
   embedding?: string
   /** Measured once when a non-preset embedder is chosen (task 3G.52). */
   embeddingDims?: number
@@ -341,9 +347,13 @@ export function parseDataProviders(json: string | null): DataProviders {
       baseUrl: text(memory.base_url),
       keyEnvVar: text(memory.key_env),
       llm: text(memory.llm),
-      embedding: text(memory.embedding),
-      embeddingDims:
-        typeof dims === 'number' && Number.isFinite(dims) && dims > 0 ? dims : undefined
+      ...(memory.embedding_provider === LOCAL_PROVIDER
+        ? { embeddingProvider: LOCAL_PROVIDER }
+        : {
+            embedding: text(memory.embedding),
+            embeddingDims:
+              typeof dims === 'number' && Number.isFinite(dims) && dims > 0 ? dims : undefined
+          })
     })
   }
 }
@@ -383,6 +393,22 @@ export type RagResolution =
 export interface LocalEmbeddingTarget {
   baseUrl: string
   model: string
+  /** Vector width, measured at the server's first start; absent until then. */
+  dims?: number
+}
+
+/** Memory's vectors come from the app's own model: said so, or memory follows an index
+ *  that does (task T127, UR70; the owner's decision of 2026-12-04). */
+export function memoryEmbedsLocally(choices: DataProviders): boolean {
+  const { rag, memory } = choices
+  return memory.provider === 'rag'
+    ? rag.provider === LOCAL_PROVIDER
+    : memory.embeddingProvider === LOCAL_PROVIDER
+}
+
+/** Whether the app's embedding server has anyone to work for. */
+export function needsLocalEmbeddings(choices: DataProviders): boolean {
+  return choices.rag.provider === LOCAL_PROVIDER || memoryEmbedsLocally(choices)
 }
 
 /** The extraction choice — its own provider, or the embeddings' one. */
@@ -477,10 +503,33 @@ export type MemoryResolution =
   { ok: true; settings: MemoryProviderSettings } | { ok: false; reason: string }
 
 /** What the Mem0 layer is written with: its own provider, or RAG's by default. */
-export function memoryProvider(agent: ProfileProvider, choices: DataProviders): MemoryResolution {
+export function memoryProvider(
+  agent: ProfileProvider,
+  choices: DataProviders,
+  local: LocalEmbeddingTarget | null = null
+): MemoryResolution {
   const choice = choices.memory
   const resolved = dataSectionProvider(agent, choices, 'memory')
   if (!resolved.ok) return resolved
+  if (memoryEmbedsLocally(choices)) {
+    const llm = choice.llm ?? resolved.models?.aux
+    // Never a cloud embedder instead: the person asked for vectors made on this computer.
+    if (!local) return { ok: false, reason: mainT('provider.localNotReady', settingsPlace()) }
+    if (!llm) return { ok: false, reason: mainT('provider.noMemoryLlm', settingsPlace()) }
+    if (!local.dims) return { ok: false, reason: mainT('provider.localNotStarted', local.model) }
+    return {
+      ok: true,
+      settings: {
+        baseUrl: resolved.baseUrl,
+        keyEnvVar: resolved.keyEnvVar,
+        llmModel: llm,
+        embeddingModel: local.model,
+        embeddingDims: local.dims,
+        embeddingBaseUrl: local.baseUrl,
+        embeddingKeyEnvVar: LOCAL_KEY_ENV
+      }
+    }
+  }
   const preset = resolved.id === 'custom' ? null : MEMORY_EMBEDDERS[resolved.id]
   const llmModel = choice.llm ?? resolved.models?.aux
   const embeddingModel = choice.embedding ?? preset?.model
@@ -533,6 +582,7 @@ export function serializeDataProviders(choices: DataProviders): {
       base_url: memory.baseUrl,
       key_env: memory.keyEnvVar,
       llm: memory.llm,
+      embedding_provider: memory.embeddingProvider,
       embedding: memory.embedding,
       embedding_dims: memory.embeddingDims
     }) as Record<string, string | number>
@@ -588,9 +638,8 @@ export function dataSectionProvider(
   return resolveChoice(agent, memorySource(choices))
 }
 
-/** Where memory takes its provider from. «As RAG» with local embeddings follows
- *  the extraction provider (task T83): memory needs a model that writes facts, and
- *  its store keeps its own embeddings — the local server serves the index only. */
+/** Who writes the facts. «As RAG» with local embeddings follows the extraction provider
+ *  (task T83): the local model only makes vectors (`memoryEmbedsLocally`). */
 function memorySource(choices: DataProviders): {
   provider: 'agent' | PresetProviderId
   baseUrl?: string
@@ -626,8 +675,10 @@ export function parseEmbeddingWidth(answer: unknown): number | null {
 /** The memory embedding model the choice writes with; `null` — no provider. */
 export function memoryEmbeddingModel(
   agent: ProfileProvider,
-  choices: DataProviders
+  choices: DataProviders,
+  local: LocalEmbeddingTarget | null = null
 ): string | null {
+  if (memoryEmbedsLocally(choices)) return local?.model ?? null
   const resolved = dataSectionProvider(agent, choices, 'memory')
   if (!resolved.ok) return null
   const preset = resolved.id === 'custom' ? null : MEMORY_EMBEDDERS[resolved.id]
@@ -664,6 +715,8 @@ export function embeddingProbeTarget(
   agent: ProfileProvider,
   choices: DataProviders
 ): { baseUrl: string; keyEnvVar: string; model: string } | null {
+  // The local server's width is measured when it starts, not by the save.
+  if (memoryEmbedsLocally(choices)) return null
   const resolved = dataSectionProvider(agent, choices, 'memory')
   if (!resolved.ok) return null
   const model = memoryEmbeddingModel(agent, choices)
@@ -675,8 +728,8 @@ export function embeddingProbeTarget(
 
 /** What changes in stored vectors if the choice is saved — asked BEFORE the save.
  *  The index: vectors of different models are not comparable, so it will ask to be
- *  rebuilt (task 3G.7). Memory: its store is per model (`mem0-<model>`), so facts
- *  written before stay out of sight until the model is returned — not deleted. */
+ *  rebuilt (task 3G.7). Memory: the facts already written are re-embedded by the new
+ *  model (task T127) — it reads them all, which the person should know beforehand. */
 export function embeddingChangeWarnings(input: {
   agent: ProfileProvider
   saved: DataProviders
@@ -693,8 +746,8 @@ export function embeddingChangeWarnings(input: {
   if (from && to && to !== from && !(index.projectModel ?? '').trim()) {
     warnings.push(mainT('provider.warnIndexModel', from, to))
   }
-  const memoryFrom = memoryEmbeddingModel(agent, saved)
-  const memoryTo = memoryEmbeddingModel(agent, next)
+  const memoryFrom = memoryEmbeddingModel(agent, saved, input.local ?? null)
+  const memoryTo = memoryEmbeddingModel(agent, next, input.local ?? null)
   if (memoryFrom && memoryTo && memoryFrom !== memoryTo) {
     warnings.push(mainT('provider.warnMemoryModel', memoryFrom, memoryTo))
   }

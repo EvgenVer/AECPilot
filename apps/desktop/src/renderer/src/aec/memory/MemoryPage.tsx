@@ -185,6 +185,15 @@ function ProjectFacts(): React.JSX.Element {
               {t('memoryScreen.factsRefresh')}
             </Button>
           </div>
+          {view.moving && (
+            <p className="text-xs text-(--ui-text-secondary)" role="status">
+              {t(
+                view.moving.failed ? 'memoryScreen.factsMoveStopped' : 'memoryScreen.factsMoving',
+                view.moving.done,
+                view.moving.total
+              )}
+            </p>
+          )}
           {rows.length === 0 ? (
             <p className="text-xs text-(--ui-text-secondary)">
               {t(needle ? 'memoryScreen.factsNoMatch' : 'memoryScreen.factsEmpty')}

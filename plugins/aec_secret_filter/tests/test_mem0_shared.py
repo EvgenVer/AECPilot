@@ -2,8 +2,16 @@
 
 from __future__ import annotations
 
+import sys
+import types
+
 import pytest
-from aec_secret_filter.mem0_shared import keyed_backend, storage_key, with_keys_from_env
+from aec_secret_filter.mem0_shared import (
+    LOCAL_KEY_ENV,
+    keyed_backend,
+    storage_key,
+    with_keys_from_env,
+)
 
 
 class FakeBackend:
@@ -60,6 +68,18 @@ def test_config_on_disk_is_not_changed() -> None:
 def test_missing_key_is_refused_by_name_not_replaced_with_openai() -> None:
     with pytest.raises(ValueError, match="GEMINI_API_KEY"):
         with_keys_from_env(keyed("GEMINI_API_KEY"), secret=lambda _name: "")
+
+
+def test_the_local_server_key_comes_from_the_process_not_a_profile(monkeypatch) -> None:
+    """Task T127: the app hands it to the core process; another bot's scope has no such line."""
+    scope = types.ModuleType("agent.secret_scope")
+    scope.get_secret = lambda _name, default=None: default  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "agent.secret_scope", scope)
+    monkeypatch.setenv(LOCAL_KEY_ENV, "local-1")
+    resolved = with_keys_from_env(
+        {"embedder": {"provider": "openai", "config": {"api_key_env": LOCAL_KEY_ENV}}}
+    )
+    assert resolved["embedder"]["config"]["api_key"] == "local-1"
 
 
 def test_config_without_a_variable_name_passes_as_is() -> None:

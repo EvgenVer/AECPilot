@@ -31,8 +31,12 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 from collections.abc import Callable
+from types import SimpleNamespace
 from typing import Any
+
+from . import mem0_move
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +52,14 @@ def storage_key(oss_config: dict) -> str | None:
     return os.path.normcase(os.path.abspath(os.path.expanduser(str(path))))
 
 
+# Ключ своего сервера эмбеддингов (задача T127): его выдаёт приложение процессу ядра, это не
+# секрет профиля — из области секретов другого бота он не виден.
+LOCAL_KEY_ENV = "AEC_LOCAL_EMBEDDINGS_KEY"
+
+
 def _secret(name: str) -> str:
+    if name == LOCAL_KEY_ENV:
+        return os.environ.get(name, "")
     try:
         from agent.secret_scope import get_secret
     except Exception:  # вне ядра (тесты) — окружение процесса
@@ -84,12 +95,73 @@ def with_keys_from_env(oss_config: dict, secret: Callable[[str], str] = _secret)
     return out
 
 
-def keyed_backend(original: type) -> type:
-    """Наследник их `OSSBackend`, подставляющий ключ по имени переменной."""
+_OTHER_CONFIG = "Local Qdrant storage is already open with a different"
+
+
+def _switch_owner(backend: Any, original: type, oss_config: dict) -> None:
+    """Открывает папку заново с новой моделью — под теми, кто её уже держит (задача T127).
+
+    Их код отказывает: «already open with a different … configuration», пока не
+    закроются прежние разговоры. Настройка памяти у нас одна на профиль, поэтому
+    прежние должны перейти на новую, а не новые — ждать. Прежний владелец остаётся тем
+    же объектом (у него замок и счётчик), меняются его `memory` и `config`."""
+    module = sys.modules[original.__module__]
+    owners = module._LOCAL_QDRANT_MEMORIES
+    path = backend._local_path
+    owner = owners[path]
+    # Порядок замков — как в их `close`: сначала владелец, потом общий.
+    with owner.lock, module._LOCAL_QDRANT_LOCK:
+        previous = owner.memory, owner.config
+        owners.pop(path, None)
+        original._close_memory(SimpleNamespace(_memory=owner.memory))
+        try:
+            original.__init__(backend, oss_config)
+            made = backend._owner
+            owner.memory, owner.config = made.memory, made.config
+        except Exception:
+            dims = previous[1]["vector_store"]["config"].get("embedding_model_dims")
+            owner.memory = original._create_memory(previous[1], dims)
+            owners[path] = owner
+            raise
+        owner.users += 1
+        owners[path] = owner
+        backend._owner, backend._lock = owner, owner.lock
+
+
+def keyed_backend(original: type, move_facts: bool = True) -> type:
+    """Наследник их `OSSBackend`: ключ по имени переменной; смена модели без закрытия
+    разговоров; факты, записанные другой моделью, пересчитываются (`mem0_move.py`)."""
 
     class KeyedOSSBackend(original):  # type: ignore[misc, valid-type]
-        def __init__(self, oss_config: dict, *args: Any, **kwargs: Any) -> None:
-            super().__init__(with_keys_from_env(oss_config), *args, **kwargs)
+        def __init__(self, oss_config: dict, _move: bool = move_facts) -> None:
+            resolved = with_keys_from_env(oss_config)
+            try:
+                super().__init__(resolved)
+            except ValueError as error:
+                if not str(error).startswith(_OTHER_CONFIG) or not self._same_profile():
+                    raise
+                _switch_owner(self, original, resolved)
+            path = getattr(self, "_local_path", None)
+            if _move and path:
+                self._mover = mem0_move.start(path, lambda: type(self)(oss_config, _move=False))
+
+        def _same_profile(self) -> bool:
+            from hermes_constants import get_hermes_home
+
+            owners = sys.modules[original.__module__]._LOCAL_QDRANT_MEMORIES
+            owner = owners.get(self._local_path)
+            return owner is not None and owner.profile == os.path.realpath(get_hermes_home())
+
+        # Их поле; у общей папки память — та, что у владельца СЕЙЧАС, а не при открытии.
+        @property
+        def _memory(self) -> Any:
+            owner = getattr(self, "_owner", None)
+            return owner.memory if owner else self.__dict__.get("_own_memory")
+
+        @_memory.setter
+        def _memory(self, value: Any) -> None:
+            if not getattr(self, "_owner", None):
+                self.__dict__["_own_memory"] = value
 
     KeyedOSSBackend.__name__ = original.__name__
     KeyedOSSBackend.__qualname__ = original.__qualname__
@@ -97,8 +169,9 @@ def keyed_backend(original: type) -> type:
     return KeyedOSSBackend
 
 
-def install_mem0_backend() -> bool:
-    """Ставит наследника на место их `OSSBackend`. Возвращает, встал ли он."""
+def install_mem0_backend(move_facts: bool = True) -> bool:
+    """Ставит наследника на место их `OSSBackend`. Возвращает, встал ли он.
+    `move_facts=False` — для короткого процесса: пересчёт в нём не успел бы."""
     try:
         from plugins.memory import import_provider_module
 
@@ -118,5 +191,5 @@ def install_mem0_backend() -> bool:
         logger.warning("aec-secret-filter: у mem0 нет общего клиента на папку — D-111 вернётся")
     if getattr(original, _GUARD_FLAG, False):
         return True
-    backend_mod.OSSBackend = keyed_backend(original)
+    backend_mod.OSSBackend = keyed_backend(original, move_facts)
     return True

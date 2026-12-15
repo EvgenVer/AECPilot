@@ -25,11 +25,13 @@ import json
 import logging
 from typing import Any
 
+from . import mem0_move
 from .secrets import redact_secrets
 
 logger = logging.getLogger(__name__)
 
 COMMAND = "aec-memory-facts"
+ALL_FACTS = 10_000  # их же потолок для «всё» (`Memory._existing_entities_by_text`)
 
 
 def facts_of(raw: Any) -> list[dict]:
@@ -101,6 +103,21 @@ def open_provider(hermes_home: str | None = None) -> Any:
     return provider
 
 
+def moving_of(backend: Any) -> dict:
+    """Факты, которые ещё пересчитываются новой моделью (задача T127): без этого
+    список после смены модели выглядел бы пустым без объяснения."""
+    state = mem0_move.state_of(getattr(backend, "_local_path", None))
+    if not state or state["done"] >= state["total"]:
+        return {}
+    return {
+        "moving": {
+            "done": state["done"],
+            "total": state["total"],
+            "failed": state["error"] is not None,
+        }
+    }
+
+
 def run(command: str, ident: str, provider: Any) -> dict:
     if command == "list":
         # ПОЛНЫЙ СПИСОК ИХ ИНСТРУМЕНТОМ НЕ БЕРЁТСЯ: `mem0_search` требует запрос и
@@ -120,7 +137,11 @@ def run(command: str, ident: str, provider: Any) -> dict:
             # ФОРМА ФИЛЬТРА ЗАМЕРЕНА, А НЕ УГАДАНА: `get_all(user_id=...)` в mem0
             # 2.0.10 отвечает отказом «Top-level entity parameters … are not
             # supported … Use filters={...}», и их собственный поиск зовётся так же.
-            "facts": facts_of(memory.get_all(filters={"user_id": provider._user_id})),
+            # Без `top_k` Mem0 отдаёт только 20 фактов (найдено в T127).
+            "facts": facts_of(
+                memory.get_all(filters={"user_id": provider._user_id}, top_k=ALL_FACTS)
+            ),
+            **moving_of(backend),
         }
 
     if command == "delete":

@@ -12,8 +12,9 @@ class FakeMemory:
     def __init__(self) -> None:
         self.filters: dict | None = None
 
-    def get_all(self, *, filters: dict) -> dict:
+    def get_all(self, *, filters: dict, top_k: int = 20) -> dict:
         self.filters = filters
+        self.top_k = top_k
         return {
             "results": [
                 {
@@ -178,3 +179,26 @@ def test_команда_регистрируется_в_ядре(monkeypatch: py
 
     aec_secret_filter.register(Ctx())
     assert commands["aec-memory-facts"] is memory_facts.handle
+
+
+# Задача T127: умолчание Mem0 — 20 фактов, и страница «Память» молча обрывалась на них.
+def test_list_asks_for_every_fact_not_the_first_twenty() -> None:
+    provider = FakeProvider()
+    memory_facts.run("list", "", provider)
+    assert provider._backend._memory.top_k >= 1000
+
+
+def test_list_tells_how_many_facts_are_still_being_re_embedded(monkeypatch) -> None:
+    from aec_secret_filter import mem0_move
+
+    provider = FakeProvider()
+    provider._backend._local_path = "/q"
+    state = {"done": 3, "total": 10, "running": True, "error": None}
+    monkeypatch.setitem(mem0_move._STATE, "/q", state)
+    assert memory_facts.run("list", "", provider)["moving"] == {
+        "done": 3,
+        "total": 10,
+        "failed": False,
+    }
+    state["done"] = 10
+    assert "moving" not in memory_facts.run("list", "", provider)

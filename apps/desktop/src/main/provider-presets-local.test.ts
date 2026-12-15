@@ -7,7 +7,10 @@ import {
   dataKeyEnvVars,
   dataSectionProvider,
   embeddingChangeWarnings,
+  embeddingProbeTarget,
+  keepMeasuredWidth,
   memoryProvider,
+  needsLocalEmbeddings,
   parseDataProviders,
   ragProvider,
   serializeDataProviders
@@ -64,9 +67,6 @@ describe('local embeddings in the provider choice (T83)', () => {
       'memory'
     )
     expect(resolved).toMatchObject({ ok: true, id: 'gemini' })
-    expect(memoryProvider(gemini, localChoice({ extraction_provider: 'agent' }))).toMatchObject({
-      ok: true
-    })
   })
 
   it('needs no key variable of its own', () => {
@@ -89,5 +89,72 @@ describe('local embeddings in the provider choice (T83)', () => {
 
   it('has no model list to load: the one model is the downloaded file', () => {
     expect(dataSectionProvider(gemini, localChoice(), 'rag').ok).toBe(false)
+  })
+})
+
+// Task T127 (UR70): memory's vectors by the same local model.
+describe('local embeddings for memory (T127)', () => {
+  const ready = { ...local, dims: 1024 }
+  const ownMemory = (memory: Record<string, unknown>): ReturnType<typeof parseDataProviders> =>
+    parseDataProviders(JSON.stringify({ rag: { provider: 'agent' }, memory }))
+
+  it('«as the index» with a local index: the provider writes facts, the local model embeds', () => {
+    const answer = memoryProvider(gemini, localChoice({ extraction_provider: 'agent' }), ready)
+    expect(answer).toEqual({
+      ok: true,
+      settings: {
+        baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+        keyEnvVar: 'GEMINI_API_KEY',
+        llmModel: expect.any(String),
+        embeddingModel: 'bge-m3',
+        embeddingDims: 1024,
+        embeddingBaseUrl: 'http://127.0.0.1:47821/v1',
+        embeddingKeyEnvVar: 'AEC_LOCAL_EMBEDDINGS_KEY'
+      }
+    })
+  })
+
+  it('chosen for memory alone, and the file keeps the choice', () => {
+    const choice = ownMemory({ provider: 'gemini', embedding_provider: 'local', embedding: 'x' })
+    expect(serializeDataProviders(choice).memory).toEqual({
+      provider: 'gemini',
+      embedding_provider: 'local'
+    })
+    expect(needsLocalEmbeddings(choice)).toBe(true)
+    expect(memoryProvider(gemini, choice, ready)).toMatchObject({
+      ok: true,
+      settings: { embeddingModel: 'bge-m3', embeddingKeyEnvVar: 'AEC_LOCAL_EMBEDDINGS_KEY' }
+    })
+  })
+
+  it('its own provider without the mark keeps the provider embeddings beside a local index', () => {
+    const choice = parseDataProviders(
+      JSON.stringify({ rag: { provider: 'local' }, memory: { provider: 'gemini' } })
+    )
+    const answer = memoryProvider(gemini, choice, ready)
+    expect(answer).toMatchObject({ ok: true, settings: { embeddingModel: 'gemini-embedding-2' } })
+    expect(answer.ok && answer.settings.embeddingBaseUrl).toBeUndefined()
+  })
+
+  it('refuses in words, never with a cloud embedder, until the model is there and measured', () => {
+    const choice = localChoice({ extraction_provider: 'agent' })
+    expect(memoryProvider(gemini, choice, null).ok).toBe(false)
+    expect(memoryProvider(gemini, choice, local).ok).toBe(false)
+  })
+
+  it('warns that the facts are re-embedded, and measures nothing at the save', () => {
+    const saved = parseDataProviders(null)
+    const next = ownMemory({ provider: 'gemini', embedding_provider: 'local' })
+    const warnings = embeddingChangeWarnings({
+      agent: gemini,
+      saved,
+      next,
+      index: { builtWith: null, projectModel: null },
+      local: ready
+    })
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toMatch(/gemini-embedding-2.*bge-m3/)
+    expect(embeddingProbeTarget(gemini, next)).toBeNull()
+    expect(keepMeasuredWidth(gemini, saved, next).memory.embeddingDims).toBeUndefined()
   })
 })

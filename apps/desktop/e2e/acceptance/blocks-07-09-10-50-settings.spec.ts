@@ -33,7 +33,7 @@ const hermesHome = mkdtempSync(join(tmpdir(), 'aecpilot-e2e-home-'))
 const stand = standFixture({
   mode: 'mock',
   label: 'blocks-07-09-10-50',
-  env: { AEC_HERMES_HOME: hermesHome }
+  profileDir: hermesHome
 })
 
 /** Красный квадрат 64×64 — картинка для ответа агента (позиция 50.2.1). */

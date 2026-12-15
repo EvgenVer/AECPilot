@@ -318,6 +318,27 @@ describe("провайдер памяти по выбору человека", (
     expect(memoryCollection("text-embedding-3-small")).toBe("mem0");
   });
 
+  // Задача T127 (UR70): векторы — своя модель, факты — провайдер.
+  it("у эмбеддингов может быть свой адрес и своя переменная ключа", () => {
+    const provider = {
+      ...gemini,
+      embeddingModel: "bge-m3",
+      embeddingDims: 1024,
+      embeddingBaseUrl: "http://127.0.0.1:47821/v1",
+      embeddingKeyEnvVar: "AEC_LOCAL_EMBEDDINGS_KEY",
+    };
+    const { oss } = buildMem0Json({}, { baseUrl: "x", vectorPath: "/q", provider });
+    expect(oss.llm.config.openai_base_url).toBe(gemini.baseUrl);
+    expect(oss.llm.config.api_key_env).toBe("GEMINI_API_KEY");
+    expect(oss.embedder.config).toEqual({
+      model: "bge-m3",
+      embedding_dims: 1024,
+      openai_base_url: "http://127.0.0.1:47821/v1",
+      api_key_env: "AEC_LOCAL_EMBEDDINGS_KEY",
+    });
+    expect(oss.vector_store.config.collection_name).toBe("mem0-bge-m3");
+  });
+
   it("без провайдера — прежняя настройка, байт в байт", () => {
     expect(buildMem0Json({}, { baseUrl: "u", vectorPath: "/q", provider: null })).toEqual(
       buildMem0Json({}, { baseUrl: "u", vectorPath: "/q" }),

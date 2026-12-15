@@ -466,7 +466,7 @@ describe('модели из списка провайдера (3G.52)', () => {
     expect(warnings).toHaveLength(2)
     expect(warnings[0]).toContain('«gemini-embedding-2»')
     expect(warnings[0]).toContain('перестройку')
-    expect(warnings[1]).toContain('Прежние факты не будут видны')
+    expect(warnings[1]).toContain('пересчитает все запомненные факты')
   })
 
   it('без индекса, с моделью проекта или без смены — предупреждений нет', () => {

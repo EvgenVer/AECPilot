@@ -208,6 +208,8 @@ export default function DataProvidersDialog(): React.JSX.Element | null {
   // Задача T83: эмбеддинги от своей локальной модели. Она только строит векторы,
   // поэтому модель разбора тогда всегда у отдельного провайдера.
   const local = draft.rag.provider === 'local'
+  // Задача T127 (UR70): векторы памяти — тоже ею; «как у индекса» идёт за ним само.
+  const memoryLocal = draft.memory.embedding_provider === 'local'
   // Задача T80 (UR53): модель разбора — у другого провайдера, чем эмбеддинги.
   // Эмбеддинги могут стоять на локальном сервере без ключа, а разбор — у облака.
   const extractionSeparate = !!draft.rag.extraction_provider
@@ -554,7 +556,10 @@ export default function DataProvidersDialog(): React.JSX.Element | null {
                       className={selectClass}
                       id="data-memory"
                       onChange={(event) => {
-                        setMemory({ provider: event.target.value as MemoryChoice['provider'] })
+                        setMemory({
+                          provider: event.target.value as MemoryChoice['provider'],
+                          ...(memoryLocal ? { embedding_provider: 'local' } : {})
+                        })
                         forget('memory')
                       }}
                       value={draft.memory.provider}
@@ -582,6 +587,29 @@ export default function DataProvidersDialog(): React.JSX.Element | null {
                     )}
                     {memoryHasProvider && (
                       <>
+                        <label className="flex items-center gap-2 text-xs text-(--ui-text-primary)">
+                          <input
+                            checked={memoryLocal}
+                            onChange={(event) =>
+                              setMemory({
+                                ...draft.memory,
+                                embedding: undefined,
+                                embedding_dims: undefined,
+                                embedding_provider: event.target.checked ? 'local' : undefined
+                              })
+                            }
+                            type="checkbox"
+                          />
+                          {t('dataProviders.memoryLocal')}
+                        </label>
+                        {memoryLocal && (
+                          <>
+                            <p className="text-xs text-(--ui-text-secondary)">
+                              {t('dataProviders.memoryLocalHint')}
+                            </p>
+                            {!local && <LocalEmbeddingsPanel />}
+                          </>
+                        )}
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           <Field
                             id="data-memory-llm"
@@ -591,14 +619,16 @@ export default function DataProvidersDialog(): React.JSX.Element | null {
                             placeholder={memoryPreset?.memoryLlm}
                             value={draft.memory.llm ?? ''}
                           />
-                          <Field
-                            id="data-memory-embedding"
-                            label={t('dataProviders.memoryEmbedding')}
-                            models={models.memory}
-                            onChange={(value) => setMemory({ ...draft.memory, embedding: value })}
-                            placeholder={memoryPreset?.memoryEmbedding}
-                            value={draft.memory.embedding ?? ''}
-                          />
+                          {!memoryLocal && (
+                            <Field
+                              id="data-memory-embedding"
+                              label={t('dataProviders.memoryEmbedding')}
+                              models={models.memory}
+                              onChange={(value) => setMemory({ ...draft.memory, embedding: value })}
+                              placeholder={memoryPreset?.memoryEmbedding}
+                              value={draft.memory.embedding ?? ''}
+                            />
+                          )}
                         </div>
                         {modelsRow('memory')}
                       </>
@@ -607,11 +637,13 @@ export default function DataProvidersDialog(): React.JSX.Element | null {
                 )}
                 {!separate && memoryPreset && (
                   <p className="text-xs text-(--ui-text-secondary)">
-                    {t(
-                      'dataProviders.memoryModels',
-                      memoryPreset.memoryLlm,
-                      memoryPreset.memoryEmbedding
-                    )}
+                    {local
+                      ? t('dataProviders.memoryModelsLocal', memoryPreset.memoryLlm)
+                      : t(
+                          'dataProviders.memoryModels',
+                          memoryPreset.memoryLlm,
+                          memoryPreset.memoryEmbedding
+                        )}
                   </p>
                 )}
               </section>

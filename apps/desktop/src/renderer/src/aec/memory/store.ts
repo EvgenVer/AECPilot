@@ -6,7 +6,7 @@
 
 import { atom } from 'nanostores'
 
-import type { MemoryFact } from '../../../../shared/ipc'
+import type { MemoryFact, MemoryFactsMoving } from '../../../../shared/ipc'
 import { requestFreshSession } from '../../donor/store/profile'
 import { MEMORY_PAGE, openWorkspacePage } from '../workspace-pages'
 
@@ -84,6 +84,8 @@ export interface MemoryFactsView {
   busy: boolean
   error: string
   facts: MemoryFact[]
+  /** Факты ещё пересчитываются новой моделью (T127). */
+  moving?: MemoryFactsMoving
   state: 'failed' | 'idle' | 'open' | 'reading'
 }
 
@@ -106,13 +108,41 @@ export const $memoryFactsCount = atom<null | number>(null)
 // человек попадает в НОВЫЙ сеанс; прежняя переписка остаётся в истории.
 let factDeleted = false
 
+let movingTimer: ReturnType<typeof setTimeout> | undefined
+
+/** Пока факты пересчитываются, список дочитывается сам — без «читаю…» на каждом шаге. */
+function followMoving(): void {
+  if ($memoryFacts.get().state === 'open') void readFacts(true)
+}
+
+function followLater(): void {
+  clearTimeout(movingTimer)
+  movingTimer = setTimeout(followMoving, 2000)
+}
+
 export async function loadMemoryFacts(): Promise<void> {
   $memoryFacts.set({ ...$memoryFacts.get(), busy: false, error: '', state: 'reading' })
+  await readFacts()
+}
 
+async function readFacts(following = false): Promise<void> {
   const answer = await window.aecpilot.readMemoryFacts()
+  // Со страницы ушли, пока память отвечала.
+  if ($memoryFacts.get().state === 'idle') return
   if (answer.ok) {
-    $memoryFacts.set({ busy: false, error: '', facts: answer.facts, state: 'open' })
+    $memoryFacts.set({
+      busy: false,
+      error: '',
+      facts: answer.facts,
+      moving: answer.moving,
+      state: 'open'
+    })
+    clearTimeout(movingTimer)
+    if (answer.moving && !answer.moving.failed) followLater()
     $memoryFactsCount.set(answer.facts.length)
+  } else if (following && answer.busy) {
+    // Память занята самим пересчётом — показанный список остаётся на месте.
+    followLater()
   } else {
     $memoryFacts.set({ busy: answer.busy, error: answer.error, facts: [], state: 'failed' })
   }
@@ -148,6 +178,7 @@ export async function deleteMemoryFact(id: string): Promise<string> {
 
 /** Уход со страницы памяти. */
 export function leaveMemoryFacts(): void {
+  clearTimeout(movingTimer)
   $memoryFacts.set(FACTS_IDLE)
   if (factDeleted) {
     factDeleted = false

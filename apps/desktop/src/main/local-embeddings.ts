@@ -37,6 +37,7 @@ import type {
 } from '../shared/ipc'
 import { renameWithRetry } from './atomic-file'
 import { mainT } from './i18n'
+import { parseEmbeddingWidth } from './provider-presets-pure'
 import {
   BENCH_CORPUS_CHUNKS,
   DEFAULT_LOCAL_PORT,
@@ -296,7 +297,8 @@ export class LocalEmbeddings {
   private async chooseModel(model: LocalModel): Promise<void> {
     const state = await this.readState()
     const changed = state.model?.path !== model.path || state.model?.id !== model.id
-    await this.writeState({ ...state, model })
+    const dims = changed ? undefined : state.model?.dims
+    await this.writeState({ ...state, model: dims ? { ...model, dims } : model })
     if (changed && this.child) this.stop()
   }
 
@@ -438,7 +440,7 @@ export class LocalEmbeddings {
   }
 
   private async startNow(): Promise<void> {
-    if (this.child && this.child.exitCode === null) return
+    if (this.child && this.child.exitCode === null) return this.measureWidth()
     const state = await this.readState()
     // Another app on this profile started the server and is still running (technical
     // debt 2026-11-18): use it — never stop it as a leftover nor start a second one.
@@ -447,7 +449,7 @@ export class LocalEmbeddings {
       !!state.owner && state.owner !== process.pid && (await ownerAlive(state.owner))
     if (othersAlive && state.port && (await healthy(state.port))) {
       this.borrowedPort = state.port
-      return
+      return this.measureWidth()
     }
     this.borrowedPort = null
     const model = state.model
@@ -512,12 +514,25 @@ export class LocalEmbeddings {
       // Review of the L1 fix: a build that ignored LLAMA_API_KEY would serve every local
       // program without a word. A request without the key must be refused.
       if (!(await keyRequired(port, model.id))) throw new Error(mainT('local.keyIgnored'))
+      await this.measureWidth()
     } catch (error: unknown) {
       this.stop()
       const tail = this.stderrTail.trim().split(/\r?\n/).slice(-3).join(' ')
       const reason = error instanceof Error ? error.message : String(error)
       throw new Error(mainT('local.startFailed', tail || reason))
     }
+  }
+
+  /** Memory's store is created at the model's vector width (task T127): measured once on
+   *  the running server and kept with the model. No answer — memory waits for the next start. */
+  private async measureWidth(): Promise<void> {
+    const { model, port, key } = await this.readState()
+    if (!model || model.dims || !port || !key) return
+    const dims = await vectorWidth(port, model.id, key)
+    if (!dims) return
+    const now = await this.readState()
+    if (now.model?.path !== model.path || now.model.id !== model.id) return
+    await this.writeState({ ...now, model: { ...now.model, dims } })
   }
 
   /** A server that exited on its own (not through `stop`) is started again after a
@@ -563,7 +578,9 @@ export class LocalEmbeddings {
 
 /** The same as `LocalEmbeddings.target`, read synchronously — for the index
  *  server's environment, which is built in synchronous code. */
-export function localTargetSync(hermesHome: string): { baseUrl: string; model: string } | null {
+export function localTargetSync(
+  hermesHome: string
+): { baseUrl: string; model: string; dims?: number } | null {
   let state: LocalEmbeddingState = {}
   try {
     state = parseLocalState(readFileSync(localStatePath(hermesHome), 'utf-8'))
@@ -571,7 +588,11 @@ export function localTargetSync(hermesHome: string): { baseUrl: string; model: s
     return null
   }
   if (!state.model) return null
-  return { baseUrl: localBaseUrl(state.port ?? DEFAULT_LOCAL_PORT), model: state.model.id }
+  return {
+    baseUrl: localBaseUrl(state.port ?? DEFAULT_LOCAL_PORT),
+    model: state.model.id,
+    ...(state.model.dims ? { dims: state.model.dims } : {})
+  }
 }
 
 /** The state file written whole, keeping the key already on disk when `state` was
@@ -740,6 +761,21 @@ async function keyRequired(port: number, alias: string): Promise<boolean> {
     return keyRefusal(response.status)
   } catch {
     return false
+  }
+}
+
+/** The width of the model's vectors, with one request; `null` — no usable answer. */
+async function vectorWidth(port: number, alias: string, key: string): Promise<number | null> {
+  try {
+    const response = await fetch(`${localBaseUrl(port)}/embeddings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model: alias, input: 'width' }),
+      signal: AbortSignal.timeout(30_000)
+    })
+    return response.ok ? parseEmbeddingWidth(await response.json()) : null
+  } catch {
+    return null
   }
 }
 

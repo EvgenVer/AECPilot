@@ -50,6 +50,8 @@ export interface LocalModel {
   path: string
   source: 'download' | 'file'
   repo?: string
+  /** Vector width, measured at the first start (task T127): memory is created at it. */
+  dims?: number
 }
 
 /** The variable that carries the server's key to the index (stage 5 security review):
@@ -123,7 +125,10 @@ export function parseLocalState(json: string | null): LocalEmbeddingState {
       id,
       path,
       source: model.source === 'file' ? 'file' : 'download',
-      ...(text(model.repo) ? { repo: text(model.repo) } : {})
+      ...(text(model.repo) ? { repo: text(model.repo) } : {}),
+      ...(typeof model.dims === 'number' && Number.isInteger(model.dims) && model.dims > 0
+        ? { dims: model.dims }
+        : {})
     }
   }
   if (isLocalKey(state.key)) out.key = state.key

@@ -866,6 +866,8 @@ export interface DataProvidersFile {
     base_url?: string
     key_env?: string
     llm?: string
+    /** Задача T127 (UR70): векторы строит своя модель, факты пишет провайдер. */
+    embedding_provider?: 'local'
     embedding?: string
     embedding_dims?: number
   }
@@ -935,11 +937,20 @@ export interface MemoryFact {
   text: string
 }
 
+/** После смены модели эмбеддингов факты пересчитываются в фоне (задача T127): сколько
+ *  готово; `failed` — остановилось, продолжится при следующем обращении к памяти. */
+export interface MemoryFactsMoving {
+  done: number
+  failed: boolean
+  total: number
+}
+
 /** Ответ на чтение списка фактов. `busy` — отдельно от всякого другого отказа:
  *  «папку держит другой процесс» означает, что ядро ещё живо, и человеку надо
  *  сказать именно это, а не показывать чужую английскую строку про Qdrant. */
 export type MemoryFactsAnswer =
-  { facts: MemoryFact[]; ok: true; userId: string } | { busy: boolean; error: string; ok: false }
+  | { facts: MemoryFact[]; moving?: MemoryFactsMoving; ok: true; userId: string }
+  | { busy: boolean; error: string; ok: false }
 
 /** Вердикт по одной выдержке (SPEC UR26): сама фраза, её место в тексте ответа
  * и была ли она найдена в источнике. `start`/`end` нужны интерфейсу — пометка

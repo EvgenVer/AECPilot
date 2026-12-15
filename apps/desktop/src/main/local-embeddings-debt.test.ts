@@ -4,7 +4,7 @@
 // server here; the folders are fresh temp ones, removed after.
 
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,7 +12,12 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mainT } from './i18n'
-import { LocalEmbeddings, type EngineProbe, type LocalEmbeddingsDeps } from './local-embeddings'
+import {
+  LocalEmbeddings,
+  localTargetSync,
+  type EngineProbe,
+  type LocalEmbeddingsDeps
+} from './local-embeddings'
 import {
   CRASH_LIMIT,
   CRASH_WINDOW_MS,
@@ -214,6 +219,44 @@ describe('the engine job and the busy guard', () => {
     expect((await local.status()).running).toBe(false)
     release()
     expect((await first).ok).toBe(false)
+  })
+})
+
+describe('the vector width memory is created at (T127)', () => {
+  it('is measured once on the running server, with its key, and kept with the model', async () => {
+    const asked: string[] = []
+    const server = createServer((request, response) => {
+      if (request.url?.includes('/embeddings')) asked.push(request.headers.authorization ?? '')
+      response.writeHead(200, { 'Content-Type': 'application/json' })
+      response.end(JSON.stringify({ status: 'ok', data: [{ embedding: [0.1, 0.2, 0.3, 0.4] }] }))
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const address = server.address()
+    const port = typeof address === 'object' && address ? address.port : 0
+    const model = join(home, 'own.gguf')
+    writeFileSync(model, 'GGUF')
+    const key = '0123456789abcdef'.repeat(4)
+    mkdirSync(join(home, 'aec'), { recursive: true })
+    writeFileSync(
+      localStatePath(home),
+      JSON.stringify({
+        model: { id: 'own', path: model, source: 'file' },
+        port,
+        key,
+        owner: process.ppid
+      })
+    )
+    try {
+      expect(localTargetSync(home)?.dims).toBeUndefined()
+      const local = make()
+      await local.ensureRunning()
+      await local.ensureRunning()
+      expect(localTargetSync(home)).toMatchObject({ model: 'own', dims: 4 })
+      expect(asked).toEqual([`Bearer ${key}`])
+      local.stop()
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    }
   })
 })
 

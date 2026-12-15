@@ -61,7 +61,7 @@ def open_provider(home):
     from aec_secret_filter.mem0_shared import install_mem0_backend
     from aec_secret_filter.memory_facts import open_provider as open_mem0
 
-    install_mem0_backend()
+    install_mem0_backend(move_facts=False)
     return open_mem0(home)
 
 

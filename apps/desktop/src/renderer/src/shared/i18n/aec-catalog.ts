@@ -838,6 +838,11 @@ export const aecLocales: PluginLocaleBundles = {
       modelsFailed: (reason: string) => `No list: ${reason}. Type the model yourself.`,
       memoryLlm: 'Memory model',
       memoryEmbedding: 'Memory embeddings',
+      memoryLocal: 'Memory embeddings — by the local model on this computer',
+      memoryLocalHint:
+        'Remembered facts are searched by the local model; the provider above still writes them down.',
+      memoryModelsLocal: (llm: string) =>
+        `Facts are written by ${llm}, embeddings — the local model`,
       memoryModels: (llm: string, embedding: string) => `Models: ${llm}, embeddings ${embedding}`,
       keysTitle: 'Keys',
       keySet: 'stored',
@@ -974,6 +979,10 @@ export const aecLocales: PluginLocaleBundles = {
       factsReading: 'Reading project memory…',
       factsBusy: 'The store is busy — the core is starting. Try again in a minute.',
       factsRetry: 'Try again',
+      factsMoving: (done: number, total: number) =>
+        `The new model is re-embedding the facts: ${done} of ${total}. They appear here as they are done.`,
+      factsMoveStopped: (done: number, total: number) =>
+        `Re-embedding stopped at ${done} of ${total}: the model did not answer. Nothing is lost — it goes on at the next use of memory.`,
       factsRefresh: 'Refresh',
       factsSearch: 'Search the facts',
       factsCount: (count: number) => `${count} facts in this project`,
@@ -1928,6 +1937,10 @@ export const aecLocales: PluginLocaleBundles = {
       modelsFailed: (reason: string) => `Списка нет: ${reason}. Впишите модель сами.`,
       memoryLlm: 'Модель памяти',
       memoryEmbedding: 'Эмбеддинги памяти',
+      memoryLocal: 'Эмбеддинги памяти — локальной моделью на этом компьютере',
+      memoryLocalHint:
+        'По запомненным фактам ищет локальная модель; записывает их по-прежнему провайдер выше.',
+      memoryModelsLocal: (llm: string) => `Факты записывает ${llm}, эмбеддинги — локальная модель`,
       memoryModels: (llm: string, embedding: string) => `Модели: ${llm}, эмбеддинги ${embedding}`,
       keysTitle: 'Ключи',
       keySet: 'сохранён',
@@ -2060,6 +2073,10 @@ export const aecLocales: PluginLocaleBundles = {
       factsReading: 'Читаю память проекта…',
       factsBusy: 'Хранилище занято — ядро запускается. Повторите через минуту.',
       factsRetry: 'Повторить',
+      factsMoving: (done: number, total: number) =>
+        `Новая модель пересчитывает факты: ${done} из ${total}. Они появляются здесь по мере готовности.`,
+      factsMoveStopped: (done: number, total: number) =>
+        `Пересчёт остановился на ${done} из ${total}: модель не ответила. Факты не потеряны — продолжится при следующем обращении к памяти.`,
       factsRefresh: 'Обновить',
       factsSearch: 'Поиск по фактам',
       factsCount: (count: number) => `Фактов в этом проекте: ${count}`,

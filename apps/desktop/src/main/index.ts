@@ -318,7 +318,9 @@ import {
   embeddingChangeWarnings,
   embeddingProbeTarget,
   keepMeasuredWidth,
+  memoryEmbedsLocally,
   memoryProvider,
+  needsLocalEmbeddings,
   parseDataProviders,
   parseEmbeddingWidth,
   parseModelIds,
@@ -520,8 +522,7 @@ const localEmbeddings = new LocalEmbeddings({
   rest: (path, options) => hermesRest(restTarget(), path, { ...options, timeoutMs: 60_000 }),
   remoteReason: localRemoteReason,
   chosen: async () =>
-    readDataProviderInputs((await loadServeModule()).HERMES_HOME_DIR).choices.rag.provider ===
-    LOCAL_PROVIDER,
+    needsLocalEmbeddings(readDataProviderInputs((await loadServeModule()).HERMES_HOME_DIR).choices),
   onChange: () => {
     void localEmbeddings
       .status()
@@ -562,13 +563,14 @@ const dictation = new Dictation({
 async function syncLocalEmbeddings(): Promise<void> {
   const hermesHome = (await loadServeModule()).HERMES_HOME_DIR
   const { choices } = readDataProviderInputs(hermesHome)
-  if (choices.rag.provider !== LOCAL_PROVIDER) {
+  if (!needsLocalEmbeddings(choices)) {
     localEmbeddings.stop()
     return
   }
-  const before = localTargetSync(hermesHome)?.baseUrl
+  const target = (): string => JSON.stringify(localTargetSync(hermesHome))
+  const before = target()
   await localEmbeddings.ensureRunning()
-  if (currentProject && localTargetSync(hermesHome)?.baseUrl !== before) {
+  if (currentProject && target() !== before) {
     await registerAecSourcesForProject(currentProject.vaultPath)
   }
 }
@@ -578,7 +580,11 @@ async function syncLocalEmbeddings(): Promise<void> {
  *  (или у своего адреса не выбраны модели), память остаётся как была. */
 function memoryProviderFromProfile(hermesHome: string): MemoryProviderSettings | null {
   const { agent, choices } = readDataProviderInputs(hermesHome)
-  const memory = memoryProvider(agent, choices)
+  const memory = memoryProvider(
+    agent,
+    choices,
+    localRemoteReason() ? null : localTargetSync(hermesHome)
+  )
   return memory.ok ? memory.settings : null
 }
 
@@ -4183,8 +4189,9 @@ ipcMain.handle('data-providers:get', async (): Promise<DataProvidersState> => {
   const { agent, choices } = profileDir
     ? readDataProviderInputs(profileDir)
     : { agent: { provider: null }, choices: DEFAULT_DATA_PROVIDERS }
-  const rag = ragProvider(agent, choices, profileDir ? localTargetSync(profileDir) : null)
-  const memory = memoryProvider(agent, choices)
+  const local = profileDir ? localTargetSync(profileDir) : null
+  const rag = ragProvider(agent, choices, local)
+  const memory = memoryProvider(agent, choices, local)
   const stored = new Set(storedProviderKeyNames())
   const keyNames = [
     ...new Set([
@@ -4404,11 +4411,24 @@ async function afterLocalModelChange(answer: { ok: boolean; error?: string }) {
 async function localModelWarnings(nextId: string, confirmed: unknown): Promise<string[]> {
   if (confirmed === true) return []
   const hermesHome = (await loadServeModule()).HERMES_HOME_DIR
-  if (readDataProviderInputs(hermesHome).choices.rag.provider !== LOCAL_PROVIDER) return []
+  const { choices } = readDataProviderInputs(hermesHome)
+  const warnings: string[] = []
   const index = openIndexEmbedding()
   const from = (index.builtWith ?? '').trim()
-  if (!from || from === nextId || (index.projectModel ?? '').trim()) return []
-  return [mainT('provider.warnIndexModel', from, nextId)]
+  if (
+    choices.rag.provider === LOCAL_PROVIDER &&
+    from &&
+    from !== nextId &&
+    !(index.projectModel ?? '').trim()
+  ) {
+    warnings.push(mainT('provider.warnIndexModel', from, nextId))
+  }
+  // Task T127: memory on the local model re-embeds its facts with the new one.
+  const current = localTargetSync(hermesHome)?.model
+  if (memoryEmbedsLocally(choices) && current && current !== nextId) {
+    warnings.push(mainT('provider.warnMemoryModel', current, nextId))
+  }
+  return warnings
 }
 
 /** The file picked before a warning, reused when the person confirms. */

@@ -98,11 +98,10 @@ export function vectorStorePath(hermesHomeDir) {
  */
 export const SYNC_MAX_CHARS = 16000;
 
-/** Задача 3G.4 (D-157): коллекция на модель эмбеддингов. Их `OSSBackend` при
- *  другой ширине вектора УДАЛЯЕТ коллекцию (`_recreate_collection_if_dims_changed`),
- *  то есть смена провайдера стёрла бы факты. Своя коллекция на модель их не трогает:
- *  вернулся к прежнему провайдеру — вернулись и факты. Модель, на которой память
- *  жила до 3G.4, остаётся в их коллекции по умолчанию `mem0`. */
+/** Задача 3G.4 (D-157): коллекция на модель эмбеддингов — векторы разных моделей
+ *  несравнимы, а коллекцию другой ширины их `OSSBackend` открывать отказывается. Факты
+ *  переезжают за моделью: их пересчитывает `plugins/aec_secret_filter/mem0_move.py`
+ *  (T127). Модель, на которой память жила до 3G.4, — в их коллекции `mem0`. */
 export function memoryCollection(embeddingModel) {
   if (!embeddingModel || embeddingModel === "text-embedding-3-small") return "mem0";
   return `mem0-${String(embeddingModel).toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
@@ -127,8 +126,10 @@ function providerBlocks(provider, vectorPath) {
       config: {
         model: provider.embeddingModel,
         embedding_dims: provider.embeddingDims,
-        openai_base_url: provider.baseUrl,
-        api_key_env: provider.keyEnvVar,
+        // Задача T127 (UR70): векторы может строить своя модель на этом компьютере,
+        // а факты писать — провайдер.
+        openai_base_url: provider.embeddingBaseUrl ?? provider.baseUrl,
+        api_key_env: provider.embeddingKeyEnvVar ?? provider.keyEnvVar,
       },
     },
     vector_store: {

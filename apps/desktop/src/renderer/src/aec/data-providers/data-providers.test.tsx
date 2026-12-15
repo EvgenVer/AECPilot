@@ -374,6 +374,42 @@ describe('окно «Индекс и память»', () => {
     )
   })
 
+  it('память — своим провайдером, её эмбеддинги — локальной моделью (T127, UR70)', async () => {
+    Object.assign(window.aecpilot, {
+      getLocalEmbeddings: vi
+        .fn()
+        .mockResolvedValue({ remote: true, remoteReason: 'Ядро работает на сервере' }),
+      onLocalEmbeddings: vi.fn().mockReturnValue(() => {})
+    })
+    show()
+    fireEvent.click(screen.getByLabelText('Отдельный провайдер для памяти'))
+    fireEvent.change(screen.getByLabelText('Долговременная память'), {
+      target: { value: 'openai-api' }
+    })
+    fireEvent.change(screen.getByLabelText('Эмбеддинги памяти'), { target: { value: 'x' } })
+    const mark = 'Эмбеддинги памяти — локальной моделью на этом компьютере'
+    fireEvent.click(screen.getByLabelText(mark))
+    // Поля облачной модели больше нет, а панель локальной — здесь же: индекс её не показывает.
+    expect(screen.queryByLabelText('Эмбеддинги памяти')).toBeNull()
+    expect(await screen.findByTestId('local-embeddings-remote')).toBeTruthy()
+    // Другой провайдер фактов отметку не снимает.
+    fireEvent.change(screen.getByLabelText('Долговременная память'), {
+      target: { value: 'gemini' }
+    })
+    expect((screen.getByLabelText(mark) as HTMLInputElement).checked).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить выбор' }))
+    await waitFor(() =>
+      expect(saveDataProviders).toHaveBeenCalledWith(
+        {
+          rag: { provider: 'agent' },
+          memory: { provider: 'gemini', embedding_provider: 'local' }
+        },
+        false
+      )
+    )
+  })
+
   it('локальная модель при ядре на сервере выключена словами (T83, UR20)', async () => {
     Object.assign(window.aecpilot, {
       getLocalEmbeddings: vi.fn().mockResolvedValue({

@@ -7,7 +7,7 @@
 // и «Exception ignored» на выходе процесса. Берём ПОСЛЕДНЮЮ строку, которая
 // разбирается как наш JSON, а не первую непустую.
 
-import type { MemoryFact, MemoryFactsAnswer } from '../shared/ipc'
+import type { MemoryFact, MemoryFactsAnswer, MemoryFactsMoving } from '../shared/ipc'
 import { mainT } from './i18n'
 
 /** Слова qdrant о занятой папке. Проверяется подстрокой: полный текст несёт
@@ -29,6 +29,13 @@ function fact(value: unknown): MemoryFact | null {
 
 /** Разбирает ответ команды ядра или `runtime/memory-facts.py`. Ни одна ветка не бросает: отказ —
  *  это такой же ответ, и человек увидит его словами. */
+function moving(value: unknown): { moving?: MemoryFactsMoving } {
+  if (typeof value !== 'object' || value === null) return {}
+  const { done, total, failed } = value as Record<string, unknown>
+  if (typeof done !== 'number' || typeof total !== 'number') return {}
+  return { moving: { done, total, failed: failed === true } }
+}
+
 export function readFactsAnswer(stdout: string): MemoryFactsAnswer {
   let parsed: Record<string, unknown> | undefined
 
@@ -58,6 +65,7 @@ export function readFactsAnswer(stdout: string): MemoryFactsAnswer {
   return {
     facts: rows.map(fact).filter((row): row is MemoryFact => row !== null),
     ok: true,
+    ...moving(parsed.moving),
     // Имя поля у читателя змеиное (`user_id`) — оно принадлежит mem0, а не нам.
     userId: typeof parsed.user_id === 'string' ? parsed.user_id : ''
   }

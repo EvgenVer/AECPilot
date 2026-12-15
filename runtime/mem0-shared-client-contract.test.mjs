@@ -49,6 +49,15 @@ describe("точка подмены бэкенда Mem0", () => {
     expect(backend).not.toContain("api_key_env");
   });
 
+  // Задача T127: смена модели под живыми разговорами (`_switch_owner`) держится на этом.
+  it("отказ «другая настройка», владелец папки и их закрытие — те, на которые рассчитана смена модели", () => {
+    expect(backend).toContain('raise ValueError("Local Qdrant storage is already open with a different');
+    expect(backend).toContain("if owner.profile != profile or owner.config != config:");
+    expect(backend).toContain("self._owner, self._lock, self._memory = owner, owner.lock, owner.memory");
+    expect(backend).toContain("def _create_memory(config: dict, dims: int | None):");
+    expect(backend).toMatch(/def _close_memory\(self\):/);
+  });
+
   it("модуль бэкенда достаётся через их import_provider_module", () => {
     expect(loader).toContain("def import_provider_module(name: str, submodule: Optional[str] = None)");
   });

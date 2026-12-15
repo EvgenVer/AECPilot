@@ -36,6 +36,7 @@ export const PLUGIN_FILES = [
   "plugin.yaml",
   "__init__.py",
   "secrets.py",
+  "mem0_move.py",
   "mem0_shared.py",
   // Задача 3H.20: команда фактов памяти и чистка журнала реплик при удалении.
   "memory_facts.py",

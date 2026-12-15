@@ -219,6 +219,35 @@ describe('список фактов памяти проекта', () => {
     expect(screen.queryByText(/Qdrant client/)).toBeNull()
   })
 
+  it('пока новая модель пересчитывает факты, список дочитывается сам (T127, UR70)', async () => {
+    factsAnswer = {
+      facts: [FACTS[0]],
+      moving: { done: 1, failed: false, total: 2 },
+      ok: true,
+      userId: 'project-aaaa1111'
+    }
+    show()
+    expect(await screen.findByText(/пересчитывает факты: 1 из 2/)).toBeTruthy()
+    // Память занята самим пересчётом — показанное не пропадает.
+    factsAnswer = { busy: true, error: 'занято', ok: false }
+    await waitFor(() => expect(reads).toBe(2), { timeout: 4000 })
+    expect(screen.getByText(FACTS[0].text)).toBeTruthy()
+    factsAnswer = { facts: FACTS, ok: true, userId: 'project-aaaa1111' }
+    expect(await screen.findByText(FACTS[1].text, {}, { timeout: 4000 })).toBeTruthy()
+    expect(screen.queryByText(/пересчитывает факты/)).toBeNull()
+  })
+
+  it('пересчёт, который остановился, назван словами и сам не повторяется', async () => {
+    factsAnswer = {
+      facts: [FACTS[0]],
+      moving: { done: 1, failed: true, total: 2 },
+      ok: true,
+      userId: 'project-aaaa1111'
+    }
+    show()
+    expect(await screen.findByText(/остановился на 1 из 2/)).toBeTruthy()
+  })
+
   it('неудачное чтение повторяется кнопкой', async () => {
     factsAnswer = { busy: false, error: 'Читатель памяти не ответил', ok: false }
     show()
