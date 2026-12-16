@@ -284,6 +284,10 @@ allowBuilds:
   # 0.28.1 ran without it too — the build is the check.
   esbuild: false
   get-windows: true
+  # Task T131: the SSH server of the live client-server spec (e2e only). The script builds an
+  # optional native speed-up; without it the package runs on Node's own crypto.
+  ssh2: false
+  cpu-features: false
   unicode-animations: false
 
 minimumReleaseAgeExclude:

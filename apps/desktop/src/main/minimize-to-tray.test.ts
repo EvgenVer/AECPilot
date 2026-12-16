@@ -63,6 +63,7 @@ describe('minimize to tray', () => {
       preferencesPath: join(dir, 'tray.json'),
       getIcon: async () => icon,
       restoreMainWindow,
+      stopBackground: vi.fn(),
       log: vi.fn()
     })
 
@@ -108,7 +109,56 @@ describe('minimize to tray', () => {
 
   it('opens nothing at startup, before the first window', async () => {
     state.windows = []
-    await create().start()
+    await create().start(false)
     expect(restoreMainWindow).not.toHaveBeenCalled()
+  })
+
+  // Task T129 (UR74, decision 0030).
+  describe('«start with Windows»', () => {
+    const close = (): boolean => {
+      const event = { prevented: false, preventDefault: () => void (event.prevented = true) }
+      win.emit('close', event)
+      return event.prevented
+    }
+    const register = (tray: ReturnType<typeof createMinimizeToTray>): void =>
+      tray.registerWindow(win as unknown as BrowserWindow, { closeToTray: true })
+
+    it('closing the window hides it, minimizing stays ordinary', async () => {
+      const tray = create()
+      expect(await tray.start(true)).toEqual({ enabled: false, available: true })
+      register(tray)
+      win.minimize()
+      expect(win.visible).toBe(true)
+      expect(close()).toBe(true)
+      expect(win.visible).toBe(false)
+    })
+
+    it('switched off, it gives the window back and closing closes again', async () => {
+      const tray = create()
+      await tray.start(true)
+      register(tray)
+      close()
+      expect(await tray.setBackground(false)).toEqual({ enabled: false, available: false })
+      expect(win.visible).toBe(true)
+      expect(close()).toBe(false)
+    })
+
+    it('a window closed into the background stays there when only the tray row is switched off', async () => {
+      const tray = create()
+      await tray.start(true)
+      register(tray)
+      await turn(tray, true)
+      close()
+      await turn(tray, false)
+      expect(win.visible).toBe(false)
+    })
+
+    it('«Quit» really closes the window', async () => {
+      const tray = create()
+      await tray.start(true)
+      register(tray)
+      tray.beginQuit()
+      expect(close()).toBe(false)
+    })
   })
 })

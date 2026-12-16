@@ -116,7 +116,7 @@ const en: BotsMessages = {
     emptySkillsHint: '“Create empty” is checked — no bundled skills will be installed.',
     defaultToolsHint: 'Leaving all (or none) checked keeps the default toolset behavior.',
     mcpHint:
-      'Configured servers copy from the main profile. Add another server from Connections or with `hermes mcp add`.',
+      'Configured servers copy from the main profile. Add another server from Connections.',
     creating: 'Creating…',
     createBot: 'Create bot',
     auto: 'Auto',
@@ -232,7 +232,7 @@ const en: BotsMessages = {
     attentionFallback: 'Needs attention',
     attentionProviderAuth: 'Sign in again for this profile',
     attentionQuota: 'Quota or balance exhausted',
-    attentionMissingConfig: 'Provider not configured — run hermes model',
+    attentionMissingConfig: 'Provider not configured — choose a model in Settings',
     attentionBlocked: 'Bot is blocked — see its last message',
     duplicate: 'Duplicate',
     duplicateFailed: 'Duplicate failed',
@@ -359,7 +359,7 @@ const en: BotsMessages = {
   },
   tools: {
     filterSkills: 'Filter skills…',
-    noMcpServers: 'No MCP servers configured. Add one from Connections or with `hermes mcp add`.'
+    noMcpServers: 'No MCP servers configured. Add one from Connections.'
   },
   screen: {
     title: 'Screen',

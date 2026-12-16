@@ -11,50 +11,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { TRANSLATIONS } from '../../donor/i18n/catalog'
+import { redesignCatalog } from '../../donor/i18n/redesign'
 import { aecLocales } from './aec-catalog'
 import { UI_LOCALES } from './index'
-
-/** Аргументы для строк-функций: значения не важны, важен результат. */
-const DUMMY = ['X', 2, 'Y', 3, 'Z', 4, 'W', 5]
-
-function stringsOf(value: unknown, path: string, out: [string, string][]): void {
-  if (typeof value === 'string') {
-    out.push([path, value])
-    return
-  }
-
-  if (typeof value === 'function') {
-    for (let arity = 0; arity <= 4; arity += 1) {
-      try {
-        const rendered = (value as (...args: unknown[]) => unknown)(...DUMMY.slice(0, arity))
-        if (typeof rendered === 'string') {
-          out.push([`${path}()`, rendered])
-          return
-        }
-      } catch {
-        // не та арность — пробуем следующую
-      }
-    }
-    return
-  }
-
-  if (Array.isArray(value)) {
-    value.forEach((item, index) => stringsOf(item, `${path}[${index}]`, out))
-    return
-  }
-
-  if (value && typeof value === 'object') {
-    for (const [key, child] of Object.entries(value)) {
-      stringsOf(child, path ? `${path}.${key}` : key, out)
-    }
-  }
-}
-
-function mentions(source: unknown): string[] {
-  const out: [string, string][] = []
-  stringsOf(source, '', out)
-  return out.filter(([, text]) => /hermes/i.test(text)).map(([path, text]) => `${path}: ${text}`)
-}
+import { mentions } from './no-hermes-scan'
 
 describe('в интерфейсе нет чужого имени', () => {
   it('английский каталог — ни одной строки', () => {
@@ -63,6 +23,11 @@ describe('в интерфейсе нет чужого имени', () => {
 
   it('русский каталог — ни одной строки, включая непереведённые ключи', () => {
     expect(mentions(TRANSLATIONS.ru)).toEqual([])
+  })
+
+  // Новый вид (0.3) держит свои слова отдельно: поверх каталога и словарями рядом с экранами.
+  it.each(['en', 'ru'] as const)('слова нового вида, %s — ни одной строки', (locale) => {
+    expect(mentions(redesignCatalog(locale, TRANSLATIONS[locale]))).toEqual([])
   })
 
   it('каталог наших собственных поверхностей — тоже', () => {

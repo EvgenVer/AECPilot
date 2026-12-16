@@ -170,6 +170,28 @@ export function profileGatewayEnsure(dir: string): Record<string, unknown> {
   return JSON.parse(output) as Record<string, unknown>
 }
 
+/** The running gateway of a temporary profile, only asked — never started (`gateway attach`). */
+export function profileGateway(dir: string): {
+  state: string
+  endpoint?: { api_origin: string }
+} {
+  if (!dir.includes(PROFILE_PREFIX)) {
+    throw new Error(`отказ спрашивать шлюз не временного профиля: ${dir}`)
+  }
+  const asked = spawnSync(coreHermes(), ['gateway', 'attach', '--json'], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      HERMES_HOME: dir,
+      HERMES_GATEWAY_LOCK_DIR: join(dir, 'gateway-locks'),
+      GATEWAY_MULTIPLEX_PROFILES: 'true'
+    },
+    timeout: 120_000,
+    windowsHide: true
+  })
+  return JSON.parse(asked.stdout) as { state: string; endpoint?: { api_origin: string } }
+}
+
 /** Задача T53 (UR47): как ядро читает и применяет `gateway.bot_loop_guard` профиля —
  *  их же `load_settings` и `BotLoopGuard` на Python ядра (`bot-loop-guard-check.py`).
  *  Без модели и сети; ничего не пишет. */

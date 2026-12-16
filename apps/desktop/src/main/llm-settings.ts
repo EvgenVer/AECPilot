@@ -134,7 +134,7 @@ export function keyEnvVarStatus(
 /** The whole stored map, decrypted, as a spawn-env override (task 1.6.B2.5).
  *
  * SECURITY: same rule as `getDecryptedKey` — the returned object exists only
- * to be handed to `startServe`'s child_process spawn. It must never be
+ * to be handed to the gateway's child_process spawn. It must never be
  * logged, returned over IPC, or spread into an object that is. */
 export function buildProviderKeyEnv(): Record<string, string> {
   if (!safeStorage.isEncryptionAvailable()) return {}

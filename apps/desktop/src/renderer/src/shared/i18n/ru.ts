@@ -84,7 +84,14 @@ const RU_TIPS: Translations['tips'] = {
   }
 }
 
-const OVERRIDES: Record<string, string> = {
+export const RU_OVERRIDES: Record<string, string> = {
+  // Их командная строка: у человека с AECPilot её нет.
+  'promptNotices.desktopCommands.configFooter': 'Меняйте настройки в «Настройках».',
+  'promptNotices.desktopCommands.exportRemote':
+    '/export упаковывает агента на той машине, где работает его ядро, а это не этот компьютер. Выполните команду там.',
+  'promptNotices.desktopCommands.importRemote':
+    '/import устанавливает агента на ту машину, где работает ядро, а это не этот компьютер. Выполните команду там.',
+
   // Путь `~/.hermes/config.yaml` в нашей сборке неверен и без переименования:
   // профиль ядра лежит в каталоге приложения.
   'assistant.approval.alwaysDescription':
@@ -104,9 +111,17 @@ const OVERRIDES: Record<string, string> = {
   'settings.gateway.envOverrideDesc':
     'Удалённый адрес, заданный в окружении, имеет приоритет над настройкой ниже. Уберите его, чтобы использовать сохранённое значение.',
 
+  // UR73 (T132): умолчание «выключено» и вопрос о папках-источниках — наши.
+  'settings.gateway.userDevice.description':
+    'Разрешите этому агенту, работающему на другой машине, выполнять команды, читать и изменять файлы и пользоваться приложениями на этом компьютере. По умолчанию выключено, у каждого агента своя настройка. Действие, которое называет папку-источник, программа покажет вам в любом режиме.',
+
   // Адрес их установщика — сочинять свой нельзя, а называть чужой незачем.
   'settings.gateway.sshErrNotInstalled':
-    'Ядро агента не установлено на удалённой машине. Установите его там или задайте путь к нему ниже.',
+    'На той машине не нашлось ядра. Серверу AECPilot нужна версия 0.3 или новее, запущенная там хотя бы раз. Если там стоит отдельное ядро агента, задайте путь к нему ниже.',
+  'settings.gateway.sshErrPlatform':
+    'Оболочка на той машине не подходит: нужна командная строка Windows, PowerShell или оболочка вроде bash.',
+  'settings.gateway.sshErrUpdateRequired':
+    'Ядро на той машине слишком старое для этого приложения: обновите его там.',
   'settings.gateway.sshHermesPathTitle': 'Путь к ядру агента (необязательно)',
   'settings.gateway.sshHermesPathDesc':
     'Полный путь к бинарнику ядра на удалённой машине. Пусто = автоопределение.',
@@ -169,5 +184,5 @@ export const ru = debrandTranslations(
     preview: RU_PREVIEW,
     tips: RU_TIPS
   },
-  OVERRIDES
+  RU_OVERRIDES
 )

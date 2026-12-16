@@ -276,6 +276,13 @@ export {
   type UsageTickPayload
 } from '../../donor/hermes-shared/usage-tick'
 export * from '../../donor/hermes-shared/user-device'
+// Ours in place of three of theirs (task T132, UR73): an agent nobody set is Off, not Ask, and
+// main answers with the table of the one core this window is connected to.
+export {
+  agentUserDeviceMode,
+  DEFAULT_USER_DEVICE_MODE,
+  withAgentUserDeviceMode
+} from '../../../../shared/user-device'
 export {
   BROWSER_NATIVE_DIAL,
   buildHermesWebSocketUrl,

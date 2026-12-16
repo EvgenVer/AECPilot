@@ -6,6 +6,8 @@
 //   Responses: {"id":N,"result":...} | {"id":N,"error":{code,message}}
 //   Events: {"jsonrpc":"2.0","method":"event","params":{"type":"...","payload":{...}}}
 
+import type { UserDeviceDeclaration } from '../user-device'
+
 /** A request frame this client sends to the gateway. */
 export interface GatewayRequestFrame<M extends string = string, P = unknown> {
   jsonrpc: '2.0'
@@ -329,7 +331,11 @@ export interface GatewayMethodMap {
   'approval.respond': { params: ApprovalRespondParams; result: ApprovalRespondResult }
   // С ядра 0.21.5: клиент объявляет, что отвечает на вопросы сервер→клиент.
   'client.capabilities': {
-    params: { server_requests: boolean } | { desktop_local: boolean }
+    params:
+      | { server_requests: boolean }
+      | { desktop_local: boolean }
+      // Task T132: the person's computer, for agents of a core on another machine.
+      | { device: UserDeviceDeclaration }
     result: unknown
   }
   'session.list': { params: SessionListParams; result: SessionListResult }

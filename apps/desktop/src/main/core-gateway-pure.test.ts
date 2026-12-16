@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   coreWire,
+  mainWire,
   mockGatewayDial,
   mockGatewayRestTarget,
   scopeGatewayRestPath,
@@ -41,19 +42,20 @@ describe('the source a session the main process creates carries (task T122)', ()
 })
 
 describe('which wire the window speaks (decision 0017)', () => {
-  it('a full installation working locally is on the single gateway — the e2e mock too', () => {
-    expect(coreWire({ role: 'full', mode: 'local', forceLegacy: false })).toBe('canonical')
+  it('the core of this machine and the one over ssh are gateways (decisions 0017, 0030)', () => {
+    expect(coreWire({ mode: 'local', forceLegacy: false })).toBe('canonical')
+    expect(coreWire({ mode: 'ssh', forceLegacy: false })).toBe('canonical')
   })
 
-  it('the server role and a remote or ssh core keep the legacy wire', () => {
-    expect(coreWire({ role: 'server', mode: 'local', forceLegacy: false })).toBe('legacy')
-    expect(coreWire({ role: 'client', mode: 'local', forceLegacy: false })).toBe('legacy')
-    expect(coreWire({ role: 'full', mode: 'remote', forceLegacy: false })).toBe('legacy')
-    expect(coreWire({ role: 'full', mode: 'ssh', forceLegacy: false })).toBe('legacy')
+  it('a Hermes by address says its protocol itself, in the ready frame', () => {
+    const window = coreWire({ mode: 'remote', forceLegacy: false })
+    expect(window).toBe('legacy')
+    expect(mainWire(window, null)).toBe('legacy')
+    expect(mainWire(window, { session_authority: true })).toBe('canonical')
   })
 
   it('the e2e mock asked for the legacy wire gets it', () => {
-    expect(coreWire({ role: 'full', mode: 'local', forceLegacy: true })).toBe('legacy')
+    expect(coreWire({ mode: 'local', forceLegacy: true })).toBe('legacy')
   })
 })
 

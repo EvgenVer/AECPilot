@@ -24,17 +24,20 @@ import {
   unlinkSync,
   writeFileSync
 } from 'node:fs'
-import { homedir, hostname } from 'node:os'
+import { homedir, hostname, userInfo } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { randomUUID } from 'node:crypto'
-import type { ChildProcess } from 'node:child_process'
 import { decideExternalLink, isOwnRendererUrl } from './external-link-policy'
 import { openExternalInBackground, openExternalReporting } from './external-open'
 import { installThirdPartyNotices } from './third-party-notices'
 import { installUpdateCheck } from './update-check'
 import { currentRole } from './install-mode'
-import { loadOrCreateServerToken, rotateServerToken } from './server-token'
+import { readAllProfiles, spansAllProfiles } from './all-profiles'
+import { installRoot } from './aec-rag-command'
+import { openServerDoor } from './server-door'
+import { realDeviceHost } from './user-device/descriptor'
+import { UserDeviceService } from './user-device/service'
 import { createServerTray, type ServerTray } from './server-tray'
 import { serverKeyRows } from './server-keys-pure'
 import { openServerKeysWindow } from './server-keys-window'
@@ -149,7 +152,12 @@ import {
   configureConnection,
   connectionMode,
   connectionToken,
+  activateConnection,
+  activeConnectionView,
   connectionView,
+  savedSshSettings,
+  connectionMachine,
+  coreIsElsewhere,
   remoteTarget,
   saveConnection,
   sshSettings
@@ -161,7 +169,8 @@ import {
   reachablePreviewUrl,
   sshConfigHosts,
   sshResolveHost,
-  startSshTunnel,
+  openSshLink,
+  SshConnectError,
   stopSshTunnel
 } from './ssh'
 import { readSshTarget, type SshTarget } from './ssh-pure'
@@ -200,6 +209,7 @@ import {
 } from './quit-guard-pure'
 import { f12Payload, shouldBlockDevtoolsKey, shouldForwardF12 } from './devtools-block-pure'
 import { createMinimizeToTray, executableIcon } from './minimize-to-tray'
+import { createStartAtLogin, HIDDEN_ARG } from './start-at-login'
 import { isDevtoolsBlocked, restoreDevtoolsBlocked, setDevtoolsBlocked } from './devtools-block'
 import { installPreviewGuestGuard } from './preview-guest'
 import { preparedJournal } from './prepared-submissions'
@@ -252,11 +262,14 @@ import {
   localGatewayActive,
   localGatewayEndpoint,
   startLocalGateway,
-  stopLocalGateway,
+  sshGatewayActive,
+  startSshGateway,
+  stopCoreGateway,
   type GatewayModule
 } from './core-gateway'
 import {
   coreWire,
+  mainWire,
   mockGatewayDial,
   mockGatewayRestTarget,
   sessionSource as coreSessionSource,
@@ -274,19 +287,23 @@ import {
 import { readClipboardImagePng } from './clipboard-image-pure'
 import {
   applyProjectCwd,
+  canonicalRoute,
   checkRestCall,
   checkRpcAction,
   checkRpcCall,
   classifyEnvWrite,
-  canonicalRoute,
-  guardBackupArchiveAccess,
-  guardBackupRequest,
-  guardRealProfileConsent,
-  guardDelegationRouteKeys,
   describeRpcFailure,
   explainProfileDeleteFailure,
+  guardBackupArchiveAccess,
+  guardBackupRequest,
+  guardDelegationRouteKeys,
+  guardRealProfileConsent,
+  isOwnVariable,
   markUntrustedPageText,
-  sanitizeRpcParams
+  plainEnvWriteName,
+  sanitizeRpcParams,
+  unlistedKeyNames,
+  withStoredKeys
 } from './gateway-passthrough-pure'
 import type {
   GatewayConnectionState,
@@ -425,27 +442,7 @@ import {
   RECOMMENDED_EMBEDDING
 } from './local-embeddings-pure'
 
-interface ServeHandle {
-  proc: ChildProcess
-  port: number
-  host: string
-  wsUrl: string
-  token: string
-}
-
 interface ServeModule extends GatewayModule {
-  startServe: (opts?: {
-    port?: number
-    host?: string
-    extraEnv?: Record<string, string>
-    /** Постоянный токен серверной установки (T32/T35); без него — новый на запуск. */
-    token?: string
-  }) => Promise<ServeHandle>
-  waitHealthy: (handle: ServeHandle, timeoutMs?: number) => Promise<unknown>
-  stopServe: (
-    handle: ServeHandle,
-    opts?: { gracefulTimeoutMs?: number; portTimeoutMs?: number }
-  ) => Promise<void>
   HERMES_HOME_DIR: string
 }
 
@@ -505,9 +502,7 @@ function ragEnvFromProfile(hermesHome: string | null): Record<string, string> {
 
 /** Why the local embedding model cannot run with this connection; `null` — it can. */
 function localRemoteReason(): string | null {
-  return remoteTarget() !== undefined || connectionMode() === 'ssh' || currentRole() === 'client'
-    ? mainT('local.remote')
-    : null
+  return coreIsElsewhere() || currentRole() === 'client' ? mainT('local.remote') : null
 }
 
 // --- Локальная модель эмбеддингов (задача T83, UR53) ------------------------
@@ -643,6 +638,8 @@ async function loadMemoryConfigModule(): Promise<MemoryConfigModule> {
 }
 
 interface HermesEnvModule {
+  HERMES_BIN: string
+  gatewayLockDir: (homeDir: string) => string
   HERMES_SRC_DIR: string
   PYTHON_ARGS: string[]
   PYTHON_BIN: string
@@ -958,12 +955,10 @@ function followWindowSession(method: string, value: unknown): void {
   ensureSessionPromise = undefined
 }
 
-let serveHandle: ServeHandle | undefined
 /** What main's socket dials: a fixed URL (`serve`, a remote core, the e2e mock) or, on the
  *  single gateway (decision 0017), a fresh ticketed dial per attempt. */
-type GatewayTarget = string | { dial: () => Promise<GatewayDial> }
+type GatewayTarget = string | { dial: () => Promise<GatewayDial>; desktopLocal: boolean }
 let gatewayUrl: GatewayTarget | undefined
-let stopServeFn: ServeModule['stopServe'] | undefined
 let gateway: GatewayClient | undefined
 let sessionId: string | undefined
 // Tasks 1.3/1.4: the vault currently open, if any — set by project:create or
@@ -1331,6 +1326,22 @@ function loadRemoteProject(): OpenProject | null {
   }
 }
 
+/** Task T131: the 1.0 gateway writes settings over REST only (`config.set` of a setting answers
+ * `invalid_params`). The route merges what it is given, and does not look at the folder: the
+ * listing does — it says in words when there is none. */
+async function setServerWorkingFolder(folder: string): Promise<void> {
+  const listed = await hermesRest<{ error?: string }>(restTarget(), '/api/fs/list', {
+    query: { path: folder },
+    timeoutMs: 15_000
+  })
+  if (listed?.error) throw new Error(mainT('remoteProject.noFolder'))
+  await hermesRest(restTarget(), '/api/config', {
+    method: 'PUT',
+    body: { config: { terminal: { cwd: folder } } },
+    timeoutMs: 15_000
+  })
+}
+
 /** Задача T33: открыть (или создать) проект на машине сервера. Клиент меняет рабочую
  *  папку ядра и ждёт, пока сервер подтвердит, что держит этот проект, — только тогда
  *  агент видит его документы. Путь проекта дальше — в написании сервера. */
@@ -1353,7 +1364,7 @@ async function openRemoteProject(
   }
   if (!alreadyCwd) {
     try {
-      await gateway.request('config.set', { key: 'cwd', value: vaultPath }, 15_000)
+      await setServerWorkingFolder(vaultPath)
     } catch (error: unknown) {
       return {
         ok: false,
@@ -1430,6 +1441,9 @@ async function restoreRemoteProject(): Promise<void> {
 // fires while no window exists to receive the push, so a push-only channel
 // would leave the renderer stuck at 'closed'.
 let gatewayState: GatewayConnectionState = 'closed'
+/** Task T132 (UR73): an agent of another machine's core working on this computer. Made with the
+ * app (`startUserDevice`); it exists in every role, and does nothing while the core is here. */
+let userDevice: UserDeviceService | undefined
 /** Payload of the last `gateway.ready` on the current connection (T52): every
  * renderer dial of their 0.23 client waits for one — `gateway:get-ready`. */
 let lastGatewayReady: Record<string, unknown> | null = null
@@ -1455,10 +1469,8 @@ async function connectGateway(url: GatewayTarget): Promise<void> {
   // main, so a re-dial after the machine wakes (task 3.28) has something to
   // dial; it never crosses IPC and is never logged.
   gatewayUrl = url
-  // A dial with tickets is the gateway of this machine; an address may be anyone's.
-  gateway = new GatewayClient(
-    typeof url === 'string' ? { url } : { dial: url.dial, desktopLocal: true }
-  )
+  // `desktopLocal` — only for the gateway of this machine; over SSH it is another's.
+  gateway = new GatewayClient(typeof url === 'string' ? { url } : url)
   replayWatermark = EMPTY_WATERMARK
   lastGatewayReady = null
   gateway.onEvent((event: GatewayEvent) => {
@@ -1475,7 +1487,10 @@ async function connectGateway(url: GatewayTarget): Promise<void> {
     if (event.type === 'request.cancel') {
       // Отзыв вопроса: карточку снимает то окно, которое её показало.
       const cancelled = event.payload as { id?: unknown } | undefined
-      if (typeof cancelled?.id === 'string') serverRequestMethods.delete(cancelled.id)
+      if (typeof cancelled?.id === 'string') {
+        serverRequestMethods.delete(cancelled.id)
+        userDevice?.closeQuestion(cancelled.id)
+      }
     }
     // Все кадры, всем окнам (D-97, задача 3F.5). До 20.09.2026 здесь стоял
     // фильтр «только сессия, которую завёл главный процесс» — наследие панели
@@ -1497,8 +1512,14 @@ async function connectGateway(url: GatewayTarget): Promise<void> {
   // предпросмотра — то, чья сессия на экране). Первый ответ на id уходит
   // ядру, остальные глушит клиент.
   gateway.onServerRequest((request) => {
-    serverRequestMethods.set(request.id, request.method)
-    broadcastToWindows('gateway:server-request', request)
+    const show = (question: typeof request): void => {
+      serverRequestMethods.set(question.id, question.method)
+      broadcastToWindows('gateway:server-request', question)
+    }
+    // Задача T132: просьбы агента с другой машины о ЭТОМ компьютере решает главный
+    // процесс; окну достаётся только вопрос человеку.
+    const own = userDevice?.handle(request, (question) => show({ ...request, ...question }))
+    if (!own) show(request)
   })
   gateway.onStateChange((state) => {
     const wasReconnecting = gatewayState === 'reconnecting'
@@ -1513,6 +1534,9 @@ async function connectGateway(url: GatewayTarget): Promise<void> {
     // Review T107: a turn the agent assignee waits for may have ended while the link was
     // down; its task is not left «в работе у агента» for good.
     if (state === 'ready' && wasReconnecting) abandonAgentRuns(mainT('tasks.agentRun.lostLink'))
+    // Задача T132: ядро на другой машине узнаёт об этом компьютере на каждом соединении.
+    if (state === 'ready') void userDevice?.connected()
+    else userDevice?.disconnected()
     // D-201: перезагрузка MCP, которую просили, пока связи не было.
     if (state === 'ready' && mcpReloadOwed) {
       mcpReloadOwed = false
@@ -1544,7 +1568,7 @@ async function connectGateway(url: GatewayTarget): Promise<void> {
  *
  * Обрыв посреди хода — это окно, в котором обычное восстановление бессильно:
  * сессия читается из базы, а строка хода попадает туда по его завершении.
- * Замер `runtime/session-events-probe.mjs`: на одном таком обрыве переигровка
+ * Замер `session-events-probe` (снята в T131): на одном таком обрыве переигровка
  * вернула 61 дельту, а `session.resume` — ответ ассистента длиной ноль.
  *
  * Кадры уходят окну ТЕМ ЖЕ каналом, что и живые: для него они неотличимы, и
@@ -1556,7 +1580,7 @@ async function catchUpAfterReconnect(): Promise<void> {
   // Задача T53.2 (решение 0017): на едином шлюзе догон ведёт их `HermesGateway` в окне —
   // каноническим `session.events.since` с эпохой и номером кадра своей подписки. Наш
   // прежний догон (`last_seen`) шлюз отверг бы как неверные параметры.
-  if (windowWire() === 'canonical') {
+  if (connectionWire() === 'canonical') {
     console.info('aecpilot: догон событий ведёт окно (единый шлюз)')
     return
   }
@@ -2199,10 +2223,10 @@ function applyDisabledToolsets(homeDir: string): void {
   }
 }
 
-/** Builds the spawn-env override for `startServe` (task 0.15, extended to a
+/** Builds the environment override for the gateway's start (task 0.15, extended to a
  * provider map by 1.6.B2.5): every stored credential env var that decrypts on
  * this machine. SECURITY: the decrypted values live in this object only long
- * enough to be handed to `startServe`'s child_process spawn — never logged,
+ * enough to be handed to the child_process spawn — never logged,
  * never returned from here to anything but that call. */
 function buildExtraEnv(): Record<string, string> {
   return {
@@ -2294,6 +2318,7 @@ const f12ShortcutWindows = new Set<number>()
 // окно — первое обычное окно приложения, и закрытие прячет в трей только его,
 // как у них.
 let minimizeToTray: ReturnType<typeof createMinimizeToTray> | undefined
+let startAtLogin: ReturnType<typeof createStartAtLogin> | undefined
 let trayPrimary: BrowserWindow | null = null
 
 /** A path as it really is — links followed, 8.3 short names expanded — or the path itself
@@ -2794,7 +2819,7 @@ async function submitToProjectChat(text: string, fresh: boolean): Promise<void> 
   // Main's cached session may predate a reconnect, so it attaches first — cheaply, without
   // the transcript. The legacy contract refuses both, so they ride only on the canonical wire
   // (found by the canonical e2e mock, 2026-11-20).
-  const canonical = windowWire() === 'canonical'
+  const canonical = connectionWire() === 'canonical'
   if (canonical) {
     await gateway.request('session.resume', {
       session_id: activeSessionId,
@@ -3108,22 +3133,24 @@ function rememberMcpStatus(event: GatewayEvent): void {
  * предполагала «локально» — и при удалённом ядре показывала бы МЕСТНЫЙ файл с
  * тем же именем: не отказ, а уверенный неверный ответ. */
 function filesAreRemote(): boolean {
-  return remoteTarget() !== undefined
+  return coreIsElsewhere()
 }
 
 function restTarget(): RestTarget | undefined {
   // Задача 3.12: удалённое ядро отвечает по своему адресу и своим токеном.
   // Проверяется ПЕРВЫМ: когда человек подключился к серверу, локальный процесс
-  // мы не поднимаем вовсе, и `serveHandle` пуст — но если бы он остался с
-  // прошлого режима, запрос обязан уйти туда, куда человек подключён.
+  // мы не поднимаем вовсе.
   const remote = remoteTarget()
   if (remote) {
     return { host: '', port: 0, token: remote.token, baseUrl: remote.baseUrl }
   }
 
-  // Задача T53.2 (решение 0017): своё ядро — единый шлюз, билет на каждый запрос. На
-  // сервере (T53.4) шлюз тоже работает, но окно сервера, как и клиенты, говорит с `serve`.
-  // Запрос, пришедший до готовности шлюза, ждёт его, а не отказывает (техдолг T53.3).
+  // Задача T131: нет подключения по SSH — запросу некуда идти, и ждать нечего: человек уже
+  // видит причину и решает сам.
+  if (connectionMode() === 'ssh' && !sshGatewayActive()) return undefined
+
+  // Задачи T53.2 и T131 (решения 0017, 0030): единый шлюз ядра — этой машины или сервера по
+  // SSH, — билет на каждый запрос. Запрос, пришедший до готовности шлюза, ждёт его, а не отказывает (техдолг T53.3).
   if (windowWire() === 'canonical') {
     // e2e: the mock stands in for the gateway — the same tickets and profile selectors, its
     // own address (the ticket is checked there, not minted by the core's client).
@@ -3135,10 +3162,6 @@ function restTarget(): RestTarget | undefined {
         : undefined
     }
     return gatewayRestTarget(() => windowProfile(sessionProfile))
-  }
-
-  if (serveHandle) {
-    return { host: serveHandle.host, port: serveHandle.port, token: serveHandle.token }
   }
 
   // Режим e2e (задача 3.16). Собственный процесс ядра не поднят, но список
@@ -3326,6 +3349,12 @@ ipcMain.handle('sessions:messages', async (_event, storedId: unknown) => {
 // running process anyway. Switching a chat is done the way that actually works
 // — the `profile` parameter on `session.create`/`session.resume`, measured
 // accepted by the probe.
+
+async function profileNames(target: RestTarget): Promise<string[]> {
+  return parseProfileList(await hermesRest<unknown>(target, '/api/profiles')).map(
+    ({ name }) => name
+  )
+}
 
 ipcMain.handle('profiles:list', async () => {
   const target = restTarget()
@@ -3533,8 +3562,7 @@ let filterChecked: { gateway: unknown; sessions: Set<string> } | null = null
 
 async function ensureSecretFilter(method: string, params: unknown): Promise<void> {
   if (!gateway || !startsTurn(method, params)) return
-  if (remoteTarget() !== undefined || connectionMode() === 'ssh' || process.env.AEC_GATEWAY_URL)
-    return
+  if (coreIsElsewhere() || process.env.AEC_GATEWAY_URL) return
   const sessionId = turnSessionId(params)
   if (sessionId === null) return
   if (filterChecked?.gateway !== gateway) filterChecked = { gateway, sessions: new Set() }
@@ -3631,7 +3659,15 @@ ipcMain.handle(
     } else {
       return false
     }
-    if (outcome) serverRequestMethods.delete(id)
+    if (outcome) {
+      serverRequestMethods.delete(id)
+      const result = 'result' in answer && isPlainRecord(answer.result) ? answer.result : {}
+      // Вопрос об этом компьютере показан во всех окнах, а ответ нужен один: остальные свою
+      // карточку снимают.
+      if (userDevice?.answered(id, result)) {
+        broadcastToWindows('chat:event', { type: 'request.cancel', payload: { id } })
+      }
+    }
     return outcome
   }
 )
@@ -3654,6 +3690,9 @@ async function captureCredentialWrite(write: {
   envVar: string
   value: string
 }): Promise<{ ok: boolean }> {
+  // Our store feeds only the core of this computer: «saved» would be untrue for another one.
+  if (coreIsElsewhere()) throw new Error(mainT('providerKey.coreElsewhere'))
+
   let profileDir: string | undefined
   try {
     profileDir = (await loadServeModule()).HERMES_HOME_DIR
@@ -3699,6 +3738,33 @@ async function captureCredentialWrite(write: {
   return { ok: true }
 }
 
+/** Task T128 (UR75): a variable the core's catalog does not know is the person's own, and its
+ *  value is kept encrypted whatever the name ends with. No answer — kept encrypted too. */
+async function isPersonsVariable(name: string): Promise<boolean> {
+  try {
+    return isOwnVariable(await hermesRest(restTarget(), '/api/env'), name)
+  } catch {
+    return true
+  }
+}
+
+/** The keys page sees what our store holds. The core elsewhere has its own keys. */
+async function withOurKeys(answer: unknown): Promise<unknown> {
+  if (filesAreRemote()) return answer
+  const stored = storedProviderKeyNames()
+  let own = unlistedKeyNames(answer, stored)
+  if (own.length > 0) {
+    try {
+      const channels = JSON.stringify(await hermesRest(restTarget(), '/api/messaging/platforms'))
+      own = own.filter((name) => !channels.includes(`"${name}"`))
+    } catch (error: unknown) {
+      // Listed anyway: a key nobody can see is a key nobody can remove.
+      console.error('aecpilot: could not read the messaging channels for the keys page', error)
+    }
+  }
+  return withStoredKeys(answer, stored, own)
+}
+
 ipcMain.handle(
   'gateway:rest',
   async (
@@ -3709,11 +3775,21 @@ ipcMain.handle(
       remoteCore: filesAreRemote()
     })
 
+    // Saving a key restarts our core (about 20 s); a page opened meanwhile gave up after 15 s
+    // and stayed empty. It waits for the new core instead (found by the live run of T128).
+    if (restartsPending > 0) await restartQueue
+
     // Задача 3E.2. Ключ, введённый в ИХ панели настроек инструментов, обязан
     // лечь в наше шифрованное хранилище, а не в `.env` профиля открытым
     // текстом (C10, R2). Правило разбирает значение по смыслу, а не по тому,
     // кто позвал: их файл при этом не правится вовсе.
-    const envWrite = classifyEnvWrite(method, path, payload?.body)
+    const plainName = plainEnvWriteName(method, path, payload?.body)
+    const envWrite = classifyEnvWrite(
+      method,
+      path,
+      payload?.body,
+      plainName !== null && (await isPersonsVariable(plainName))
+    )
     if (envWrite.action !== 'forward') return captureCredentialWrite(envWrite)
 
     // Task T90: a backup goes only into the profile's own folder (UR57), is never read back
@@ -3721,7 +3797,7 @@ ipcMain.handle(
     guardBackupRequest(method, path, payload?.body)
     guardBackupArchiveAccess(path, payload?.body)
     const startsBackup = method === 'POST' && canonicalRoute(path) === '/api/ops/backup'
-    if (startsBackup && remoteTarget() !== undefined) throw new Error(mainT('gateway.backupRemote'))
+    if (startsBackup && coreIsElsewhere()) throw new Error(mainT('gateway.backupRemote'))
 
     // UR49: the sound goes to the core only while its recogniser is the local one. Asked again
     // here, not only at the press: a recording lasts up to minutes, and the agent may have
@@ -3748,11 +3824,21 @@ ipcMain.handle(
     }
 
     try {
-      const result = await hermesRest(restTarget(), path, {
-        method: method as 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
-        ...(body === undefined ? {} : { body }),
-        ...(typeof payload?.timeoutMs === 'number' ? { timeoutMs: payload.timeoutMs } : {})
-      })
+      const target = restTarget()
+      const ask = (restPath: string): Promise<unknown> =>
+        hermesRest(target, restPath, {
+          method: method as 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+          ...(body === undefined ? {} : { body }),
+          ...(typeof payload?.timeoutMs === 'number' ? { timeoutMs: payload.timeoutMs } : {})
+        })
+      // A ticket names one profile: a list of every profile at once is read profile by profile
+      // and put together here, as in their Desktop. A token (`serve`) answers it whole.
+      const result =
+        target?.grant && spansAllProfiles(method, path)
+          ? await readAllProfiles(method, path, await profileNames(target), (_name, page) =>
+              ask(page)
+            )
+          : await ask(path)
       // Task T90: the archive this backup writes is the only one `save:backup` will take.
       const archive = (result as { archive?: unknown } | null)?.archive
       if (startsBackup && typeof archive === 'string') backupsThisRun.add(archive)
@@ -3760,11 +3846,14 @@ ipcMain.handle(
       // диалога (D-195, 3J.4).
       const created = createdProfileByRest(method, path, payload?.body)
       if (created !== null) await finishNewProfile(created)
+      if (method === 'GET' && canonicalRoute(path) === '/api/env') return withOurKeys(result)
       return result
     } catch (error: unknown) {
       // One known core regression gets a message the user can act on instead
       // of a raw 500 (D-14); everything else is passed through untouched.
       const message = error instanceof Error ? error.message : String(error)
+      // Electron's own log line names only the channel, not which request failed.
+      console.warn(`aecpilot: the core refused ${method} ${canonicalRoute(path)}`)
       const explained = explainProfileDeleteFailure(method, path, message)
       throw explained ? new Error(explained) : error
     }
@@ -3796,7 +3885,9 @@ function sshTargetOf(settings: SshSettings): SshTarget | null {
   })
 }
 
-/** Поднимает ядро на той машине и подключается к нему через туннель.
+/** Подключается по SSH к шлюзу той машины (задача T131, решение 0030): билет на каждое
+ * соединение, постоянного токена нет. Оборвалось уже после успеха — следующее соединение
+ * само проходит весь путь заново (`core-gateway.ts`).
  *
  * Возвращает ответ, а не бросает: отказ сервера — это то, что человеку надо
  * показать словами, а не запись в журнале при пустом окне. */
@@ -3804,17 +3895,15 @@ async function connectViaSsh(): Promise<ReconnectOutcome> {
   const target = sshTargetOf(sshSettings())
   if (!target) return { ok: false, error: mainT('connection.noMachine') }
 
-  const result = await startSshTunnel(target)
-  if (!result.ok) {
-    console.warn('aecpilot: ssh tunnel FAIL', result.sshError)
-    return { ok: false, error: result.error, sshError: result.sshError }
+  try {
+    await startSshGateway(() => openSshLink(target), stopSshTunnel)
+  } catch (error: unknown) {
+    const sshError = error instanceof SshConnectError ? error.sshError : 'unknown'
+    console.warn(`aecpilot: ssh connect FAIL (${sshError})`, error)
+    return { ok: false, error: error instanceof Error ? error.message : String(error), sshError }
   }
 
-  const remote = remoteTarget()
-  if (!remote) return { ok: false, error: mainT('connection.tunnelNoConnect') }
-
-  // SECURITY: адрес сокета несёт токен — он собирается здесь и здесь остаётся.
-  await connectGateway(wsUrlFor(remote.baseUrl, remote.token))
+  await connectGateway({ dial: gatewayDial, desktopLocal: false })
   return { ok: true }
 }
 
@@ -3829,38 +3918,25 @@ interface ReconnectOutcome {
 
 async function reconnectForConnection(): Promise<ReconnectOutcome> {
   abandonAgentRuns(mainT('tasks.agentRun.lostLink'))
+  // Команды здешнего компьютера по просьбе прежней машины дальше не нужны никому (T132).
+  userDevice?.stop()
   gateway?.close()
   gateway = undefined
   sessionId = undefined
   sessionEpoch += 1
   ensureSessionPromise = undefined
+  activateConnection()
 
-  // Свой процесс не нужен ни в одном удалённом режиме — останавливаем до того,
-  // как подключаться: два агента на тех же файлах это два индекса и два
-  // расписания.
-  const stopLocal = async (): Promise<void> => {
-    // Задача T53.2: и единый шлюз (решение 0017) — свои расписания на этой машине,
-    // пока работаем с ядром на той, означали бы второго агента на тех же задачах.
-    if (localGatewayActive()) await stopLocalGateway()
-    if (serveHandle && stopServeFn) {
-      const handle = serveHandle
-      serveHandle = undefined
-      await stopServeFn(handle)
-    }
-  }
+  // Своё ядро не нужно ни в одном удалённом режиме — останавливаем до того, как подключаться:
+  // два агента на тех же файлах это два индекса и два расписания. Прежнее подключение по SSH
+  // закрывается здесь же; шлюз той машины при этом работает дальше.
+  await stopCoreGateway()
 
-  if (connectionMode() === 'ssh') {
-    await stopLocal()
-    return connectViaSsh()
-  }
-
-  // Возврат из ssh: туннель, оставшийся жить, держал бы ядро на той машине.
-  await stopSshTunnel()
+  if (connectionMode() === 'ssh') return connectViaSsh()
 
   const remote = remoteTarget()
 
   if (remote) {
-    await stopLocal()
     // SECURITY: адрес сокета несёт токен. Он собирается здесь и здесь же
     // остаётся — ни в журнал, ни через IPC он не уходит (см. `app-log`).
     await connectGateway(wsUrlFor(remote.baseUrl, remote.token))
@@ -3880,34 +3956,7 @@ async function reconnectForConnection(): Promise<ReconnectOutcome> {
  * arrives later only takes effect on the next start. One implementation means
  * the two paths cannot drift into leaving the app connected to a backend
  * running with stale credentials. */
-// Задачи T31/T32 (решение владельца 2026-10-19): у сервера токен шлюза постоянный —
-// клиент вводит его один раз, и перезагрузка сервера его не обнуляет. У приложения
-// со своим ядром токен по-прежнему новый на каждый запуск: его никто не вводит.
-let serverTokenValue: string | undefined
 let serverTray: ServerTray | undefined
-
-function serverTokenDeps(): Parameters<typeof loadOrCreateServerToken>[0] {
-  return {
-    userDataDir: app.getPath('userData'),
-    secure: safeStorage,
-    log: (message) => console.warn(message)
-  }
-}
-
-/** Токен для `startServe`: постоянный у сервера, `undefined` (новый) у остальных. */
-function serveToken(): string | undefined {
-  if (currentRole() !== 'server') return undefined
-  serverTokenValue ??= loadOrCreateServerToken(serverTokenDeps())
-  return serverTokenValue
-}
-
-/** «Выдать новый токен» в меню значка сервера: шлюз перезапускается с ним, и
- *  клиенты со старым отключаются. */
-async function rotateServerTokenAndRestart(): Promise<void> {
-  serverTokenValue = rotateServerToken(serverTokenDeps())
-  const outcome = await restartBackend()
-  serverTray?.setState(outcome.ok ? 'running' : 'failed')
-}
 
 /** Задача T35.2 (решение владельца 2026-10-20): окно ключей моделей на сервере —
  *  тот же путь, что `keys:save` у окна приложения: наше шифрованное хранилище, затем
@@ -3944,9 +3993,8 @@ function openServerKeys(): void {
 }
 
 /** Перезапуски ядра — по одному (ревью T35.2, 2026-10-21). На сервере их может
- *  начать и окно ключей, и «Выдать новый токен» в трее; второй, пришедший во время
- *  первого, видел бы `serveHandle === undefined`, пропускал остановку и упирался в
- *  занятый порт. Очередь, а не отказ: каждый из двух просил своё. */
+ *  начать и окно ключей, и сохранение настроек; второй, пришедший во время первого,
+ *  застал бы шлюз наполовину остановленным. Очередь, а не отказ: каждый просил своё. */
 let restartQueue: Promise<unknown> = Promise.resolve()
 
 /** Full review 2026-12-02 (M9): restarts queued or running. While one runs, the gateway is
@@ -3983,67 +4031,30 @@ async function restartBackendNow(
   if (currentRole() === 'client') {
     return { ok: false, restarted: false, error: mainT('connection.clientHasNoCore') }
   }
+  // T131: connected to another machine's core, a restart would close that connection and start
+  // the core of this computer in its place.
+  if (coreIsElsewhere()) return { ok: true, restarted: false }
 
   holdGatewayState = options.keepConnection === true
   try {
-    const {
-      startServe,
-      waitHealthy,
-      stopServe,
-      ensureGateway,
-      stopGateway,
-      ticketRuntime,
-      HERMES_HOME_DIR
-    } = await loadServeModule()
+    const { ensureGateway, stopGateway, ticketRuntime, HERMES_HOME_DIR } = await loadServeModule()
 
+    // Задача T53.2 (решение 0017): ключ доходит до шлюза только окружением при его запуске.
+    // Поэтому аккуратная остановка (`gateway stop`, не kill) и снова `ensure`.
+    gateway?.close()
+    await stopCoreGateway()
+    if (configOverride) applyModelConfigOverride(HERMES_HOME_DIR, configOverride)
+    // M9: the app began to quit while the gateway was stopping — do not start it again.
+    if (quitting) return { ok: false, restarted: false }
     if (currentRole() === 'full') {
-      // Задача T53.2 (решение 0017): ключ доходит до шлюза только окружением при его
-      // запуске — как и до `serve`. Поэтому аккуратная остановка (`gateway stop`, не kill)
-      // и снова `ensure`.
-      gateway?.close()
-      await stopLocalGateway()
-      if (configOverride) applyModelConfigOverride(HERMES_HOME_DIR, configOverride)
-      // M9: the app began to quit while the gateway was stopping — do not start it again.
-      if (quitting) return { ok: false, restarted: false }
       // Task T99: also when this run started in another mode and the server never came up.
       await prepareWorkbenchAgentServer(HERMES_HOME_DIR)
-      await startLocalGateway({ ensureGateway, stopGateway, ticketRuntime }, () => buildAgentEnv())
-      sessionId = undefined
-      sessionEpoch += 1
-      ensureSessionPromise = undefined
-      await connectGateway({ dial: gatewayDial })
-      return { ok: true, restarted: true }
     }
-
-    if (serveHandle && stopServeFn) {
-      const oldHandle = serveHandle
-      serveHandle = undefined
-      await stopServeFn(oldHandle)
-    }
-    // Задача T53.4: на сервере рядом с `serve` живёт единый шлюз; ключ доходит до него
-    // только окружением при запуске, поэтому он перезапускается вместе с `serve`.
-    await stopLocalGateway()
-
-    if (configOverride) applyModelConfigOverride(HERMES_HOME_DIR, configOverride)
-    if (currentRole() === 'server') {
-      await startServerGateway({ ensureGateway, stopGateway, ticketRuntime })
-    }
-    serveHandle = await startServeUnlessQuitting(startServe, stopServe)
-    stopServeFn = stopServe
-    // Без числа — окно берётся из `serve.mjs` (`HEALTH_TIMEOUT_MS`), где рядом
-    // лежит замер холодного старта. Здесь стояло 30000, и это ровно тот случай,
-    // ради которого находка D-36 заведена: человек меняет модель, шлюз
-    // перезапускается, и на холодной машине «не поднялся» читается как поломка.
-    await waitHealthy(serveHandle)
-
-    // Close the old gateway client before wiring a new one — avoids two
-    // live clients racing to forward events/state to the same windows.
-    gateway?.close()
+    await startLocalGateway({ ensureGateway, stopGateway, ticketRuntime }, () => buildAgentEnv())
     sessionId = undefined
     sessionEpoch += 1
     ensureSessionPromise = undefined
-    await connectGateway(serveHandle.wsUrl)
-
+    await connectGateway({ dial: gatewayDial, desktopLocal: true })
     return { ok: true, restarted: true }
   } catch (error: unknown) {
     console.error('aecpilot: backend restart FAIL', error)
@@ -4114,6 +4125,10 @@ ipcMain.handle('keys:save', async (_event, payload: unknown) => {
   // переменной, и только значение без управляющих символов; удалить — любое.
   if (value !== null && !isStorableKeyName(envVar)) throw new Error('reserved env var name')
   if (value !== null && !isStorableKeyValue(value)) throw new Error('invalid key')
+
+  if (coreIsElsewhere()) {
+    return { ok: false, restarted: false, error: mainT('providerKey.coreElsewhere') }
+  }
 
   if (!setProviderKey(envVar, value)) {
     return {
@@ -4767,7 +4782,8 @@ async function connectWhenGatewayReady(): Promise<void> {
     const run = restartQueue.then(async (): Promise<boolean> => {
       if (!localGatewayActive() || (gateway && gatewayState !== 'closed')) return true
       await ensureLocalGatewayAgain()
-      await connectGateway({ dial: gatewayDial })
+      await connectGateway({ dial: gatewayDial, desktopLocal: true })
+      serverTray?.setState('running')
       console.log(`aecpilot: core gateway connected on retry ${attempt}`)
       return true
     })
@@ -4780,75 +4796,16 @@ async function connectWhenGatewayReady(): Promise<void> {
   }
 }
 
-/** Задача T53.4 (решение 0017): единый шлюз на сервере. Окну сервера он не нужен — сокет
- *  клиентов идёт в `serve`, а `serve` пересылает шлюзу комнаты, — поэтому только `ensure`,
- *  без билетов. Ошибка не роняет старт: без шлюза `serve` держит комнаты сам, а шлюз
- *  догоняет в фоне — расписания сервера идут только в нём (T53.3).
- *  Выход, начатый во время `ensure`, обрывает старт: `serve` после него стал бы сиротой
- *  (обзор T53.4). */
-async function startServerGateway(mod: GatewayModule): Promise<void> {
-  try {
-    await startLocalGateway(mod, () => buildAgentEnv())
-    console.log('aecpilot: server core gateway ready')
-  } catch (error: unknown) {
-    if (!quitting) {
-      console.error('aecpilot: server core gateway start FAIL', error)
-      void retryServerGateway()
-    }
-  }
-  if (quitting) throw new Error(QUITTING)
-}
-
-const QUITTING = 'App is quitting'
-const SERVER_GATEWAY_RETRIES = 3
-const SERVER_GATEWAY_RETRY_MS = 30_000
-
-/** Шлюз сервера не поднялся с первого раза (холодный первый старт дольше срока `ensure`):
- *  ещё три `ensure` того же шлюза с паузой. Без него на сервере не идут рутины. */
-async function retryServerGateway(): Promise<void> {
-  for (let attempt = 1; attempt <= SERVER_GATEWAY_RETRIES; attempt += 1) {
-    await new Promise((resolve) => setTimeout(resolve, SERVER_GATEWAY_RETRY_MS))
-    if (quitting || !localGatewayActive() || localGatewayEndpoint()) return
-    try {
-      await ensureLocalGatewayAgain()
-      console.log(`aecpilot: server core gateway ready on retry ${attempt}`)
-      return
-    } catch (error: unknown) {
-      console.error(`aecpilot: server core gateway retry ${attempt} FAIL`, error)
-    }
-  }
-  console.error(
-    'aecpilot: server core gateway is not running — routines and group rooms of this server ' +
-      'wait for the next restart'
-  )
-}
-
-/** `serve` сервера — только если выход не начался; начался, пока `serve` поднимался, —
- *  остановить его сразу: `before-quit` уже прошёл и его не увидит. */
-async function startServeUnlessQuitting(
-  start: ServeModule['startServe'],
-  stop: ServeModule['stopServe']
-): Promise<ServeHandle> {
-  if (quitting) throw new Error(QUITTING)
-  const handle = await start({ extraEnv: buildAgentEnv(), token: serveToken() })
-  if (quitting) {
-    await stop(handle).catch(() => undefined)
-    throw new Error(QUITTING)
-  }
-  return handle
-}
-
 /** `source` сеанса, который заводит главный процесс (быстрый ввод и наши команды): с ядра 1.0
  *  оба провода принимают только свои значения ядра (`gui`, `cli`, …) — как у их окна, `gui`. */
 function sessionSource(): string {
-  return coreSessionSource(windowWire())
+  return coreSessionSource(connectionWire())
 }
 
 /** Задача T53.2 (решение 0017): на каком протоколе окно говорит с ядром. Решается заранее,
  *  по тому, ГДЕ ядро, — окно узнаёт это до того, как шлюз поднялся. */
 function windowWire(): CoreWire {
   return coreWire({
-    role: currentRole(),
     mode: connectionMode(),
     // The e2e mock stands in for this installation's core and speaks its wire; one smoke
     // check asks for the legacy wire to keep it covered (`AEC_GATEWAY_WIRE=legacy`).
@@ -4856,7 +4813,105 @@ function windowWire(): CoreWire {
   })
 }
 
-ipcMain.handle('connection:get', () => ({ ...connectionView(), coreWire: windowWire() }))
+/** Протокол живого соединения для самого главного процесса: по адресу может отвечать и Hermes 1.0. */
+function connectionWire(): CoreWire {
+  return mainWire(windowWire(), lastGatewayReady)
+}
+
+/** Where the cores' own package manager installs screen control for this person. */
+function deviceToolsDirs(): string[] {
+  const local = process.env.LOCALAPPDATA
+  return [
+    ...(knownHermesHome ? [join(knownHermesHome, 'tools')] : []),
+    ...(local ? [join(local, 'hermes', 'tools')] : [])
+  ]
+}
+
+const realSourceFolders = new Map<string, Promise<string>>()
+
+/** The folder's real path, looked up once. A network folder that does not answer keeps its own
+ * name, and a command waits for it no longer than a second. */
+function realSourceFolder(root: string): Promise<string> {
+  let known = realSourceFolders.get(root)
+  if (!known) {
+    known = fs.promises.realpath(root).catch(() => root)
+    realSourceFolders.set(root, known)
+  }
+  const late = new Promise<string>((resolve) => setTimeout(resolve, 1000, root))
+  return Promise.race([known, late])
+}
+
+/** The server project's sources as last read: a break of the connection does not make the check
+ * forget them. */
+let serverSourceFolders: { project: string; roots: string[] } | null = null
+
+async function readServerSourceFolders(project: string): Promise<string[]> {
+  const text = await remoteReadText(joinRemote(project, '.aecpilot', 'project.json'))
+  if (text !== null) {
+    const roots = sourcesFromProjectJson(text).map(({ root_path: root }) => root)
+    serverSourceFolders = { project, roots }
+    return roots
+  }
+  if (serverSourceFolders?.project === project) return serverSourceFolders.roots
+  throw new Error('the project on the server did not answer')
+}
+
+/** Task T132: the connected source folders a command on this computer must not touch unasked —
+ * of every project opened here, and of the one open on the server (a network folder has one name
+ * on both machines). A folder is known by its real path too. Rejects when the server's list was
+ * never read: the person is asked then. */
+async function allSourceFolders(): Promise<string[]> {
+  const projects = new Set(loadRecents().map(({ vaultPath }) => vaultPath))
+  if (currentProject && !filesAreRemote()) projects.add(currentProject.vaultPath)
+  const roots = [...projects].flatMap((vaultPath) =>
+    listProjectSources(vaultPath).map(({ root_path: root }) => root)
+  )
+  const local = [...roots, ...(await Promise.all(roots.map(realSourceFolder)))]
+  const remote =
+    filesAreRemote() && currentProject
+      ? await readServerSourceFolders(currentProject.vaultPath)
+      : []
+  return [...new Set([...local, ...remote])]
+}
+
+function startUserDevice(): void {
+  userDevice = new UserDeviceService({
+    userDataDir: app.getPath('userData'),
+    host: () =>
+      realDeviceHost({
+        appRoot: installRoot(),
+        appVersion: app.getVersion(),
+        toolsDirs: deviceToolsDirs()
+      }),
+    machine: connectionMachine,
+    sources: allSourceFolders,
+    profileNames: async () => {
+      const target = restTarget()
+      return target ? profileNames(target) : []
+    },
+    respond: (id, response) => void gateway?.respondToServerRequest(id, response),
+    declare: async (device) => gateway?.request('client.capabilities', { device }),
+    changed: (state) => broadcastToWindows('user-device:changed', state)
+  })
+}
+
+ipcMain.handle('user-device:state', () => userDevice?.state())
+ipcMain.handle('user-device:set-mode', (_event, profile: unknown, mode: unknown) =>
+  userDevice?.setMode(profile, mode)
+)
+ipcMain.handle('user-device:forget-agent', (_event, profile: unknown, renamedTo: unknown) =>
+  userDevice?.forgetAgent(profile, renamedTo)
+)
+ipcMain.handle('user-device:authorize', (_event, params: unknown) =>
+  userDevice?.windowAuthorize(params)
+)
+ipcMain.handle('user-device:grant', (_event, profile: unknown, session: unknown, scope: unknown) =>
+  userDevice?.grant(profile, session, scope)
+)
+
+ipcMain.handle('connection:get', () => ({ ...activeConnectionView(), coreWire: windowWire() }))
+// Сохранённое, но, возможно, ещё не применённое — для формы настроек.
+ipcMain.handle('connection:get-saved', () => ({ ...connectionView(), coreWire: windowWire() }))
 
 // Задача 3.12. Имена из `~/.ssh/config` — те, что человек уже настроил сам.
 // Приватные ключи при этом не открываются: `IdentityFile` для нас путь, а не
@@ -4939,7 +4994,7 @@ ipcMain.handle('connection:test', async (_event, input: unknown) => {
   if (request.mode === 'ssh') {
     // Проверяется то, что человек СЕЙЧАС видит в форме, поверх сохранённого:
     // поля, которых в запросе не было, он не менял.
-    const target = sshTargetOf({ ...sshSettings(), ...request.ssh })
+    const target = sshTargetOf({ ...savedSshSettings(), ...request.ssh })
     if (!target) return { ok: false, error: mainT('connection.noMachine') }
     return probeSsh(target)
   }
@@ -5838,7 +5893,7 @@ const agentSessionRunner: AgentSessionRunner = {
       noteAgentTurn('prompt.submit', { session_id: live, text })
       const request = currentAgentRequest()
       await ensureSecretFilter('prompt.submit', { session_id: live })
-      const canonical = windowWire() === 'canonical'
+      const canonical = connectionWire() === 'canonical'
       if (canonical) {
         await client.request('session.resume', {
           session_id: live,
@@ -6475,7 +6530,7 @@ async function memoryFactsCall(args: string[]): Promise<MemoryFactsAnswer> {
     })
     return readFactsAnswer(typeof result.output === 'string' ? result.output : '')
   }
-  if (remoteTarget() !== undefined || connectionMode() === 'ssh' || process.env.AEC_GATEWAY_URL) {
+  if (coreIsElsewhere() || process.env.AEC_GATEWAY_URL) {
     return {
       busy: false,
       error: mainT('memory.remoteCoreOffline'),
@@ -6906,6 +6961,7 @@ app
       secure: safeStorage,
       envOverride: Boolean(process.env.AEC_GATEWAY_URL)
     })
+    startUserDevice()
 
     // Задача 3.8а: где лежит их конфиг и где мы храним доверие. Модуль шлюза
     // грузится тут же, откуда его берут все остальные — он знает их домашний
@@ -6939,7 +6995,7 @@ app
 
     // Stage 5 security review: an unsaved backup (keys in clear text) that a crash left in
     // the profile goes at the next start; the core elsewhere keeps its own files.
-    if (process.env.AEC_SMOKE !== '1' && remoteTarget() === undefined) {
+    if (process.env.AEC_SMOKE !== '1' && !coreIsElsewhere()) {
       void loadServeModule()
         .then(({ HERMES_HOME_DIR }) => discardLeftoverBackups(HERMES_HOME_DIR, Date.now()))
         .then((removed) => {
@@ -6953,8 +7009,7 @@ app
     if (process.env.AEC_SMOKE !== '1') {
       // AEC_GATEWAY_URL (task 0.16, Playwright e2e): point the gateway
       // client at a pre-started server (a mock gateway in tests) instead of
-      // spawning `hermes serve`. serveHandle/stopServeFn stay undefined in
-      // this mode — existing shutdown guards already tolerate that.
+      // starting the core.
       const remote = remoteTarget()
 
       if (process.env.AEC_GATEWAY_URL) {
@@ -6963,16 +7018,16 @@ app
         // the gateway — subprotocol and a fresh one-use ticket per attempt.
         const mockUrl = process.env.AEC_GATEWAY_URL
         await connectGateway(
-          windowWire() === 'canonical' ? { dial: mockGatewayDial(mockUrl, randomUUID) } : mockUrl
+          windowWire() === 'canonical'
+            ? { dial: mockGatewayDial(mockUrl, randomUUID), desktopLocal: true }
+            : mockUrl
         )
       } else if (connectionMode() === 'ssh') {
-        // Задача 3.12: ядро поднимается на той машине. Отказ здесь не должен
-        // мешать окну открыться — человек увидит его и сможет починить
-        // настройку; окно, не открывшееся из-за недоступного сервера, чинить
-        // нечем.
+        // Задачи 3.12 и T131: шлюз на другой машине. Окно открывается, не дожидаясь его: вход по
+        // SSH и первый запуск ядра там занимают до минуты, а чинить настройку можно только из
+        // окна.
         console.log('aecpilot: connecting over ssh')
-        const outcome = await connectViaSsh()
-        if (!outcome.ok) console.warn('aecpilot: ssh connect FAIL', outcome.error)
+        void connectViaSsh()
       } else if (remote) {
         // Задача 3.12: ядро на другой машине — свой процесс не нужен.
         console.log('aecpilot: connecting to a remote gateway')
@@ -6983,21 +7038,13 @@ app
         console.warn('aecpilot: client installation without a server connection — no local core')
       } else {
         try {
-          const {
-            startServe,
-            waitHealthy,
-            stopServe,
-            ensureGateway,
-            stopGateway,
-            ticketRuntime,
-            HERMES_HOME_DIR
-          } = await loadServeModule()
-          stopServeFn = stopServe
+          const { ensureGateway, stopGateway, ticketRuntime, HERMES_HOME_DIR } =
+            await loadServeModule()
 
           // Task 0.15: apply any saved model/endpoint override to the profile's
           // config.yaml (plaintext — not a secret) and pass a decrypted API key
           // (if one is stored) into the child process env only — never written
-          // to disk. This must happen before startServe spawns hermes.
+          // to disk. This must happen before the gateway starts.
           applyModelConfigOverride(HERMES_HOME_DIR, loadLlmSettings())
           applyVoice(HERMES_HOME_DIR)
           applyRunBudget(HERMES_HOME_DIR)
@@ -7030,59 +7077,33 @@ app
           // нет только благодаря этой строке.
           await armProfiles()
 
-          if (currentRole() === 'full') {
-            // Задача T53.2 (решение 0017): окно на едином шлюзе ядра, как у Hermes. Шлюз
-            // сам ведёт расписания, поэтому наш планировщик (решение 0011) не нужен.
-            try {
-              await startLocalGateway({ ensureGateway, stopGateway, ticketRuntime }, () =>
-                buildAgentEnv()
-              )
-              await connectGateway({ dial: gatewayDial })
-            } catch (error: unknown) {
-              // Первый запуск после установки бывает дольше срока `ensure` (60 с): шлюз
-              // ещё поднимается. Окно открывается, а подключение догоняет в фоне.
-              console.error('aecpilot: core gateway first start FAIL', error)
-              void connectWhenGatewayReady()
-            }
-          } else {
-            // Задача T53.4 (решение 0017): на сервере работает единый шлюз ядра — он ведёт
-            // комнаты и расписания, — а рядом `serve` с постоянным токеном для клиентов.
-            // `serve` сам пересылает шлюзу вызовы комнат (замер T50, шаг B). Не поднялся
-            // шлюз — `serve` всё равно стартует: окно клиентов важнее, комнаты он подхватит.
-            await startServerGateway({ ensureGateway, stopGateway, ticketRuntime })
-            serveHandle = await startServeUnlessQuitting(startServe, stopServe)
-
-            // startServe only spawns the process — the gateway WS endpoint isn't
-            // accepting connections yet. Wait until it's healthy before connecting:
-            // GatewayClient does not retry a failed *initial* connect (auto-reconnect
-            // only engages after the first successful 'ready'), so connecting too
-            // early leaves the app permanently disconnected.
-            //
-            // Four minutes rather than the 30 s this used to allow. The budget is
-            // for the FIRST launch after an install, and 30 s turned out to be
-            // thin: measured on this machine, a warm start is 2.1 s, a start with
-            // the core's bytecode cache wiped is 8.5 s — and the one run that
-            // actually blew the limit was the first launch after writing the
-            // core's 217 MB to disk, which no measurement here reproduces (a
-            // virus scanner reading a freshly written tree is the standing
-            // suspect). Waiting costs nothing when the gateway is quick; giving
-            // up early costs the user a window that never connects, with only a
-            // console line to say why. Surfacing the wait in the UI belongs to
-            // the migrated shell (task 1.8.15), not to a screen we are replacing.
-            await waitHealthy(serveHandle, 240000)
-
-            // SECURITY: serveHandle.wsUrl embeds the gateway auth token
-            // (?token=…). It stays in the main process only — never send it over
-            // IPC and never log this url or any error that could carry it. The
-            // `gateway connect FAIL` log inside connectGateway is safe only
-            // because GatewayClient errors do not include the url; keep that
-            // invariant if you touch it.
-            await connectGateway(serveHandle.wsUrl)
+          // Задачи T53.2 и T131 (решения 0017, 0030): и окно, и сервер работают с единым шлюзом
+          // ядра; он сам ведёт расписания и комнаты. Клиенты приходят к нему же по SSH.
+          if (currentRole() === 'server') {
+            const { HERMES_BIN, gatewayLockDir } = await loadHermesEnvModule()
+            // The permanent token of 0.2: nothing accepts it any more.
+            rmSync(join(app.getPath('userData'), 'server-token.json'), { force: true })
+            openServerDoor({
+              hermesBin: HERMES_BIN,
+              hermesHome: HERMES_HOME_DIR,
+              lockDir: gatewayLockDir(HERMES_HOME_DIR)
+            })
+          }
+          try {
+            await startLocalGateway({ ensureGateway, stopGateway, ticketRuntime }, () =>
+              buildAgentEnv()
+            )
+            await connectGateway({ dial: gatewayDial, desktopLocal: true })
+          } catch (error: unknown) {
+            // Первый запуск после установки бывает дольше срока `ensure` (60 с): шлюз
+            // ещё поднимается. Окно открывается, а подключение догоняет в фоне.
+            console.error('aecpilot: core gateway first start FAIL', error)
+            void connectWhenGatewayReady()
           }
         } catch (error: unknown) {
           // Backend failing to start must not take the window down — the chat
           // just won't be able to connect yet (see task 0.8).
-          console.error('aecpilot: hermes serve start FAIL', error)
+          console.error('aecpilot: core start FAIL', error)
         }
       }
     }
@@ -7121,8 +7142,7 @@ app
     if (currentRole() === 'server') {
       serverTray = await createServerTray({
         getIcon: executableIcon,
-        getToken: () => serveToken() ?? '',
-        rotateToken: rotateServerTokenAndRestart,
+        address: `${userInfo().username}@${hostname()}`,
         openKeys: openServerKeys,
         dictation,
         quit: () => app.quit()
@@ -7138,8 +7158,8 @@ app
       // его окно ключей — второй сервер всё равно не поднимется (замок выше), а значок
       // в трее Windows часто спрятан за стрелкой.
       app.on('second-instance', openServerKeys)
-      serverTray.setState(serveHandle ? 'running' : 'failed')
-      console.log(`aecpilot: server mode, gateway ${serveHandle ? 'up' : 'DOWN'}`)
+      serverTray.setState(localGatewayEndpoint() ? 'running' : 'failed')
+      console.log(`aecpilot: server mode, gateway ${localGatewayEndpoint() ? 'up' : 'DOWN'}`)
       // Задачи T33/T34: проект сервера — рабочая папка его ядра.
       const followStep = (): void => void followServerProject().then(() => handleServerRequest())
       setInterval(followStep, SERVER_PROJECT_POLL_MS)
@@ -7153,16 +7173,28 @@ app
       preferencesPath: join(app.getPath('userData'), 'minimize-to-tray.json'),
       getIcon: executableIcon,
       restoreMainWindow: raiseMainWindow,
+      stopBackground: () => void startAtLogin?.set(false),
       log: (message) => console.warn(message)
     })
-    void minimizeToTray.start()
+    // Task T129 (UR74): started by Windows — no window on the screen, only the icon. The window
+    // itself is created hidden: the same state as after closing it, so the project, the chats
+    // and the notifications work as they do then.
+    startAtLogin = createStartAtLogin({
+      preferencesPath: join(app.getPath('userData'), 'start-at-login.json'),
+      apply: (on) => minimizeToTray?.setBackground(on) ?? Promise.resolve()
+    })
+    const inBackground = startAtLogin.isOn()
+    const tray = await minimizeToTray.start(inBackground)
+    const hiddenStart = inBackground && tray.available && process.argv.includes(HIDDEN_ARG)
 
     // H3: a second launch raises this window. Registered only now — before the first
     // window, raising would create it while the core is still starting.
-    app.on('second-instance', () => raiseMainWindow())
+    app.on('second-instance', (_event, argv) => {
+      if (!argv.includes(HIDDEN_ARG)) raiseMainWindow()
+    })
 
-    createWindow()
-    console.log('aecpilot: window created')
+    createWindow({ ...planAppWindow(), hidden: hiddenStart })
+    console.log(`aecpilot: window created${hiddenStart ? ' in the background' : ''}`)
 
     // Task 3.15. Registered after the window exists, because the shortcut's
     // whole job is to summon a capture box that submits into this app's
@@ -7234,8 +7266,8 @@ app.on('will-quit', () => {
   if (knownHermesHome) discardBackups(knownHermesHome, backupsThisRun)
   unregisterQuickEntry()
   releaseKeepAwake()
-  // Задача 3.12: та же причина, но на чужой машине — ядро, оставшееся там
-  // работать после закрытия окна, не остановит уже никто.
+  // Задачи 3.12 и T131: сессия ssh — наш процесс и наружу не остаётся. Ядро сервера при
+  // этом работает дальше: им владеет программа сервера, а не клиент.
   void stopSshTunnel()
   stopHud()
   // Задача 3D.4: опрос роестра — такой же таймер, как планировщик выше, и
@@ -7266,9 +7298,9 @@ app.on('before-quit', (event) => {
   // обработчику она уже начинается, и вопрос после неё был бы вопросом о
   // работе, которую мы только что убили.
   //
-  // Только когда ядро НАШЕ (`serveHandle`): при удалённом ядре ход идёт на
+  // Только когда ядро НАШЕ: при удалённом ядре ход идёт на
   // чужой машине, наш выход его не прерывает, и терять нечего.
-  if (!quitting && (serveHandle || localGatewayEndpoint())) {
+  if (!quitting && localGatewayEndpoint()) {
     const prompt = quitPromptFor(mergeActiveWork(activeWorkByWindow.values()))
     if (prompt && !confirmQuitDespiteWork(prompt)) {
       event.preventDefault()
@@ -7283,14 +7315,14 @@ app.on('before-quit', (event) => {
 
   // Задача 3G.23: выход принят — закрытие окна больше не прячет его в трей.
   minimizeToTray?.beginQuit()
+  // Задача T132: команды агента с другой машины не переживают программу.
+  userDevice?.stop()
 
   // Задача T53.2 (решение 0017): единый шлюз живёт вместе с окном — при выходе его
   // аккуратно останавливает `gateway stop` (ядро дожидается хода и закрывает базы), а не kill.
-  // Задача T53.4: на сервере работают оба — шлюз и `serve` рядом с ним.
+  // Подключение по SSH закрывается само: процесс `ssh` — наш, шлюз той машины — нет.
   if (quitting) return
-  const handle = serveHandle
-  const stopServeNow = stopServeFn
-  const withGateway = localGatewayActive()
+  const withGateway = localGatewayActive() || sshGatewayActive()
   // Ничего не запущено — выход идёт сам, но флаг ставится всё равно: перезапуск сервера
   // между остановкой и новым стартом (обзор T53.4) должен увидеть выход и не поднять ядро.
   quitting = true
@@ -7300,12 +7332,7 @@ app.on('before-quit', (event) => {
     event.preventDefault()
     gateway?.close()
     void restartQueue
-      .then(async () => {
-        const leftServe = serveHandle
-        serveHandle = undefined
-        if (leftServe && stopServeFn) await stopServeFn(leftServe).catch(() => {})
-        return stopLocalGateway()
-      })
+      .then(() => stopCoreGateway())
       .then((stopped) => {
         if (stopped) workbenchAgentStore.clear()
       })
@@ -7313,19 +7340,14 @@ app.on('before-quit', (event) => {
       .finally(() => app.quit())
     return
   }
-  if (!withGateway && !(handle && stopServeNow)) return
+  if (!withGateway) return
   event.preventDefault()
   gateway?.close()
-  serveHandle = undefined
-  void Promise.all([
-    withGateway
-      ? stopLocalGateway()
-          .then((stopped) => {
-            // Task T99: no gateway knows the task server's token any more.
-            if (stopped) workbenchAgentStore.clear()
-          })
-          .catch((error: unknown) => console.error('aecpilot: gateway stop FAIL', error))
-      : undefined,
-    handle && stopServeNow ? stopServeNow(handle).catch(() => {}) : undefined
-  ]).finally(() => app.quit())
+  void stopCoreGateway()
+    .then((stopped) => {
+      // Task T99: no gateway knows the task server's token any more.
+      if (stopped) workbenchAgentStore.clear()
+    })
+    .catch((error: unknown) => console.error('aecpilot: gateway stop FAIL', error))
+    .finally(() => app.quit())
 })

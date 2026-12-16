@@ -3,7 +3,10 @@
  * Source:  apps/desktop/src/i18n/redesign/index.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [5] their product name in the new view's wording → ours (PRODUCT C12), with the
+ *       same hand-written replacements as the base catalog
+ * (no other edits)
  */
 /**
  * The redesigned shell's wording layer. Classic renders the base catalog exactly as `main` ships
@@ -19,6 +22,9 @@
 
 import { isRecord, mergeTranslations } from '@hermes/shared/i18n'
 
+import { debrandTranslations } from '../../../shared/i18n/debrand'
+import { EN_OVERRIDES } from '../../../shared/i18n/en'
+import { RU_OVERRIDES } from '../../../shared/i18n/ru'
 import { isBundledLocale, TRANSLATIONS } from '../catalog'
 import type { BundledLocale, Locale, Translations } from '../types'
 
@@ -85,8 +91,8 @@ export function redesignCatalog(locale: Locale, base: Translations): Translation
   const own = locale !== 'en' && isBundledLocale(locale) ? REDESIGN_OVERLAYS[locale] : undefined
 
   const value = mergeTranslations<Translations>(
-    mergeTranslations<Translations>(base, english as RedesignOverlay | undefined),
-    own
+    mergeTranslations<Translations>(base, debrandTranslations(english, EN_OVERRIDES) as RedesignOverlay | undefined),
+    debrandTranslations(own, locale === 'ru' ? RU_OVERRIDES : {})
   )
 
   resolved.set(locale, value)

@@ -11,160 +11,22 @@
 // The model is a stub server on the loopback, the profile is a fresh temporary directory
 // without any key — free by construction. Usage: node runtime/inbox-probe.mjs
 
-import { execFileSync } from "node:child_process";
-import fs from "node:fs";
-import http from "node:http";
-import os from "node:os";
-import path from "node:path";
-
-const HOME = fs.mkdtempSync(path.join(os.tmpdir(), "aec-inbox-probe-"));
-process.env.AEC_HERMES_HOME = HOME;
-const { ensureGateway, stopGateway, ticketRuntime } = await import("./serve.mjs");
+import { checks, sleep, startProbeCore, until } from "./probe-gateway.mjs";
 
 const ANSWER = "Со вчера появилось два новых листа";
 const REPLY = "Это КЖ-12 и КЖ-13";
 
-// --- the stub model: an OpenAI-compatible endpoint that streams one fixed answer -------------
-
 const asked = [];
-const stub = http.createServer((req, res) => {
-  let raw = "";
-  req.on("data", (chunk) => (raw += chunk));
-  req.on("end", () => {
-    if (req.method === "GET") {
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ object: "list", data: [{ id: "stub-model", object: "model" }] }));
-      return;
-    }
-    const body = raw ? JSON.parse(raw) : {};
+const { check, failures, finish } = checks();
+const core = await startProbeCore({
+  reply: (body) => {
     asked.push(body);
-    const text = JSON.stringify(body.messages ?? "").includes("какие именно") ? REPLY : ANSWER;
-    const base = { id: "stub", created: 1, model: "stub-model" };
-    const usage = { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 };
-    if (!body.stream) {
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({
-        ...base, object: "chat.completion", usage,
-        choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: text } }],
-      }));
-      return;
-    }
-    res.writeHead(200, { "content-type": "text/event-stream" });
-    const chunk = (delta, finish = null, extra = {}) =>
-      res.write(`data: ${JSON.stringify({
-        ...base, object: "chat.completion.chunk", choices: [{ index: 0, delta, finish_reason: finish }], ...extra,
-      })}\n\n`);
-    chunk({ role: "assistant", content: text });
-    chunk({}, "stop", { usage });
-    res.end("data: [DONE]\n\n");
-  });
+    return JSON.stringify(body.messages ?? "").includes("какие именно") ? REPLY : ANSWER;
+  },
 });
-await new Promise((resolve) => stub.listen(0, "127.0.0.1", resolve));
-
-fs.writeFileSync(path.join(HOME, "config.yaml"), `model:
-  default: stub-model
-  provider: custom
-  base_url: http://127.0.0.1:${stub.address().port}/v1
-  api_key: stub
-  context_length: 200000
-nous:
-  guest: false
-onboarding:
-  run: false
-security:
-  allow_lazy_installs: false
-`);
-
-// --- the gateway: one-use tickets, REST and the socket ----------------------------------------
-
-const TICKET = `
-import json, sys
-from contextlib import redirect_stdout
-from pathlib import Path
-from types import SimpleNamespace
-with redirect_stdout(sys.stderr):
-    from hermes_cli.gateway_client import _session_ticket
-    endpoint = SimpleNamespace(**{'control_home': None, **json.loads(sys.argv[1])})
-    ticket = _session_ticket(Path(endpoint.profile_id), endpoint, purpose=sys.argv[2],
-                             scope='host' if sys.argv[2] == 'interactive' else None)
-print(json.dumps(ticket))
-`;
-
-let endpoint;
-function ticket(purpose) {
-  const { command, args, cwd, env } = ticketRuntime();
-  const { profile_id, instance_id, runtime_protocol, control_home } = endpoint;
-  const out = execFileSync(
-    command,
-    [...args, "-c", TICKET, JSON.stringify({ profile_id, instance_id, runtime_protocol, control_home }), purpose],
-    { cwd, env, encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "inherit"] },
-  );
-  return JSON.parse(out);
-}
-
-async function rest(method, route, body) {
-  const response = await fetch(`${endpoint.api_origin}${route}?profile=default`, {
-    method,
-    headers: { "x-hermes-gateway-ticket": ticket("native-http"), "content-type": "application/json" },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  const text = await response.text();
-  if (!response.ok) throw new Error(`${method} ${route}: HTTP ${response.status} ${text.slice(0, 300)}`);
-  return text ? JSON.parse(text) : null;
-}
-
-async function dial(capabilities) {
-  const ws = new WebSocket(`${endpoint.api_origin.replace(/^http/, "ws")}/api/ws`, [
-    "hermes-gateway-v1",
-    `hermes-gateway-ticket.${ticket("interactive")}`,
-  ]);
-  const pending = new Map();
-  const events = [];
-  let seq = 0;
-  await new Promise((resolve, reject) => {
-    ws.addEventListener("open", resolve);
-    ws.addEventListener("close", (e) => reject(new Error(`socket closed: ${e.code} ${e.reason}`)));
-  });
-  ws.addEventListener("message", (event) => {
-    const frame = JSON.parse(event.data);
-    if (frame.id !== undefined && pending.has(frame.id)) {
-      pending.get(frame.id)(frame);
-      pending.delete(frame.id);
-    } else events.push(frame);
-  });
-  const call = (method, params = {}) =>
-    new Promise((resolve) => {
-      const id = `p${++seq}`;
-      pending.set(id, resolve);
-      ws.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
-    });
-  await call("client.capabilities", capabilities);
-  return { call, events, close: () => ws.close() };
-}
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-async function until(what, read, ms = 90_000) {
-  const deadline = Date.now() + ms;
-  while (Date.now() < deadline) {
-    const value = await read();
-    if (value) return value;
-    await sleep(1000);
-  }
-  throw new Error(`timed out: ${what}`);
-}
-
-const failures = [];
-function check(name, ok, seen) {
-  console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : ` — ${JSON.stringify(seen)?.slice(0, 600)}`}`);
-  if (!ok) failures.push(name);
-}
+const { dial, rest } = core;
 
 try {
-  const ensured = await ensureGateway();
-  if (ensured.code !== 0) throw new Error(`gateway ensure: ${ensured.code} ${ensured.stderr.slice(-800)}`);
-  endpoint = JSON.parse(ensured.stdout);
-  endpoint = endpoint.endpoint ?? endpoint;
-
   const desktop = await dial({ server_requests: true, desktop_local: true });
   const list = async () => (await desktop.call("inbox.list")).result;
 
@@ -223,11 +85,6 @@ try {
   failures.push("probe");
   console.error(error);
 } finally {
-  await stopGateway();
-  stub.close();
-  stub.closeAllConnections();
-  if (failures.length === 0) fs.rmSync(HOME, { recursive: true, force: true, maxRetries: 5, retryDelay: 1000 });
-  else console.log(`profile kept: ${HOME}`);
+  await core.close(failures.length > 0);
 }
-console.log(failures.length ? `\nFAILED: ${failures.join("; ")}` : "\nall checks passed");
-process.exitCode = failures.length ? 1 : 0;
+finish();

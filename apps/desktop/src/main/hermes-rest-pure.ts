@@ -11,9 +11,8 @@
 
 import { mainT } from './i18n'
 
-/** Everything the client needs to address the local gateway — the same
- * `{host, port, token}` `runtime/serve.mjs` already hands back from
- * `startServe`. */
+/** Everything the client needs to address the gateway: with `grant`, a one-use ticket per
+ * request; with a token, a Hermes connected by address. */
 export interface RestTarget {
   host: string
   port: number

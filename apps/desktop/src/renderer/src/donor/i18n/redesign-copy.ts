@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/i18n/redesign-copy.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [5] their product name in the new view's dictionaries → ours (PRODUCT C12)
+ * (no other edits)
  */
 /**
  * The redesigned shell's per-module copy (`app/**\/*-copy.ts`) and language packs.
@@ -19,6 +21,8 @@
  */
 
 import { type FlatMessages, formatPositional, isRecord, unflattenMessages } from '@hermes/shared/i18n'
+
+import { debrandTranslations } from '../../shared/i18n/debrand'
 
 import { isBundledLocale } from './catalog'
 import { $appLocaleVersion, registeredTranslations } from './registry'
@@ -104,7 +108,7 @@ export function redesignCopy<D extends Record<BundledLocale, unknown>>(
       return cached.value
     }
 
-    const base = dictionaries[isBundledLocale(locale) ? locale : 'en']
+    const base = debrandTranslations(dictionaries[isBundledLocale(locale) ? locale : 'en'])
     // No pack for this language leaves the bundled dictionary itself, same object as before.
     const value = packLayers(locale, namespace, dictionaries.en).reduce<D[BundledLocale]>(
       (merged, layer) => mergeCopy(merged, layer),
@@ -116,5 +120,5 @@ export function redesignCopy<D extends Record<BundledLocale, unknown>>(
     return value
   }
 
-  return Object.assign(resolve, { english: dictionaries.en as D[BundledLocale], namespace })
+  return Object.assign(resolve, { english: debrandTranslations(dictionaries.en) as D[BundledLocale], namespace })
 }

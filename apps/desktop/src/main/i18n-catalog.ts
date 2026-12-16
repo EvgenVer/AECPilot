@@ -125,6 +125,8 @@ const ru = {
   // --- Диалоги и меню --------------------------------------------------------
   'tray.show': 'Показать AECPilot',
   'tray.quit': 'Выйти из AECPilot',
+  'tray.startAtLogin': 'Запускать вместе с Windows',
+  'remoteProject.noFolder': 'такой папки на сервере нет или она не читается',
   'remoteProject.folderRejected': (reason: string) =>
     `Сервер не принял папку как рабочую: ${reason}`,
   'remoteProject.serverDidNotOpen':
@@ -143,13 +145,10 @@ const ru = {
   'serverTray.running': 'Сервер AECPilot работает',
   'serverTray.starting': 'Сервер AECPilot запускается…',
   'serverTray.failed': 'Сервер AECPilot не запустился — см. журнал',
-  'serverTray.copyToken': 'Скопировать токен подключения',
-  'serverTray.newToken': 'Выдать новый токен',
-  'serverTray.newTokenConfirm':
-    'Старый токен перестанет работать, и все подключённые клиенты отключатся. Каждому понадобится ввести новый.',
-  'serverTray.newTokenButton': 'Выдать новый',
+  'serverTray.copyAddress': 'Скопировать адрес для подключения',
   'serverTray.cancel': 'Отмена',
-  'serverTray.copied': 'Токен скопирован. Вставьте его в окне подключения на клиенте.',
+  'serverTray.copied': (address: string) =>
+    `Скопировано: ${address}. На ноутбуке: «Настройки» → «Шлюзы» → SSH.`,
   'serverTray.quit': 'Остановить сервер',
   'serverTray.keys': 'Ключи моделей…',
   'serverKeys.title': 'AECPilot — ключи моделей',
@@ -193,6 +192,21 @@ const ru = {
   'preview.navStay': 'Остаться',
 
   // --- Чат и окна ------------------------------------------------------------
+  // Задача T132 (UR73): карточка «Выполнить на вашем компьютере?».
+  'device.sourcesUnknown':
+    'Список папок-источников сейчас прочитать не удалось — проверьте, не затрагивает ли действие одну из них.',
+  'device.source': (path: string) =>
+    `Действие затрагивает папку-источник «${path}» — источники только для чтения.`,
+  'device.command': (text: string) => `Выполнить команду: ${text}`,
+  'device.background': (text: string) => `Запустить команду в фоне: ${text}`,
+  'device.folder': (path: string) => `Папка: ${path}.`,
+  'device.read': (path: string) => `Прочитать файл: ${path}`,
+  'device.write': (path: string) => `Записать файл: ${path}`,
+  'device.edit': (path: string) => `Изменить файлы: ${path}`,
+  'device.search': (path: string) => `Искать в файлах: ${path}`,
+  'device.screen': 'Управлять экраном, мышью и клавиатурой',
+  'device.poll': 'Узнать, чем занята команда, запущенная в фоне',
+  'device.other': (tool: string) => `Действие инструмента «${tool}»`,
   'chat.emptyMessage': 'пустое сообщение',
   'chat.unknownTarget': 'неизвестная цель отправки',
   'chat.projectNotOpen': 'проект не открыт',
@@ -432,6 +446,9 @@ const ru = {
   'providerKey.reservedName': (envVar: string) =>
     `${envVar} — не имя ключа: эта переменная управляет программами на машине, ` +
     'и ключ под таким именем не сохраняется.',
+  'providerKey.coreElsewhere':
+    'Ключ не сохранён: агент работает на другой машине, и ключи задаются там. На сервере AECPilot — ' +
+    'значок в области уведомлений → «Ключи моделей…».',
   'providerKey.invalidValue':
     'Значение ключа не подходит: пустое, слишком длинное или с переводом строки.',
   'connection.noMachine': 'Не указана машина, к которой подключаться',
@@ -449,17 +466,21 @@ const ru = {
   'ssh.noFreePort': 'нет свободного порта',
   'ssh.superseded': 'Подключение отменено: начато новое или подключение остановлено.',
   'ssh.coreNoAnswer':
-    'Ядро на той машине не ответило вовремя. Проверьте, что путь к `hermes` верен и он там запускается.',
+    'Ядро на той машине не ответило вовремя. Проверьте, что оно там запускается, и попробуйте ещё раз.',
+  'ssh.serverNotRunning':
+    'На той машине установлен сервер AECPilot, но сейчас он не запущен. Запустите его там: значок AECPilot появится в области уведомлений.',
+  'ssh.gatewayNotRunning': 'На той машине не запущен шлюз ядра.',
+  'ssh.gatewayRefused': (why: string) => `Ядро на той машине не приняло подключение: ${why}`,
   'ssh.error.auth-failed':
     'Сервер не принял вход. Нужен вход по ключу без пароля: пароль спросить негде — у подключения нет терминала.',
   'ssh.error.host-key-changed':
     'Ключ сервера изменился с прошлого раза. Это либо переустановка сервера, либо подмена: проверьте у администратора, прежде чем убирать старый ключ из ~/.ssh/known_hosts.',
   'ssh.error.hermes-not-found':
-    'На той машине не нашлось ядра. Укажите полный путь к `hermes` в настройках подключения.',
+    'На той машине не нашлось ядра. Если это сервер AECPilot, нужна версия 0.3 или новее, запущенная там хотя бы раз. Если Hermes — укажите полный путь к `hermes` в настройках подключения.',
   'ssh.error.timeout': 'Сервер не ответил вовремя. Проверьте адрес и доступность сети.',
   'ssh.error.unreachable': 'До сервера не достучаться: имя не разрешается или порт закрыт.',
   'ssh.error.unsupported-platform':
-    'На той машине оболочка Windows, а подключение рассчитано на POSIX: нужен сервер с оболочкой вроде bash.',
+    'Оболочка на той машине не подходит: нужна командная строка Windows, PowerShell или оболочка вроде bash.',
   'ssh.error.update-required':
     'Ядро на той машине слишком старое для этого приложения — обновите его там.',
   'ssh.error.unknown': 'Подключиться не удалось. Подробности — в журнале приложения.',
@@ -670,6 +691,8 @@ const en: Catalog = {
 
   'tray.show': 'Show AECPilot',
   'tray.quit': 'Quit AECPilot',
+  'tray.startAtLogin': 'Start with Windows',
+  'remoteProject.noFolder': 'the folder does not exist on the server or cannot be read',
   'remoteProject.folderRejected': (reason: string) =>
     `The server did not accept the folder as its working folder: ${reason}`,
   'remoteProject.serverDidNotOpen':
@@ -688,13 +711,9 @@ const en: Catalog = {
   'serverTray.running': 'AECPilot server is running',
   'serverTray.starting': 'AECPilot server is starting…',
   'serverTray.failed': 'AECPilot server did not start — see the log',
-  'serverTray.copyToken': 'Copy connection token',
-  'serverTray.newToken': 'Issue a new token',
-  'serverTray.newTokenConfirm':
-    'The old token will stop working and every connected client will be disconnected. Each one will need the new token.',
-  'serverTray.newTokenButton': 'Issue new',
+  'serverTray.copyAddress': 'Copy the connection address',
   'serverTray.cancel': 'Cancel',
-  'serverTray.copied': 'Token copied. Paste it into the connection window on the client.',
+  'serverTray.copied': (address) => `Copied: ${address}. On the laptop: Settings → Gateways → SSH.`,
   'serverTray.quit': 'Stop the server',
   'serverTray.keys': 'Model keys…',
   'serverKeys.title': 'AECPilot — model keys',
@@ -738,6 +757,19 @@ const en: Catalog = {
   'preview.navGo': 'Go',
   'preview.navStay': 'Stay',
 
+  'device.sourcesUnknown':
+    'The list of source folders could not be read, so check whether the action touches one of them.',
+  'device.source': (path) => `This touches the source folder “${path}” — sources are read-only.`,
+  'device.command': (text) => `Run a command: ${text}`,
+  'device.background': (text) => `Start a background command: ${text}`,
+  'device.folder': (path) => `Folder: ${path}.`,
+  'device.read': (path) => `Read a file: ${path}`,
+  'device.write': (path) => `Write a file: ${path}`,
+  'device.edit': (path) => `Change files: ${path}`,
+  'device.search': (path) => `Search in files: ${path}`,
+  'device.screen': 'Control the screen, mouse and keyboard',
+  'device.poll': 'Check on a command running in the background',
+  'device.other': (tool) => `Action of the tool “${tool}”`,
   'chat.emptyMessage': 'empty message',
   'chat.unknownTarget': 'unknown send target',
   'chat.projectNotOpen': 'no project is open',
@@ -969,6 +1001,9 @@ const en: Catalog = {
   'providerKey.reservedName': (envVar) =>
     `${envVar} is not a key name: this variable steers programs on the machine, ` +
     'and a key is not saved under it.',
+  'providerKey.coreElsewhere':
+    'The key was not saved: the agent runs on another machine, and its keys are set there. On an ' +
+    'AECPilot server — the notification area icon → “Model keys…”.',
   'providerKey.invalidValue': 'The key value does not fit: empty, too long or with a line break.',
   'connection.noMachine': 'No machine to connect to is specified',
   'connection.tunnelNoConnect': 'The tunnel is up, but the connection failed',
@@ -984,19 +1019,23 @@ const en: Catalog = {
   'ssh.noFreePort': 'no free port',
   'ssh.superseded': 'The connection was cancelled: a new one started or it was stopped.',
   'ssh.coreNoAnswer':
-    'The core on that machine did not respond in time. Check that the path to `hermes` is correct and that it runs there.',
+    'The core on that machine did not respond in time. Check that it starts there and try again.',
+  'ssh.serverNotRunning':
+    'An AECPilot server is installed on that machine, but it is not running. Start it there: the AECPilot icon will appear in the notification area.',
+  'ssh.gatewayNotRunning': 'The core gateway is not running on that machine.',
+  'ssh.gatewayRefused': (why) => `The core on that machine did not accept the connection: ${why}`,
   'ssh.error.auth-failed':
     'The server did not accept the login. Key-based login without a password is required: there is nowhere to ask for a password — the connection has no terminal.',
   'ssh.error.host-key-changed':
     'The server key has changed since last time. Either the server was reinstalled or it is being impersonated: check with the administrator before removing the old key from ~/.ssh/known_hosts.',
   'ssh.error.hermes-not-found':
-    'The core was not found on that machine. Specify the full path to `hermes` in the connection settings.',
+    'The core was not found on that machine. An AECPilot server must be version 0.3 or newer and have been started there at least once. For Hermes, specify the full path to `hermes` in the connection settings.',
   'ssh.error.timeout':
     'The server did not respond in time. Check the address and network availability.',
   'ssh.error.unreachable':
     'The server cannot be reached: the name does not resolve or the port is closed.',
   'ssh.error.unsupported-platform':
-    'That machine runs a Windows shell, but the connection is designed for POSIX: a server with a bash-like shell is required.',
+    'The login shell on that machine is not supported: the Windows command prompt, PowerShell or a bash-like shell is required.',
   'ssh.error.update-required':
     'The core on that machine is too old for this app — update it there.',
   'ssh.error.unknown': 'Could not connect. Details are in the app log.',

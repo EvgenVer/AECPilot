@@ -10,6 +10,9 @@
  *       `KeychainEncryptionSetting`, and its import left with it
  *   [3] dropped the link to their Web Access page and its availability hook (with
  *       the imports only it used) — SPEC HX33 (owner decision 2026-11-07)
+ *   [3] the registry of several saved machines is not offered (our bridge has no
+ *       `connections`), so what the page hangs inside it — «This computer» and the
+ *       diagnostics — is put on the page directly
  * (no other edits)
  */
 import { isGatewayReauthRequired } from '@hermes/shared'
@@ -993,6 +996,14 @@ function GatewayPageTail({ standalone }: GatewayPageTailProps) {
       <SettingsCard>
         <GatewayDiagnosticsRows />
       </SettingsCard>
+    ) : !window.hermesDesktop?.connections ? (
+      /* EDIT [3]: without the registry its section draws nothing, its children included. */
+      <>
+        <ThisComputerSection />
+        <SettingsCard>
+          <GatewayDiagnosticsRows />
+        </SettingsCard>
+      </>
     ) : (
       /* Redesign (856:5142, HADESK-627): This computer follows the Machines card and the page closes
          on Advanced — keychain, diagnostics, managed SSH updates and the fleet-wide update. */

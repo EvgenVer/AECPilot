@@ -3,6 +3,15 @@
 // these methods, contextBridge-exposed as `window.aecpilot`.
 
 import type {
+  DeviceAuthorizeParams,
+  DeviceAuthorizeResult,
+  DeviceGrantScope,
+  UserDeviceAnswer,
+  UserDeviceAuthorizeAnswer,
+  UserDeviceMode,
+  UserDeviceState
+} from './user-device'
+import type {
   Board,
   Person,
   ProjectTask,
@@ -33,6 +42,17 @@ import type {
   SessionSummary,
   StoredSessionId
 } from './gateway/types'
+
+/** Task T129 (UR74): the donor's `GatewayServiceStatus` as our main process fills it. */
+export interface StartAtLoginStatus {
+  available: boolean
+  backend: 'windows'
+  installed: boolean
+  enabled: boolean
+  choice: 'decline' | 'install'
+  managed: boolean
+  reason: string | null
+}
 
 /** One profile as this app shows it (task 1.6.B5.23) — mirrors what
  * `main/profiles-pure.ts` parses out of `GET /api/profiles`, declared here for
@@ -1048,6 +1068,20 @@ export interface AecpilotApi {
    * `false`. The answer to `preview.read` / `preview.act` / `tour` is marked
    * untrusted in main on its way out (R22) — the renderer sends it raw. */
   respondGatewayServerRequest(id: string, answer: GatewayServerResponse): Promise<boolean>
+  /** Task T132 (UR73): what agents of a core on another machine may do on this computer. Main
+   * judges and runs; the window shows the setting and the question, and nothing else. */
+  userDevice: {
+    state(): Promise<UserDeviceState>
+    setMode(profile: string, mode: UserDeviceMode): Promise<UserDeviceState>
+    forgetAgent(profile: string, renamedTo?: string): Promise<UserDeviceState>
+    authorize(params: DeviceAuthorizeParams): Promise<UserDeviceAuthorizeAnswer>
+    grant(
+      profile: null | string,
+      sessionId: string,
+      scope: DeviceGrantScope
+    ): Promise<UserDeviceAnswer<DeviceAuthorizeResult>>
+    onChanged(cb: (state: UserDeviceState) => void): () => void
+  }
   /** Lists existing sessions, in the order returned by the gateway.
    * Internal 'tool' sub-agent sessions are already filtered out server-side. */
   listSessions(): Promise<{ sessions: SessionSummary[] }>
@@ -1407,7 +1441,10 @@ export interface AecpilotApi {
    * ТОКЕНА ЗДЕСЬ НЕТ И НЕ БУДЕТ: в ответе только признак «задан» и четыре
    * последних знака. Он нужен главному процессу — тот открывает сокет и ставит
    * заголовок; окну он не нужен никогда. */
+  /** Подключение, с которым приложение работает. */
   getConnection(): Promise<ConnectionView>
+  /** Сохранённое в настройках — может быть ещё не применено. */
+  getSavedConnection(): Promise<ConnectionView>
   saveConnection(input: ConnectionInputView): Promise<ConnectionSaveResult>
   /** Сохранить И переподключиться. Отдельный глагол: сохранённая, но не
    * применённая настройка не должна молча менять то, с чем человек работает. */
@@ -1514,6 +1551,12 @@ export interface AecpilotApi {
     get(): Promise<{ enabled: boolean; available: boolean }>
     set(on: boolean): Promise<{ enabled: boolean; available: boolean }>
     onChanged(cb: (status: { enabled: boolean; available: boolean }) => void): () => void
+  }
+  /** Task T129 (UR74): «Запускать вместе с Windows» (`main/start-at-login.ts`). */
+  startAtLogin: {
+    get(): Promise<StartAtLoginStatus>
+    set(on: boolean): Promise<StartAtLoginStatus>
+    onChanged(cb: (status: StartAtLoginStatus) => void): () => void
   }
   /** Задача 3E.11 (UR35). Версии для экрана «о программе». `appVersion` —
    * НАША (C12), а не донорская. Поля их контракта про рассинхронизацию сборки

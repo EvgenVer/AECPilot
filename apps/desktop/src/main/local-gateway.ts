@@ -10,7 +10,7 @@
  *     client with our core and our environment;
  *   - `ensureLocalGateway` keeps only the verdict check (`gatewayEndpointFromEnsure`); the
  *     stale-owner restart is ours (`staleGatewayCode` → stop and ensure again) because our
- *     gateway lives with the window (owner's decision, 0017);
+ *     gateway lives with the main process (owner's decisions, 0017 and 0030);
  *   - minting is Windows-only (their Python client over the validated named pipe): the
  *     POSIX socket path, `privateNode` and `posixRealpath` are dropped;
  *   - the WebSocket dial table (`createLocalGatewayDials`) is dropped: the socket is
@@ -196,6 +196,22 @@ function scopedProfileOf(url: URL, method?: string): null | string {
   }
 
   return url.searchParams.get('profile')
+}
+
+/** The profile a request (a URL) or a name selects, as the gateway of ANOTHER machine is asked for
+ *  it: by name, because that machine resolves the folder itself. `null` — the profile the ticket
+ *  command runs in. */
+export function routeProfileName(urlOrProfile: string, method?: string): string | null {
+  const profile = (
+    /^[a-z]+:\/\//.test(urlOrProfile)
+      ? scopedProfileOf(new URL(urlOrProfile), method)
+      : urlOrProfile
+  )?.trim()
+
+  if (!profile || profile === 'current') return null
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(profile)) throw new Error('Invalid profile route')
+
+  return profile
 }
 
 /** The endpoint a `?profile=<name>` request is scoped to: the same daemon, ticket minted for

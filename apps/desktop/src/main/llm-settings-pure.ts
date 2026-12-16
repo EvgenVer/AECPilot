@@ -175,6 +175,12 @@ export function isCredentialEnvVarName(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Z][A-Z0-9_]{2,63}$/.test(value)
 }
 
+/** A variable the person names themselves for a third-party service (task T128, UR75):
+ *  the core's own shape (`hermes_cli/config.py` `_ENV_VAR_NAME_RE`), `serviceToken` included. */
+export function isEnvVarName(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(value)
+}
+
 // Задача T35.2 (ревью безопасности 2026-10-21). Сохранённый ключ уходит в окружение
 // ядра ПОСЛЕДНИМ (`runtime/serve.mjs`: `...extraEnv`) и при каждом запуске, поэтому
 // «ключ» с именем PATH, NODE_OPTIONS, PYTHONWARNINGS или нашего же токена шлюза —
@@ -219,7 +225,23 @@ const RESERVED_KEY_NAMES = new Set([
   'SSL_CERT_DIR',
   'JAVA_TOOL_OPTIONS',
   '_JAVA_OPTIONS',
-  'GCONV_PATH'
+  'GCONV_PATH',
+  // Task T128 (UR75): a person may now name any variable, so the rest of the core's own
+  // refusals (`_ENV_VAR_NAME_DENYLIST`) — the core never sees a name we keep ourselves.
+  'CLASSPATH',
+  'JDK_JAVA_OPTIONS',
+  'GOFLAGS',
+  'RUSTFLAGS',
+  'EDITOR',
+  'VISUAL',
+  'PAGER',
+  'MANPAGER',
+  'SSH_ASKPASS',
+  'SUDO_ASKPASS',
+  'ZDOTDIR',
+  'VIMINIT',
+  'EXINIT',
+  'HERMES_SESSION_KEY'
 ])
 const RESERVED_KEY_PREFIXES = [
   'PYTHON',
@@ -265,13 +287,15 @@ const HERMES_KEY_SUFFIX = /_(?:API_KEY|KEY|TOKEN|SECRET|PASSWORD)$/
 /** Имя, под которым ключ провайдера можно СОХРАНИТЬ: имя переменной с ключом и не
  *  переменная, управляющая самим процессом ядра. */
 export function isStorableKeyName(value: unknown): value is string {
+  if (!isEnvVarName(value)) return false
+  // Windows folds variable names: `Path` is `PATH`.
+  const name = value.toUpperCase()
   return (
-    isCredentialEnvVarName(value) &&
-    !RESERVED_KEY_NAMES.has(value) &&
-    (GATEWAY_CHANNEL_SETTINGS.has(value) ||
-      !RESERVED_KEY_PREFIXES.some((prefix) => value.startsWith(prefix))) &&
-    !GENERIC_PROXY_NAMES.has(value) &&
-    (!value.startsWith('HERMES_') || HERMES_KEY_SUFFIX.test(value))
+    !RESERVED_KEY_NAMES.has(name) &&
+    (GATEWAY_CHANNEL_SETTINGS.has(name) ||
+      !RESERVED_KEY_PREFIXES.some((prefix) => name.startsWith(prefix))) &&
+    !GENERIC_PROXY_NAMES.has(name) &&
+    (!name.startsWith('HERMES_') || HERMES_KEY_SUFFIX.test(name))
   )
 }
 
@@ -311,7 +335,7 @@ export function migrateProviderKeys(
   const stored = raw.providerKeys
   if (typeof stored === 'object' && stored !== null) {
     for (const [name, value] of Object.entries(stored as Record<string, unknown>)) {
-      if (isCredentialEnvVarName(name) && typeof value === 'string' && value !== '') {
+      if (isEnvVarName(name) && typeof value === 'string' && value !== '') {
         keys[name] = value
       }
     }

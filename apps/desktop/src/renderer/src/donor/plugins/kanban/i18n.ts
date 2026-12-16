@@ -451,8 +451,8 @@ export const en: KanbanMessages = {
   project: 'Project',
   noProject: 'No project (scratch sandboxes)',
   projectHintPre:
-    'New tasks run in the project’s repo (a worktree per task); each task can still override its workspace at creation. Manage projects with ',
-  projectHintCmd: 'hermes project',
+    'New tasks run in the project’s repo (a worktree per task); each task can still override its workspace at creation. Projects are managed on the page ',
+  projectHintCmd: 'Projects',
   createBoard: 'Create board',
   orchestratorProfile: 'Orchestrator profile',
   defaultAssignee: 'Default assignee',

@@ -1,5 +1,6 @@
-// Lifecycle manager for `hermes serve` — the headless JSON-RPC/WebSocket
-// gateway (tui_gateway) that powers the desktop app's chat. No npm deps: uses
+// Lifecycle manager for `hermes serve` — FOR PROBES ONLY since 0.3 (task T131): the app and the
+// server program both run the one gateway (`src/main/core-gateway.ts`) and never start this.
+// `serve` is a headless JSON-RPC/WebSocket backend of the core. No npm deps: uses
 // node:child_process, node:net and the Node 22 built-in global WebSocket.
 //
 // Endpoint: ws://<host>:<port>/api/ws — newline-delimited JSON-RPC. The

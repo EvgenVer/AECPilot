@@ -25,6 +25,7 @@ nav = [
       "flows/question-with-citation.md",
       "flows/indexing.md",
       "flows/server-client.md",
+      "flows/agent-on-this-computer.md",
     ] },
     "data.md",
     { "Решения" = [

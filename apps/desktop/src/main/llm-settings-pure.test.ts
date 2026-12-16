@@ -1,6 +1,9 @@
 // Pure unit tests for task 0.15's LLM-settings logic (no electron import —
 // runs directly under vitest's node environment).
 
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 import {
   buildProviderEnv,
@@ -53,7 +56,7 @@ describe('provider keys (task 1.6.B2.5)', () => {
             providerKeys: {
               'BAD NAME': 'x',
               'PATH=INJECT': 'x',
-              lowercase: 'x',
+              'not a name': 'x',
               GOOD_KEY: 'ok',
               EMPTY_KEY: '',
               NUMERIC: 7 as unknown as string
@@ -356,6 +359,25 @@ describe('isStorableKeyName (full review M8)', () => {
     ]) {
       expect(isStorableKeyName(name), name).toBe(false)
     }
+  })
+
+  // Task T128 (UR75): the person names the variable, and the core never sees that name — so every
+  // name its own writer refuses must be refused here, in any case (Windows folds them).
+  it('refuses everything the core’s own writer refuses', () => {
+    const source = readFileSync(
+      join(__dirname, '../../../../runtime/.hermes-src/hermes_cli/config.py'),
+      'utf-8'
+    )
+    const block = /_ENV_VAR_NAME_DENYLIST: frozenset\[str\] = frozenset\(\{([\s\S]*?)\}\)/.exec(
+      source
+    )
+    const names = [...block![1].matchAll(/"([A-Z_0-9]+)"/g)].map((match) => match[1])
+    expect(names.length).toBeGreaterThan(50)
+    expect(names.filter((name) => isStorableKeyName(name))).toEqual([])
+    expect(isStorableKeyName('Path')).toBe(false)
+    expect(isStorableKeyName('git_ssh_command')).toBe(false)
+    expect(isStorableKeyName('serviceToken')).toBe(true)
+    expect(isStorableKeyName('MY_HOOK_URL')).toBe(true)
   })
 
   it('keeps real provider keys, the core’s own included', () => {

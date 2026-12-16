@@ -47,6 +47,7 @@ import {
   providersWithoutKey,
   type EnvCatalog
 } from '../aec/model-keys/model-keys-pure'
+import { withPersonalityMeta } from '../aec/personalities/labels'
 import { aecT } from './i18n/aec-translate'
 import { JsonRpcGatewayError } from '../donor/hermes-shared/json-rpc-channel'
 
@@ -324,14 +325,15 @@ export class GatewayBridge {
     return Promise.resolve(null)
   }
 
-  /** Theirs: the user's own computer this client lets an agent on ANOTHER machine
-   * act on (`client.capabilities` `device`). None until T132. */
+  /** Theirs: the user's own computer this client lets an agent on ANOTHER machine act on
+   * (`client.capabilities` `device`). Main holds the socket, so main declares it (T132,
+   * `main/user-device/service.ts`); the renderer has nothing to send. */
   protected userDevice(): unknown {
     return null
   }
 
-  /** Theirs: re-send the user device declaration after the setting changes. No
-   * device is declared until T132, so there is nothing to re-send. */
+  /** Theirs: re-send the user device declaration after the setting changes. Main does it
+   * when it saves the setting. */
   redeclareDevice(): void {}
 
   /** Theirs: which profile a session replayed in the canonical `client.hello` belongs
@@ -391,6 +393,10 @@ export class GatewayBridge {
       )
     }
     if (method === 'setup.runtime_check') return send().then(withoutForeignSetupReason)
+    // T128 (UR72): the core describes its ready-made personalities in English.
+    if (method === 'complete.slash') {
+      return send().then((answer) => withPersonalityMeta(params.text, answer))
+    }
     const provider = providerBeingSaved(method, params)
     if (provider) {
       return this.providersWithoutKey().then((missing) =>

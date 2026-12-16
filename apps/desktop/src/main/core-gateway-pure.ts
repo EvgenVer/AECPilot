@@ -1,18 +1,16 @@
 // The window on the core's single gateway — the rules, without processes (task T53.2,
 // decision 0017; measured by T53.1: `runtime/contracts/single-gateway-0.23.0.md`).
 //
-// Which wire the window speaks is decided by WHERE the core is, not by what it answered:
-// a full installation owns its core and asks for the one gateway (`gateway ensure`), and
-// their `HermesGateway` then speaks the canonical protocol over our bridge. Everything
-// else keeps the wire it has today: a server installation still runs `serve` with its
-// persistent token for the client over the tunnel (T53.4 adds the gateway beside it), a
-// remote or SSH connection reaches that `serve`. The e2e mock (`AEC_GATEWAY_URL`) stands in
-// for the core of the installation it runs as, so it gets the same wire — canonical for a
-// full installation (decision of 2026-11-20); `AEC_GATEWAY_WIRE=legacy` keeps one fast check
-// of the legacy wire. Decided up front so the window can be told before the core is up.
+// Which wire the window speaks is decided by WHERE the core is, not by what it answered: the
+// core of this machine and the one reached over SSH are gateways (`gateway ensure`, `gateway
+// attach`) and speak the canonical protocol with a ticket per connection (decisions 0017, 0030).
+// A Hermes reached by address and token is somebody else's `hermes serve`, of any version: the
+// window's `HermesGateway` learns its protocol from the ready frame, as their Desktop does, and
+// `mainWire` below says the same to the main process. The e2e mock (`AEC_GATEWAY_URL`) stands in
+// for the core of the installation it runs as; `AEC_GATEWAY_WIRE=legacy` keeps one fast check of
+// the legacy wire. Decided up front so the window can be told before the core is up.
 
 import type { GatewayDial } from '../shared/gateway/client'
-import type { AppRole } from './install-mode-pure'
 import type { RestTarget } from './hermes-rest-pure'
 
 export type CoreWire = 'canonical' | 'legacy'
@@ -26,14 +24,18 @@ export function sessionSource(_wire: CoreWire): string {
 }
 
 export function coreWire(input: {
-  role: AppRole
   mode: 'local' | 'remote' | 'ssh'
   /** The e2e mock asked for the legacy wire (`AEC_GATEWAY_URL` with `AEC_GATEWAY_WIRE=legacy`). */
   forceLegacy: boolean
 }): CoreWire {
-  if (input.forceLegacy) return 'legacy'
-  if (input.mode !== 'local') return 'legacy'
-  return input.role === 'full' ? 'canonical' : 'legacy'
+  return input.forceLegacy || input.mode === 'remote' ? 'legacy' : 'canonical'
+}
+
+/** The wire the main process itself speaks on a live connection: an address may lead to a Hermes
+ *  1.0 (`serve` answers with the gateway's protocol and says so in its ready frame) or an older
+ *  one. */
+export function mainWire(window: CoreWire, ready: Record<string, unknown> | null): CoreWire {
+  return ready?.session_authority === true ? 'canonical' : window
 }
 
 /**

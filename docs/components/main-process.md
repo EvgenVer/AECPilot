@@ -54,8 +54,8 @@ flowchart LR
    `ensureGateway` из `runtime/serve.mjs` (`hermes gateway ensure --json`), затем клиент
    подключается с билетом (`connectGateway({dial: gatewayDial})`). Если первый старт дольше
    срока `ensure`, окно открывается, а подключение догоняет в фоне (`connectWhenGatewayReady`).
-   В роли «сервер» после шлюза запускается `hermes serve` с постоянным токеном
-   (`startServerGateway`, затем `startServe`). Подробно — ниже, «Единый шлюз ядра».
+   В роли «сервер» шлюз тот же, а для клиентов по SSH кладётся файл входа
+   (`server-door.ts`). Подробно — ниже, «Единый шлюз ядра».
 7. Расписаний отдельно не поднимаем: с версии 0.2 рутины запускает планировщик ядра в
    едином шлюзе, у каждой — своя пауза на её экране
    ([решение 0017](../decisions/0017-single-gateway.md), T53.3).
@@ -333,7 +333,7 @@ YAML (пакет `yaml`), а результат разбирается зано�
 | `apps/desktop/src/main/connection.ts`, `ssh.ts`, `remote-project-pure.ts` | подключение к ядру по адресу и по SSH, проект на сервере |
 | `apps/desktop/src/main/dictation.ts`, `dictation-pure.ts` | диктовка: модель, согласие, граница голоса в конфигах |
 | `apps/desktop/src/main/permission-policy.ts` | какие разрешения страницы проходят; микрофон — на одно нажатие |
-| `apps/desktop/src/main/server-tray.ts`, `server-token.ts`, `server-keys-window.ts` | роль сервера: трей, постоянный токен, окно ключей |
+| `apps/desktop/src/main/server-tray.ts`, `server-door.ts`, `server-keys-window.ts` | роль сервера: трей, файл входа для клиентов по SSH, окно ключей |
 | `apps/desktop/src/main/core-gateway.ts`, `local-gateway.ts`, `local-gateway-python.ts` | единый шлюз ядра: `ensure`, `stop`, билеты |
 | `apps/desktop/src/main/data-root-pure.ts` | раскладка `<root>/data` установленной программы |
 

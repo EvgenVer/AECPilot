@@ -3,8 +3,12 @@
  * Source:  apps/desktop/src/app/agent-settings/overview-sheets.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] the core's ready-made personalities are named in the window's language
+ * (no other edits)
  */
+import { aecPersonalityLabel } from '../../../aec/personalities/labels'
+
 import { useStore } from '@nanostores/react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -500,7 +504,7 @@ export function ConversationStyleSheet({
   const copy = useAgentOverviewCopy()
   const { config, saveFields, get } = useConfigFieldSave(owner)
   const options = (enumOptionsFor('display.personality', '', config.data ?? {}) ?? []).map(value => ({
-    label: value ? prettify(value) : copy.defaultOption,
+    label: value ? aecPersonalityLabel(value, prettify(value)) : copy.defaultOption,
     value
   }))
 

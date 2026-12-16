@@ -133,7 +133,9 @@ const NON_SECRET_ENV_SUFFIX = /_(URL|HOST|PORT|MODEL|REGION|ENDPOINT|PATH|DIR|TI
  * можно в две стороны, и цена разная: лишний перехват стоит удобства (адрес
  * ляжет в шифрованное хранилище, и человек не прочитает его обратно), пропуск
  * стоит секрета в открытом файле, который читает наш же агент. Поэтому
- * перехватывается ВСЁ, кроме явно несекретных окончаний.
+ * перехватывается ВСЁ, кроме явно несекретных окончаний у имён из каталога ядра.
+ * Переменная, которую человек назвал сам (задача T128, UR75), хранится зашифрованной при
+ * любом имени: `MY_HOOK_URL` — это адрес с секретом внутри, а каталог о нём не знает.
  *
  * `DELETE` тоже перехватывается — но не вместо ядра, а вдобавок: значение
  * могло лечь в `.env` до этого правила (или руками), и убрать надо в обоих
@@ -175,7 +177,8 @@ export function canonicalRoute(path: string): string {
 export function classifyEnvWrite(
   method: string,
   path: string,
-  body: unknown
+  body: unknown,
+  ownVariable = false
 ): { action: 'forward' } | { action: 'store' | 'clear'; envVar: string; value: string } {
   const route = canonicalRoute(path)
   if (route !== '/api/env' || (method !== 'PUT' && method !== 'DELETE')) {
@@ -183,13 +186,75 @@ export function classifyEnvWrite(
   }
 
   const { key, value } = (body ?? {}) as { key?: unknown; value?: unknown }
-  if (typeof key !== 'string' || !/^[A-Z][A-Z0-9_]{2,63}$/.test(key)) return { action: 'forward' }
-  if (NON_SECRET_ENV_SUFFIX.test(key)) return { action: 'forward' }
+  if (typeof key !== 'string') return { action: 'forward' }
+  if (NON_SECRET_ENV_SUFFIX.test(key) && !ownVariable) return { action: 'forward' }
 
   const text = typeof value === 'string' ? value.trim() : ''
   if (method === 'DELETE' || text === '') return { action: 'clear', envVar: key, value: '' }
 
   return { action: 'store', envVar: key, value: text }
+}
+
+/** The name whose write `classifyEnvWrite` would leave to the core by its ending: the caller
+ *  asks the core's catalog whether the person made the name up (`isOwnVariable`). */
+export function plainEnvWriteName(method: string, path: string, body: unknown): string | null {
+  if (canonicalRoute(path) !== '/api/env' || (method !== 'PUT' && method !== 'DELETE')) return null
+  const key = (body as { key?: unknown } | null)?.key
+  return typeof key === 'string' && NON_SECRET_ENV_SUFFIX.test(key) ? key : null
+}
+
+type EnvRows = Record<string, Record<string, unknown> | null>
+
+const envRows = (answer: unknown): EnvRows =>
+  answer !== null && typeof answer === 'object' && !Array.isArray(answer) ? (answer as EnvRows) : {}
+
+/** Whether the core's answer to `GET /api/env` knows the name only as the person's own. */
+export function isOwnVariable(answer: unknown, name: string): boolean {
+  const row = envRows(answer)[name]
+  return !row || row.category === 'custom'
+}
+
+/** Stored names the core's answer does not list at all. */
+export function unlistedKeyNames(answer: unknown, stored: readonly string[]): string[] {
+  const rows = envRows(answer)
+  return stored.filter((name) => !rows[name])
+}
+
+const STORED_PREVIEW = '••••••••'
+
+/**
+ * The core's `GET /api/env` with the keys kept in OUR store (task T128, UR75). The core counts
+ * a key as set by the profile's `.env` only, so a key saved in their panel looked unset on the
+ * next visit, and a variable the person added themselves was not listed at all — they could
+ * neither see nor remove it. No value is read: the row says only that one is stored.
+ * `own` — the unlisted names that belong on the page (a messaging channel's are on its own).
+ */
+export function withStoredKeys(
+  answer: unknown,
+  stored: readonly string[],
+  own: readonly string[]
+): unknown {
+  if (stored.length === 0) return answer
+  const rows: EnvRows = { ...envRows(answer) }
+  for (const name of stored) {
+    const row = rows[name]
+    if (row && !row.is_set) rows[name] = { ...row, is_set: true, redacted_value: STORED_PREVIEW }
+  }
+  for (const name of own) {
+    rows[name] = {
+      advanced: false,
+      category: 'custom',
+      channel_managed: false,
+      custom: true,
+      description: '',
+      is_password: true,
+      is_set: true,
+      redacted_value: STORED_PREVIEW,
+      tools: [],
+      url: null
+    }
+  }
+  return rows
 }
 
 /** A display-only credential preview the core hands out and takes back as "keep the

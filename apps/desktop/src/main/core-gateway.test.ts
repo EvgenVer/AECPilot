@@ -10,7 +10,7 @@ import {
   gatewayStarted,
   localGatewayActive,
   startLocalGateway,
-  stopLocalGateway,
+  stopCoreGateway,
   type GatewayModule
 } from './core-gateway'
 import type { GatewayEndpoint } from './local-gateway'
@@ -56,7 +56,7 @@ function fakeCore(answers: Array<ReturnType<typeof ready> | Promise<ReturnType<t
 }
 
 afterEach(async () => {
-  await stopLocalGateway()
+  await stopCoreGateway()
 })
 
 describe('single gateway state (T53.2)', () => {
@@ -70,7 +70,7 @@ describe('single gateway state (T53.2)', () => {
     )
     await Promise.resolve()
 
-    const stopping = stopLocalGateway()
+    const stopping = stopCoreGateway()
     release(ready(endpointAt(1)))
     await starting.catch(() => undefined)
     await stopping
@@ -112,7 +112,7 @@ describe('single gateway state (T53.2)', () => {
 
     const dialing = gatewayDial()
     await new Promise((resolve) => setTimeout(resolve, 0))
-    await stopLocalGateway()
+    await stopCoreGateway()
     fail(new Error('Gateway ticket bootstrap failed'))
 
     await expect(dialing).rejects.toThrow('Gateway stopped')
@@ -222,7 +222,7 @@ describe('single gateway state (T53.2)', () => {
       () => ({ OPENROUTER_API_KEY: key }),
       async () => 't'
     )
-    await stopLocalGateway()
+    await stopCoreGateway()
     key = 'new'
     await startLocalGateway(
       mod,

@@ -140,7 +140,7 @@ const en: BotsWording = {
     gatewayPeer: (owner, local = false) =>
       `Runs on ${local ? 'this device' : owner}, including when this Desktop is closed. Only text is sent to agents on other computers.`,
     ownerCannotSeatPeers: place =>
-      `Hermes on ${place} can’t seat agents from other computers yet. Update Hermes there and run its gateway (hermes gateway run), then retry.`,
+      `AECPilot on ${place} can’t seat agents from other computers yet. Update AECPilot there and run its gateway, then retry.`,
     peerGatewayChanged: place =>
       `${place} now runs a different AECPilot installation than this agent came from. Reconnect it, then retry.`,
     peerRouteMissing: 'A selected agent’s computer isn’t connected. Reconnect it, then retry.',
@@ -160,7 +160,7 @@ const en: BotsWording = {
     inheritLaunch: 'Inherit (launch agent)',
     inheritedModel: 'inherited from launch agent',
     mcpHint:
-      'Configured servers copy from the main agent. Add another server from Connections or with `hermes mcp add`.',
+      'Configured servers copy from the main agent. Add another server from Connections.',
     nameFirstHint: 'Name the agent first — a draft agent is created when you open this tab (discarded if you cancel).',
     newerGateway: 'Capability catalog needs a newer AECPilot version (update AECPilot, then restart it).',
     noImageModel:
@@ -1030,7 +1030,7 @@ const ar: BotsWording = {
     gatewayPeer: (owner, local = false) =>
       `تعمل على ${local ? 'هذا الجهاز' : owner} حتى عند إغلاق سطح المكتب هذا. تقبل الوكلاء على الأجهزة الأخرى النص فقط.`,
     ownerCannotSeatPeers: place =>
-      `لا يستطيع Hermes على ${place} بعدُ ضمّ وكلاء من أجهزة أخرى. حدّث Hermes هناك وشغّل بوابته (hermes gateway run)، ثم أعد المحاولة.`,
+      `لا يستطيع AECPilot على ${place} بعدُ ضمّ وكلاء من أجهزة أخرى. حدّث AECPilot هناك وشغّل بوابته، ثم أعد المحاولة.`,
     peerGatewayChanged: place =>
       `يعمل ${place} الآن بتثبيت AECPilot مختلف عن الذي جاء منه هذا الوكيل. أعد الاتصال به، ثم أعد المحاولة.`,
     peerRouteMissing: 'جهاز أحد الوكلاء المحددة غير متصل. أعد الاتصال به، ثم أعد المحاولة.',
@@ -1202,7 +1202,7 @@ const ru: BotsWording = {
     gatewayPeer: (owner, local = false) =>
       `Работает на ${local ? 'этом устройстве' : owner}, даже когда этот Desktop закрыт. На других компьютерах агенты принимают только текст.`,
     ownerCannotSeatPeers: place =>
-      `Hermes на ${place} пока не может принимать агентов с других компьютеров. Обновите там Hermes, запустите его шлюз (hermes gateway run) и повторите.`,
+      `AECPilot на ${place} пока не может принимать агентов с других компьютеров. Обновите там AECPilot, запустите его шлюз и повторите.`,
     peerGatewayChanged: place =>
       `На ${place} теперь работает другая установка AECPilot, не та, из которой этот агент. Переподключите его и повторите.`,
     peerRouteMissing: 'Компьютер одного из выбранных агентов не подключён. Переподключите его и повторите.',
@@ -1375,7 +1375,7 @@ const fr: BotsWording = {
     gatewayPeer: (owner, local = false) =>
       `Fonctionne sur ${local ? 'cet appareil' : owner}, même lorsque ce Desktop est fermé. Les agents des autres ordinateurs acceptent uniquement du texte.`,
     ownerCannotSeatPeers: place =>
-      `Hermes sur ${place} ne peut pas encore accueillir de agents d’autres ordinateurs. Mettez-y Hermes à jour et lancez sa passerelle (hermes gateway run), puis réessayez.`,
+      `AECPilot sur ${place} ne peut pas encore accueillir de agents d’autres ordinateurs. Mettez-y AECPilot à jour et lancez sa passerelle, puis réessayez.`,
     peerGatewayChanged: place =>
       `${place} exécute maintenant une autre installation de AECPilot que celle de cet agent. Reconnectez-le, puis réessayez.`,
     peerRouteMissing: 'L’ordinateur d’un agent sélectionné n’est pas connecté. Reconnectez-le, puis réessayez.',
@@ -1551,7 +1551,7 @@ const de: BotsWording = {
     gatewayPeer: (owner, local = false) =>
       `Läuft auf ${local ? 'diesem Gerät' : owner}, auch wenn dieser Desktop geschlossen ist. Auf anderen Computern empfangen Agenten nur Text.`,
     ownerCannotSeatPeers: place =>
-      `Hermes auf ${place} kann noch keine Agenten anderer Computer aufnehmen. Aktualisieren Sie Hermes dort, starten Sie sein Gateway (hermes gateway run) und versuchen Sie es erneut.`,
+      `AECPilot auf ${place} kann noch keine Agenten anderer Computer aufnehmen. Aktualisieren Sie AECPilot dort, starten Sie sein Gateway und versuchen Sie es erneut.`,
     peerGatewayChanged: place =>
       `Auf ${place} läuft jetzt eine andere AECPilot-Installation als die, von der dieser Agent stammt. Verbinden Sie ihn neu und versuchen Sie es erneut.`,
     peerRouteMissing:
@@ -1725,7 +1725,7 @@ const es: BotsWording = {
     gatewayPeer: (owner, local = false) =>
       `Funciona en ${local ? 'este dispositivo' : owner}, incluso cuando este Desktop está cerrado. Los agentes de otros equipos solo reciben texto.`,
     ownerCannotSeatPeers: place =>
-      `Hermes en ${place} todavía no puede incorporar agentes de otros equipos. Actualiza Hermes allí, ejecuta su pasarela (hermes gateway run) y vuelve a intentarlo.`,
+      `AECPilot en ${place} todavía no puede incorporar agentes de otros equipos. Actualiza AECPilot allí, ejecuta su pasarela y vuelve a intentarlo.`,
     peerGatewayChanged: place =>
       `${place} ejecuta ahora otra instalación de AECPilot distinta de la de este agente. Vuelve a conectarlo y vuelve a intentarlo.`,
     peerRouteMissing:

@@ -243,8 +243,19 @@
     ${endif}
     ${if} $aecMode == "client"
       DetailPrint "App only: removing the core and the MCP runtime"
+      ; T132 (UR73): an agent of the server may be allowed to run commands on this computer, and
+      ; they run in Git Bash. Git alone is kept (src/main/user-device/descriptor.ts, DEVICE_GIT_DIR).
+      RMDir /r "$INSTDIR\runtime\device-git"
+      ClearErrors
+      FindFirst $R0 $R1 "$INSTDIR\runtime\core\tools\git-*"
+      ${ifNot} ${Errors}
+        Rename "$INSTDIR\runtime\core\tools\$R1" "$INSTDIR\runtime\device-git"
+        FindClose $R0
+      ${endif}
       RMDir /r "$INSTDIR\runtime\core"
       RMDir /r "$INSTDIR\runtime\mcp"
+    ${else}
+      RMDir /r "$INSTDIR\runtime\device-git"
     ${endif}
     ; A previous server mode's task goes in every mode; server mode writes it anew.
     nsExec::ExecToLog 'schtasks /Delete /F /TN "AECPilot Server"'
@@ -441,6 +452,26 @@
       ; T32: the server's logon task goes with the program, not with an update.
       nsExec::ExecToLog 'schtasks /Delete /F /TN "AECPilot Server"'
       Pop $R0
+      ; T131: the server's door for clients over SSH (src/main/server-door.ts). It calls this
+      ; program, so without it the file only misleads.
+      ClearErrors
+      FileOpen $R0 "$INSTDIR\install-mode.txt" r
+      FileRead $R0 $R1 6
+      FileClose $R0
+      ${if} $R1 == "server"
+        Delete "$PROFILE\.aecpilot\core.cmd"
+        RMDir "$PROFILE\.aecpilot"
+      ${endif}
+      ClearErrors
+      ; T129: the sign-in entry too (src/main/start-at-login.ts), but only of this very
+      ; copy: another one may be installed in another folder.
+      ReadRegStr $R0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "AECPilot"
+      StrCpy $R1 "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      ${if} $R0 == '"$R1" --hidden'
+      ${orIf} $R0 == '$R1 --hidden'
+        DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "AECPilot"
+        DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "AECPilot"
+      ${endif}
     ${endif}
     ${ifNot} ${isUpdated}
       ${if} $aecDeleteIndexes == ${BST_CHECKED}

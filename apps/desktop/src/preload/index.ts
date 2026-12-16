@@ -61,6 +61,7 @@ const api: AecpilotApi = {
   setAgentLanguage: (language) => ipcRenderer.invoke('agent-language:set', language),
   setUiLanguage: (language) => ipcRenderer.invoke('ui-language:set', language),
   getConnection: () => ipcRenderer.invoke('connection:get'),
+  getSavedConnection: () => ipcRenderer.invoke('connection:get-saved'),
   saveConnection: (input) => ipcRenderer.invoke('connection:save', input),
   applyConnection: (input) => ipcRenderer.invoke('connection:apply', input),
   testConnection: (input) => ipcRenderer.invoke('connection:test', input),
@@ -110,6 +111,18 @@ const api: AecpilotApi = {
       cb(input)
     ipcRenderer.on('f12-shortcut', listener)
     return () => ipcRenderer.removeListener('f12-shortcut', listener)
+  },
+  startAtLogin: {
+    get: () => ipcRenderer.invoke('start-at-login:get'),
+    set: (on) => ipcRenderer.invoke('start-at-login:set', on),
+    onChanged: (cb) => {
+      const listener = (
+        _event: Electron.IpcRendererEvent,
+        status: Parameters<typeof cb>[0]
+      ): void => cb(status)
+      ipcRenderer.on('start-at-login:changed', listener)
+      return () => ipcRenderer.removeListener('start-at-login:changed', listener)
+    }
   },
   minimizeToTray: {
     get: () => ipcRenderer.invoke('minimize-to-tray:get'),
@@ -452,7 +465,22 @@ const api: AecpilotApi = {
     return () => ipcRenderer.removeListener('gateway:server-request', listener)
   },
   respondGatewayServerRequest: (id, answer) =>
-    ipcRenderer.invoke('gateway:server-respond', { id, answer })
+    ipcRenderer.invoke('gateway:server-respond', { id, answer }),
+  userDevice: {
+    state: () => ipcRenderer.invoke('user-device:state'),
+    setMode: (profile, mode) => ipcRenderer.invoke('user-device:set-mode', profile, mode),
+    forgetAgent: (profile, renamedTo) =>
+      ipcRenderer.invoke('user-device:forget-agent', profile, renamedTo),
+    authorize: (params) => ipcRenderer.invoke('user-device:authorize', params),
+    grant: (profile, sessionId, scope) =>
+      ipcRenderer.invoke('user-device:grant', profile, sessionId, scope),
+    onChanged: (cb) => {
+      const listener = (_event: Electron.IpcRendererEvent, state: Parameters<typeof cb>[0]): void =>
+        cb(state)
+      ipcRenderer.on('user-device:changed', listener)
+      return () => ipcRenderer.removeListener('user-device:changed', listener)
+    }
+  }
 }
 
 // Task T106, review T107: the hidden canvas helper reads untrusted Mermaid, so it gets

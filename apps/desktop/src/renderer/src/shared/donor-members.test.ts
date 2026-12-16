@@ -159,7 +159,7 @@ const UNBRIDGED = [
   // ── Приехало с ядром v1.0.3 (задача T123). Все — промисы или подписки, заглушка
   // отвечает честно (отказ с именем члена / пустая отписка); не-промисы той же версии
   // объявлены отсутствующими в шиме (`requestCloudSignIn`, `cloudSignInDone`,
-  // `gatewayService`, `presence`, `userDevice`, `launchId`), `notifySupported` проброшен.
+  // `presence`, `launchId`); `notifySupported`, `gatewayService` (T129) и `userDevice` (T132) проброшены.
   //
   // (14) Вход в Hermes Cloud из окна (`lib/cloud-signin.ts`) — SPEC HX3.
   'onCloudSignInRequested',

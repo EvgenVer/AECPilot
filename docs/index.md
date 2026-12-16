@@ -10,7 +10,7 @@
 flowchart LR
   user([Инженер]) --> win[Окно<br/>React: код донора + наши поверхности]
   win -->|IPC window.aecpilot| main[Главный процесс<br/>Electron]
-  main -->|JSON-RPC/WebSocket, 127.0.0.1| core[Ядро hermes-agent<br/>hermes serve]
+  main -->|JSON-RPC/WebSocket, 127.0.0.1| core[Ядро hermes-agent<br/>шлюз, gateway run]
   main -->|CLI: scan, ingest| rag
   core -->|HTTPS| llm[(Провайдер модели)]
   core -->|MCP| src[aec-sources<br/>чтение источников]

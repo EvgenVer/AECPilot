@@ -1,19 +1,18 @@
 // Задача T36 (SPEC AC11, решение владельца 2026-10-16): серверный профиль двумя
 // установками на одной машине. Сервер — `AECPilot.exe --server` из каталога «только
-// сервер», клиент — из каталога «только приложение» (своего ядра нет); клиент ходит
-// к шлюзу сервера по петлевому порту, как к концу SSH-туннеля.
+// сервер», клиент — из каталога «только приложение» (своего ядра нет); клиент приходит
+// к шлюзу сервера по SSH (T131, решение 0030; сервер SSH — `e2e/lib/ssh-server.ts`).
 //
-// Сценарий: сервер без окна и только на 127.0.0.1 → клиент подключается токеном
-// сервера → открывает проект на диске сервера → подключает там два источника и
+// Сценарий: сервер без окна и только на 127.0.0.1 → клиент подключается по SSH →
+// открывает проект на диске сервера → подключает там два источника и
 // запускает индексацию (её делает сервер, T35.1; ключ модели серверу задан его окном
 // ключей, T35.2) → вопрос с цитатой → щелчок открывает
 // PDF на нужной странице → разделение: `.aecpilot/`, ядро и наши MCP есть только у
 // сервера → клиент закрыт, а сервер сам замечает новый файл в источнике (T34).
 //
 // Переменные: `AEC_E2E_SERVER_EXE`, `AEC_E2E_CLIENT_EXE` (exe двух установок),
-// `AEC_E2E_SERVER_DOCS` (папка «диска сервера» для проекта и источников). Токен
-// сервера читается внутри его же процесса (safeStorage) и нигде не печатается:
-// буфер обмена процессам агента недоступен (замер 2026-09-19).
+// `AEC_E2E_SERVER_DOCS` (папка «диска сервера» для проекта и источников). Обрыв связи
+// и возврат — `live-t131-server-ssh.spec.ts`, бесплатно.
 
 import { execFileSync, spawn } from 'node:child_process'
 import {
@@ -27,15 +26,15 @@ import {
   statSync,
   writeFileSync
 } from 'node:fs'
-import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
 
-import { getFreePort, hideFirstRunSurfaces, killProcessTree, profileProviderKeys } from '../lib/app'
-import { prepareProfile, removeProfile, SHIPPED_SKILLS_COPY } from '../lib/core'
+import { hideFirstRunSurfaces, killProcessTree, profileProviderKeys } from '../lib/app'
+import { prepareProfile, profileGateway, removeProfile, SHIPPED_SKILLS_COPY } from '../lib/core'
 import { record } from '../lib/evidence'
+import { startSshServer, type TestSshServer } from '../lib/ssh-server'
 import { recordChatEvents, turn } from '../lib/turn'
 import { addPdf, makeSampleVault, SAMPLE, type SampleVault } from '../lib/vault'
 
@@ -51,8 +50,7 @@ test.skip(
 )
 
 let profile = ''
-let port = 0
-let token = ''
+let far: TestSshServer | undefined
 let server: ElectronApplication | undefined
 let client: ElectronApplication | undefined
 let clientUserData = ''
@@ -70,15 +68,9 @@ interface IngestState {
   lastReport?: { files_total: number } | null
 }
 
-function portOpen(target: number): Promise<boolean> {
-  return new Promise((resolveOpen) => {
-    const socket = connect({ host: '127.0.0.1', port: target })
-    socket.once('connect', () => {
-      socket.destroy()
-      resolveOpen(true)
-    })
-    socket.once('error', () => resolveOpen(false))
-  })
+function gatewayPort(): number {
+  const { state, endpoint } = profileGateway(profile)
+  return state === 'ready' && endpoint ? Number(new URL(endpoint.api_origin).port) : 0
 }
 
 function listeningAddresses(target: number): string[] {
@@ -148,7 +140,7 @@ test.beforeAll(async () => {
       .filter((line) => !/^\s*[A-Z][A-Z0-9_]*_API_KEY\s*=/.test(line))
     writeFileSync(envFile, kept.join('\n'))
   }
-  port = await getFreePort()
+  far = await startSshServer()
   runDir = join(serverDocs, `ac11-${Date.now()}`)
   mkdirSync(runDir, { recursive: true })
   sample = await makeSampleVault()
@@ -175,11 +167,12 @@ test.afterAll(async () => {
     killProcessTree(pid)
   }
   if (profile) removeProfile(profile)
+  await far?.close()
   if (clientUserData) rmSync(clientUserData, { recursive: true, force: true })
   if (runDir) rmSync(runDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 1000 })
 })
 
-test('AC11.1 сервер: без окна, шлюз только на 127.0.0.1, токен постоянный', async () => {
+test('AC11.1 сервер: без окна, шлюз только на 127.0.0.1', async () => {
   server = await _electron.launch({
     executablePath: serverExe,
     args: ['--server'],
@@ -187,7 +180,7 @@ test('AC11.1 сервер: без окна, шлюз только на 127.0.0.1
     env: {
       ...(process.env as Record<string, string>),
       AEC_HERMES_HOME: profile,
-      AEC_SERVE_PORT: String(port),
+      AEC_SERVER_DOOR_HOME: far!.home,
       AEC_SKILLS_DIR: join(profile, SHIPPED_SKILLS_COPY)
     },
     timeout: 120000
@@ -200,29 +193,17 @@ test('AC11.1 сервер: без окна, шлюз только на 127.0.0.1
   server.process().stdout?.on('data', output)
   server.process().stderr?.on('data', output)
   await expect
-    .poll(() => portOpen(port), {
+    .poll(gatewayPort, {
       timeout: 240000,
       intervals: [2000],
       message: 'шлюз сервера поднят'
     })
-    .toBe(true)
-  const addresses = listeningAddresses(port)
+    .toBeGreaterThan(0)
+  const addresses = listeningAddresses(gatewayPort())
   console.log(`AC11.1 слушает: ${addresses.join(', ')}`)
   expect(addresses.length).toBeGreaterThan(0)
   expect(addresses.every((address) => address === '127.0.0.1')).toBe(true)
   expect(await server.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(0)
-
-  token = await server.evaluate(({ app, safeStorage }) => {
-    const fs = process.getBuiltinModule('node:fs')
-    const path = process.getBuiltinModule('node:path')
-    const stored = JSON.parse(
-      fs.readFileSync(path.join(app.getPath('userData'), 'server-token.json'), 'utf8')
-    ) as { encoding: string; token: string }
-    return stored.encoding === 'safe'
-      ? safeStorage.decryptString(Buffer.from(stored.token, 'base64'))
-      : ''
-  })
-  expect(token, 'токен сервера сохранён зашифрованным').toMatch(/^[0-9a-f]{32,}$/)
 })
 
 // Задача T35.2: у сервера нет окна приложения, ключ модели задаётся окном «Ключи
@@ -239,7 +220,7 @@ test('AC11.1а ключ модели задаётся окном ключей н
     env: {
       ...(process.env as Record<string, string>),
       AEC_HERMES_HOME: profile,
-      AEC_SERVE_PORT: String(port),
+      AEC_SERVER_DOOR_HOME: far!.home,
       AEC_SKILLS_DIR: join(profile, SHIPPED_SKILLS_COPY)
     },
     stdio: 'ignore'
@@ -286,12 +267,12 @@ test('AC11.1а ключ модели задаётся окном ключей н
     })
     .toBe(0)
   await expect
-    .poll(() => portOpen(port), {
+    .poll(gatewayPort, {
       timeout: 240000,
       intervals: [2000],
       message: 'шлюз после перезапуска'
     })
-    .toBe(true)
+    .toBeGreaterThan(0)
 })
 
 test('AC11.2 клиент без своего ядра подключается к серверу', async () => {
@@ -303,6 +284,7 @@ test('AC11.2 клиент без своего ядра подключается 
     executablePath: clientExe,
     args: [`--user-data-dir=${clientUserData}`],
     cwd: dirname(clientExe),
+    env: { ...(process.env as Record<string, string>), AEC_SSH_CONFIG: far!.configFile },
     timeout: 120000
   })
   const first = await client.firstWindow({ timeout: 240000 })
@@ -319,9 +301,8 @@ test('AC11.2 клиент без своего ядра подключается 
   )
   await hideFirstRunSurfaces(page)
   const applied = await page.evaluate(
-    ({ url, secret }) =>
-      window.aecpilot.applyConnection({ mode: 'remote', remoteUrl: url, remoteToken: secret }),
-    { url: `http://127.0.0.1:${port}`, secret: token }
+    (sshHost) => window.aecpilot.applyConnection({ mode: 'ssh', sshHost }),
+    far!.host
   )
   expect(applied, 'подключение сохранено').toMatchObject({ ok: true })
   await expect
@@ -331,11 +312,6 @@ test('AC11.2 клиент без своего ядра подключается 
       message: 'клиент связан со шлюзом сервера'
     })
     .toBe('ready')
-  // Токен — в safeStorage клиента, открытым текстом его нет ни в одном файле настроек.
-  const plain = readdirSync(clientUserData)
-    .filter((name) => name.endsWith('.json'))
-    .filter((name) => readFileSync(join(clientUserData, name), 'utf8').includes(token))
-  expect(plain, 'токен открытым текстом').toEqual([])
   await record(test.info(), page)
 })
 

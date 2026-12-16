@@ -3,9 +3,13 @@
  * Source:  apps/desktop/src/app/settings/config-field.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] the core's ready-made personalities are named in the window's language
+ * (no other edits)
  */
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+
+import { aecPersonalityLabel } from '../../../aec/personalities/labels'
 
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -343,9 +347,12 @@ function EnumControl({
     optionLabels?.[''] ??
     (schemaKey === 'display.personality' ? c.none : schemaKey === 'memory.provider' ? c.builtinOnly : c.noneParen)
 
+  const personalityOr = (option: string) =>
+    schemaKey === 'display.personality' ? aecPersonalityLabel(option, prettyName(option)) : prettyName(option)
+
   const label = (option: string) =>
     option
-      ? (optionLabels?.[option] ?? (BUILTIN_CHOICE[schemaKey] === option ? c.builtinEngine : prettyName(option)))
+      ? (optionLabels?.[option] ?? (BUILTIN_CHOICE[schemaKey] === option ? c.builtinEngine : personalityOr(option)))
       : emptyLabel()
 
   return (

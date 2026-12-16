@@ -52,8 +52,9 @@ export interface Stand {
   mockOutput(): string
   waitForMockLine(pattern: RegExp, timeoutMs?: number): Promise<string>
   /** Перезапуск приложения на тех же папках — для позиций «пережило
-   *  перезапуск». Возвращает новый `ElectronApplication`. */
-  relaunch(): Promise<ElectronApplication>
+   *  перезапуск». Возвращает новый `ElectronApplication`. `args` — ключи этого запуска
+   *  (T129: `--hidden`, каким программу поднимает Windows). */
+  relaunch(args?: string[]): Promise<ElectronApplication>
   close(): Promise<void>
 }
 
@@ -315,7 +316,7 @@ export async function launchStand(options: LaunchOptions): Promise<Stand> {
 
   /** Поднять процесс приложения на тех же папках. Отдельной функцией, потому
    *  что `relaunch()` делает ровно это второй раз. */
-  async function spawnApp(): Promise<ElectronApplication> {
+  async function spawnApp(extra: string[] = []): Promise<ElectronApplication> {
     // T22/T24: `AEC_E2E_EXECUTABLE` — the installed `AECPilot.exe` instead of this
     // checkout's Electron; same profile, same folders, same assertions.
     const packaged = process.env.AEC_E2E_EXECUTABLE
@@ -323,12 +324,12 @@ export async function launchStand(options: LaunchOptions): Promise<Stand> {
       packaged
         ? {
             executablePath: packaged,
-            args: [`--user-data-dir=${userDataDir}`, ...(options.args ?? [])],
+            args: [`--user-data-dir=${userDataDir}`, ...(options.args ?? []), ...extra],
             cwd: dirname(packaged),
             env
           }
         : {
-            args: ['.', `--user-data-dir=${userDataDir}`, ...(options.args ?? [])],
+            args: ['.', `--user-data-dir=${userDataDir}`, ...(options.args ?? []), ...extra],
             cwd: desktopDir,
             env
           }
@@ -384,9 +385,9 @@ export async function launchStand(options: LaunchOptions): Promise<Stand> {
     /** Закрыть и поднять приложение заново НА ТЕХ ЖЕ папках: `userData` и
      *  проект переживают перезапуск — именно это проверяют позиции вида
      *  «выбор пережил перезапуск». Мок и профиль ядра не трогаются. */
-    async relaunch() {
+    async relaunch(args) {
       await stopApp()
-      stand.app = await spawnApp()
+      stand.app = await spawnApp(args)
       return stand.app
     },
     async close() {

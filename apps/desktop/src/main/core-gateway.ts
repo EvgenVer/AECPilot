@@ -4,19 +4,23 @@
 // own client over its named pipe. The rules live in `core-gateway-pure.ts` and
 // `local-gateway.ts`; processes are started by `runtime/serve.mjs`.
 //
-// The gateway lives with the window (owner's decision, 0017): started when the app starts,
-// stopped with `gateway stop` when it quits — never killed.
+// The gateway of THIS machine lives with the main process (decisions 0017 and 0030): started when
+// the app starts, stopped with `gateway stop` when it quits — never killed. The gateway of another
+// machine (task T131) is reached over SSH: `ssh.ts` finds it, forwards its port and mints the same
+// tickets there. It is never stopped from here.
 
 import type { GatewayDial } from '../shared/gateway/client'
 import type { RestTarget } from './hermes-rest-pure'
 import { scopeGatewayRestPath } from './core-gateway-pure'
 import { mainT } from './i18n'
+import type { SshLink } from './ssh'
 import {
   gatewayEndpointFromEnsure,
   isStaleLocalGatewayError,
   nativeGrantPurpose,
   nativeGrantRoute,
   parseGatewayEnsureOutput,
+  routeProfileName,
   routedTicketEndpoint,
   staleGatewayCode,
   type GatewayEndpoint,
@@ -44,11 +48,24 @@ export interface GatewayModule {
 
 type Mint = typeof mintGatewayTicketWithPython
 
+/** Where the gateway is and how its tickets are minted. */
+interface Source {
+  /** Starts or finds the gateway; `assertCurrent` throws once the state was retired. */
+  ensure(assertCurrent: () => void): Promise<GatewayEndpoint>
+  mint(
+    endpoint: GatewayEndpoint,
+    route: string,
+    purpose: GatewayTicketPurpose,
+    method?: string
+  ): Promise<string>
+  /** Drops whatever a dead gateway left behind, before the next `ensure`. */
+  forget(): void
+  stop(): Promise<boolean>
+}
+
 interface State {
-  mod: GatewayModule
-  /** Re-read on every ensure: a key saved since the last start must reach the next one. */
-  extraEnv: () => Record<string, string>
-  mint: Mint
+  source: Source
+  kind: 'local' | 'ssh'
   endpoint: GatewayEndpoint | undefined
   /** One ensure at a time: a dial and a REST request that both find the owner gone share it. */
   ensuring: Promise<GatewayEndpoint> | undefined
@@ -56,7 +73,7 @@ interface State {
 
 let state: State | undefined
 
-/** Thrown when `stopLocalGateway` retired the state a call was working on: whatever it was
+/** Thrown when `stopCoreGateway` retired the state a call was working on: whatever it was
  *  doing must not start a gateway again (an orphan on quit, the old environment on a restart). */
 const STOPPED = 'Gateway stopped'
 
@@ -65,36 +82,95 @@ function assertCurrent(current: State): void {
 }
 
 export function localGatewayEndpoint(): GatewayEndpoint | undefined {
-  return state?.endpoint
+  return state?.kind === 'local' ? state.endpoint : undefined
 }
 
-/** True from the first `ensure` until `stopLocalGateway` — also when that ensure failed or
+/** True from the first `ensure` until `stopCoreGateway` — also when that ensure failed or
  *  timed out: a gateway it started may still be coming up, and quitting must stop it. */
 export function localGatewayActive(): boolean {
-  return state !== undefined
+  return state?.kind === 'local'
+}
+
+/** True while this window works with the gateway of another machine over SSH. */
+export function sshGatewayActive(): boolean {
+  return state?.kind === 'ssh'
+}
+
+/** The gateway of this machine: `gateway ensure` starts it or finds the running one; tickets come
+ *  from the core's own client over its named pipe. `extraEnv` is re-read on every ensure: a key
+ *  saved since the last start must reach the next one. */
+function localSource(
+  mod: GatewayModule,
+  extraEnv: () => Record<string, string>,
+  mint: Mint
+): Source {
+  return {
+    async ensure(assertCurrent) {
+      let result = await mod.ensureGateway({ extraEnv: extraEnv() })
+      assertCurrent()
+      let payload = parseGatewayEnsureOutput(result)
+      const stale =
+        result.code === 0 && payload.state === 'ready' ? staleGatewayCode(payload) : null
+      if (stale) {
+        // A gateway left running by an earlier build of the core (a crash before an update)
+        // answers model calls 503 «Restart required»: replace it once, then take what answers.
+        console.warn(
+          `aecpilot: the core gateway runs ${stale.gateway}, this core is ${stale.client}; restarting it`
+        )
+        await mod.stopGateway()
+        assertCurrent()
+        result = await mod.ensureGateway({ extraEnv: extraEnv() })
+        assertCurrent()
+        payload = parseGatewayEnsureOutput(result)
+      }
+      const endpoint = gatewayEndpointFromEnsure(result, payload)
+      console.log(`aecpilot: core gateway ready in ${result.ms} ms (${endpoint.api_origin})`)
+      return endpoint
+    },
+    mint: async (endpoint, route, purpose, method) =>
+      mint(mod.ticketRuntime(), await routedTicketEndpoint(endpoint, route, method), purpose),
+    forget: closeGatewayTicketBridges,
+    async stop() {
+      const result = await mod.stopGateway()
+      if (result.code !== 0) {
+        console.warn(
+          `aecpilot: gateway stop exit ${result.code}: ${result.stderr.split(/\r?\n/).pop()}`
+        )
+      }
+      // Task T99: true when no gateway of ours runs any more — what lets the task server
+      // forget the port and token that gateway was started with.
+      return result.code === 0
+    }
+  }
+}
+
+/** The gateway of another machine over SSH. Nothing to stop there: letting go of it closes our
+ *  tunnel and leaves that gateway and its turns running. */
+function sshSource(open: () => Promise<SshLink>, close: () => Promise<void>): Source {
+  let link: SshLink | undefined
+  return {
+    async ensure() {
+      link = await open()
+      console.log('aecpilot: connected to the core gateway over ssh')
+      return link.endpoint
+    },
+    mint(_endpoint, route, purpose, method) {
+      if (!link?.alive()) return Promise.reject(new Error('Gateway ticket channel is closed'))
+      return link.mint(purpose, routeProfileName(route, method))
+    },
+    forget: () => undefined,
+    async stop() {
+      await close()
+      return true
+    }
+  }
 }
 
 async function ensureOnce(current: State): Promise<GatewayEndpoint> {
   assertCurrent(current)
-  let result = await current.mod.ensureGateway({ extraEnv: current.extraEnv() })
+  const endpoint = await current.source.ensure(() => assertCurrent(current))
   assertCurrent(current)
-  let payload = parseGatewayEnsureOutput(result)
-  const stale = result.code === 0 && payload.state === 'ready' ? staleGatewayCode(payload) : null
-  if (stale) {
-    // A gateway left running by an earlier build of the core (a crash before an update)
-    // answers model calls 503 «Restart required»: replace it once, then take what answers.
-    console.warn(
-      `aecpilot: the core gateway runs ${stale.gateway}, this core is ${stale.client}; restarting it`
-    )
-    await current.mod.stopGateway()
-    assertCurrent(current)
-    result = await current.mod.ensureGateway({ extraEnv: current.extraEnv() })
-    assertCurrent(current)
-    payload = parseGatewayEnsureOutput(result)
-  }
-  const endpoint = gatewayEndpointFromEnsure(result, payload)
   current.endpoint = endpoint
-  console.log(`aecpilot: core gateway ready in ${result.ms} ms (${endpoint.api_origin})`)
   return endpoint
 }
 
@@ -111,7 +187,28 @@ export async function startLocalGateway(
   extraEnv: () => Record<string, string>,
   mint: Mint = mintGatewayTicketWithPython
 ): Promise<GatewayEndpoint> {
-  state = { mod, extraEnv, mint, endpoint: undefined, ensuring: undefined }
+  return begin('local', localSource(mod, extraEnv, mint))
+}
+
+/** Connects to the gateway `open` finds over SSH. A first attempt that fails leaves nothing
+ *  behind: the person sees the reason and decides, requests do not knock again by themselves.
+ *  Once it worked, a lost link is opened again by the next dial or request. */
+export async function startSshGateway(
+  open: () => Promise<SshLink>,
+  close: () => Promise<void>
+): Promise<GatewayEndpoint> {
+  const ready = begin('ssh', sshSource(open, close))
+  const mine = state
+  try {
+    return await ready
+  } catch (error: unknown) {
+    if (state === mine) state = undefined
+    throw error
+  }
+}
+
+function begin(kind: State['kind'], source: Source): Promise<GatewayEndpoint> {
+  state = { kind, source, endpoint: undefined, ensuring: undefined }
   for (const wake of startWaiters.splice(0)) wake()
   return ensure(state)
 }
@@ -150,21 +247,15 @@ export async function ensureLocalGatewayAgain(): Promise<GatewayEndpoint> {
 /** `gateway stop`, then forget the endpoint. Safe to call when nothing was started. Waits for an
  *  `ensure` still under way first: stopping before it finished would answer «not running», and
  *  the gateway it was starting would come up after the app had gone. */
-export async function stopLocalGateway(): Promise<boolean> {
+export async function stopCoreGateway(): Promise<boolean> {
   const current = state
   state = undefined
   closeGatewayTicketBridges()
   if (!current) return true
+  // Over SSH there is nothing to wait for: closing the link also ends one being opened.
+  if (current.kind === 'ssh') return current.source.stop()
   await current.ensuring?.catch(() => undefined)
-  const result = await current.mod.stopGateway()
-  if (result.code !== 0) {
-    console.warn(
-      `aecpilot: gateway stop exit ${result.code}: ${result.stderr.split(/\r?\n/).pop()}`
-    )
-  }
-  // Task T99: true when no gateway of ours runs any more — what lets the task server
-  // forget the port and token that gateway was started with.
-  return result.code === 0
+  return current.source.stop()
 }
 
 /** A ticket for `purpose`, minted for the profile `route` names (a URL or a profile name).
@@ -178,21 +269,20 @@ async function ticket(
 ): Promise<{ endpoint: GatewayEndpoint; ticket: string }> {
   const current = state
   if (!current) throw new Error(STOPPED)
-  const mint = async (endpoint: GatewayEndpoint): Promise<string> =>
-    current.mint(
-      current.mod.ticketRuntime(),
-      await routedTicketEndpoint(endpoint, route, method),
-      purpose
-    )
+  const mint = (endpoint: GatewayEndpoint): Promise<string> =>
+    current.source.mint(endpoint, route, purpose, method)
   const first = current.endpoint ?? (await ensure(current))
   try {
     return { endpoint: first, ticket: await mint(first) }
   } catch (error: unknown) {
     assertCurrent(current)
     if (!isStaleLocalGatewayError(error)) throw error
-    current.endpoint = undefined
-    closeGatewayTicketBridges()
-    const again = await ensure(current)
+    // Two requests may both meet the dead gateway: the first one's new endpoint stays.
+    if (current.endpoint === first) {
+      current.endpoint = undefined
+      current.source.forget()
+    }
+    const again = current.endpoint ?? (await ensure(current))
     return { endpoint: again, ticket: await mint(again) }
   }
 }
@@ -206,7 +296,7 @@ export async function gatewayDial(): Promise<GatewayDial> {
   }
 }
 
-/** The REST target of the local gateway: the ticket rides `X-Hermes-Gateway-Ticket`, and the
+/** The REST target of the gateway: the ticket rides `X-Hermes-Gateway-Ticket`, and the
  *  routes that need an explicit profile get the one the window works in. A grant that had to
  *  ensure again answers the new origin too: the ticket is for that gateway, not the old port.
  *

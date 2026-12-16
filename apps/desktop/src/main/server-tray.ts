@@ -1,8 +1,8 @@
 // Задачи T31/T32 (решения владельца 2026-10-16 и 2026-10-19). Установка «только
 // сервер» живёт без окна: значок в трее говорит, работает ли шлюз, и даёт ровно то,
-// что нужно на серверной машине, — скопировать постоянный токен подключения для
-// клиента, выдать новый (старый перестаёт действовать), задать ключи моделей (T35.2)
-// и остановить сервер.
+// что нужно на серверной машине, — скопировать адрес, который вводят на ноутбуке (вход по
+// SSH, решение 0030: постоянного токена больше нет), задать ключи моделей (T35.2) и
+// остановить сервер.
 
 import { clipboard, dialog, Menu, Tray, type NativeImage } from 'electron'
 
@@ -14,10 +14,8 @@ export type ServerState = 'starting' | 'running' | 'failed'
 
 export interface ServerTrayOptions {
   getIcon: () => Promise<NativeImage>
-  /** Действующий токен — только в буфер обмена по явному действию, нигде не пишется. */
-  getToken: () => string
-  /** Новый токен и перезапуск шлюза с ним. */
-  rotateToken: () => Promise<void>
+  /** `пользователь@машина` — то, что человек вводит на ноутбуке. */
+  address: string
   /** Окно «Ключи моделей» на этой машине (T35.2). */
   openKeys: () => void
   /** Модель диктовки для клиентов (T59, UR49): распознаёт машина, где работает ядро. */
@@ -86,21 +84,6 @@ export async function createServerTray(options: ServerTrayOptions): Promise<Serv
     return mainT('dictation.trayBusy', percent)
   }
 
-  const confirmRotate = async (): Promise<void> => {
-    const { response } = await dialog.showMessageBox({
-      type: 'warning',
-      buttons: [mainT('serverTray.newTokenButton'), mainT('serverTray.cancel')],
-      defaultId: 1,
-      cancelId: 1,
-      message: mainT('serverTray.newToken'),
-      detail: mainT('serverTray.newTokenConfirm')
-    })
-    if (response !== 0) return
-    state = 'starting'
-    render()
-    await options.rotateToken()
-  }
-
   const render = (): void => {
     const status =
       state === 'running'
@@ -113,22 +96,16 @@ export async function createServerTray(options: ServerTrayOptions): Promise<Serv
         { label: status, enabled: false },
         { type: 'separator' },
         {
-          label: mainT('serverTray.copyToken'),
+          label: mainT('serverTray.copyAddress'),
           click: async () => {
             // Electron 44 (T52): writeText is a Promise; the balloon waits for it.
-            await clipboard.writeText(options.getToken()).catch(() => undefined)
+            await clipboard.writeText(options.address).catch(() => undefined)
             if (process.platform === 'win32') {
               tray.displayBalloon({
                 title: mainT('serverTray.tooltip'),
-                content: mainT('serverTray.copied')
+                content: mainT('serverTray.copied', options.address)
               })
             }
-          }
-        },
-        {
-          label: mainT('serverTray.newToken'),
-          click: () => {
-            void confirmRotate()
           }
         },
         { type: 'separator' },

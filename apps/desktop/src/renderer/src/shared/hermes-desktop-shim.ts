@@ -49,6 +49,7 @@ import { withInboxDelivery, withInboxTarget } from '../aec/cron-inbox/inbox-deli
 
 import { noticePreviewLeftSandbox } from '../aec/preview-export/left-sandbox-notice'
 import { localPreviewTarget } from '../donor/lib/local-preview'
+import type { UserDeviceBridge } from '../donor/hermes-electron/user-device/bridge-types'
 import type { PreviewTarget } from '../donor/store/preview'
 
 import { gatewayBridge } from './gateway-bridge'
@@ -190,6 +191,12 @@ function runtimeConnection(
     remoteHost: hostOf(view.remoteUrl)
   }
 }
+
+const DEVICE_ANSWERED_BY_MAIN = {
+  code: 4403,
+  message: 'Commands on this computer are run by the main process.',
+  ok: false
+} as const
 
 /** Имя машины из адреса — для строки состояния. Разбор без исключений: адрес
  * уже проверен главным процессом, но строка состояния не то место, где стоит
@@ -678,19 +685,30 @@ const IMPLEMENTED: Record<string, unknown> = {
   // заглушка соврала бы «есть»; у каждого их код проверяет наличие:
   //   `requestCloudSignIn`, `cloudSignInDone` — вход в Hermes Cloud из окна (SPEC HX3);
   //     контракт `=> void`, и промис заглушки уронил бы эффект (находка D-42).
-  //   `gatewayService` — их запуск шлюза службой ОС при входе в систему. Фоновую работу у
-  //     нас несёт режим «сервер» (SPEC UR52); без члена их ряд в настройках не показан.
   //   `presence` — их отчёт «человек за этим компьютером» для шлюза на другой машине;
   //     main сам ведёт соединение, своего отчёта не шлёт.
-  //   `userDevice` — этот компьютер для агента на другой машине (задача T132 решит, нужен
-  //     ли проброс; до тех пор устройства нет).
   //   `launchId` — номер запуска их главного процесса; без него их обложка
   //     (`app/redesign/artwork.ts`) сама берёт случайный на загрузку окна.
   requestCloudSignIn: undefined,
   cloudSignInDone: undefined,
-  gatewayService: undefined,
   presence: undefined,
-  userDevice: undefined,
+  // Этот компьютер для агента на другой машине (UR73, задача T132). Судит и выполняет main:
+  // команды (`exec`, `cancel`, `release`) он принимает от ядра сам, и до окна они не доходят —
+  // оно показывает настройку и вопрос человеку. Какая это машина, main знает без окна, поэтому
+  // от агента берётся только профиль.
+  userDevice: {
+    state: () => window.aecpilot.userDevice.state(),
+    setMode: (agent, mode) => window.aecpilot.userDevice.setMode(agent.profile || 'default', mode),
+    forgetAgent: (agent, renamedTo) =>
+      window.aecpilot.userDevice.forgetAgent(agent.profile || 'default', renamedTo),
+    authorize: (params) => window.aecpilot.userDevice.authorize(params),
+    grant: (agent, sessionId, scope) =>
+      window.aecpilot.userDevice.grant(agent.profile ?? null, sessionId, scope),
+    exec: () => Promise.resolve(DEVICE_ANSWERED_BY_MAIN),
+    cancel: () => Promise.resolve(DEVICE_ANSWERED_BY_MAIN),
+    release: () => Promise.resolve(DEVICE_ANSWERED_BY_MAIN),
+    onChanged: (callback) => window.aecpilot.userDevice.onChanged(callback)
+  } satisfies UserDeviceBridge,
   launchId: undefined,
   //   `setProfileBackend`, `clearProfileBackend` и их `confirm…` — выбор бэкенда профиля
   //     через их плагин (`sdk/profile-backend.ts`): профиль у нас живёт на одном ядре,
@@ -907,7 +925,7 @@ const IMPLEMENTED: Record<string, unknown> = {
   // Недостающие поля отдаются пустыми, а не выдумываются: их экран читает
   // `mode` и рисует ту вкладку, которая нужна.
   getConnectionConfig(_profile?: null | string): Promise<unknown> {
-    return window.aecpilot.getConnection().then(asDonorConnection)
+    return window.aecpilot.getSavedConnection().then(asDonorConnection)
   },
 
   saveConnectionConfig(payload: DonorConnectionInput): Promise<unknown> {
@@ -1327,6 +1345,14 @@ const IMPLEMENTED: Record<string, unknown> = {
   },
   onF12Shortcut(cb: Parameters<Window['aecpilot']['onF12Shortcut']>[0]): () => void {
     return window.aecpilot.onF12Shortcut(cb)
+  },
+  // Task T129 (UR74): their row «start at login»; ours starts the program in the tray
+  // (decision 0030), not a separate service of the core.
+  gatewayService: {
+    get: () => window.aecpilot.startAtLogin.get(),
+    set: (on: boolean) => window.aecpilot.startAtLogin.set(on),
+    onChanged: (cb: Parameters<Window['aecpilot']['startAtLogin']['onChanged']>[0]) =>
+      window.aecpilot.startAtLogin.onChanged(cb)
   },
   minimizeToTray: {
     get: () => window.aecpilot.minimizeToTray.get(),

@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/app/settings/gateway-mode-section.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [3] dropped the Cloud card from both orders (their hosted service) — SPEC HX3
+ * (no other edits)
  */
 import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
@@ -31,8 +33,8 @@ interface ModeCardProps {
 }
 
 // Classic reads local-first; the redesign leads with the hosted option (18563:12326).
-const CLASSIC_MODE_ORDER: readonly GatewayMode[] = ['local', 'cloud', 'remote', 'ssh']
-const REDESIGN_MODE_ORDER: readonly GatewayMode[] = ['cloud', 'remote', 'ssh', 'local']
+const CLASSIC_MODE_ORDER: readonly GatewayMode[] = ['local', 'remote', 'ssh']
+const REDESIGN_MODE_ORDER: readonly GatewayMode[] = ['remote', 'ssh', 'local']
 
 function ModeHint({ hint }: { hint: string }) {
   return (

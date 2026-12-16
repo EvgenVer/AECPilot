@@ -616,7 +616,8 @@ def build_server(project_json: Path, *, runner_tools: bool = False) -> MCPServer
         description=(
             "Check the wiki mechanically: broken [[links]], orphan pages, pages whose "
             "source was reissued, malformed frontmatter, and contradictions still "
-            "awaiting a decision. Findings come worst-first with severity error / "
+            "awaiting a decision; in a wiki with typed relations also the relations and "
+            "pages that share an alias. Findings come worst-first with severity error / "
             "warning / info. Report them; do not silently fix a page a human may have "
             "written (see wiki_edited)."
         )

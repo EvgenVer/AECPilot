@@ -11,8 +11,12 @@ import {
   describeRpcFailure,
   explainProfileDeleteFailure,
   guardDelegationRouteKeys,
+  isOwnVariable,
   markUntrustedPageText,
-  sanitizeRpcParams
+  plainEnvWriteName,
+  sanitizeRpcParams,
+  unlistedKeyNames,
+  withStoredKeys
 } from './gateway-passthrough-pure'
 
 describe('checkRpcCall', () => {
@@ -340,9 +344,51 @@ describe('classifyEnvWrite', () => {
     })
   })
 
-  it('имя не в форме переменной окружения пропускается: перехватывать нечего', () => {
-    expect(put('lowercase_key', 'y')).toEqual({ action: 'forward' })
+  it('не строка — не имя: перехватывать нечего', () => {
     expect(put(42, 'y')).toEqual({ action: 'forward' })
+  })
+
+  // Задача T128 (UR75, C10): раньше имя не заглавными буквами и любое имя с «несекретным»
+  // окончанием уходили в `.env` профиля открытым текстом.
+  it('переменная человека хранится у нас, как бы он её ни назвал', () => {
+    expect(put('serviceToken', 'y')).toMatchObject({ action: 'store', envVar: 'serviceToken' })
+    const body = { key: 'MY_HOOK_URL', value: 'https://hooks/s3cret' }
+    expect(plainEnvWriteName('PUT', '/api/env?profile=smeta', body)).toBe('MY_HOOK_URL')
+    expect(plainEnvWriteName('PUT', '/api/env', { key: 'MY_TOKEN', value: 'y' })).toBeNull()
+    expect(plainEnvWriteName('PUT', '/api/config', body)).toBeNull()
+    expect(classifyEnvWrite('PUT', '/api/env', body, true)).toMatchObject({ action: 'store' })
+  })
+})
+
+describe('ключи нашего хранилища на странице ключей (T128, UR75)', () => {
+  const answer = {
+    SEARXNG_URL: { category: 'tool', is_set: false, redacted_value: null },
+    TAVILY_API_KEY: { category: 'tool', is_set: false, redacted_value: null },
+    EXA_API_KEY: { category: 'tool', is_set: true, redacted_value: 'abcd...wxyz' },
+    HAND_WRITTEN: { category: 'custom', is_set: true, redacted_value: '***' }
+  }
+
+  it('своя переменная — та, которой каталог ядра не знает', () => {
+    expect(isOwnVariable(answer, 'MY_HOOK_URL')).toBe(true)
+    expect(isOwnVariable(answer, 'HAND_WRITTEN')).toBe(true)
+    expect(isOwnVariable(answer, 'SEARXNG_URL')).toBe(false)
+    expect(isOwnVariable(null, 'MY_HOOK_URL')).toBe(true)
+  })
+
+  it('сохранённый ключ виден как заданный, своя переменная — отдельной строкой, значений нет', () => {
+    const stored = ['EXA_API_KEY', 'MY_HOOK_URL', 'TAVILY_API_KEY', 'TEAMS_CLIENT_SECRET']
+    expect(unlistedKeyNames(answer, stored)).toEqual(['MY_HOOK_URL', 'TEAMS_CLIENT_SECRET'])
+    const rows = withStoredKeys(answer, stored, ['MY_HOOK_URL']) as Record<
+      string,
+      Record<string, unknown>
+    >
+    expect(rows.TAVILY_API_KEY).toMatchObject({ category: 'tool', is_set: true })
+    expect(rows.EXA_API_KEY).toEqual(answer.EXA_API_KEY)
+    expect(rows.MY_HOOK_URL).toMatchObject({ category: 'custom', custom: true, is_set: true })
+    expect(rows.SEARXNG_URL).toEqual(answer.SEARXNG_URL)
+    // Ключ канала живёт на странице каналов.
+    expect(rows.TEAMS_CLIENT_SECRET).toBeUndefined()
+    expect(withStoredKeys(answer, [], [])).toBe(answer)
   })
 })
 

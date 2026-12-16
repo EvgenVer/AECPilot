@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from aec_rag.wiki import init_wiki, write_snapshots
-from aec_rag.wiki_lint import lint_wiki, parse_frontmatter
+from aec_rag.wiki_lint import lint_wiki, parse_frontmatter, parse_relations, relation_schema
 
 GOOD_HEADER = """---
 title: ТП-1
@@ -236,3 +236,131 @@ def test_a_page_with_a_block_list_header_passes_lint(tmp_path: Path) -> None:
     write_page(tmp_path, "Щитовая.md", "См. [[ТП-1]].")
 
     assert kinds(lint_wiki(None, tmp_path), "frontmatter") == []
+
+
+# --- Режим графа (T133, навык-основа 2.2.0) ----------------------------------------------
+
+RELATIONS = """
+## Связи
+
+Вопросы, на которые должен отвечать граф:
+- Какие системы питаются от ТП-1?
+
+| Связь | От (тег) | К (тег) | Примечание |
+|---|---|---|---|
+| ПИТАЕТ | building | system | |
+| ОТМЕНЯЕТ | task | task | |
+
+## Прочее
+
+| Не | связь | совсем |
+|---|---|---|
+| ЛИШНЯЯ | a | b |
+"""
+
+
+def graph_mode(vault: Path) -> None:
+    init_wiki(vault)
+    schema = vault / "wiki" / "SCHEMA.md"
+    schema.write_text(schema.read_text(encoding="utf-8") + RELATIONS, encoding="utf-8")
+
+
+def header(title: str, tag: str, more: str = "") -> str:
+    return (
+        f"---\ntitle: {title}\ntype: entity\ntags: [{tag}]\n"
+        f'sources: ["tasks/a.pdf"]\nupdated: 2026-12-16\n{more}---\n'
+    )
+
+
+GOOD_RELATION = """relations:
+  - rel: ПИТАЕТ
+    to: "[[Система ЭОМ]]"
+    source: tasks/ЭОМ/задание.pdf#p12
+    evidence: "Электроснабжение выполняется от ТП-1: две линии."
+    since: 2026-03-14          # дата документа
+"""
+
+
+def test_the_relations_table_is_read_from_its_own_section_only() -> None:
+    assert relation_schema("# Схема\n\n## Теги\n") is None
+    assert relation_schema(RELATIONS) == {
+        "ПИТАЕТ": ("building", "system"),
+        "ОТМЕНЯЕТ": ("task", "task"),
+    }
+
+
+def test_relations_are_parsed_with_colons_and_anchors_inside_values() -> None:
+    assert parse_relations(header("ТП-1", "building", GOOD_RELATION)) == [
+        {
+            "rel": "ПИТАЕТ",
+            "to": "[[Система ЭОМ]]",
+            "source": "tasks/ЭОМ/задание.pdf#p12",
+            "evidence": "Электроснабжение выполняется от ТП-1: две линии.",
+            "since": "2026-03-14",
+        }
+    ]
+
+
+def test_a_sound_relation_is_silent_and_a_narrower_tag_is_accepted(tmp_path: Path) -> None:
+    graph_mode(tmp_path)
+    write_page(tmp_path, "ТП-1.md", "[[Система ЭОМ]]", header("ТП-1", "building", GOOD_RELATION))
+    write_page(tmp_path, "Система ЭОМ.md", "[[ТП-1]]", header("Система ЭОМ", "system/ЭОМ"))
+
+    findings = lint_wiki(None, tmp_path)
+
+    assert kinds(findings, "relation") == []
+    assert kinds(findings, "frontmatter") == []
+
+
+def test_a_relation_without_evidence_page_schema_or_tags_is_reported(tmp_path: Path) -> None:
+    graph_mode(tmp_path)
+    broken = """relations:
+  - rel: ПИТАЕТ
+    to: "[[Нет такой]]"
+  - rel: СВЯЗАНО С
+    to: "[[Система ЭОМ]]"
+    source: tasks/a.pdf
+    evidence: "Есть."
+  - rel: ОТМЕНЯЕТ
+    to: "[[Система ЭОМ]]"
+    source: tasks/a.pdf
+    evidence: "Есть."
+"""
+    write_page(tmp_path, "ТП-1.md", "[[Система ЭОМ]]", header("ТП-1", "building", broken))
+    write_page(tmp_path, "Система ЭОМ.md", "[[ТП-1]]", header("Система ЭОМ", "system/ЭОМ"))
+
+    details = [f.detail for f in lint_wiki(None, tmp_path) if f.kind == "relation"]
+
+    assert details == [
+        "связь ПИТАЕТ → Нет такой: нет полей: source, evidence",
+        "связь ПИТАЕТ → Нет такой: такой страницы нет",
+        "связь СВЯЗАНО С → Система ЭОМ: такой связи нет в схеме",
+        "связь ОТМЕНЯЕТ → Система ЭОМ: у страницы нет тега «task»",
+        "связь ОТМЕНЯЕТ → Система ЭОМ: у «Система ЭОМ» нет тега «task»",
+    ]
+
+
+def test_pages_that_share_a_name_are_offered_for_merging(tmp_path: Path) -> None:
+    graph_mode(tmp_path)
+    alias = "aliases: [Трансформаторная подстанция 1]\n"
+    write_page(tmp_path, "ТП-1.md", "[[x]]", header("ТП-1", "building", alias))
+    write_page(tmp_path, "Трансформаторная подстанция 1.md", "", header("ТП", "building"))
+
+    found = [f for f in lint_wiki(None, tmp_path) if f.kind == "merge-candidate"]
+
+    assert len(found) == 1
+    assert found[0].severity == "info"
+
+
+def test_outside_graph_mode_aliases_are_nobodys_business_and_relations_are_named(
+    tmp_path: Path,
+) -> None:
+    init_wiki(tmp_path)
+    more = "aliases: [Щитовая]\n" + GOOD_RELATION
+    write_page(tmp_path, "ТП-1.md", "", header("ТП-1", "building", more))
+    write_page(tmp_path, "Щитовая.md", "", header("Щитовая", "building"))
+
+    findings = lint_wiki(None, tmp_path)
+
+    assert kinds(findings, "merge-candidate") == []
+    assert kinds(findings, "relation") == ["wiki/entities/ТП-1.md"]

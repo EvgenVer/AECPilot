@@ -18,7 +18,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { activeSshTunnel } from './ssh'
 import {
   connectionReady,
   DEFAULT_CONNECTION,
@@ -49,7 +48,11 @@ export interface ConnectionDeps {
 }
 
 let deps: ConnectionDeps | undefined
+/** Что записано в настройках: его показывает и правит экран подключения. */
 let stored: StoredConnection = { ...DEFAULT_CONNECTION }
+/** С чем приложение работает. «Сохранить» без «Подключиться» его не меняет: окно и главный
+ * процесс продолжают с прежним ядром, и все вопросы «где ядро» отвечаются по нему. */
+let active: StoredConnection = stored
 
 function file(): string {
   return join(deps?.userDataDir ?? '', 'connection.json')
@@ -65,20 +68,26 @@ export function configureConnection(value: ConnectionDeps): PublicConnection {
   } catch {
     stored = { ...DEFAULT_CONNECTION }
   }
+  active = stored
 
   return connectionView()
+}
+
+/** Приложение переходит на сохранённое подключение (запуск и «Подключиться»). */
+export function activateConnection(): void {
+  active = stored
 }
 
 /** Открытый токен. ЕДИНСТВЕННОЕ место, где он появляется, — и оно в главном
  * процессе. Возвращает пустую строку, если токена нет или расшифровать нечем
  * (ключ ОС сменился, профиль перенесён на другую машину): это не падение, а
  * «подключиться нечем», и человек увидит просьбу ввести токен заново. */
-export function connectionToken(): string {
-  if (stored.tokenEncoding === 'none' || stored.token === '') return ''
-  if (stored.tokenEncoding === 'plain') return stored.token
+export function connectionToken(of: StoredConnection = stored): string {
+  if (of.tokenEncoding === 'none' || of.token === '') return ''
+  if (of.tokenEncoding === 'plain') return of.token
 
   try {
-    return deps?.secure.decryptString(Buffer.from(stored.token, 'base64')) ?? ''
+    return deps?.secure.decryptString(Buffer.from(of.token, 'base64')) ?? ''
   } catch (error: unknown) {
     console.warn('aecpilot: stored gateway token could not be decrypted', error)
     return ''
@@ -86,31 +95,57 @@ export function connectionToken(): string {
 }
 
 export function connectionView(): PublicConnection {
-  return publicConfig(stored, {
+  return viewOf(stored)
+}
+
+/** Подключение, с которым приложение работает сейчас. */
+export function activeConnectionView(): PublicConnection {
+  return viewOf(active)
+}
+
+function viewOf(value: StoredConnection): PublicConnection {
+  return publicConfig(value, {
     secureAvailable: deps?.secure.isEncryptionAvailable() ?? false,
     envOverride: deps?.envOverride ?? false,
-    plainToken: connectionToken()
+    plainToken: connectionToken(value)
   })
 }
 
-/** Куда подключаться. `undefined` — «локально», то есть своим процессом.
- *
- * У ssh ответ зависит от ЖИВОГО туннеля, а не от настройки: пока сессии нет,
- * подключаться некуда, и притвориться, что есть, значило бы отправлять запросы
- * в закрытый порт. */
+/** Ядро по адресу и токену. `undefined` — не этот режим или адреса ещё нет. У ssh адреса и токена
+ * нет: там шлюз с билетами (`core-gateway.ts`). */
 export function remoteTarget(): { baseUrl: string; token: string } | undefined {
-  if (stored.mode === 'ssh') return activeSshTunnel()
-  if (stored.mode !== 'remote' || !connectionReady(stored)) return undefined
-  return { baseUrl: stored.remoteUrl, token: connectionToken() }
+  if (active.mode !== 'remote' || !connectionReady(active)) return undefined
+  return { baseUrl: active.remoteUrl, token: connectionToken(active) }
+}
+
+/** Ядро не на этом компьютере: его файлы, память и ключи — там, даже пока связи с ним нет. */
+export function coreIsElsewhere(): boolean {
+  return active.mode === 'ssh' || remoteTarget() !== undefined
+}
+
+/** The machine the core is on, by its address; null — this one. Settings kept per machine (task
+ * T132: what its agents may do here) stay with the address they were given for. */
+export function connectionMachine(): string | null {
+  if (active.mode === 'ssh') {
+    const { host, port, user } = active.ssh
+    return `ssh:${user === '' ? '' : `${user}@`}${host}${port === null ? '' : `:${port}`}`
+  }
+  const remote = remoteTarget()
+  return remote ? `url:${remote.baseUrl}` : null
 }
 
 /** Настройка ssh — её читает тот, кто поднимает туннель. */
 export function sshSettings(): SshSettings {
+  return active.ssh
+}
+
+/** Сохранённая настройка ssh — поверх неё экран присылает то, что правит человек. */
+export function savedSshSettings(): SshSettings {
   return stored.ssh
 }
 
 export function connectionMode(): 'local' | 'remote' | 'ssh' {
-  return stored.mode
+  return active.mode
 }
 
 export interface SaveOutcome {

@@ -1,8 +1,10 @@
 // Подключение к ядру через ssh — решения без процессов (задача 3.12, SPEC UR20).
 //
 // ЗАЧЕМ. В сети организации у сервера с ядром обычно нет порта, открытого
-// наружу, — зато есть ssh, которым инженер и так туда ходит. Тогда приложение
-// поднимает ядро НА ТОЙ машине и пробрасывает его порт к себе.
+// наружу, — зато есть ssh, которым инженер и так туда ходит. Приложение находит
+// по нему шлюз ядра НА ТОЙ машине, пробрасывает его порт к себе и получает
+// одноразовый билет на каждое соединение (задача T131, решение 0030). Команды
+// для той машины и разбор ответов — в `ssh-gateway-pure.ts`.
 //
 // ЧЕГО МЫ НЕ ДЕЛАЕМ, И ЭТО ГЛАВНОЕ.
 //
@@ -16,11 +18,8 @@
 //    приглашение ввести пароль просто повисло бы навсегда. Вместо этого —
 //    внятный отказ «настройте вход по ключу».
 //
-// ТОКЕН НЕ ПОПАДАЕТ НИ В ОДНУ КОМАНДНУЮ СТРОКУ. Удалённое ядро надо запустить с
-// заранее известным токеном, и напрашивается `hermes serve` с ним в аргументах
-// или в `SetEnv`. Оба видны в списке процессов — локально или на той машине.
-// Поэтому токен уходит в СТАНДАРТНЫЙ ВВОД удалённой оболочки, которая читает
-// его в переменную и запускает ядро уже с ней: в `ps` не видно ни там, ни тут.
+// БИЛЕТ НЕ ПОПАДАЕТ НИ В ОДНУ КОМАНДНУЮ СТРОКУ: он приходит в стандартном выводе
+// сессии ssh и живёт секунды. Постоянного токена нет.
 
 import { mainT } from './i18n'
 
@@ -42,10 +41,7 @@ export type SshError =
   | 'unknown'
   | 'unreachable'
   | 'unsupported-platform'
-  // Их код. Мы его не выдаём: версию ядра на той стороне мы не спрашиваем — это
-  // лишний обход туда-обратно ради ответа, который всё равно придёт из самого
-  // подключения. Оставлен в перечислении, потому что это ИХ словарь, и их экран
-  // умеет рисовать все его значения.
+  // Ядро на той стороне старше 1.0: подключаться по билетам оно не умеет (T131).
   | 'update-required'
 
 /**
@@ -142,24 +138,30 @@ export interface SshTarget {
  *
  * Пробел и управляющий символ отсекаются заодно: в имени машины им делать
  * нечего, а разъехаться по аргументам они могут. `@` тоже — иначе `user@host`
- * склеится не в ту пару.
+ * склеится не в ту пару. В имени пользователя Windows пробел законен («Иван Петров»).
  */
-function isSafeDestinationPart(value: string): boolean {
+function isSafeDestinationPart(value: string, spaces = false): boolean {
   // Дефис запрещён только ПЕРВЫМ символом: `build-server` — обычное имя.
   if (value.startsWith('-')) return false
   // eslint-disable-next-line no-control-regex -- намеренно: управляющие символы в имени машины
-  return !/[\s@\x00-\x1f]/.test(value)
+  return !(spaces ? /[@\x00-\x1f]/ : /[\s@\x00-\x1f]/).test(value)
 }
 
 export function readSshTarget(raw: unknown): SshTarget | null {
   const value = (raw ?? {}) as Record<string, unknown>
-  const host = typeof value.sshHost === 'string' ? value.sshHost.trim() : ''
+  const address = typeof value.sshHost === 'string' ? value.sshHost.trim() : ''
+  const separate = typeof value.sshUser === 'string' ? value.sshUser.trim() : ''
+  // Трей сервера отдаёт адрес целиком, `пользователь@машина`, и человек вставляет его в поле
+  // машины как есть.
+  const at = separate === '' ? address.lastIndexOf('@') : -1
+  if (at === 0) return null
+  const host = address.slice(at + 1)
+  const user = at === -1 ? separate : address.slice(0, at)
   if (host === '' || !isSafeDestinationPart(host)) return null
 
-  const user = typeof value.sshUser === 'string' ? value.sshUser.trim() : ''
   // Пустой пользователь законен — тогда ssh берёт своего; непустой обязан быть
   // именем, а не ключом.
-  if (user !== '' && !isSafeDestinationPart(user)) return null
+  if (user !== '' && !isSafeDestinationPart(user, true)) return null
 
   const port =
     typeof value.sshPort === 'number' && Number.isFinite(value.sshPort) ? value.sshPort : null
@@ -175,23 +177,37 @@ export function readSshTarget(raw: unknown): SshTarget | null {
   }
 }
 
+/** Аргументы `ssh` для одной команды на той машине. */
+export function sshExecArgs(target: SshTarget, command: string): string[] {
+  return [...sshBaseArgs(target), sshDestination(target), command]
+}
+
 /**
- * Аргументы `ssh` для проброса порта и запуска ядра на той стороне.
+ * Аргументы `ssh` для проброса порта шлюза и выдачи билетов одной сессией.
  *
- * `-N` НЕ ставится: команда нужна — она и поднимает ядро. Проброс идёт в ту же
- * сессию (`-L`), поэтому туннель живёт ровно столько, сколько живёт ядро, и
- * умирает вместе с ним. Отдельный туннель пережил бы упавшее ядро и оставил бы
- * приложение подключённым в пустоту.
+ * `-N` НЕ ставится: команда нужна — она выдаёт билеты. Проброс идёт в ту же
+ * сессию (`-L`), поэтому туннеля без билетов и билетов без туннеля не бывает.
+ * `ServerAlive*`: ноутбук уснул или сеть пропала — сессия кончается сама, и
+ * подключение поднимается заново, а не висит до разрыва TCP.
  */
-export function sshArgs(target: SshTarget, localPort: number, remotePort: number): string[] {
+export function sshArgs(
+  target: SshTarget,
+  localPort: number,
+  remote: { host: string; port: number },
+  command: string
+): string[] {
   const args = sshBaseArgs(target)
   args.push(
     '-o',
     'ExitOnForwardFailure=yes',
+    '-o',
+    'ServerAliveInterval=15',
+    '-o',
+    'ServerAliveCountMax=3',
     '-L',
-    `127.0.0.1:${localPort}:127.0.0.1:${remotePort}`
+    `127.0.0.1:${localPort}:${remote.host}:${remote.port}`
   )
-  args.push(sshDestination(target), remoteCommand(target, remotePort))
+  args.push(sshDestination(target), command)
   return args
 }
 
@@ -286,76 +302,6 @@ function sshDestination(target: SshTarget): string {
   return target.user === '' ? target.host : `${target.user}@${target.host}`
 }
 
-/**
- * Аргументы для ПРОВЕРКИ подключения.
- *
- * Проверка нарочно не поднимает ядро: у той машины один порт, и второй `hermes
- * serve` ради «проверить» отобрал бы его у живого подключения или получил бы
- * отказ «порт занят» — ответ, не имеющий отношения к вопросу. Спрашивается
- * ровно то, что человеку и нужно знать до подключения: пустил ли сервер, есть
- * ли там ядро и какое.
- */
-export function sshProbeArgs(target: SshTarget): string[] {
-  const args = sshBaseArgs(target)
-  args.push(sshDestination(target), probeCommand(target))
-  return args
-}
-
-export function probeCommand(target: SshTarget): string {
-  const hermes = target.remoteHermesPath === '' ? 'hermes' : shellQuote(target.remoteHermesPath)
-
-  // Каждая часть допускает провал (`|| true`): отсутствие ядра — это ОТВЕТ на
-  // вопрос, а не сбой проверки, и остальные строки всё равно нужны.
-  return [
-    `echo "path=$(command -v ${hermes} || true)"`,
-    `echo "platform=$(uname -s || true)"`,
-    `echo "version=$(${hermes} --version 2>/dev/null | head -1 || true)"`
-  ].join('; ')
-}
-
-export interface SshProbe {
-  hermesPath: string
-  platform: string
-  version: string
-}
-
-/** Разбор построчно. Отдельная функция, потому что ответ приходит из чужой
- * оболочки: она может закончить строку и по-своему. */
-function splitLines(text: string): string[] {
-  return text.split(String.fromCharCode(10)).map((line) => line.replace(/\s+$/, ''))
-}
-
-export function parseSshProbe(stdout: string): SshProbe {
-  const found = new Map<string, string>()
-
-  for (const line of splitLines(stdout)) {
-    const at = line.indexOf('=')
-    if (at > 0) found.set(line.slice(0, at).trim(), line.slice(at + 1).trim())
-  }
-
-  return {
-    hermesPath: found.get('path') ?? '',
-    platform: found.get('platform') ?? '',
-    version: found.get('version') ?? ''
-  }
-}
-
-/**
- * Команда, которая выполнится НА ТОЙ машине.
- *
- * Токен читается из стандартного ввода в переменную — см. шапку файла: в
- * аргументах его не будет ни здесь, ни в списке процессов там.
- */
-export function remoteCommand(target: SshTarget, remotePort: number): string {
-  const hermes = target.remoteHermesPath === '' ? 'hermes' : shellQuote(target.remoteHermesPath)
-  const home = target.remoteProfile === '' ? '' : `HERMES_HOME=${shellQuote(target.remoteProfile)} `
-
-  return [
-    'read -r AEC_TOKEN',
-    `${home}HERMES_DASHBOARD_SESSION_TOKEN="$AEC_TOKEN" exec ${hermes} serve --host 127.0.0.1 --port ${remotePort} --skip-build`
-  ].join('; ')
-}
-
 /** Одинарные кавычки для оболочки той машины: путь может содержать пробелы, а
  * подстановки в нём быть не должно. */
 export function shellQuote(value: string): string {
@@ -388,9 +334,8 @@ export function classifySshError(stderr: string): SshError {
   ) {
     return 'unreachable'
   }
-  // Windows на той стороне: `cmd.exe` не знает `read`, с которого начинается
-  // наша команда. Это не «нет ядра» — это «сюда так зайти нельзя», и человеку
-  // от этих двух ответов нужны разные действия.
+  // Оболочка входа не знает нашей команды. Это не «нет ядра» — это «сюда так зайти
+  // нельзя», и человеку от этих двух ответов нужны разные действия.
   if (text.includes('not recognized as an internal')) return 'unsupported-platform'
 
   if (text.includes('command not found') || text.includes('no such file or directory')) {

@@ -4,10 +4,13 @@
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
+ *   [2] the core's ready-made personality is named in the window's language
  *   [3] the "Website logins" row is dropped: its page is their vault (SPEC HX24) and the
  *       real-profile sign-in (SPEC HX36)
  * (no other edits)
  */
+import { aecPersonalityLabel } from '../../../aec/personalities/labels'
+
 import { compactNumber } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
 import { useQuery } from '@tanstack/react-query'
@@ -327,7 +330,10 @@ export function AgentOverview({ onClose, onOpenChat, owner, profile }: AgentOver
           {row(copy.conversationStyle, {
             onClick: () => open('style'),
             onRetry: retryConfig,
-            value: value(prettyValue(configValue('display.personality')) || copy.defaultOption)
+            value: value(
+              aecPersonalityLabel(configValue('display.personality'), prettyValue(configValue('display.personality'))) ||
+                copy.defaultOption
+            )
           })}
           {row(copy.voice, {
             onClick: () => navigate(agentSettingsFullHref(owner, 'voice')),

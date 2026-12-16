@@ -1,7 +1,7 @@
 // Задача 3.12, вторая половина (SPEC UR20). Проверяются три вещи, каждая из
 // которых — обещание человеку: список хостов берётся из его собственной
-// настройки, токен не попадает ни в одну командную строку, а причина отказа
-// называется своим именем, потому что действие у каждой причины своё.
+// настройки, туннель не виден из сети, а причина отказа называется своим
+// именем, потому что действие у каждой причины своё.
 
 import { describe, expect, it } from 'vitest'
 
@@ -9,13 +9,10 @@ import {
   classifySshError,
   parseSshConfig,
   readSshTarget,
-  remoteCommand,
   resolveSshHost,
-  parseSshProbe,
-  probeCommand,
   shellQuote,
   sshArgs,
-  sshProbeArgs,
+  sshExecArgs,
   sshErrorMessage,
   type SshTarget
 } from './ssh-pure'
@@ -111,13 +108,32 @@ describe('запрос от окна разбирается по полям', ()
   })
 })
 
+const GATEWAY = { host: '127.0.0.1', port: 8765 }
+const COMMAND = 'hermes gateway tickets --serve --json'
+
 describe('команда ssh', () => {
+  it('одна сессия несёт и туннель, и выдачу билетов', () => {
+    const args = sshArgs(TARGET, 9001, GATEWAY, COMMAND)
+    expect(args).toContain('ExitOnForwardFailure=yes')
+    expect(args.at(-1)).toBe(COMMAND)
+    expect(args).not.toContain('-N')
+  })
+
+  it('оборванная связь кончается сама — ноутбук, который спал, подключается заново', () => {
+    expect(sshArgs(TARGET, 9001, GATEWAY, COMMAND)).toContain('ServerAliveInterval=15')
+  })
+
+  it('одна команда — без проброса', () => {
+    expect(sshExecArgs(TARGET, 'echo x')).not.toContain('-L')
+    expect(sshExecArgs(TARGET, 'echo x').slice(-2)).toEqual(['ivan@build.example.org', 'echo x'])
+  })
+
   it('пароля не спрашивает — спросить его негде', () => {
-    expect(sshArgs(TARGET, 9001, 8765)).toContain('BatchMode=yes')
+    expect(sshArgs(TARGET, 9001, GATEWAY, COMMAND)).toContain('BatchMode=yes')
   })
 
   it('изменившийся ключ хоста обязан стать ошибкой, а не «да-да»', () => {
-    const args = sshArgs(TARGET, 9001, 8765).join(' ')
+    const args = sshArgs(TARGET, 9001, GATEWAY, COMMAND).join(' ')
 
     expect(args).toContain('StrictHostKeyChecking=accept-new')
     expect(args, 'молчаливое «yes» отменило бы саму проверку').not.toContain(
@@ -126,61 +142,33 @@ describe('команда ssh', () => {
   })
 
   it('туннель идёт только на петлю — не наружу', () => {
-    expect(sshArgs(TARGET, 9001, 8765)).toContain('127.0.0.1:9001:127.0.0.1:8765')
+    expect(sshArgs(TARGET, 9001, GATEWAY, COMMAND)).toContain('127.0.0.1:9001:127.0.0.1:8765')
   })
 
   it('порт и ключ добавляются, только если заданы', () => {
-    expect(sshArgs(TARGET, 9001, 8765)).not.toContain('-i')
-    expect(sshArgs(TARGET, 9001, 8765)).not.toContain('-p')
+    expect(sshArgs(TARGET, 9001, GATEWAY, COMMAND)).not.toContain('-i')
+    expect(sshArgs(TARGET, 9001, GATEWAY, COMMAND)).not.toContain('-p')
 
-    const args = sshArgs({ ...TARGET, port: 2222, identityFile: '/home/ivan/.ssh/k' }, 9001, 8765)
+    const args = sshArgs(
+      { ...TARGET, port: 2222, identityFile: '/home/ivan/.ssh/k' },
+      9001,
+      GATEWAY,
+      COMMAND
+    )
 
     expect(args).toContain('2222')
     expect(args).toContain('/home/ivan/.ssh/k')
   })
 
   it('пользователь без имени — это просто хост', () => {
-    expect(sshArgs({ ...TARGET, user: '' }, 9001, 8765)).toContain('build.example.org')
-    expect(sshArgs(TARGET, 9001, 8765)).toContain('ivan@build.example.org')
+    expect(sshArgs({ ...TARGET, user: '' }, 9001, GATEWAY, COMMAND)).toContain('build.example.org')
+    expect(sshArgs(TARGET, 9001, GATEWAY, COMMAND)).toContain('ivan@build.example.org')
   })
 })
 
-describe('токен не попадает ни в одну командную строку', () => {
-  it('удалённая команда читает его из стандартного ввода', () => {
-    const command = remoteCommand(TARGET, 8765)
-
-    expect(command).toContain('read -r AEC_TOKEN')
-    expect(command).toContain('HERMES_DASHBOARD_SESSION_TOKEN="$AEC_TOKEN"')
-  })
-
-  it('в аргументах ssh токена нет — там только имя переменной', () => {
-    const args = sshArgs(TARGET, 9001, 8765).join(' ')
-
-    expect(args).not.toContain('SetEnv')
-    expect(args.includes('AEC_TOKEN'), 'имя переменной — не значение').toBe(true)
-  })
-
-  it('ядро заменяет оболочку — иначе останется лишний процесс-родитель', () => {
-    expect(remoteCommand(TARGET, 8765)).toContain('exec ')
-  })
-
-  it('путь и профиль подставляются в кавычках — пробелы не должны рвать команду', () => {
-    const command = remoteCommand(
-      { ...TARGET, remoteHermesPath: '/opt/my tools/hermes', remoteProfile: '/srv/h home' },
-      8765
-    )
-
-    expect(command).toContain("'/opt/my tools/hermes'")
-    expect(command).toContain("HERMES_HOME='/srv/h home'")
-  })
-
+describe('кавычки для оболочки той машины', () => {
   it('кавычка внутри пути не выпускает наружу свою команду', () => {
     expect(shellQuote("a'; rm -rf /; echo '")).toBe(`'a'\\''; rm -rf /; echo '\\'''`)
-  })
-
-  it('без своего пути зовётся просто hermes — из PATH', () => {
-    expect(remoteCommand(TARGET, 8765)).toContain('exec hermes serve')
-    expect(remoteCommand(TARGET, 8765)).not.toContain('HERMES_HOME=')
   })
 })
 
@@ -222,59 +210,6 @@ describe('причина отказа называется своим имене
   })
 })
 
-describe('проверка подключения', () => {
-  const NL = String.fromCharCode(10)
-
-  it('не поднимает ядро — на той машине один порт, и он может быть занят делом', () => {
-    const args = sshProbeArgs(TARGET).join(' ')
-
-    expect(args, 'проброс порта проверке не нужен').not.toContain('-L')
-    expect(args).not.toContain('serve')
-    expect(args).not.toContain('AEC_TOKEN')
-  })
-
-  it('спрашивает ровно то, что человеку нужно знать до подключения', () => {
-    const command = probeCommand(TARGET)
-
-    expect(command).toContain('command -v hermes')
-    expect(command).toContain('uname -s')
-    expect(command).toContain('--version')
-  })
-
-  it('отсутствие ядра не срывает проверку — остальные ответы всё равно нужны', () => {
-    expect(probeCommand(TARGET).split('|| true').length - 1).toBe(3)
-  })
-
-  it('ответ разбирается по строкам', () => {
-    expect(
-      parseSshProbe(
-        ['path=/usr/local/bin/hermes', 'platform=Linux', 'version=hermes 0.20.0', ''].join(NL)
-      )
-    ).toEqual({
-      hermesPath: '/usr/local/bin/hermes',
-      platform: 'Linux',
-      version: 'hermes 0.20.0'
-    })
-  })
-
-  it('пустой ответ — это пустые поля, а не мусор на экране', () => {
-    expect(parseSshProbe(['path=', 'platform=Linux', 'version='].join(NL))).toEqual({
-      hermesPath: '',
-      platform: 'Linux',
-      version: ''
-    })
-  })
-
-  it('лишние строки от оболочки не мешают', () => {
-    const probe = parseSshProbe(
-      ['Welcome to build01!', 'path=/opt/hermes', 'Last login: вчера'].join(NL)
-    )
-
-    expect(probe.hermesPath).toBe('/opt/hermes')
-    expect(probe.platform).toBe('')
-  })
-})
-
 // Находка D-48. Адресат — единственный позиционный аргумент нашего argv, и ssh
 // разбирает его наравне с ключами: `-oProxyCommand=…` на его месте выполнит
 // чужую команду ЗДЕСЬ. `spawn` без оболочки от этого не спасает — он убирает
@@ -287,17 +222,34 @@ describe('адресат ssh не может притвориться ключо
     '--',
     '-i/чужой/ключ',
     'host with space',
-    'host\ttab',
-    'два@собаки'
+    'host\ttab'
   ]
 
-  it.each(HOSTILE)('хост %j отклоняется целиком, а не подчищается', (host) => {
-    expect(readSshTarget({ sshHost: host })).toBeNull()
+  it.each([...HOSTILE, '@host', 'user@', '-oProxyCommand=calc@host', 'user@-o', 'a@b@host'])(
+    'хост %j отклоняется целиком, а не подчищается',
+    (host) => {
+      expect(readSshTarget({ sshHost: host })).toBeNull()
+    }
+  )
+
+  it('адрес из трея сервера, «пользователь@машина», принимается целиком', () => {
+    expect(readSshTarget({ sshHost: ' ivan@SERVER ' })).toMatchObject({
+      host: 'SERVER',
+      user: 'ivan'
+    })
+    expect(readSshTarget({ sshHost: 'Иван Петров@SERVER', sshUser: '' })).toMatchObject({
+      host: 'SERVER',
+      user: 'Иван Петров'
+    })
+    expect(readSshTarget({ sshHost: 'ivan@SERVER', sshUser: 'petr' })).toBeNull()
   })
 
-  it.each(HOSTILE)('пользователь %j отклоняется так же', (user) => {
-    expect(readSshTarget({ sshHost: 'build', sshUser: user })).toBeNull()
-  })
+  it.each([...HOSTILE.filter((value) => value !== 'host with space'), 'два@собаки'])(
+    'пользователь %j отклоняется так же',
+    (user) => {
+      expect(readSshTarget({ sshHost: 'build', sshUser: user })).toBeNull()
+    }
+  )
 
   it('обычные имена по-прежнему проходят — проверка не должна запрещать дефис', () => {
     // Дефис ВНУТРИ имени законен и встречается постоянно; запрещён он только

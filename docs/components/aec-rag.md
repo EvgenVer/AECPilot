@@ -209,7 +209,7 @@ NetworkX) при открытии читают всё в память, гото�
 | `rag_check_quote` | сверка выдержки с источником |
 | `rag_status`, `rag_job` | состояние индекса и задач |
 | `rag_graph_scope` | что входит в граф |
-| `wiki_init`, `wiki_snapshot`, `wiki_stale`, `wiki_edited`, `wiki_write_page`, `wiki_add_raw`, `wiki_checkpoint`, `wiki_lint` | вики проекта: скелет, снимки источников, устаревшее, правки человека, запись страниц, проверка |
+| `wiki_init`, `wiki_snapshot`, `wiki_stale`, `wiki_edited`, `wiki_write_page`, `wiki_add_raw`, `wiki_checkpoint`, `wiki_lint` | вики проекта: скелет, снимки источников, устаревшее, правки человека, запись страниц, проверка (у вики со связями — и самих связей: цитата, страница, схема) |
 
 Индексация (`rag_ingest`) и добавление в граф (`rag_graph_add`) агенту не выдаются
 (ревью 2026-12-02, M15, решение владельца): граф платный, и решает о нём человек после

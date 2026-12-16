@@ -74,7 +74,7 @@ export const VERDICTS = {
   // С 0.21.3 (задача 3.B5в) вопросы ядра окну — ЗАПРОСЫ сервера к клиенту
   // (`tui_gateway/server_requests.py`), не события: обработчики лежат в их
   // `gateway-event/server-requests.ts`, ответ едет кадром с id вопроса.
-  // Живьём: `runtime/server-requests-probe.mjs`.
+  // Живьём: `runtime/chat-wire-probe.mjs`.
   clarify: { status: "ours", where: "запрос `clarify` в donor/app/session/hooks/use-message-stream/gateway-event/server-requests.ts (0.21.3)" },
   todo_list: { status: "ours", where: "инструмент ядра, клиента не требует; в §Non-Goals не значится → взят по UR13" },
   show_tip: { status: "ours", where: "взят решением владельца 2026-09-01 (SPEC HX16, граница); ветка tip.show в donor/.../desktop-bridge.ts" },

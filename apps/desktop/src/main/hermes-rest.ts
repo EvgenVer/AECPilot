@@ -59,7 +59,7 @@ export async function hermesRest<T = unknown>(
   const restPath = target.scopePath ? target.scopePath(path, method) : path
   let url = buildRestUrl(target, restPath, query)
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  let timer: ReturnType<typeof setTimeout> | undefined
 
   let response: { status: number; raw: string }
   try {
@@ -67,6 +67,9 @@ export async function hermesRest<T = unknown>(
     if (grant?.baseUrl && grant.baseUrl !== target.baseUrl) {
       url = buildRestUrl({ ...target, baseUrl: grant.baseUrl }, restPath, query)
     }
+    // The clock starts when the core can be asked: a grant may first wait for a core that is
+    // starting or restarting, and has limits of its own.
+    timer = setTimeout(() => controller.abort(), timeoutMs)
     response = await send(url, {
       method,
       headers: { ...buildRestHeaders(target, body !== undefined), ...grant?.headers },

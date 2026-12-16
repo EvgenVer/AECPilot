@@ -8,6 +8,8 @@
 //   - подписи трея — наши, на языке интерфейса (`i18n.ts`) и пересобираются при его смене;
 //   - нет их слежки за хозяином трея под Linux (`tray-host`) и выхода «для
 //     передачи» (`isQuittingForHandoff`): ни того, ни другого у нас нет.
+//   - значок нужен и «Запуску вместе с Windows» (T129, решение 0030): тогда закрытие окна
+//     прячет его и без этой настройки (`setBackground`).
 // Выключено по умолчанию и хранится только на этой машине — как у них.
 
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, Tray } from 'electron'
@@ -26,11 +28,14 @@ interface Options {
   preferencesPath: string
   getIcon: () => Promise<NativeImage>
   restoreMainWindow: () => void
+  /** «Запускать вместе с Windows» выключают и в меню значка: окна может не быть на экране. */
+  stopBackground: () => void
   log: (message: string) => void
 }
 
 export function createMinimizeToTray(options: Options) {
   let enabled = false
+  let background = false
   let quitting = false
   let tray: Tray | null = null
   let pending: Promise<unknown> = Promise.resolve()
@@ -48,12 +53,15 @@ export function createMinimizeToTray(options: Options) {
     if (hidden.delete(win) && process.platform === 'win32') win.setSkipTaskbar(false)
   }
 
-  const restoreHidden = (): void => {
+  /** `minimized` — only those hidden by minimizing: a window closed into the background
+   *  stays there when «Сворачивать в трей» alone is switched off. */
+  const restoreHidden = (which: 'all' | 'minimized' = 'all'): void => {
     for (const win of [...hidden]) {
       if (win.isDestroyed()) {
         hidden.delete(win)
         continue
       }
+      if (which === 'minimized' && !win.isMinimized()) continue
       released(win)
       if (win.isMinimized()) win.restore()
       win.showInactive()
@@ -75,6 +83,16 @@ export function createMinimizeToTray(options: Options) {
     Menu.buildFromTemplate([
       { label: mainT('tray.show'), click: restore },
       { type: 'separator' },
+      ...(background
+        ? [
+            {
+              label: mainT('tray.startAtLogin'),
+              type: 'checkbox' as const,
+              checked: true,
+              click: options.stopBackground
+            }
+          ]
+        : []),
       // Обычный выход — с тем же вопросом о незаконченной работе.
       { label: mainT('tray.quit'), click: () => app.quit() }
     ])
@@ -85,9 +103,8 @@ export function createMinimizeToTray(options: Options) {
     if (tray && !tray.isDestroyed()) tray.setContextMenu(trayMenu())
   })
 
-  const apply = async (on: boolean): Promise<MinimizeToTrayStatus> => {
-    enabled = on
-    if (!on) {
+  const apply = async (): Promise<MinimizeToTrayStatus> => {
+    if (!enabled && !background) {
       const hadTray = tray !== null
       restoreHidden()
       destroyTray()
@@ -116,23 +133,25 @@ export function createMinimizeToTray(options: Options) {
         )
       }
     }
+    if (!enabled) restoreHidden('minimized')
+    if (tray && !tray.isDestroyed()) tray.setContextMenu(trayMenu())
     broadcast()
     return status()
   }
 
   function registerWindow(win: BrowserWindow, { closeToTray = false } = {}): void {
-    const hide = (): boolean => {
-      if (!enabled || !status().available || quitting) return false
+    const hide = (wanted: boolean): boolean => {
+      if (!wanted || !status().available || quitting) return false
       hidden.add(win)
       if (process.platform === 'win32') win.setSkipTaskbar(true)
       win.hide()
       return true
     }
 
-    win.on('minimize', hide)
+    win.on('minimize', () => hide(enabled))
     if (closeToTray) {
       win.on('close', (event) => {
-        if (hide()) event.preventDefault()
+        if (hide(enabled || background)) event.preventDefault()
       })
     }
     // Конец сеанса Windows не обязан присылать before-quit; держать его нельзя.
@@ -144,16 +163,25 @@ export function createMinimizeToTray(options: Options) {
     win.on('closed', () => hidden.delete(win))
   }
 
-  function start(): Promise<MinimizeToTrayStatus> {
-    let on = false
+  function start(inBackground: boolean): Promise<MinimizeToTrayStatus> {
+    background = inBackground
     try {
-      on =
+      enabled =
         (JSON.parse(readFileSync(options.preferencesPath, 'utf8')) as { enabled?: unknown })
           .enabled === true
     } catch {
       // Нет файла или он испорчен — обычное поведение окна.
     }
-    const operation = apply(on)
+    const operation = apply()
+    pending = operation.catch(() => undefined)
+    return operation
+  }
+
+  function setBackground(on: boolean): Promise<MinimizeToTrayStatus> {
+    const operation = pending.then(() => {
+      background = on
+      return apply()
+    })
     pending = operation.catch(() => undefined)
     return operation
   }
@@ -164,7 +192,8 @@ export function createMinimizeToTray(options: Options) {
       mkdirSync(dirname(options.preferencesPath), { recursive: true })
       writeFileSync(`${options.preferencesPath}.tmp`, JSON.stringify({ enabled: on }), 'utf8')
       renameWithRetry(`${options.preferencesPath}.tmp`, options.preferencesPath)
-      return apply(on)
+      enabled = on
+      return apply()
     })
     pending = operation.catch(() => undefined)
     return operation
@@ -176,6 +205,7 @@ export function createMinimizeToTray(options: Options) {
 
   return {
     start,
+    setBackground,
     registerWindow,
     /** Звать только ПОСЛЕ того, как вопрос о работе принял выход: «Остаться»
      * должно оставить трей и спрятанные окна как были. */

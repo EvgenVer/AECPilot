@@ -3,7 +3,10 @@
  * Source:  apps/desktop/src/lib/personalities.ts
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [3] the joke presets are dropped from the table — SPEC UR72; the core does not offer them
+ *       either (`plugins/aec_secret_filter/personalities.py`)
+ * (no other edits)
  */
 // Single source of truth for built-in personality names on the desktop.
 // Mirrors hermes_cli/personality.py BUILTIN_PERSONALITIES — the backend
@@ -13,16 +16,7 @@ export const BUILTIN_PERSONALITIES = [
   'concise',
   'technical',
   'creative',
-  'teacher',
-  'kawaii',
-  'catgirl',
-  'pirate',
-  'shakespeare',
-  'surfer',
-  'noir',
-  'uwu',
-  'philosopher',
-  'hype'
+  'teacher'
 ]
 
 // Spellings the runtime treats as "no personality" — mirrors

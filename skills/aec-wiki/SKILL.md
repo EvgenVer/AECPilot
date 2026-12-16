@@ -1,7 +1,7 @@
 ---
 name: aec-wiki
 description: "Project wiki for AEC documents (Karpathy's LLM Wiki, adapted): build, update, lint and query interlinked pages with citations; add raw sources the index does not hold."
-version: 2.1.0-aec.1
+version: 2.2.0-aec.1
 author: AECPilot (adapted from Hermes Agent llm-wiki)
 license: MIT
 platforms: [linux, macos, windows]
@@ -12,9 +12,9 @@ metadata:
 ---
 
 <!--
-PROVENANCE. Adapted from the core's bundled skill `llm-wiki` v2.1.0
-(`skills/research/llm-wiki/SKILL.md`, hermes-agent tag v2026.9.24, commit
-f97608f178d1ffeca59860195ab7da295f7c8e5f), MIT license, (c) Nous Research.
+PROVENANCE. Adapted from the core's skill `llm-wiki` v2.2.0
+(`optional-skills/research/llm-wiki/`, hermes-agent tag v1.0.3, commit
+0d1146454c1f98757ec420f14ab480c29dc8367e), MIT license, (c) Nous Research.
 Their sections and rules are kept in their order; only what works differently in
 AECPilot is changed (docs/history/specs/wiki.md §Overview). When the core pin moves, diff their
 new text against this list and re-apply the edits — do not rewrite.
@@ -42,7 +42,8 @@ Edits:
 11. Dropped: `WIKI_PATH`, Obsidian integration, Obsidian Headless / Sync, systemd,
     "Related Tools".
 12. Added: the add-raw operation and "record this in the wiki" for a decision made in
-    the conversation.
+    the conversation. Their fourth operation, the typed graph of v2.2.0, is our seventh;
+    the edits of its reference are listed in `references/typed-graph.md`.
 -->
 
 # Project Wiki (LLM Wiki for AEC)
@@ -73,6 +74,8 @@ Use this skill when the user:
 - Asks to add a source to the wiki, or to "record this in the wiki" (занеси в вики)
 - Asks an overview question and the project wiki exists
 - Asks to lint, check or audit the wiki
+- Asks for typed relations, multi-hop questions, or merging duplicate pages in the wiki
+  (opt-in graph mode, see Core Operations § 7)
 
 ## Tools
 
@@ -442,7 +445,8 @@ When the user asks to check the wiki:
 ① `wiki_lint()` — the checks are code: broken `[[links]]`, orphan pages, pages whose
    source was reissued, malformed frontmatter, unresolved contradictions. Findings come
    worst-first: `error` (navigation broken today), `warning` (orphans, stale pages),
-   `info` (unresolved contradictions — a question for the engineer, not a defect).
+   `info` (unresolved contradictions — a question for the engineer, not a defect). In graph
+   mode also typed relations (`relation`) and pages that share an alias (`merge-candidate`).
 
 ② **Report findings** grouped by kind with suggested actions ("four broken links on three
    pages"), not a flat list. Stale pages → suggest an update, not piecemeal fixes.
@@ -479,6 +483,15 @@ When a decision was made in the conversation ("резерв мощности 10 
 ③ Log it and checkpoint.
 
 Without the command the decision stays in project memory, not in the wiki.
+
+### 7. Typed Graph (opt-in)
+
+Only when the person asks for graph-shaped work on the wiki: typed relations ("what feeds
+what"), multi-hop questions, merging duplicate pages, or timelines of events. Read
+`references/typed-graph.md` first. It adds an optional `relations:` frontmatter field and a
+`## Связи` section in `SCHEMA.md` (written only after the person approves it); it never
+changes ordinary ingest, and every merge is proposed to the person before it is applied.
+Wikis without that schema section are not in graph mode.
 
 ## Human Edits (never overwritten)
 

@@ -64,16 +64,20 @@ from one nobody noticed — and the next reviewer will raise them again otherwis
   belongs on its side, not here.
   **Re-examined 2026-10-21 (security review of phase 3, T43):** the server installation
   (UR25, T32) starts its core itself, at logon, so "we start it over ssh" no longer holds
-  for that mode. The acceptance stands on a different ground, which is stronger: the
-  server's gateway listens on 127.0.0.1 only (`runtime/serve.mjs` `SERVE_HOST`, measured
-  by AC11.1), so a client reaches it only through a tunnel to that machine, and the
-  gateway token (192 random bits, kept encrypted by DPAPI, `main/server-token.ts`) is
-  handed out from the server's own tray. Whoever holds both already has a session on the
-  server; the core's terminal tool gives that session everything `read-data-url` does.
-  The token *is* the server's file system — treat copying it like sharing an ssh key.
-  A plain `http://` address to a non-loopback host is accepted by the client
-  (`normalizeRemoteUrl`) and would carry the token in clear text; today nothing listens
-  there, because the server binds loopback only.
+  for that mode. The acceptance stands on a different ground, which is stronger: the gateway
+  listens on 127.0.0.1 only (measured by T131.1), so a client reaches it only through an SSH
+  login to that machine. Whoever has that login already has a session on the server; the
+  core's terminal tool gives that session everything `read-data-url` does.
+  **Since 0.3 (T131, decision 0030) there is no permanent token.** Every connection and REST
+  request carries a one-use ticket printed by `gateway tickets --serve`, which runs on the
+  server inside the same SSH session. The server leaves a command file for that,
+  `%USERPROFILE%\.aecpilot\core.cmd` (`main/server-door.ts`): paths only, no secret, in a
+  folder only that Windows user (and administrators) can write. The client never starts the
+  core of an AECPilot server, and a typed path or profile cannot add a command of its own
+  (`ssh-gateway-pure.ts` refuses quotes, percent signs and line breaks for cmd).
+  The address-and-token mode stays for a Hermes the person runs elsewhere: a plain `http://`
+  address to a non-loopback host is accepted there (`normalizeRemoteUrl`) and carries the
+  token in clear text — the AECPilot server never listens outside loopback.
 - **Channel bot tokens lie in the profile's `.env` in plain text (finding L20, owner's
   decision 2026-12-02).** Connecting Telegram, Discord or another channel — by the form or
   by the Telegram QR — goes through the core's `PUT /api/messaging/platforms/<id>`, which
@@ -97,6 +101,19 @@ from one nobody noticed — and the next reviewer will raise them again otherwis
   off and then send a prompt, or import an archive from any path it names. Closed by the
   allow list planned after 0.2.0 (`docs/TASKS.md`, Later), which would let these through
   only from the controls that offer them.
+- **An agent of a server may be let onto this computer (UR73, T132, decision 0030,
+  2026-12-13).** Off for every agent until the person turns it on, per agent and per server.
+  Main alone judges and runs (`main/user-device/`): each action needs its own permit, the
+  environment of a command carries no key, token or setting of the program, and an action
+  whose text names a connected source folder waits for the person in every mode, because a
+  shell can write anywhere and N3 says sources are read-only. Accepted limits: the check
+  reads TEXT — a path in any spelling, a wildcard, or a destructive command given a folder
+  above the source — so a path put together by a script, a short 8.3 name, another drive
+  letter mapped to the same folder, and clicks made through screen control are not
+  recognised; one permit covers the commands of one action for two minutes; a program a
+  command leaves in the background outlives both «Выкл.» and quitting; «Всегда разрешать» gives
+  a compromised server a shell of this Windows user. A window with a flaw could turn the mode
+  on, as it can turn approvals off (the item above); it cannot run a command itself.
 
 Revisit each when the reasoning behind it changes: a source that can be connected
 without a person picking the folder, a server gateway that listens beyond loopback, or a

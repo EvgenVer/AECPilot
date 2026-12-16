@@ -9,8 +9,13 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import {
+  activateConnection,
+  activeConnectionView,
   configureConnection,
+  connectionMachine,
+  connectionMode,
   connectionToken,
+  coreIsElsewhere,
   connectionView,
   remoteTarget,
   saveConnection,
@@ -46,6 +51,44 @@ afterEach(() => {
   rmSync(dir, { force: true, recursive: true })
 })
 
+describe('сохранённое и действующее', () => {
+  beforeEach(() => {
+    configureConnection({ userDataDir: dir, secure: fakeSecure(true), envOverride: false })
+  })
+
+  it('«Сохранить» без «Подключиться» не меняет того, с чем работает окно', () => {
+    saveConnection({ mode: 'ssh', sshHost: 'SERVER', sshUser: 'ivan', sshPort: 2222 })
+    expect(connectionView().mode).toBe('ssh')
+    expect(activeConnectionView().mode).toBe('local')
+    expect([connectionMode(), connectionMachine(), coreIsElsewhere()]).toEqual([
+      'local',
+      null,
+      false
+    ])
+
+    activateConnection()
+    expect([connectionMode(), connectionMachine(), coreIsElsewhere()]).toEqual([
+      'ssh',
+      'ssh:ivan@SERVER:2222',
+      true
+    ])
+
+    // Другой сервер записан, но окно всё ещё у первого: и адрес, и токен — прежние.
+    saveConnection({ mode: 'remote', remoteUrl: 'https://a.example', remoteToken: TOKEN })
+    expect(connectionMachine()).toBe('ssh:ivan@SERVER:2222')
+    activateConnection()
+    saveConnection({ mode: 'remote', remoteUrl: 'https://b.example', clearToken: true })
+    expect(remoteTarget()).toEqual({ baseUrl: 'https://a.example', token: TOKEN })
+    expect(connectionMachine()).toBe('url:https://a.example')
+  })
+
+  it('после запуска действует записанное', () => {
+    saveConnection({ mode: 'ssh', sshHost: 'ivan@SERVER' })
+    configureConnection({ userDataDir: dir, secure: fakeSecure(true), envOverride: false })
+    expect(connectionMachine()).toBe('ssh:ivan@SERVER')
+  })
+})
+
 describe('машина с хранилищем ключей', () => {
   beforeEach(() => {
     configureConnection({ userDataDir: dir, secure: fakeSecure(true), envOverride: false })
@@ -78,6 +121,7 @@ describe('машина с хранилищем ключей', () => {
     saveConnection({ mode: 'remote', remoteUrl: 'https://h.example.org', remoteToken: TOKEN })
 
     expect(connectionToken()).toBe(TOKEN)
+    activateConnection()
     expect(remoteTarget()).toEqual({ baseUrl: 'https://h.example.org', token: TOKEN })
   })
 

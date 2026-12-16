@@ -309,7 +309,7 @@ export const CANONICAL_GROUP_LOCALES = {
     peerSetupRoomKey: 'AECPilot there can’t create the key that protects access to group chats. Make sure AECPilot can write to its data folder on that computer, restart AECPilot there, then check again.',
     peerSetupApprovals: 'Command approvals are off there, or its settings can’t be read. Set approvals to manual or smart on that computer (approvals.mode), then check again.',
     peerSetupAddress: 'It has no address that the computer running this group chat can reach. Set gateway.room_link_url on that computer, restart AECPilot there, then check again.',
-    peerSetupBackground: 'AECPilot there stops when its Desktop closes. Run its gateway on its own there (hermes gateway run, or install it as a service), then check again.',
+    peerSetupBackground: 'AECPilot there stops when its Desktop closes. Run its gateway on its own there, then check again.',
     peerSetupGeneric: 'Update AECPilot there, turn on its API server with an address the computer running this group chat can reach (gateway.room_link_url), and keep approvals on.',
     peerJoinFailed: '{name} hasn’t joined: {reason}',
     peerJoinUnconfirmed: 'Could not confirm whether {name} joined. Check the group chat when its computer is reachable.',

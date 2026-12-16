@@ -1,6 +1,7 @@
-"""Проверка вики (задача 4.11).
+"""Проверка вики (задача 4.11; режим графа — задача T133).
 
-Пять проверок из ``docs/history/specs/wiki.md`` §Lint, и все пять — механические. Это и есть
+Пять проверок из ``docs/history/specs/wiki.md`` §Lint и шестая для вики в режиме графа
+(``skills/aec-wiki/references/typed-graph.md`` §7), и все — механические. Это и есть
 причина, по которой они здесь, а не в инструкции скилу: «проверь, что все ссылки
 ведут куда-то» модель выполняет добросовестно ровно до той страницы, на которой
 устанет, и никогда не скажет, где именно устала.
@@ -114,8 +115,131 @@ def _body(text: str) -> str:
     return INLINE_CODE.sub(" ", FENCED.sub(" ", text))
 
 
+#: Раздел ``SCHEMA.md``, с которым вики работает в режиме графа. Его пишет агент после
+#: согласия человека; английское имя — из навыка-основы.
+RELATIONS_SECTION = re.compile(r"^##\s+(?:Связи|Relations)\s*$", re.MULTILINE | re.IGNORECASE)
+
+
+def relation_schema(schema: str) -> dict[str, tuple[str, str]] | None:
+    """Таблица связей из ``SCHEMA.md``: имя → (тег «от», тег «к»). ``None`` — раздела нет,
+    вики не в режиме графа."""
+    opened = RELATIONS_SECTION.search(schema)
+    if opened is None:
+        return None
+    section = schema[opened.end() :]
+    closed = re.search(r"^##\s", section, re.MULTILINE)
+    if closed:
+        section = section[: closed.start()]
+
+    rows = [
+        [cell.strip().strip("`") for cell in line.strip().strip("|").split("|")]
+        for line in section.split("\n")
+        if line.strip().startswith("|")
+    ]
+    # Первая строка таблицы — заголовок, вторая — черта под ним.
+    return {row[0].upper(): (row[1], row[2]) for row in rows[2:] if len(row) >= 3 and row[0]}
+
+
+def parse_relations(text: str) -> list[dict[str, str]]:
+    """Список ``relations:`` из заголовка страницы: по словарю на связь."""
+    lines = text.split("\n")
+    if not lines or lines[0].strip() != "---":
+        return []
+
+    relations: list[dict[str, str]] = []
+    inside = False
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        if not line.startswith((" ", "\t", "-")):
+            inside = line.partition(":")[0].strip() == "relations"
+            continue
+        if not inside or not line.strip():
+            continue
+        item = line.strip()
+        if item.startswith("-"):
+            relations.append({})
+            item = item[1:].strip()
+        key, sep, value = item.partition(":")
+        if sep and relations:
+            # Примечание YAML — после пробела и решётки; в пути `#p12` пробела нет.
+            relations[-1][key.strip()] = re.split(r"\s+#\s", value)[0].strip().strip("\"'")
+    return relations
+
+
+def _names(value: str) -> list[str]:
+    """Список из поля заголовка: ``[a, "b"]`` или собранный из строк ``a, b``."""
+    return [name for part in value.strip("[]").split(",") if (name := part.strip().strip("\"'"))]
+
+
+def _tagged(tags: list[str], wanted: str) -> bool:
+    """Тег связи покрывает и более узкие: ``system`` — это и ``system/ЭОМ``."""
+    return any(tag == wanted or tag.startswith(f"{wanted}/") for tag in tags)
+
+
+def _graph_findings(vault: Path, texts: dict[Path, str]) -> list[Finding]:
+    """Связи с типом и страницы с общим именем — только у вики в режиме графа."""
+    schema_file = vault / "wiki" / "SCHEMA.md"
+    schema_text = next(
+        (text for path, text in texts.items() if path.name.lower() == "schema.md"), ""
+    )
+    schema = relation_schema(schema_text)
+    fields = {path: parse_frontmatter(text) for path, text in texts.items()}
+    by_name = {_page_key(path.name): path for path in texts}
+    findings: list[Finding] = []
+
+    def found(path: Path, detail: str, severity: str = "error", kind: str = "relation") -> None:
+        page = path.relative_to(vault).as_posix()
+        findings.append(Finding(detail=detail, kind=kind, page=page, severity=severity))
+
+    for path, text in texts.items():
+        relations = parse_relations(text)
+        if relations and schema is None:
+            where = schema_file.relative_to(vault).as_posix()
+            found(path, f"у страницы есть связи, а в {where} нет раздела «Связи»", "warning")
+            continue
+        for relation in relations:
+            name = relation.get("rel", "")
+            target = relation.get("to", "").strip("[]").split("|")[0].strip()
+            label = f"{name or '(без имени)'} → {target or '(без страницы)'}"
+
+            missing = [key for key in ("rel", "to", "source", "evidence") if not relation.get(key)]
+            if missing:
+                found(path, f"связь {label}: нет полей: {', '.join(missing)}")
+            other = by_name.get(_page_key(target.split("/")[-1])) if target else None
+            if target and other is None:
+                found(path, f"связь {label}: такой страницы нет")
+            if not name:
+                continue
+            ends = (schema or {}).get(name.upper())
+            if ends is None:
+                found(path, f"связь {label}: такой связи нет в схеме", "warning")
+                continue
+            if not _tagged(_names(fields[path].get("tags", "")), ends[0]):
+                found(path, f"связь {label}: у страницы нет тега «{ends[0]}»", "warning")
+            if other and not _tagged(_names(fields[other].get("tags", "")), ends[1]):
+                found(path, f"связь {label}: у «{target}» нет тега «{ends[1]}»", "warning")
+
+    if schema is None:
+        return findings
+    owners: dict[str, list[Path]] = {}
+    for path in texts:
+        if path.name.lower() in SERVICE_FILES:
+            continue
+        for name in {
+            _page_key(path.name),
+            *map(_page_key, _names(fields[path].get("aliases", ""))),
+        }:
+            owners.setdefault(name, []).append(path)
+    for name, paths in owners.items():
+        if len(paths) > 1:
+            others = ", ".join(f"[[{path.stem}]]" for path in paths[1:])
+            found(paths[0], f"имя «{name}» есть и у {others}", "info", "merge-candidate")
+    return findings
+
+
 def lint_wiki(conn: sqlite3.Connection | None, vault: Path) -> list[Finding]:
-    """Все пять проверок за один обход. ``conn`` можно не давать — тогда
+    """Все проверки за один обход. ``conn`` можно не давать — тогда
     проверка на устаревание пропускается (её единственный источник правды —
     индекс)."""
     vault = Path(vault)
@@ -241,6 +365,9 @@ def lint_wiki(conn: sqlite3.Connection | None, vault: Path) -> list[Finding]:
                             severity="warning",
                         )
                     )
+
+    # 6. Режим графа: связи с типом и страницы с общим именем.
+    findings.extend(_graph_findings(vault, texts))
 
     order = {"error": 0, "warning": 1, "info": 2}
     return sorted(findings, key=lambda finding: (order[finding.severity], finding.page))

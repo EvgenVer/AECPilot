@@ -51,7 +51,9 @@ export function parseServerKeySave(payload: unknown): ServerKeySave {
       ? { ok: true, envVar: name, key: null }
       : { ok: false, error: 'badName' }
   }
-  if (!isStorableKeyName(name)) return { ok: false, error: 'badName' }
+  if (!isCredentialEnvVarName(name) || !isStorableKeyName(name)) {
+    return { ok: false, error: 'badName' }
+  }
   if (typeof key !== 'string' || key.trim() === '') return { ok: false, error: 'emptyKey' }
   const value = key.trim()
   if (!isStorableKeyValue(value)) return { ok: false, error: 'badKey' }

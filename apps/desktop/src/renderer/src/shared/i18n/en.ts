@@ -11,7 +11,7 @@ import type { Translations } from '../../donor/i18n/types'
 
 import { debrandTranslations } from './debrand'
 
-const OVERRIDES: Record<string, string> = {
+export const EN_OVERRIDES: Record<string, string> = {
   // Путь `~/.hermes/config.yaml` в нашей сборке неверен и без переименования:
   // профиль ядра лежит в каталоге приложения. Диалог подтверждения — экран, до
   // которого человек доходит, поэтому строка переписана, а не подставлена.
@@ -32,9 +32,17 @@ const OVERRIDES: Record<string, string> = {
   'settings.gateway.envOverrideDesc':
     'A remote address set in the environment overrides the setting below. Clear it to use the saved value.',
 
+  // UR73 (T132): умолчание «выключено» и вопрос о папках-источниках — наши.
+  'settings.gateway.userDevice.description':
+    'Let this agent, which runs on another machine, run commands, read and edit files, and use apps on this computer. Off by default; each agent has its own setting. An action that names a source folder is shown to you in every mode.',
+
   // Адрес их установщика — сочинять свой нельзя, а называть чужой незачем.
   'settings.gateway.sshErrNotInstalled':
-    'The agent core is not installed on the remote host. Install it there, or set the path to it below.',
+    'No core was found on that machine. An AECPilot server must be version 0.3 or newer and have been started there at least once. For an agent core installed on its own, set the path to it below.',
+  'settings.gateway.sshErrPlatform':
+    'The login shell on that machine is not supported: it must be the Windows command prompt, PowerShell or a bash-like shell.',
+  'settings.gateway.sshErrUpdateRequired':
+    'The core on that machine is too old for this app: update it there.',
   'settings.gateway.sshHermesPathTitle': 'Path to the agent core (optional)',
   'settings.gateway.sshHermesPathDesc':
     'Full path to the core’s binary on the remote host. Blank = auto-detect.',
@@ -48,6 +56,20 @@ const OVERRIDES: Record<string, string> = {
   // Их подсказка поиска тем обещает VS Code Marketplace — эта половина поля
   // снята правкой [3] в `appearance-settings.tsx` (HX14).
   'settings.appearance.themeSearchPlaceholder': 'Search your themes…',
+
+  // Их командная строка: у человека с AECPilot её нет.
+  'promptNotices.desktopCommands.configFooter': 'Change settings in Settings.',
+  'promptNotices.desktopCommands.exportRemote':
+    '/export packages an agent from the machine its core runs on, which is not this computer. Run it there.',
+  'promptNotices.desktopCommands.importRemote':
+    '/import installs an agent on the machine its core runs on, which is not this computer. Run it there.',
+
+  'sessionImport.action': 'Continue a Claude Code or Codex chat',
+
+  // Запуск вместе с Windows (T129, UR74): у нас это программа в трее, а не служба ядра.
+  'gatewayAutostart.title': 'Start with Windows',
+  'gatewayAutostart.tooltip':
+    'AECPilot starts at sign-in without a window, with an icon next to the clock, and closing the window hides it there. Routines and bots keep working while the window is closed. To leave completely, choose “Quit AECPilot” in the icon’s menu.',
 
   // Режимы нового вида (SPEC UR67): второй — «Подробный» (Detailed), для инженера.
   'interfaceMode.hint': 'Changes what is shown, not what the agent can do.',
@@ -75,4 +97,18 @@ const cron: Translations['cron'] = {
   deliveryLabels: { ...donorEn.cron.deliveryLabels, inbox: 'Inbox' }
 }
 
-export const en = debrandTranslations({ ...donorEn, cron, intro: NO_INTRO_LINE }, OVERRIDES)
+// T128 (UR71): their field has no description, and nothing on the screen says how to lift the
+// limit. An emptied field is saved as 0, which the core reads as «no limit».
+const settings: Translations['settings'] = {
+  ...donorEn.settings,
+  fieldDescriptions: {
+    ...donorEn.settings.fieldDescriptions,
+    'delegation.maxIterations':
+      'Tool-calling turns a subagent takes before it stops. 250 by default; 0 means no limit.'
+  }
+}
+
+export const en = debrandTranslations(
+  { ...donorEn, cron, settings, intro: NO_INTRO_LINE },
+  EN_OVERRIDES
+)
