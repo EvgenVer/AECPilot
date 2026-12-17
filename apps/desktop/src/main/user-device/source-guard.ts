@@ -17,6 +17,8 @@ const MARK = '\u0001'
 const NAME_CHARACTER = /[\p{L}\p{N}_-]/u
 const WORD_START = `^|[\\s=:;(|&<>,{[@${MARK}]`
 
+/** `name=` right before a path, its quote included. */
+const ASSIGNED = new RegExp(`([\\p{L}_][\\p{L}\\p{N}_]*)\\s*=\\s*${MARK}?$`, 'u')
 const WORD_BREAK = new RegExp(`[\\s;|&${MARK}]+`)
 
 interface Form {
@@ -122,10 +124,13 @@ const DESTRUCTIVE =
 /** `*`, `?`, `[…]` of the shell in one path segment. */
 function globMatches(pattern: string, name: string): boolean {
   if (!/[*?[]/.test(pattern)) return false
-  const source = escaped(pattern)
-    .replace(/\\\*/g, '[^/]*')
-    .replace(/\\\?/g, '[^/]')
-    .replace(/\\\[(.+?)\\\]/g, '[$1]')
+  const source = pattern.replace(/\[[^\]/]+\]|[^]/gu, (part) => {
+    if (part === '*') return '[^/]*'
+    if (part === '?') return '[^/]'
+    if (part.length < 3) return escaped(part)
+    const set = part.slice(1, -1).replace(/^!/, '^')
+    return `[${set.replace(/[\\[\]]/g, '\\$&')}]`
+  })
   try {
     return new RegExp(`^${source}$`, 'u').test(name)
   } catch {
@@ -138,7 +143,6 @@ function names({ quote, text }: Form, folder: string, home: string): boolean {
   if (path === '') return false
   if (holdsPath(text, path)) return true
 
-  const destructive = DESTRUCTIVE.test(text)
   const parts = path.split('/')
   for (let depth = 1; depth < parts.length; depth += 1) {
     const parent = parts.slice(0, depth).join('/')
@@ -159,7 +163,9 @@ function names({ quote, text }: Form, folder: string, home: string): boolean {
     const itself = new RegExp(`${spellings}/?(?=$|[\\s;|&)${MARK}])`, 'gu')
     const places = [...text.matchAll(itself)].map(({ index }) => index)
     const worksThere = parent === canonicalPath(home, quote) || places.length > 0
-    const globbed = text.split(WORD_BREAK).some((word) => {
+    // `${list[*]}` reads a variable, it is no pattern of file names.
+    const words = text.replace(/\$\{[^}]*\}/g, '$').split(WORD_BREAK)
+    const globbed = words.some((word) => {
       const at = word.indexOf(`${parent}/`)
       if (at === -1 && !worksThere) return false
       const tail = at === -1 ? word.replace(/^\.\//, '') : word.slice(at + parent.length + 1)
@@ -169,10 +175,18 @@ function names({ quote, text }: Form, folder: string, home: string): boolean {
     if (!worksThere) continue
     // The command works in a folder above the source: a name below it is enough.
     if (holds(text, rest.join('/'), true) || holds(text, `./${rest.join('/')}`, false)) return true
-    if (!destructive) continue
-    if (holds(text, rest[0], true)) return true
-    // `rm -rf /d/Проекты`; after `cd` a folder is only where the command goes.
-    if (places.some((at) => !/(?:^|[\s;|&])cd\s[^;|&\n]*$/u.test(text.slice(0, at)))) return true
+    if (!DESTRUCTIVE.test(text)) continue
+    // Each command on its own: the core wraps every command in a script with an `mv` and an `rm`
+    // of its own files, which say nothing of this folder.
+    const commands = text.split(/[;\n]|&&|\|\|/).filter((part) => DESTRUCTIVE.test(part))
+    if (commands.some((part) => holds(part, rest[0], true) || part.search(itself) !== -1)) {
+      return true
+    }
+    // The folder was put into a variable first: `p=/d/Проекты; rm -rf "$p"`.
+    const assigned = places.flatMap((at) => ASSIGNED.exec(text.slice(0, at))?.[1] ?? [])
+    const used = (name: string): RegExp =>
+      new RegExp(`[$%]\\{?(?:env:)?${name}(?![\\p{L}\\p{N}_])`, 'u')
+    if (assigned.some((name) => commands.some((part) => used(name).test(part)))) return true
   }
   return false
 }
@@ -186,7 +200,13 @@ export function namedSource(
 ): null | string {
   if (sources.length === 0) return null
   // One text: the folder a command starts in and the command itself are read together.
-  const whole = texts.filter((text): text is string => Boolean(text)).join('\n')
+  // The card's own heading says where the command starts; that is not a folder it acts on.
+  const whole = texts
+    .filter((text): text is string => Boolean(text))
+    .map((text) =>
+      text.replace(/^(?:Run a command|Start a background command) in (.+?): /, 'cd $1\n')
+    )
+    .join('\n')
   const forms = canonicalForms(whole, home, env)
   return sources.find((source) => forms.some((form) => names(form, source, home))) ?? null
 }

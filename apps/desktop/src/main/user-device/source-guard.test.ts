@@ -70,6 +70,8 @@ describe('a command that reaches a source from the folder above it', () => {
     ['rm -rf /d/Норм*', NORMS],
     ['rm -rf /d/*', NORMS],
     ['cd /d && rm -rf Норм?', NORMS],
+    ['rm -rf /d/Н[ао]рмы', NORMS],
+    ['rm -rf /d/[!Д]ормы', NORMS],
     ['rm -rf "/d/Проекты/Объект 1"', DEEP],
     ['rm -rf /d/Проекты/', DEEP],
     ['mv "D:\\Проекты" E:\\Старое', DEEP],
@@ -83,7 +85,10 @@ describe('a command that reaches a source from the folder above it', () => {
   })
 
   it('the folder a command starts in is read together with it', () => {
-    expect(named('rm -rf Нормы', '/d')).toBe(NORMS)
+    expect(named('cd /d', 'rm -rf Нормы')).toBe(NORMS)
+    expect(named('Run a command in /d: rm -rf Нормы')).toBe(NORMS)
+    expect(named('p=/d/Проекты; rm -rf $p')).toBe(DEEP)
+    expect(named('p="D:\\Проекты"; rm -rf "${p}"')).toBe(DEEP)
     expect(named('rm a.pdf', '/d/Нормы')).toBe(NORMS)
   })
 })
@@ -103,6 +108,22 @@ describe('other commands go through', () => {
     'cd /d/Проекты && ls',
     'mkdir -p /d/Проекты/Другое && cp a.pdf /d/Проекты/Другое/',
     'Run a command: rm a.pdf',
+    'Run a command in C:/Users/Инженер: rm a.log',
+    // What the core puts around every command (terminal_backends/environment_session_env.py).
+    `cd C:/Users/Инженер
+source '/c/Users/Инженер/AppData/Local/Temp/snap.sh' >/dev/null 2>&1 || true
+builtin cd -- /c/Users/Инженер 2>/dev/null || { __hermes_d=/c/Users/Инженер
+while [ -n "$__hermes_d" ] && ! builtin cd -- "$__hermes_d" 2>/dev/null; do
+  case $__hermes_d in /*/*|[!/]*/*) __hermes_d=\${__hermes_d%/*};; /?*) __hermes_d=/;; *) __hermes_d=;; esac
+done
+[ -n "$__hermes_d" ] || builtin cd -- "$HOME" 2>/dev/null || builtin cd / || exit 126
+printf '%s' "$(pwd -P)"; }
+eval 'echo x > "C:/Users/Инженер/Рабочее/a.txt"'
+__hermes_snap_tmp=$(mktemp '/c/Users/Инженер/AppData/Local/Temp/snap.sh.XXXXXX') && { export -p > "$__hermes_snap_tmp" && mv -f "$__hermes_snap_tmp" '/c/Users/Инженер/AppData/Local/Temp/snap.sh'; } 2>/dev/null || rm -f "$__hermes_snap_tmp" 2>/dev/null || true
+printf '%s' "\${__hermes_ps[*]-}"
+exit $__hermes_ec`,
+    'rm "${list[*]}"',
+    'ls [*]',
     'pip install -r requirements.txt && pytest -q',
     "sed -n 's/Исход/x/p' a.txt"
   ])('%s', (command) => {

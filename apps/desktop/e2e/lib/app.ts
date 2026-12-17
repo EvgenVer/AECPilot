@@ -77,6 +77,9 @@ export interface LaunchOptions {
   env?: Record<string, string>
   /** Ключи командной строки приложения (T53.4: `--server` — роль сервера). */
   args?: string[]
+  /** The test runs another program of its own: stopping this stand ends its own process tree
+   *  only, not every Electron started since. */
+  besideAnother?: boolean
   /** Имя для файлов журналов в `test-results/` (обычно имя спеки). */
   label?: string
 }
@@ -433,7 +436,7 @@ export async function launchStand(options: LaunchOptions): Promise<Stand> {
       console.warn(`[e2e] ${(error as Error).message} — force-killing Electron`)
     } finally {
       killProcessTree(electronPid)
-      for (const pid of listElectronPids()) {
+      for (const pid of options.besideAnother ? [] : listElectronPids()) {
         if (!preExisting.has(pid)) killProcessTree(pid)
       }
       // Живой режим: шлюз ядра — не потомок Electron (T53.2), добивание дерева его не задевает.

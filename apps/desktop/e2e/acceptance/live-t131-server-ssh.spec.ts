@@ -47,6 +47,7 @@ let clientProfile = ''
 let clientUserData = ''
 let docs = ''
 let clientOutput = ''
+let clientPid: number | undefined
 
 const serverLog = (): string => {
   const file = join(server.profileDir!, 'serve.log')
@@ -85,6 +86,7 @@ test.beforeAll(async () => {
   server = await launchStand({
     mode: 'live',
     label: 'live-t131-server',
+    besideAnother: true,
     withoutProviderKey: true,
     args: ['--server'],
     profileDir: serverProfile,
@@ -94,11 +96,11 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   test.setTimeout(200_000)
-  const pid = client?.process().pid
-  await client?.close().catch(() => undefined)
-  killProcessTree(pid)
+  // First of all: a client that ended by itself leaves nothing else to learn from.
   mkdirSync(join(desktopDir, 'test-results'), { recursive: true })
   writeFileSync(join(desktopDir, 'test-results', 'live-t131-client-output.log'), clientOutput)
+  await client?.close().catch(() => undefined)
+  killProcessTree(clientPid)
   if (clientProfile) {
     stopProfileGateway(clientProfile)
     removeProfile(clientProfile)
@@ -153,6 +155,10 @@ test('T131.2 ноутбук: проверка и подключение по SSH
   })
   client.process().stdout?.on('data', (chunk: Buffer) => (clientOutput += chunk.toString()))
   client.process().stderr?.on('data', (chunk: Buffer) => (clientOutput += chunk.toString()))
+  clientPid = client.process().pid
+  client.process().once('exit', (code, signal) => {
+    clientOutput += `\n[test] ${new Date().toISOString()} the client ended: ${code} ${signal}\n`
+  })
   const first = await client.firstWindow({ timeout: 240_000 })
   page =
     client
@@ -190,6 +196,16 @@ test('T131.2 ноутбук: проверка и подключение по SSH
   expect(far.running(), 'одна сессия: и туннель, и билеты').toBe(1)
 })
 
+/** The chat is ready to write in. «AECPilot выглядит по-новому» comes over it once, whenever the
+ *  list of earlier chats has loaded; the person closes it with «За работу». */
+async function chatField(): Promise<void> {
+  const field = page.getByRole('textbox', { name: /Сообщение/ })
+  const toWork = page.getByRole('button', { name: 'За работу' })
+  await expect(field.or(toWork).first()).toBeVisible({ timeout: 120_000 })
+  if (await toWork.isVisible()) await toWork.click()
+  await expect(field).toBeVisible({ timeout: 30_000 })
+}
+
 test('T131.3 проект открывается на диске сервера, чаты и регулярные задачи — сервера', async () => {
   test.setTimeout(300_000)
   const projectDir = join(docs, 'Проект на сервере')
@@ -203,9 +219,7 @@ test('T131.3 проект открывается на диске сервера,
     readFileSync(join(projectDir, '.aecpilot', 'server-state.json'), 'utf8')
   ) as { project: string }
   expect(told.project.toLowerCase()).toBe(projectDir.toLowerCase())
-  await expect(page.getByRole('textbox', { name: /Message|Сообщение/ })).toBeVisible({
-    timeout: 120_000
-  })
+  await chatField()
 
   const desktop = (path: string): Promise<unknown> =>
     page.evaluate(
@@ -265,12 +279,7 @@ async function askForCommand(command: string): Promise<void> {
   await page.evaluate(() => {
     location.hash = '#/'
   })
-  // «AECPilot выглядит по-новому», once per installation.
-  const toWork = page.getByRole('button', { name: 'За работу' })
-  await expect(page.getByRole('textbox', { name: /Сообщение/ }).or(toWork).first()).toBeVisible({
-    timeout: 60_000
-  })
-  if (await toWork.isVisible()) await toWork.click()
+  await chatField()
   model.plan = [{ name: 'terminal', arguments: { command, device: 'user' } }]
   await send(page, 'Выполни команду на моём компьютере.')
 }

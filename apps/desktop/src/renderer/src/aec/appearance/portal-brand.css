@@ -115,3 +115,19 @@
   mask-position: center;
   transform: translate(-50%, -50%);
 }
+
+/* Their accent repaints the shell only: buttons, links and focus rings inside a chat stay the blue
+   of the skin, so one screen carries two brand colours. A chosen accent paints both. The theme
+   writes these variables on <html> itself, hence `!important`. */
+:root[data-shell='portal'][data-portal-accent] {
+  --theme-primary: var(--portal-text-brand) !important;
+  --theme-midground: var(--portal-text-brand) !important;
+  --dt-ring: var(--portal-text-brand) !important;
+  --dt-primary-solid: var(--portal-raw-accent) !important;
+  --dt-primary-solid-foreground: var(--portal-raw-accent-on) !important;
+}
+
+/* The consent card of a narrow chat: long Russian labels go to the next line, not past its edge. */
+[data-slot='device-consent-actions'] {
+  flex-wrap: wrap;
+}

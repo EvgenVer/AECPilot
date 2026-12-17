@@ -274,7 +274,7 @@ export class UserDeviceAuthority {
     }
     if (permit.chat !== chat) return refuse('The grant belongs to another chat.')
     if (!permit.warned) {
-      const source = this.deps.namedSource([params.command, params.cwd])
+      const source = this.deps.namedSource([params.cwd && `cd ${params.cwd}`, params.command])
       if (source !== null) {
         this.permits.delete(params.grant)
         this.heldForSource.set(permit.call, { chat, source })

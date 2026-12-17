@@ -131,3 +131,20 @@ test('T130.2 повторный импорт открывает ту же коп
   })
   await record(test.info(), page)
 })
+
+// The earlier chat belongs to a folder that is no project of ours: it must not disappear.
+test('T130.3 чат из папки, которая не наш проект, остаётся в списке чатов', async () => {
+  const page = await mainWindow(stand.get())
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.session-import')).toHaveCount(0)
+  await page.reload()
+  await hideFirstRunSurfaces(page)
+  const row = page
+    .locator('aside, nav, [data-slot*="sidebar"]')
+    .getByText(/Проверь ведомость арматуры/)
+    .first()
+  await expect(row).toBeVisible({ timeout: 90_000 })
+  await record(test.info(), page)
+  await row.click()
+  await expect(page.getByText('Позиция 4 не сходится.')).toBeVisible({ timeout: 60_000 })
+})

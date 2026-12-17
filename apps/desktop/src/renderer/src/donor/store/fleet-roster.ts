@@ -3,7 +3,10 @@
  * Source:  apps/desktop/src/store/fleet-roster.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [3] the registry of several saved machines is not offered (our bridge has no
+ *       `connections`): an agent's name on its backend is the one the window uses
+ * (no other edits)
  */
 import { atom } from 'nanostores'
 
@@ -30,6 +33,11 @@ export function agentBackendProfile(
   registry: DesktopConnectionsRegistry | null = $connectionsRegistry.get()
 ): null | string {
   if (!owner.connectionId || owner.connectionId === 'local') {
+    return owner.profile
+  }
+
+  // EDIT [3]: one machine, one name; a registry that never loads would leave the answer null.
+  if (window.hermesDesktop && !window.hermesDesktop.connections) {
     return owner.profile
   }
 
