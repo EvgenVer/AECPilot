@@ -54,10 +54,14 @@ describe('the server door', () => {
     dirs.push(home)
     const door = join(home, '.aecpilot', 'core.cmd')
     openServerDoor(PATHS, home)
-    closeServerDoor('E:\\other\\hermes.exe', home)
+    closeServerDoor('E:\\other', home)
     expect(existsSync(door)).toBe(true)
-    closeServerDoor(PATHS.hermesBin, home)
+    // A folder whose name only begins like ours is another installation.
+    closeServerDoor('C:\\Users\\Евгений\\AppData\\Local\\Programs\\AEC', home)
+    expect(existsSync(door)).toBe(true)
+    // «App only»: the core is gone and the folder is all that is left to recognise (T134).
+    closeServerDoor('C:\\Users\\Евгений\\AppData\\Local\\Programs\\aecpilot\\', home)
     expect(existsSync(door)).toBe(false)
-    closeServerDoor(PATHS.hermesBin, home)
+    closeServerDoor('C:\\Users\\Евгений\\AppData\\Local\\Programs\\AECPilot', home)
   })
 })

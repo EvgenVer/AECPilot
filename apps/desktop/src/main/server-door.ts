@@ -9,7 +9,7 @@
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import { SERVER_DOOR_DIR, SERVER_DOOR_FILE } from './ssh-gateway-pure'
 
@@ -82,14 +82,21 @@ export function openServerDoor(
 
 /** Takes the door away once this installation is no server any more (stage 6 review): a client
  *  would go on reaching the core of a program that answers for its own window. Another
- *  installation's door stays. */
+ *  installation's door stays.
+ *
+ *  Recognised by the installation folder, not by the core's path: an «app only» installation has
+ *  no core, and its path to one is a different one (T134, 2026-12-18). */
 export function closeServerDoor(
-  hermesBin: string,
+  installFolder: string,
   home = process.env.AEC_SERVER_DOOR_HOME || homedir()
 ): void {
   const file = join(home, SERVER_DOOR_DIR, SERVER_DOOR_FILE)
+  const ours = `"${batchPath(join(resolve(installFolder), 'runtime'), process.env)}\\`.toLowerCase()
   try {
-    if (!readFileSync(file, 'utf-8').includes(`"${batchPath(hermesBin, process.env)}" %*`)) return
+    const runsOurs = readFileSync(file, 'utf-8')
+      .split(/\r?\n/)
+      .some((line) => line.toLowerCase().startsWith(ours) && line.endsWith('" %*'))
+    if (!runsOurs) return
     rmSync(file)
     console.log('aecpilot: no server here any more, the door for SSH clients is closed')
   } catch {

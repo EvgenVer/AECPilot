@@ -177,7 +177,7 @@ computer's speed.
 **Silent install** for administrators:
 
 ```powershell
-.\AECPilot-0.2.0-win-x64.exe /S /MODE=full /D=C:\AECPilot
+.\AECPilot-0.3.0-win-x64.exe /S /MODE=full /D=C:\AECPilot
 ```
 
 The modes are `full`, `server` and `client`. `/D=` goes last, without quotes.
@@ -186,7 +186,7 @@ The modes are `full`, `server` and `client`. `/D=` goes last, without quotes.
 page:
 
 ```powershell
-Get-FileHash .\AECPilot-0.2.0-win-x64.exe -Algorithm SHA256
+Get-FileHash .\AECPilot-0.3.0-win-x64.exe -Algorithm SHA256
 ```
 
 ## Your data

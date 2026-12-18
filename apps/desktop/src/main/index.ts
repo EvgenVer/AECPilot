@@ -7145,7 +7145,7 @@ app
     }
 
     if (app.isPackaged && currentRole() !== 'server') {
-      void loadHermesEnvModule().then(({ HERMES_BIN }) => closeServerDoor(HERMES_BIN))
+      closeServerDoor(installRoot())
     }
 
     // AEC_SMOKE: fast UI-only smoke test — skip the hermes backend entirely.

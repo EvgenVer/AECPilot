@@ -235,6 +235,21 @@
     ${if} $aecMode == ""
       Call aecResolveMode
     ${endif}
+    ; T134: a server switched to another mode takes its door for SSH clients away
+    ; (src/main/server-door.ts): it would call a core this mode no longer runs. The program
+    ; does the same at its next start; this covers a copy that is never started again.
+    ${if} $aecMode != "server"
+      ClearErrors
+      FileOpen $R0 "$INSTDIR\install-mode.txt" r
+      ${ifNot} ${Errors}
+        FileRead $R0 $R1 6
+        FileClose $R0
+        ${if} $R1 == "server"
+          Delete "$PROFILE\.aecpilot\core.cmd"
+          RMDir "$PROFILE\.aecpilot"
+        ${endif}
+      ${endif}
+    ${endif}
     ClearErrors
     FileOpen $R0 "$INSTDIR\install-mode.txt" w
     ${ifNot} ${Errors}

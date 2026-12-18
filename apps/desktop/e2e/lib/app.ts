@@ -266,6 +266,12 @@ export async function launchStand(options: LaunchOptions): Promise<Stand> {
     })
   const ownsProfile = !options.profileDir
   env.AEC_HERMES_HOME = profileDir
+  // A stand started with `--server` writes the door for SSH clients into the home folder
+  // (`server-door.ts`); without this it went to the real `%USERPROFILE%\.aecpilot` and stayed
+  // there, naming a deleted profile (T134, 2026-12-18).
+  if (!env.AEC_SERVER_DOOR_HOME) {
+    env.AEC_SERVER_DOOR_HOME = profileDir
+  }
   // T20.11: навыки поставки — копия в профиле стенда (см. `core.ts`).
   const skillsCopy = join(profileDir, SHIPPED_SKILLS_COPY)
   if (existsSync(skillsCopy)) env.AEC_SKILLS_DIR = skillsCopy
