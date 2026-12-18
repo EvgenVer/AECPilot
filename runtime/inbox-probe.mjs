@@ -67,6 +67,16 @@ try {
   const readOnly = await until("the read-only refusal", async () =>
     JSON.stringify(plain.events).includes("cron_session_read_only") || null, 30_000).catch(() => false);
   check("a reply from a client that is not the local Desktop is refused as read-only", readOnly, refused);
+
+  // The laptop of an AECPilot server (src/main/inbox-reply.ts): the word is given for one message.
+  // The refusal left the run as it was, so the same item is answered.
+  await plain.call("client.capabilities", { desktop_local: true });
+  const fromLaptop = await reply(plain);
+  await plain.call("client.capabilities", { desktop_local: false });
+  check("a reply over SSH is admitted", !fromLaptop.error, fromLaptop);
+  const answeredThere = await until("the answer on the laptop", async () =>
+    JSON.stringify(plain.events).includes(REPLY) || null).catch(() => false);
+  check("a reply over SSH is answered after the word is taken back", answeredThere, plain.events.slice(-5));
   plain.close();
 
   const accepted = await reply(desktop);

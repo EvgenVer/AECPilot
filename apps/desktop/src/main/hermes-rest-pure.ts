@@ -2,9 +2,8 @@
 // electron, no process state — so every rule below is pinned by node tests
 // rather than by reading the transport.
 //
-// Why there is a second transport at all: `hermes serve` is an alias for their
-// `dashboard` command, so the SAME process serves JSON-RPC over WebSocket and
-// a REST API on the same host/port with the same token. Some things exist only
+// Why there is a second transport at all: the SAME gateway process serves JSON-RPC over WebSocket and
+// a REST API on the same host/port. Some things exist only
 // there — there are no `mcp.*` RPC methods at all, MCP server CRUD is REST or
 // nothing. Owner decision R1: REST is used only where RPC does not reach;
 // anything RPC covers keeps going over RPC.

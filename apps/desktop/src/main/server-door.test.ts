@@ -1,11 +1,11 @@
 // Task T131 (decision 0030): the command file clients call over SSH.
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { batchPath, doorScript, openServerDoor } from './server-door'
+import { batchPath, closeServerDoor, doorScript, openServerDoor } from './server-door'
 
 const ENV = {
   USERPROFILE: 'C:\\Users\\Евгений',
@@ -47,5 +47,17 @@ describe('the server door', () => {
     expect(read()).toContain('hermes.exe')
     expect(openServerDoor({ ...PATHS, hermesBin: 'E:\\new\\hermes.exe' }, home)).toBe(true)
     expect(read()).toContain('"E:\\new\\hermes.exe" %*')
+  })
+
+  it('goes away with the server mode, another installation keeps its own', () => {
+    const home = mkdtempSync(join(tmpdir(), 'aec-door-'))
+    dirs.push(home)
+    const door = join(home, '.aecpilot', 'core.cmd')
+    openServerDoor(PATHS, home)
+    closeServerDoor('E:\\other\\hermes.exe', home)
+    expect(existsSync(door)).toBe(true)
+    closeServerDoor(PATHS.hermesBin, home)
+    expect(existsSync(door)).toBe(false)
+    closeServerDoor(PATHS.hermesBin, home)
   })
 })

@@ -66,8 +66,8 @@ interface Permit {
   call: string
   chat: string
   expiresAt: number
-  /** The person saw the warning about a source folder; the command may name one. */
-  warned: boolean
+  /** The source folders the person was warned about; the command may name these only. */
+  sources: readonly string[]
   /** Given to a window and not yet sent to the core as an answer: covers nothing until then. */
   awaiting?: DeviceGrantScope
 }
@@ -75,7 +75,7 @@ interface Permit {
 interface Question {
   call: string
   chat: string
-  source: null | string
+  sources: readonly string[]
 }
 
 /** What main does with `device.authorize`: an answer, or a question for the person. */
@@ -88,8 +88,8 @@ export interface UserDeviceAuthorityDeps {
   agents: Record<string, UserDeviceMode>
   /** The core main is connected to; null — the core of this computer, whose tools run here anyway. */
   machine: () => null | string
-  /** The source folder the texts name, or null. */
-  namedSource: (texts: readonly (null | string | undefined)[]) => null | string
+  /** The source folders the texts name. */
+  namedSources: (texts: readonly (null | string | undefined)[]) => string[]
   shell: () => null | string
   execHost: () => Pick<DeviceExecSpec, 'env' | 'isWindows' | 'spawnCwd'>
   run: (spec: DeviceExecSpec) => RunningDeviceExec
@@ -101,8 +101,8 @@ export class UserDeviceAuthority {
   private readonly permits = new Map<string, Permit>()
   /** Chat → until when the person allowed it whole. */
   private readonly allowedChats = new Map<string, number>()
-  /** Actions whose command was refused for its source folder: permit's call → that folder. */
-  private readonly heldForSource = new Map<string, { chat: string; source: string }>()
+  /** Actions whose command was refused for its source folders: permit's call → those folders. */
+  private readonly heldForSource = new Map<string, { chat: string; sources: readonly string[] }>()
   /** Questions on the person's screen, by request id. */
   private readonly questions = new Map<string, Question>()
   private readonly running = new Map<string, { chat: string; exec: RunningDeviceExec }>()
@@ -188,16 +188,18 @@ export class UserDeviceAuthority {
 
     const chat = this.chat(profile, params.session_id)
     const call = JSON.stringify([chat, params.tool_call_id ?? ''])
-    const source =
-      this.deps.namedSource([params.summary, params.detail]) ??
-      this.heldForSource.get(call)?.source ??
-      null
+    const sources = [
+      ...new Set([
+        ...this.deps.namedSources([params.summary, params.detail]),
+        ...(this.heldForSource.get(call)?.sources ?? [])
+      ])
+    ]
     this.heldForSource.delete(call)
-    if (source === null && (mode === 'always' || this.chatAllowed(chat))) {
-      return { answer: { ok: true, result: this.permit({ call, chat, warned: false }) } }
+    if (sources.length === 0 && (mode === 'always' || this.chatAllowed(chat))) {
+      return { answer: { ok: true, result: this.permit({ call, chat, sources: [] }) } }
     }
-    this.questions.set(id, { call, chat, source })
-    return { ask: true, source }
+    this.questions.set(id, { call, chat, sources })
+    return { ask: true, source: sources.length === 0 ? null : sources.join(', ') }
   }
 
   private chatAllowed(chat: string): boolean {
@@ -231,7 +233,7 @@ export class UserDeviceAuthority {
     }
     permit.awaiting = undefined
     permit.call = question.call
-    permit.warned = question.source !== null
+    permit.sources = question.sources
     return true
   }
 
@@ -246,7 +248,7 @@ export class UserDeviceAuthority {
     const chat = this.chat(profile, sessionId)
     return {
       ok: true,
-      result: this.permit({ awaiting: scope, call: '', chat, warned: false })
+      result: this.permit({ awaiting: scope, call: '', chat, sources: [] })
     }
   }
 
@@ -273,13 +275,14 @@ export class UserDeviceAuthority {
       return refuse('The grant has expired.')
     }
     if (permit.chat !== chat) return refuse('The grant belongs to another chat.')
-    if (!permit.warned) {
-      const source = this.deps.namedSource([params.cwd && `cd ${params.cwd}`, params.command])
-      if (source !== null) {
-        this.permits.delete(params.grant)
-        this.heldForSource.set(permit.call, { chat, source })
-        return refuse(SOURCE_NAMED)
-      }
+    // What is fed to the command counts too: `bash -s` runs it.
+    const unseen = this.deps
+      .namedSources([params.cwd && `cd ${params.cwd}`, params.command, params.stdin])
+      .filter((source) => !permit.sources.includes(source))
+    if (unseen.length > 0) {
+      this.permits.delete(params.grant)
+      this.heldForSource.set(permit.call, { chat, sources: [...permit.sources, ...unseen] })
+      return refuse(SOURCE_NAMED)
     }
     // The core names each command; a reused live id would leave the first one beyond cancel and Off.
     if (this.running.has(params.exec_id)) {

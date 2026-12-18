@@ -163,7 +163,7 @@ export function envVarIsDefined(dotenvText: string, envVarName: string): boolean
 // screen covering several providers does not change the reason.
 //
 // The map is keyed by ENV VAR NAME, not by provider slug, because the env var
-// is what actually gets injected into the `hermes serve` child process. Two
+// is what actually gets injected into the core's gateway process. Two
 // providers that read the same var are then one entry, which is the truth.
 
 /** Env var names accepted into the store. The store's values become the child

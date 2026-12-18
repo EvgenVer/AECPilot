@@ -10,11 +10,12 @@ import {
 } from '../../shared/user-device'
 import { CHAT_TTL_MS, PERMIT_TTL_MS, UserDeviceAuthority } from './authority'
 import type { DeviceExecOutcome, DeviceExecSpec } from './executor'
-import { namedSource } from './source-guard'
+import { namedSources } from './source-guard'
 
 const DEVICE = 'device-aaaa-1111'
 const SERVER = 'ssh:me@server'
 const SOURCE = 'D:\\Нормы'
+const OTHER = 'E:\\Изыскания'
 const key = (profile: string, machine = SERVER): string =>
   userDeviceAgentKey({ connectionId: machine, profile })
 
@@ -29,7 +30,7 @@ function setup(agents: Record<string, UserDeviceMode> = {}, machine: null | stri
     deviceId: DEVICE,
     execHost: () => ({ env: {}, isWindows: true, spawnCwd: 'C:\\Users\\me' }),
     machine: () => state.machine,
-    namedSource: (texts) => namedSource(texts, [SOURCE], 'C:\\Users\\me'),
+    namedSources: (texts) => namedSources(texts, [SOURCE, OTHER], 'C:\\Users\\me'),
     now: () => clock,
     run: (spec) => {
       ran.push(spec)
@@ -279,5 +280,21 @@ describe('source folders stay read-only (N3) when nobody is asked', () => {
   it('the folder a command is told to start in counts too', async () => {
     const { ask, exec, permitOf } = setup({ [key('coder')]: 'always' })
     expect(await exec(permitOf(ask('rm a')), 'rm a', { cwd: '/d/Нормы' })).toMatchObject(REFUSED)
+  })
+
+  // Stage 6 review (S6).
+  it('one allowed source does not open another, and the next card names both', async () => {
+    const { allow, ask, exec } = setup({ [key('coder')]: 'ask' })
+    ask('rm /d/Нормы/a')
+    const both = 'rm /d/Нормы/a; rm /e/Изыскания/b'
+    expect(await exec(allow(), both)).toMatchObject(REFUSED)
+    expect(ask('rm /d/Нормы/a')).toEqual({ ask: true, source: `${SOURCE}, ${OTHER}` })
+    expect(await exec(allow(), both)).toMatchObject({ ok: true })
+  })
+
+  it('a script fed to the command is read too', async () => {
+    const { ask, exec, permitOf } = setup({ [key('coder')]: 'always' })
+    const permit = permitOf(ask('bash -s'))
+    expect(await exec(permit, 'bash -s', { stdin: 'rm -rf /d/Нормы' })).toMatchObject(REFUSED)
   })
 })

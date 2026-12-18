@@ -30,7 +30,8 @@ interface CompletionRow {
  *  so a person's personality under the same name keeps its description. */
 export function withPersonalityMeta<T>(text: unknown, answer: T): T {
   const items = (answer as { items?: unknown } | null)?.items
-  if (typeof text !== 'string' || !/^\/personality\s/i.test(text) || !Array.isArray(items)) return answer
+  if (typeof text !== 'string' || !/^\/personality\s/i.test(text) || !Array.isArray(items))
+    return answer
   return {
     ...answer,
     items: (items as CompletionRow[]).map((item) => {

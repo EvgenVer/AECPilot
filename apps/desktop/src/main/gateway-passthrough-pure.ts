@@ -109,14 +109,20 @@ export const LOCAL_CORE_DENIED_REST_ROUTES: readonly { method: string; path: str
   { method: 'POST', path: '/api/fs/write-text' },
   { method: 'DELETE', path: '/api/files' },
   { method: 'POST', path: '/api/files/upload' },
-  { method: 'POST', path: '/api/files/mkdir' }
+  { method: 'POST', path: '/api/files/mkdir' },
+  // Core 1.0 (stage 6 review): renames past the source fence; the two uploads need a multipart
+  // body our bridge cannot send, and are denied with their twins.
+  { method: 'POST', path: '/api/fs/rename' },
+  { method: 'POST', path: '/api/files/upload-stream' },
+  { method: 'POST', path: '/api/ops/import-upload' }
 ]
 // --8<-- [end:denied_methods]
 
 /** Окончания имён, которые НЕ являются секретом: адрес сервера, хост, порт,
  * имя модели. Всё остальное в форме `SCREAMING_SNAKE` считается учётными
  * данными — см. `classifyEnvWrite`. */
-const NON_SECRET_ENV_SUFFIX = /_(URL|HOST|PORT|MODEL|REGION|ENDPOINT|PATH|DIR|TIMEOUT|ENABLED)$/
+export const NON_SECRET_ENV_SUFFIX =
+  /_(URL|HOST|PORT|MODEL|REGION|ENDPOINT|PATH|DIR|TIMEOUT|ENABLED)$/
 
 /**
  * Что делать с записью в `/api/env` (задача 3E.2, правила C10 и R2).
@@ -203,9 +209,9 @@ export function plainEnvWriteName(method: string, path: string, body: unknown): 
   return typeof key === 'string' && NON_SECRET_ENV_SUFFIX.test(key) ? key : null
 }
 
-type EnvRows = Record<string, Record<string, unknown> | null>
+export type EnvRows = Record<string, Record<string, unknown> | null>
 
-const envRows = (answer: unknown): EnvRows =>
+export const envRows = (answer: unknown): EnvRows =>
   answer !== null && typeof answer === 'object' && !Array.isArray(answer) ? (answer as EnvRows) : {}
 
 /** Whether the core's answer to `GET /api/env` knows the name only as the person's own. */
@@ -750,7 +756,7 @@ export function checkRestCall(
  *
  * Measured on 0.20.0 (D-14): `DELETE /api/profiles/<name>` answers 500 and
  * leaves the profile in place when a session was created for that profile in
- * the SAME `hermes serve` process — its `state.db` handle is still open, and
+ * the SAME gateway process — its `state.db` handle is still open, and
  * Windows refuses the unlink (WinError 32). Their `_stop_profile_backends`
  * stops OTHER processes' backends, not its own connection.
  *

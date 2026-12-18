@@ -357,3 +357,49 @@ describe("провайдер памяти по выбору человека", (
     expect(written.oss.llm.config.api_key_env).toBe("GEMINI_API_KEY");
   });
 });
+
+// Stage 6 review: the chosen provider cannot work yet — nothing goes to OpenAI's defaults.
+describe("выбранный провайдер памяти ещё не готов", () => {
+  const vaultPath = path.join(HOME, "объект-A");
+  const home = () => fs.mkdtempSync(path.join(os.tmpdir(), "aec-mem-"));
+  const read = (dir, name) => fs.readFileSync(path.join(dir, name), "utf-8");
+  const local = {
+    baseUrl: "https://example.test/v1",
+    keyEnvVar: "SOME_API_KEY",
+    llmModel: "small",
+    embeddingModel: "bge-m3",
+    embeddingDims: 1024,
+    embeddingBaseUrl: "http://127.0.0.1:47821/v1",
+    embeddingKeyEnvVar: "AEC_LOCAL_EMBEDDINGS_KEY",
+  };
+
+  it("своя модель не готова, настроек нет — слой выключен, адреса OpenAI нигде нет", () => {
+    const dir = home();
+    applyMemoryProfile({ hermesHomeDir: dir, vaultPath, env: {}, waiting: "local" });
+    expect(read(dir, "config.yaml")).toContain('provider: ""');
+    expect(fs.existsSync(path.join(dir, "mem0.json"))).toBe(false);
+  });
+
+  it("векторы прежде строило облако — слой выключен до готовности, затем включается", () => {
+    const dir = home();
+    const cloud = { ...local, embeddingBaseUrl: undefined, embeddingKeyEnvVar: undefined };
+    const opts = { hermesHomeDir: dir, vaultPath, env: {} };
+    applyMemoryProfile({ ...opts, provider: cloud });
+    applyMemoryProfile({ ...opts, waiting: "local" });
+    expect(read(dir, "config.yaml")).toContain('provider: ""');
+    applyMemoryProfile({ ...opts, provider: local });
+    expect(read(dir, "config.yaml")).toContain("provider: mem0");
+    expect(read(dir, "mem0.json")).toContain(local.embeddingBaseUrl);
+  });
+
+  it("векторы уже строит этот компьютер — настройки те же, меняется только проект", () => {
+    const dir = home();
+    applyMemoryProfile({ hermesHomeDir: dir, vaultPath, env: {}, provider: local });
+    const before = JSON.parse(read(dir, "mem0.json"));
+    applyMemoryProfile({ hermesHomeDir: dir, vaultPath: HOME, env: {}, waiting: "local" });
+    const after = JSON.parse(read(dir, "mem0.json"));
+    expect(after.oss).toEqual(before.oss);
+    expect(after.user_id).toBe(projectMemoryKey(HOME));
+    expect(read(dir, "config.yaml")).toContain("provider: mem0");
+  });
+});

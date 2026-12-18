@@ -12,7 +12,13 @@ afterEach(() => speak('ru'))
 describe('personalities in the window language (T128, UR72)', () => {
   it('every ready-made one has a Russian name, and no joke is offered', () => {
     speak('ru')
-    expect(BUILTIN_PERSONALITIES).toEqual(['helpful', 'concise', 'technical', 'creative', 'teacher'])
+    expect(BUILTIN_PERSONALITIES).toEqual([
+      'helpful',
+      'concise',
+      'technical',
+      'creative',
+      'teacher'
+    ])
     for (const name of BUILTIN_PERSONALITIES) {
       expect(aecPersonalityLabel(name, name), name).toMatch(/[а-я]/i)
     }

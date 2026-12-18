@@ -15,7 +15,8 @@ import {
   serializeStoredConnection,
   tokenPreview,
   wsUrlFor,
-  type StoredConnection
+  type StoredConnection,
+  isLoopbackUrl
 } from './connection-pure'
 
 const REMOTE: StoredConnection = {
@@ -233,4 +234,11 @@ describe('профиль — поле подключения (T35, SPEC N16)', (
     })
     expect(parseStoredConnection(legacy).remoteProfile).toBe('')
   })
+})
+
+it('an address on this computer is told apart (a tunnel kept by hand)', () => {
+  expect(isLoopbackUrl('http://127.0.0.1:9119')).toBe(true)
+  expect(isLoopbackUrl('http://localhost:9119/x')).toBe(true)
+  expect(isLoopbackUrl('https://127.0.0.1.example.org')).toBe(false)
+  expect(isLoopbackUrl('')).toBe(false)
 })

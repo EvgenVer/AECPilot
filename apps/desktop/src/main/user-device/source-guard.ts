@@ -68,7 +68,7 @@ function collapse(text: string, loose: boolean): string {
 /** Every spelling worth searching: lower case, `/`, drives as `d:/`. */
 function canonicalForms(text: string, home: string, env: NodeJS.ProcessEnv): Form[] {
   const forms = new Map<string, Form>()
-  const expanded = expandVariables(text.normalize('NFC').toLowerCase(), home, env)
+  const expanded = expandVariables(withBraces(text.normalize('NFC').toLowerCase()), home, env)
   for (const unescaped of [expanded, expanded.replace(/\\(?=[\s'"()&;$`!])/g, '')]) {
     for (const quote of ['', MARK] as const) {
       const plain = unescaped
@@ -119,7 +119,31 @@ function holdsPath(text: string, path: string): boolean {
 
 /** Commands that can remove, move or rewrite what lies under the folder they are given. */
 const DESTRUCTIVE =
-  /(?<![\p{L}\p{N}_])(?:rm|rmdir|rd|del|erase|mv|move|ren|rename|unlink|shred|truncate|robocopy|rsync|icacls|attrib|chmod|chown|remove-item|move-item|rename-item|rmtree|removedirs|-delete|-exec|xargs|git\s+clean)(?![\p{L}\p{N}_])/u
+  /(?<![\p{L}\p{N}_])(?:rm|rmdir|rd|del|erase|mv|move|ren|rename|unlink|shred|truncate|robocopy|rsync|icacls|attrib|chmod|chown|remove-item|move-item|rename-item|rmtree|removedirs|-delete|-exec|xargs|git(?:\s+-\S+(?:\s+[^\s-]\S*)?)*\s+(?:clean|checkout|reset|restore|stash))(?![\p{L}\p{N}_])/u
+
+/** A destructive command that works on the folder it stands in: it names it by dots or not at all. */
+const WORKS_HERE = new RegExp(
+  `(?<![\\p{L}\\p{N}_])(?:find|xargs|git)(?=\\s)|(?<=[\\s${MARK}])\\.{1,2}/?(?=$|[\\s)${MARK}])`,
+  'u'
+)
+
+/** `a/{b,c}` the way the shell reads it, put after the text: `a/b a/c`. */
+function withBraces(text: string): string {
+  const added: string[] = []
+  const queue: string[] = text.match(/[^\s;|&]*\{[^{}\s;|&]*,[^{}\s;|&]*\}[^\s;|&]*/g) ?? []
+  while (queue.length > 0 && added.length < 200) {
+    const word = queue.shift() ?? ''
+    const braces = /\{([^{}]*,[^{}]*)\}/.exec(word)
+    if (!braces) {
+      added.push(word)
+      continue
+    }
+    for (const part of braces[1].split(',')) {
+      queue.push(word.slice(0, braces.index) + part + word.slice(braces.index + braces[0].length))
+    }
+  }
+  return added.length === 0 ? text : `${text}\n${added.join(' ')}`
+}
 
 /** `*`, `?`, `[…]` of the shell in one path segment. */
 function globMatches(pattern: string, name: string): boolean {
@@ -136,6 +160,28 @@ function globMatches(pattern: string, name: string): boolean {
   } catch {
     return true
   }
+}
+
+/** `cd /d/Проекты/Другое && rm -rf ../*`: a destructive command that climbs from a folder under
+ *  *parent* back to it and takes everything there, or what matches *name*. */
+function climbsTo(text: string, parent: string, name: string): boolean {
+  const climbs = text
+    .split(/[;\n]|&&|\|\|/)
+    .filter((part) => DESTRUCTIVE.test(part))
+    .flatMap((part) => part.split(WORD_BREAK))
+    .flatMap((word) => {
+      const found = /^((?:\.\.\/)*\.\.)(?:\/([^/]*))?(?:\/|$)/.exec(word)
+      if (!found) return []
+      const target = found[2] ?? ''
+      return target === '' || globMatches(target, name) ? [found[1].split('/').length] : []
+    })
+  if (climbs.length === 0) return false
+  const highest = Math.max(...climbs)
+  for (let at = text.indexOf(`${parent}/`); at !== -1; at = text.indexOf(`${parent}/`, at + 1)) {
+    const below = text.slice(at + parent.length + 1).split(WORD_BREAK)[0]
+    if (highest >= below.split('/').filter(Boolean).length) return true
+  }
+  return false
 }
 
 function names({ quote, text }: Form, folder: string, home: string): boolean {
@@ -172,14 +218,21 @@ function names({ quote, text }: Form, folder: string, home: string): boolean {
       return globMatches(tail.split('/')[0], rest[0])
     })
     if (globbed) return true
-    if (!worksThere) continue
+    if (!worksThere) {
+      if (climbsTo(text, parent, rest[0])) return true
+      continue
+    }
     // The command works in a folder above the source: a name below it is enough.
     if (holds(text, rest.join('/'), true) || holds(text, `./${rest.join('/')}`, false)) return true
     if (!DESTRUCTIVE.test(text)) continue
     // Each command on its own: the core wraps every command in a script with an `mv` and an `rm`
     // of its own files, which say nothing of this folder.
     const commands = text.split(/[;\n]|&&|\|\|/).filter((part) => DESTRUCTIVE.test(part))
-    if (commands.some((part) => holds(part, rest[0], true) || part.search(itself) !== -1)) {
+    if (
+      commands.some(
+        (part) => holds(part, rest[0], true) || part.search(itself) !== -1 || WORKS_HERE.test(part)
+      )
+    ) {
       return true
     }
     // The folder was put into a variable first: `p=/d/Проекты; rm -rf "$p"`.
@@ -191,14 +244,14 @@ function names({ quote, text }: Form, folder: string, home: string): boolean {
   return false
 }
 
-/** The first source folder *texts* name, or null. A longer name that starts the same is another folder. */
-export function namedSource(
+/** Every source folder *texts* name. A longer name that starts the same is another folder. */
+export function namedSources(
   texts: readonly (null | string | undefined)[],
   sources: readonly string[],
   home: string,
   env: NodeJS.ProcessEnv = {}
-): null | string {
-  if (sources.length === 0) return null
+): string[] {
+  if (sources.length === 0) return []
   // One text: the folder a command starts in and the command itself are read together.
   // The card's own heading says where the command starts; that is not a folder it acts on.
   const whole = texts
@@ -208,5 +261,5 @@ export function namedSource(
     )
     .join('\n')
   const forms = canonicalForms(whole, home, env)
-  return sources.find((source) => forms.some((form) => names(form, source, home))) ?? null
+  return sources.filter((source) => forms.some((form) => names(form, source, home)))
 }

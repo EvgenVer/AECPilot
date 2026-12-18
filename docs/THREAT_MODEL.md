@@ -101,14 +101,22 @@ from one nobody noticed — and the next reviewer will raise them again otherwis
   off and then send a prompt, or import an archive from any path it names. Closed by the
   allow list planned after 0.2.0 (`docs/TASKS.md`, Later), which would let these through
   only from the controls that offer them.
+- **A key inside another request touches the core's file for a moment (C10, review of
+  2026-12-17).** The key of a custom address, a toolset, a memory provider or a connector is
+  saved by the core itself, in plain text, under a name only the core knows. `core-key-sweep.ts`
+  lets the write through, moves the key to the encrypted store and erases it from the file at
+  once. Accepted: the key is on the disk in the clear for about a second, and if the program is
+  killed in that second it stays until the next such save. On another machine's core the
+  request is refused: our store does not feed that core.
 - **An agent of a server may be let onto this computer (UR73, T132, decision 0030,
   2026-12-13).** Off for every agent until the person turns it on, per agent and per server.
   Main alone judges and runs (`main/user-device/`): each action needs its own permit, the
   environment of a command carries no key, token or setting of the program, and an action
   whose text names a connected source folder waits for the person in every mode, because a
   shell can write anywhere and N3 says sources are read-only. Accepted limits: the check
-  reads TEXT — a path in any spelling, a wildcard, or a destructive command given a folder
-  above the source — so a path put together by a script, a short 8.3 name, another drive
+  reads TEXT — a path in any spelling, a wildcard, or a destructive command given, or started in, a
+  folder above the source; a source the person allowed opens no other one, and what is fed
+  to the command is read too — so a path put together by a script, a short 8.3 name, another drive
   letter mapped to the same folder, and clicks made through screen control are not
   recognised; one permit covers the commands of one action for two minutes; a program a
   command leaves in the background outlives both «Выкл.» and quitting; «Всегда разрешать» gives

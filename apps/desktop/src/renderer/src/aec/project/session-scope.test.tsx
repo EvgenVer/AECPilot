@@ -230,6 +230,22 @@ describe('проект ядра на папку проекта (3L.1)', () => {
     window.location.hash = ''
   })
 
+  it('страница, открытая, пока панель входит в проект, остаётся на экране', async () => {
+    request.mockResolvedValue({
+      active_id: null,
+      projects: [coreProject('p_a', 'D:\\Мост'), coreProject('p_b', 'D:\\Тоннель')]
+    })
+    $gatewayState.set('open')
+    const open = await openedWith({ name: 'Мост', vaultPath: 'D:\\Мост' })
+
+    open({ name: 'Тоннель', vaultPath: 'D:\\Тоннель' })
+    window.location.hash = '#/aec-project'
+    await vi.waitFor(() => expect(goToProject).toHaveBeenLastCalledWith('p_b'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(requestFreshSession).not.toHaveBeenCalled()
+    window.location.hash = ''
+  })
+
   it('без связи с ядром смена проекта всё равно закрывает сеанс прежнего', async () => {
     const open = await openedWith({ name: 'Мост', vaultPath: 'D:\\Мост' })
 

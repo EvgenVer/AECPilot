@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { namedSource } from './source-guard'
+import { namedSources } from './source-guard'
+
+const namedSource = (...args: Parameters<typeof namedSources>): null | string =>
+  namedSources(...args)[0] ?? null
 
 const HOME = 'C:\\Users\\Инженер'
 const NORMS = 'D:\\Нормы'
@@ -137,5 +140,42 @@ exit $__hermes_ec`,
   it('a whole drive as a source', () => {
     expect(namedSource(['rm /e/a'], ['E:\\'], HOME)).toBe('E:\\')
     expect(namedSource(['rm /d/a'], ['E:\\'], HOME)).toBeNull()
+  })
+})
+
+// Stage 6 review (M1): the source is not named, the folder the command stands in is above it.
+describe('a command that destroys from a folder above a source', () => {
+  const inside = (command: string): null | string =>
+    namedSource([command], ['D:\\Проекты\\Нормы'], HOME)
+
+  it.each([
+    'cd /d/Проекты && rm -rf .',
+    'cd "/d/Проекты" && rm -rf ./',
+    'cd /d/Проекты && git clean -fdx',
+    'git -C /d/Проекты clean -fdx',
+    'cd /d/Проекты && git reset --hard',
+    'cd /d/Проекты && find . -delete',
+    'cd /d/Проекты && find -name "*.pdf" -exec rm {} +',
+    'cd /d/Проекты && ls | xargs rm -rf',
+    'cd /d/Проекты && robocopy /c/empty . /MIR',
+    'cd /d/Проекты/Другое && rm -rf ../*',
+    'cd /d/Проекты/Другое && find .. -delete',
+    'cd /d/Проекты/Другое/a && rm -rf ../..',
+    'rm -rf /d/Проекты/{Нормы,x}',
+    'cd /d/Проекты && rm -rf {x,Нормы}'
+  ])('%s', (command) => {
+    expect(inside(command)).not.toBeNull()
+  })
+
+  it.each([
+    'cd /d/Проекты/Другое && rm -rf ../build',
+    'cd /d/Проекты/Другое/a && rm -rf ../*',
+    'cd /d/Проекты/Другое && git clean -fdx',
+    'cd /d/Проекты && mkdir {a,b}',
+    'cd /d/Проекты && git status',
+    'cd /d/Проекты && find . -name a.txt',
+    'cd /d/Проекты && rm -rf Другое'
+  ])('lets through: %s', (command) => {
+    expect(inside(command)).toBeNull()
   })
 })

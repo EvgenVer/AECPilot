@@ -7,7 +7,7 @@
  * Written at every start of the server: the installation may have moved.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -77,5 +77,22 @@ export function openServerDoor(
   } catch (error: unknown) {
     console.error('aecpilot: server door FAIL — clients cannot connect over ssh', error)
     return false
+  }
+}
+
+/** Takes the door away once this installation is no server any more (stage 6 review): a client
+ *  would go on reaching the core of a program that answers for its own window. Another
+ *  installation's door stays. */
+export function closeServerDoor(
+  hermesBin: string,
+  home = process.env.AEC_SERVER_DOOR_HOME || homedir()
+): void {
+  const file = join(home, SERVER_DOOR_DIR, SERVER_DOOR_FILE)
+  try {
+    if (!readFileSync(file, 'utf-8').includes(`"${batchPath(hermesBin, process.env)}" %*`)) return
+    rmSync(file)
+    console.log('aecpilot: no server here any more, the door for SSH clients is closed')
+  } catch {
+    // No door.
   }
 }

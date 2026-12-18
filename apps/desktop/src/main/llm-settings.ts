@@ -9,7 +9,7 @@
 //   profile's config.yaml or .env.
 // - `getDecryptedKey()` is the only place the key is decrypted, and its
 //   return value must only ever be used to build a spawn `env` object for
-//   the hermes serve child process (see main/index.ts) — never logged, never
+//   the core's gateway process (see main/index.ts) — never logged, never
 //   sent over IPC.
 // - `keyEnvVarStatus` reads the profile `.env` only to check whether a
 //   variable NAME is assigned there (via `envVarIsDefined`, a pure
@@ -95,7 +95,7 @@ export function isEncryptionAvailable(): boolean {
 }
 
 /** Decrypts the stored key for main-process-only use (injecting into the
- * hermes serve child process's env — see main/index.ts). Returns `undefined`
+ * core's gateway env — see main/index.ts). Returns `undefined`
  * when there is no stored key, or when `safeStorage` encryption is
  * unavailable (in which case any previously-saved ciphertext can't be
  * trusted to decrypt correctly on this machine/session either). Never call

@@ -100,7 +100,10 @@ export function followOpenProjectSessions(): void {
   const sync = (switched = false): void => {
     const project = current
     if (!project) return
-    const fresh = switched && !window.location.hash.startsWith(WORKSPACE_PAGE_HASH)
+    // Спрашивается дважды: пока панель входила в проект, человек мог открыть нашу страницу, и
+    // опоздавший черновик закрыл бы её (приёмка 2.3.2, 2026-12-17).
+    const onOurPage = (): boolean => window.location.hash.startsWith(WORKSPACE_PAGE_HASH)
+    const fresh = switched && !onOurPage()
     if ($gatewayState.get() !== 'open') {
       if (fresh) requestFreshSession()
       return
@@ -111,7 +114,7 @@ export function followOpenProjectSessions(): void {
         console.warn('aecpilot: could not scope sessions to the open project', error)
       })
       .then(() => {
-        if (fresh) requestFreshSession()
+        if (fresh && !onOurPage()) requestFreshSession()
       })
   }
 

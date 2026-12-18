@@ -8,7 +8,7 @@
 // and «Шлюз» needs only this channel.
 
 import { app, BrowserWindow, ipcMain } from 'electron'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 import type { StartAtLoginStatus } from '../shared/ipc'
@@ -19,6 +19,14 @@ export const HIDDEN_ARG = '--hidden'
 
 /** The entry's name; the uninstaller removes it by the same one (`build/installer.nsh`). */
 const ENTRY = { name: 'AECPilot', args: [HIDDEN_ARG] }
+
+/** The server has a logon task of its own: the entry of the window's mode goes with that mode. */
+export function forgetStartAtLogin(preferencesPath: string): void {
+  if (process.platform === 'win32' && app.isPackaged) {
+    app.setLoginItemSettings({ ...ENTRY, path: process.execPath, openAtLogin: false })
+  }
+  rmSync(preferencesPath, { force: true })
+}
 
 export function createStartAtLogin(options: {
   preferencesPath: string

@@ -29,7 +29,7 @@ import { deviceExecEnv } from './exec-env'
 import { runDeviceExec } from './executor'
 import { describeDeviceAction } from './question-text'
 import { readUserDeviceSettings, USER_DEVICE_FILE, writeUserDeviceSettings } from './settings'
-import { namedSource } from './source-guard'
+import { namedSources } from './source-guard'
 
 const SOURCES_TTL_MS = 3000
 /** A command outlives a short break of the connection; after a longer one nobody reads its result. */
@@ -91,10 +91,10 @@ export class UserDeviceService {
         }
       },
       machine: deps.machine,
-      namedSource: (texts) =>
+      namedSources: (texts) =>
         this.sources === null
-          ? SOURCES_UNKNOWN
-          : namedSource(texts, this.sources, deps.host().home, deps.host().env),
+          ? [SOURCES_UNKNOWN]
+          : namedSources(texts, this.sources, deps.host().home, deps.host().env),
       run: runDeviceExec,
       shell: () => this.facts().shell
     })

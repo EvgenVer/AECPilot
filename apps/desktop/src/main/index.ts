@@ -35,7 +35,7 @@ import { installUpdateCheck } from './update-check'
 import { currentRole } from './install-mode'
 import { readAllProfiles, spansAllProfiles } from './all-profiles'
 import { installRoot } from './aec-rag-command'
-import { openServerDoor } from './server-door'
+import { closeServerDoor, openServerDoor } from './server-door'
 import { realDeviceHost } from './user-device/descriptor'
 import { UserDeviceService } from './user-device/service'
 import { createServerTray, type ServerTray } from './server-tray'
@@ -162,7 +162,7 @@ import {
   saveConnection,
   sshSettings
 } from './connection'
-import { readConnectionInput, wsUrlFor, type SshSettings } from './connection-pure'
+import { isLoopbackUrl, readConnectionInput, wsUrlFor, type SshSettings } from './connection-pure'
 import { probeRemoteServer } from './connection-probe-pure'
 import {
   probeSsh,
@@ -209,7 +209,7 @@ import {
 } from './quit-guard-pure'
 import { f12Payload, shouldBlockDevtoolsKey, shouldForwardF12 } from './devtools-block-pure'
 import { createMinimizeToTray, executableIcon } from './minimize-to-tray'
-import { createStartAtLogin, HIDDEN_ARG } from './start-at-login'
+import { createStartAtLogin, forgetStartAtLogin, HIDDEN_ARG } from './start-at-login'
 import { isDevtoolsBlocked, restoreDevtoolsBlocked, setDevtoolsBlocked } from './devtools-block'
 import { installPreviewGuestGuard } from './preview-guest'
 import { preparedJournal } from './prepared-submissions'
@@ -377,6 +377,7 @@ import {
   listIndexExclude,
   listProjectIndex,
   listProjectSources,
+  projectSourceRoots,
   openProject,
   removeSourceFromProject,
   renameProject,
@@ -434,6 +435,17 @@ import { LocalEmbeddings, localKeyEnvSync, localTargetSync } from './local-embed
 import { discardLeftoverBackups } from './backup-archive-pure'
 import { Dictation, dictationInstalled, holdVoiceConfig } from './dictation'
 import { isDictationUpload, requestProfile } from './dictation-pure'
+import { moveRoutinesToInbox } from './inbox-migration'
+import { type RpcSocket, submitAsWindow } from './inbox-reply'
+import { keepTrying, worthRepeating } from './keep-trying'
+import {
+  forgettingKeys,
+  type KeySweepDeps,
+  restForgetsKey,
+  restStoresKey,
+  rpcStoresKey,
+  sweepingKeys
+} from './core-key-sweep'
 import { OpenedProjects } from './opened-projects-pure'
 import {
   downloadedModelId,
@@ -572,15 +584,21 @@ async function syncLocalEmbeddings(): Promise<void> {
 
 /** Задачи 3G.4 (D-157), 3G.46 (D-172): провайдер второго слоя памяти — свой, если
  *  выбран, иначе как у RAG, а тот по умолчанию как у агента. `null` — провайдера нет
- *  (или у своего адреса не выбраны модели), память остаётся как была. */
-function memoryProviderFromProfile(hermesHome: string): MemoryProviderSettings | null {
+ *  (или у своего адреса не выбраны модели, или своя модель ещё не готова): память работает на
+ *  прежних настройках, а если их нет — выключена (`waiting`). */
+function memoryProviderFromProfile(hermesHome: string): {
+  provider: MemoryProviderSettings | null
+  waiting: 'local' | 'any' | null
+} {
   const { agent, choices } = readDataProviderInputs(hermesHome)
   const memory = memoryProvider(
     agent,
     choices,
     localRemoteReason() ? null : localTargetSync(hermesHome)
   )
-  return memory.ok ? memory.settings : null
+  return memory.ok
+    ? { provider: memory.settings, waiting: null }
+    : { provider: null, waiting: memoryEmbedsLocally(choices) ? 'local' : 'any' }
 }
 
 // TODO(Phase 5 / task 5.1): resolved relative to this file's location on
@@ -625,6 +643,8 @@ interface MemoryConfigModule {
     hermesHomeDir: string
     vaultPath: string
     provider: MemoryProviderSettings | null
+    /** Why there is no provider: see `applyMemoryProfile`. */
+    waiting: 'local' | 'any' | null
   }) => {
     changed: boolean
     key: string
@@ -824,7 +844,7 @@ let mcpReloadOwed = false
  * the `reload.mcp` RPC (`confirm: true`, no live session to warn — see
  * `ReloadMcpParams`'s doc comment in shared/gateway/types.ts for why this is
  * needed at all: hermes caches a connected MCP server by name for the life of
- * the `hermes serve` process and does NOT reconnect it just because its
+ * the gateway process and does NOT reconnect it just because its
  * backing data changed underneath it). Still true on 0.20.0, re-measured by
  * `runtime/mcp-project-switch-probe.mjs` (task 1.7.8): their new lazy start
  * from an on-disk schema cache re-fingerprints when the project path in `args`
@@ -910,7 +930,7 @@ async function registerAecSourcesForProject(vaultPath: string): Promise<void> {
     applyMemoryProfile({
       hermesHomeDir: HERMES_HOME_DIR,
       vaultPath,
-      provider: memoryProviderFromProfile(HERMES_HOME_DIR)
+      ...memoryProviderFromProfile(HERMES_HOME_DIR)
     })
   } catch (error: unknown) {
     console.error('aecpilot: could not apply the memory profile for the opened project', error)
@@ -974,7 +994,7 @@ const openedProjects = new OpenedProjects()
 let sessionEpoch = 0
 let ensureSessionPromise: Promise<string> | undefined
 // Task 1.6.B5.23: the profile new/resumed sessions are built against. Undefined
-// means the profile `hermes serve` was launched with, which is the only
+// means the profile the gateway was launched with, which is the only
 // behaviour before batch 5. Their `POST /api/profiles/active` does NOT retarget
 // a running process (their own comment says so) — passing `profile` on
 // session.create/resume is what actually moves a chat to another profile.
@@ -1461,14 +1481,42 @@ let replayWatermark: ReplayWatermark = EMPTY_WATERMARK
 /** Wires a `GatewayClient` for `url` into the app: forwards events/state to
  * every window and attempts the initial connect (tolerating failure — the
  * window still opens, chat just won't be able to connect yet). Shared by the
- * normal `hermes serve` startup path and the `AEC_GATEWAY_URL` e2e override
+ * normal startup path of the core and the `AEC_GATEWAY_URL` e2e override
  * (task 0.16), which points this at a mock gateway instead of spawning
  * `hermes serve`. */
+let oldRoutines: Promise<void> | undefined
+
+/** Routines of version 0.2 on this computer's core report to the Inbox from now on (UR69). */
+function moveOldRoutines(): Promise<void> | undefined {
+  if (coreIsElsewhere() || process.env.AEC_GATEWAY_URL) return undefined
+  oldRoutines ??= moveRoutinesToInbox(
+    join(app.getPath('userData'), 'inbox-migration.json'),
+    async () => {
+      const target = restTarget()
+      if (!target) throw new Error('the core is not connected')
+      return profileNames(target)
+    },
+    (method, path, body) =>
+      hermesRest(restTarget(), path, { method, ...(body === undefined ? {} : { body }) })
+  ).then(
+    (moved) => {
+      if (moved) console.log(`aecpilot: ${moved} routine(s) of version 0.2 report to the Inbox`)
+    },
+    (error: unknown) => {
+      oldRoutines = undefined
+      console.warn('aecpilot: could not point old routines at the Inbox', error)
+    }
+  )
+  return oldRoutines
+}
+
 async function connectGateway(url: GatewayTarget): Promise<void> {
   // SECURITY: the url embeds the gateway auth token. It is remembered HERE, in
   // main, so a re-dial after the machine wakes (task 3.28) has something to
   // dial; it never crosses IPC and is never logged.
   gatewayUrl = url
+  // A client left from an earlier connection would come back by itself and double every event.
+  gateway?.close()
   // `desktopLocal` — only for the gateway of this machine; over SSH it is another's.
   gateway = new GatewayClient(typeof url === 'string' ? { url } : url)
   replayWatermark = EMPTY_WATERMARK
@@ -1535,6 +1583,7 @@ async function connectGateway(url: GatewayTarget): Promise<void> {
     // down; its task is not left «в работе у агента» for good.
     if (state === 'ready' && wasReconnecting) abandonAgentRuns(mainT('tasks.agentRun.lostLink'))
     // Задача T132: ядро на другой машине узнаёт об этом компьютере на каждом соединении.
+    if (state === 'ready') void moveOldRoutines()
     if (state === 'ready') void userDevice?.connected()
     else userDevice?.disconnected()
     // D-201: перезагрузка MCP, которую просили, пока связи не было.
@@ -1661,6 +1710,8 @@ async function revalidateGatewayAfterResume(): Promise<void> {
 
   const url = gatewayUrl
   gateway.close()
+
+  if (coreIsElsewhere()) return connectElsewhere()
 
   for (let attempt = 0; attempt < RESUME_REDIAL_ATTEMPTS; attempt += 1) {
     await connectGateway(url)
@@ -3110,7 +3161,7 @@ ipcMain.handle('project:update-settings', (_event, payload: unknown) => {
 
 // --- MCP servers (tasks 1.6.B2.8–B2.12) ------------------------------------
 // There are NO `mcp.*` JSON-RPC methods — measured, not assumed: server CRUD
-// exists only on the REST surface of the same `hermes serve` process (owner
+// exists only on the REST surface of the same gateway process (owner
 // decision R1 allows REST exactly for gaps like this one).
 //
 // The live connection state is a different source: it rides along on
@@ -3617,7 +3668,16 @@ ipcMain.handle(
       // Task T99: a turn the person starts is «the agent's request» of the task journal.
       noteAgentTurn(method, params)
       await ensureSecretFilter(method, params)
-      const value = await gateway.request(method as never, params, timeoutMs)
+      const socket = gateway
+      const call = (): Promise<unknown> => socket.request(method as never, params, timeoutMs)
+      const value = rpcStoresKey(method)
+        ? await sweepingKeys(
+            keySweep(((params as { profile?: unknown } | null)?.profile as string) ?? null),
+            call
+          )
+        : method === 'prompt.submit' && sshGatewayActive()
+          ? await submitAsWindow(socket as unknown as RpcSocket, call)
+          : await call()
       // D-195: профиль специалиста, созданный их окном, получает плагин до того,
       // как ядро начнёт его обслуживать и загрузит его плагины; 3J.4 — SOUL.
       if (method === 'profiles.create') {
@@ -3738,6 +3798,22 @@ async function captureCredentialWrite(write: {
   return { ok: true }
 }
 
+/** Stage 6 review: a key inside another request — the core stores it itself, in plain text; it is
+ *  moved to our store right after (`core-key-sweep.ts`). Our store feeds only our own core. */
+function keySweep(profile: null | string): KeySweepDeps {
+  if (coreIsElsewhere()) throw new Error(mainT('providerKey.coreElsewhere'))
+  if (!isEncryptionAvailable()) throw new Error(mainT('providerKey.noSafeStorage'))
+  const query = profile ? `?profile=${encodeURIComponent(profile)}` : ''
+  return {
+    ask: (method, path, body) =>
+      hermesRest(restTarget(), path + query, { method, ...(body === undefined ? {} : { body }) }),
+    store: setProviderKey,
+    stored: storedProviderKeyNames,
+    restart: restartBackend,
+    notStored: () => mainT('providerKey.noSafeStorage')
+  }
+}
+
 /** Task T128 (UR75): a variable the core's catalog does not know is the person's own, and its
  *  value is kept encrypted whatever the name ends with. No answer — kept encrypted too. */
 async function isPersonsVariable(name: string): Promise<boolean> {
@@ -3824,6 +3900,9 @@ ipcMain.handle(
     }
 
     try {
+      // The person may have moved to another machine's core while this request waited above, and
+      // the routes refused for the two are not the same.
+      checkRestCall(payload?.method, payload?.path, { remoteCore: filesAreRemote() })
       const target = restTarget()
       const ask = (restPath: string): Promise<unknown> =>
         hermesRest(target, restPath, {
@@ -3838,7 +3917,11 @@ ipcMain.handle(
           ? await readAllProfiles(method, path, await profileNames(target), (_name, page) =>
               ask(page)
             )
-          : await ask(path)
+          : restStoresKey(method, path, body)
+            ? await sweepingKeys(keySweep(requestProfile(path)), () => ask(path))
+            : restForgetsKey(method, path, body) && !coreIsElsewhere()
+              ? await forgettingKeys(keySweep(requestProfile(path)), () => ask(path))
+              : await ask(path)
       // Task T90: the archive this backup writes is the only one `save:backup` will take.
       const archive = (result as { archive?: unknown } | null)?.archive
       if (startsBackup && typeof archive === 'string') backupsThisRun.add(archive)
@@ -3916,7 +3999,36 @@ interface ReconnectOutcome {
   sshError?: string
 }
 
+/** Grows with every connection the person chose: an older one stops trying. */
+let connectionChoice = 0
+
+/** The connection of another machine at the start of the program, and after sleep: repeated while
+ *  the machine is out of reach. A refusal stops it — the window shows the reason. */
+function connectElsewhere(): Promise<void> {
+  const choice = connectionChoice
+  return keepTrying(
+    async () => {
+      if (gatewayState === 'ready') return 'done'
+      const remote = remoteTarget()
+      if (remote) {
+        await connectGateway(wsUrlFor(remote.baseUrl, remote.token))
+        return gatewayReady() ? 'done' : 'again'
+      }
+      await stopCoreGateway()
+      if (choice !== connectionChoice) return 'done'
+      const outcome = await connectViaSsh()
+      if (!outcome.ok) return worthRepeating(outcome.sshError) ? 'again' : 'done'
+      return gatewayReady() ? 'done' : 'again'
+    },
+    () => choice === connectionChoice && !quitting && coreIsElsewhere()
+  )
+}
+
+/** Read after an `await`, where the compiler still believes the check made before it. */
+const gatewayReady = (): boolean => gatewayState === 'ready'
+
 async function reconnectForConnection(): Promise<ReconnectOutcome> {
+  connectionChoice += 1
   abandonAgentRuns(mainT('tasks.agentRun.lostLink'))
   // Команды здешнего компьютера по просьбе прежней машины дальше не нужны никому (T132).
   userDevice?.stop()
@@ -3940,6 +4052,9 @@ async function reconnectForConnection(): Promise<ReconnectOutcome> {
     // SECURITY: адрес сокета несёт токен. Он собирается здесь и здесь же
     // остаётся — ни в журнал, ни через IPC он не уходит (см. `app-log`).
     await connectGateway(wsUrlFor(remote.baseUrl, remote.token))
+    if (!gatewayReady() && isLoopbackUrl(remote.baseUrl)) {
+      return { ok: false, error: mainT('connection.serverNeedsSsh') }
+    }
     return { ok: true }
   }
 
@@ -4022,7 +4137,7 @@ async function restartBackendNow(
   },
   options: { keepConnection?: boolean } = {}
 ): Promise<{ ok: boolean; restarted: boolean; error?: string }> {
-  // AEC_GATEWAY_URL (task 0.16 e2e mode): no hermes serve process is running
+  // AEC_GATEWAY_URL (task 0.16 e2e mode): no core of ours is running
   // to restart — settings are saved, but nothing to reconnect.
   if (process.env.AEC_GATEWAY_URL) {
     return { ok: true, restarted: false }
@@ -4050,6 +4165,8 @@ async function restartBackendNow(
       // Task T99: also when this run started in another mode and the server never came up.
       await prepareWorkbenchAgentServer(HERMES_HOME_DIR)
     }
+    // The person moved to another machine's core while this one was stopping.
+    if (coreIsElsewhere()) return { ok: true, restarted: false }
     await startLocalGateway({ ensureGateway, stopGateway, ticketRuntime }, () => buildAgentEnv())
     sessionId = undefined
     sessionEpoch += 1
@@ -4856,16 +4973,33 @@ async function readServerSourceFolders(project: string): Promise<string[]> {
   throw new Error('the project on the server did not answer')
 }
 
+/** The sources of each project as last read: a project file being written, or a drive that went
+ * away, does not make the check forget them. */
+const knownSourceRoots = new Map<string, string[]>()
+
+function sourceRootsOf(vaultPath: string): string[] {
+  try {
+    const roots = projectSourceRoots(vaultPath)
+    if (roots.length > 0 || !knownSourceRoots.has(vaultPath) || existsSync(vaultPath)) {
+      knownSourceRoots.set(vaultPath, roots)
+    }
+  } catch (error: unknown) {
+    if (!knownSourceRoots.has(vaultPath)) throw error
+  }
+  return knownSourceRoots.get(vaultPath) ?? []
+}
+
 /** Task T132: the connected source folders a command on this computer must not touch unasked —
- * of every project opened here, and of the one open on the server (a network folder has one name
+ * of every project ever opened here, and of the one open on the server (a network folder has one name
  * on both machines). A folder is known by its real path too. Rejects when the server's list was
- * never read: the person is asked then. */
+ * never read, or a project file here cannot be: the person is asked then. */
 async function allSourceFolders(): Promise<string[]> {
-  const projects = new Set(loadRecents().map(({ vaultPath }) => vaultPath))
+  const projects = new Set([
+    ...loadRecents().map(({ vaultPath }) => vaultPath),
+    ...knownProjectFolders()
+  ])
   if (currentProject && !filesAreRemote()) projects.add(currentProject.vaultPath)
-  const roots = [...projects].flatMap((vaultPath) =>
-    listProjectSources(vaultPath).map(({ root_path: root }) => root)
-  )
+  const roots = [...projects].flatMap(sourceRootsOf)
   const local = [...roots, ...(await Promise.all(roots.map(realSourceFolder)))]
   const remote =
     filesAreRemote() && currentProject
@@ -5021,7 +5155,12 @@ ipcMain.handle('connection:test', async (_event, input: unknown) => {
     return {
       ok: false,
       reachable: false,
-      error: error instanceof Error ? error.message : String(error)
+      // The tunnel a person of 0.2 kept to the server by hand: that server takes no token now.
+      error: isLoopbackUrl(request.remoteUrl ?? '')
+        ? mainT('connection.serverNeedsSsh')
+        : error instanceof Error
+          ? error.message
+          : String(error)
     }
   }
 })
@@ -7005,6 +7144,10 @@ app
         .catch((error: unknown) => console.error('aecpilot: leftover backups FAIL', error))
     }
 
+    if (app.isPackaged && currentRole() !== 'server') {
+      void loadHermesEnvModule().then(({ HERMES_BIN }) => closeServerDoor(HERMES_BIN))
+    }
+
     // AEC_SMOKE: fast UI-only smoke test — skip the hermes backend entirely.
     if (process.env.AEC_SMOKE !== '1') {
       // AEC_GATEWAY_URL (task 0.16, Playwright e2e): point the gateway
@@ -7013,7 +7156,7 @@ app
       const remote = remoteTarget()
 
       if (process.env.AEC_GATEWAY_URL) {
-        console.warn('aecpilot: AEC_GATEWAY_URL override active — skipping hermes serve')
+        console.warn('aecpilot: AEC_GATEWAY_URL override active — skipping the core')
         // The mock answers the wire this installation's core would: canonical dials it like
         // the gateway — subprotocol and a fresh one-use ticket per attempt.
         const mockUrl = process.env.AEC_GATEWAY_URL
@@ -7027,11 +7170,11 @@ app
         // SSH и первый запуск ядра там занимают до минуты, а чинить настройку можно только из
         // окна.
         console.log('aecpilot: connecting over ssh')
-        void connectViaSsh()
+        void connectElsewhere()
       } else if (remote) {
         // Задача 3.12: ядро на другой машине — свой процесс не нужен.
         console.log('aecpilot: connecting to a remote gateway')
-        await connectGateway(wsUrlFor(remote.baseUrl, remote.token))
+        void connectElsewhere()
       } else if (currentRole() === 'client') {
         // Задача T31: в установке «только приложение» ядра на диске нет — поднимать
         // нечего. Окно открывается и ведёт к настройке подключения к серверу.
@@ -7082,7 +7225,11 @@ app
           if (currentRole() === 'server') {
             const { HERMES_BIN, gatewayLockDir } = await loadHermesEnvModule()
             // The permanent token of 0.2: nothing accepts it any more.
-            rmSync(join(app.getPath('userData'), 'server-token.json'), { force: true })
+            try {
+              rmSync(join(app.getPath('userData'), 'server-token.json'), { force: true })
+            } catch (error: unknown) {
+              console.warn('aecpilot: the token file of version 0.2 stays', error)
+            }
             openServerDoor({
               hermesBin: HERMES_BIN,
               hermesHome: HERMES_HOME_DIR,
@@ -7157,7 +7304,11 @@ app
       // Задача T35.2: ярлык AECPilot, запущенный поверх работающего сервера, открывает
       // его окно ключей — второй сервер всё равно не поднимется (замок выше), а значок
       // в трее Windows часто спрятан за стрелкой.
-      app.on('second-instance', openServerKeys)
+      // A sign-in entry left from the window's mode is not the person asking for it.
+      app.on('second-instance', (_event, argv) => {
+        if (!argv.includes(HIDDEN_ARG)) openServerKeys()
+      })
+      forgetStartAtLogin(join(app.getPath('userData'), 'start-at-login.json'))
       serverTray.setState(localGatewayEndpoint() ? 'running' : 'failed')
       console.log(`aecpilot: server mode, gateway ${localGatewayEndpoint() ? 'up' : 'DOWN'}`)
       // Задачи T33/T34: проект сервера — рабочая папка его ядра.

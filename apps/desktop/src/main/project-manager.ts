@@ -331,6 +331,15 @@ export function listProjectSources(vaultPath: string): ProjectSource[] {
   return result.ok ? result.config.sources : []
 }
 
+/** The source folders of *vaultPath* for a check that must not miss one (task T132): a project
+ * folder that is gone has none; a `project.json` that is there but cannot be read throws. */
+export function projectSourceRoots(vaultPath: string): string[] {
+  const result = readProjectConfigFile(vaultPath)
+  if (result.ok) return result.config.sources.map(({ root_path: root }) => root)
+  if (existsSync(join(vaultPath, '.aecpilot', 'project.json'))) throw new Error(result.error)
+  return []
+}
+
 // docs/history/specs/workspace-sources.md § Data schemas: settings.scan_interval_s
 // default. Only used as a fallback if project.json can't be read right after
 // it was just opened/created — the schema itself requires the field once the

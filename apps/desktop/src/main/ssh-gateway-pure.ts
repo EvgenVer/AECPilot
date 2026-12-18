@@ -93,8 +93,9 @@ function wrap(shell: RemoteShell, line: string): string {
   // such folder on PATH.
   if (shell === 'posix') return `sh -c ${shellQuote(`PATH="$HOME/.local/bin:$PATH"; ${line}`)}`
   // OpenSSH for Windows already runs a cmd login as `cmd /c "<line>"`. PowerShell gets the line in
-  // single quotes, where neither `$` nor `&` mean anything, and hands it to cmd.
-  return shell === 'cmd' ? line : `cmd /c '${line.split("'").join("''")}'`
+  // single quotes, where neither `$` nor `&` mean anything, and hands it to cmd. Typographic
+  // quotes close such a string as well as `'` does, so each is doubled.
+  return shell === 'cmd' ? line : `cmd /c '${line.replace(/['\u2018-\u201b]/g, '$&$&')}'`
 }
 
 /** Seconds `gateway attach` may take there; the first call after an update prepares the install. */

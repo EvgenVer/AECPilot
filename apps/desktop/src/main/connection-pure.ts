@@ -24,8 +24,8 @@ export type ConnectionMode = 'local' | 'remote' | 'ssh'
 export type TokenEncoding = 'none' | 'plain' | 'safe'
 
 /** Настройка ssh-подключения. Секрета здесь нет: путь к ключу — это путь, а не
- * ключ, и в окно он ходит свободно. Токен для ssh не хранится вовсе — ядро на
- * той машине поднимаем мы и токен назначаем сами, новый на каждый раз. */
+ * ключ, и в окно он ходит свободно. Токена у ssh нет: одноразовые
+ * билеты выдаёт ядро той машины (решение 0030). */
 export interface SshSettings {
   host: string
   user: string
@@ -263,8 +263,17 @@ export function serializeStoredConnection(stored: StoredConnection): string {
  * «ещё не заполнено». */
 export function connectionReady(stored: StoredConnection): boolean {
   if (stored.mode === 'local') return true
-  // Для ssh хватает имени машины: токен там наш собственный, а всё остальное
+  // Для ssh хватает имени машины: билеты выдаёт ядро той машины, а всё остальное
   // ssh возьмёт из настройки человека — он для того её и вёл.
   if (stored.mode === 'ssh') return stored.ssh.host !== ''
   return stored.remoteUrl !== '' && stored.tokenEncoding !== 'none'
+}
+
+/** An address on this very computer: the near end of a tunnel somebody keeps. */
+export function isLoopbackUrl(url: string): boolean {
+  try {
+    return /^(?:localhost|127(?:\.\d+){3}|\[::1\])$/i.test(new URL(url).hostname)
+  } catch {
+    return false
+  }
 }

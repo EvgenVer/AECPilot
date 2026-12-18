@@ -84,6 +84,12 @@ describe('the attach command', () => {
     expect(quoted).not.toMatch(/[^\\']'; calc/)
   })
 
+  // Stage 6 review (S5): PowerShell closes a single-quoted string with these as well.
+  it('typographic quotes do not end the line PowerShell reads', () => {
+    const line = attachCommand('powershell', { ...TARGET, remoteHermesPath: 'C:\\O\u2019N; calc' })
+    expect(line).toContain('O\u2019\u2019N')
+  })
+
   it('tickets come from the core the attach found', () => {
     expect(ticketsCommand('cmd', TARGET, { kind: 'server' })).toBe(
       'call .aecpilot\\core.cmd --profile default gateway tickets --serve --json'

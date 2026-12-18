@@ -2019,8 +2019,11 @@ test('a gateway token never reaches the window and never lands in plain text', a
   )
   expect(saved.ok, saved.error ?? '').toBe(true)
 
-  // Первое обещание задачи: окну токен не отдаётся ни в каком виде.
-  const view = await page.evaluate(() => window.aecpilot.getConnection())
+  // Первое обещание задачи: окну токен не отдаётся ни в каком виде. С T131 сохранённое и
+  // действующее подключение — два разных ответа; токен не показывает ни один.
+  const live = await page.evaluate(() => window.aecpilot.getConnection())
+  expect(JSON.stringify(live)).not.toContain(TOKEN)
+  const view = await page.evaluate(() => window.aecpilot.getSavedConnection())
   expect(JSON.stringify(view)).not.toContain(TOKEN)
   expect(view.remoteTokenSet).toBe(true)
   expect(view.remoteTokenPreview).toBe('••••7d6c')

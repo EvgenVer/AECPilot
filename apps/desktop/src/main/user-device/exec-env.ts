@@ -17,6 +17,7 @@ const WITHHELD = [
   /PASSWD/i,
   /CREDENTIAL/i,
   /(^|_)(API)?KEY(_|$)/i,
+  /KEYS?$/i,
   /(^|_)(PASS|PAT|PWD|AUTH|DSN)$/i,
   /^HERMES_/i,
   /^AEC_/i,

@@ -113,7 +113,6 @@ const ru = {
   'common.fileTooLargeToView': 'Файл слишком велик для просмотра',
   'common.indexingAlreadyRunning': 'Индексация уже идёт',
   'common.noGatewayLc': 'нет связи со шлюзом',
-  'common.emptyPath': 'Пустой путь',
   'common.noCoreConnectionLc': 'нет связи с ядром',
   'common.coreStillStarting':
     'Ядро всё ещё запускается — повторите через минуту. Если не поможет, перезапустите приложение',
@@ -217,9 +216,6 @@ const ru = {
 
   // --- Предпросмотр, файлы, сохранение --------------------------------------
   'preview.fileGone': 'Файла нет на диске — возможно, он был удалён или переименован',
-  'preview.rasterOnly': 'Предпросмотр умеет только растровые картинки',
-  'preview.imageTooLarge': (megabytes: number) =>
-    `Картинка больше ${megabytes} МБ — откройте её в проводнике`,
   'preview.readFailed': (message: string) => `Не удалось прочитать файл: ${message}`,
   'preview.remoteNoWatch': 'Файлы на машине ядра — следить за ними отсюда нечем',
   'preview.watchFailed': (message: string) => `Не удалось начать слежение: ${message}`,
@@ -229,8 +225,6 @@ const ru = {
   'preview.guestNotFound': 'Гость предпросмотра не найден',
   'preview.captureFailed': (message: string) => `Не удалось снять предпросмотр: ${message}`,
   'preview.captureEmpty': 'Снимок предпросмотра пуст',
-  'preview.outsideProject':
-    'Предпросмотр показывает только файлы внутри рабочей папки проекта. Этот файл лежит за её пределами — откройте его в проводнике.',
   'preview.externalOnly':
     'В браузере открывается только страница проекта, выбранный вами файл или то, что предпросмотр сам выгрузил',
   'preview.watchOutside': 'Следить можно только за файлом внутри проекта или выбранным в диалоге',
@@ -251,7 +245,6 @@ const ru = {
   'files.notFoundOnCore': 'Файл не найден на машине ядра',
   'files.readFailedOnCore': (text: string) => `Не удалось прочитать файл на машине ядра: ${text}`,
   'files.badFileAnswer': 'Ядро вернуло файл в непонятном виде',
-  'files.badImageAnswer': 'Ядро вернуло картинку в непонятном виде',
   'saveOut.remoteRefused':
     'Эта картинка лежит в интернете. Откройте её ссылку в браузере и сохраните ' +
     'оттуда — приложение не скачивает файлы по сети вместо окна.',
@@ -433,7 +426,6 @@ const ru = {
   'gateway.backupRemote':
     'Резервная копия создаётся на компьютере, где работает агент. Сохраните её там: ' +
     'откройте «Настройки → Резервная копия» в приложении на сервере.',
-  'yolo.noLiveSession': 'нет живой сессии — YOLO переключается только в её пределах',
   'secretFilter.notLoaded':
     'Фильтр секретов не загрузился, поэтому ход не отправлен: без него агент мог бы ' +
     'передать ключ или пароль наружу. Перезапустите приложение. Если повторится — ' +
@@ -452,7 +444,9 @@ const ru = {
   'providerKey.invalidValue':
     'Значение ключа не подходит: пустое, слишком длинное или с переводом строки.',
   'connection.noMachine': 'Не указана машина, к которой подключаться',
-  'connection.tunnelNoConnect': 'Туннель поднялся, но подключение не состоялось',
+  'connection.serverNeedsSsh':
+    'Ядро по этому адресу не отвечает. Если это ваш сервер AECPilot: с версии 0.3 вход на него — ' +
+    'по SSH, без адреса и токена. Выберите «SSH» и укажите имя сервера.',
   'connection.badAddress': 'Адрес не похож на адрес сервера',
   'connection.unreachable': (why: string) => `Сервер по этому адресу не отвечает: ${why}`,
   'connection.noToken': 'Токен не задан',
@@ -680,7 +674,6 @@ const en: Catalog = {
   'common.fileTooLargeToView': 'The file is too large to view',
   'common.indexingAlreadyRunning': 'Indexing is already running',
   'common.noGatewayLc': 'no connection to the gateway',
-  'common.emptyPath': 'Empty path',
   'common.noCoreConnectionLc': 'no connection to the core',
   'common.coreStillStarting':
     'The core is still starting — try again in a minute. If that does not help, restart the app',
@@ -779,9 +772,6 @@ const en: Catalog = {
   'window.tabBroken': 'tab id is malformed',
 
   'preview.fileGone': 'The file is not on disk — it may have been deleted or renamed',
-  'preview.rasterOnly': 'Preview only supports raster images',
-  'preview.imageTooLarge': (megabytes) =>
-    `The image is larger than ${megabytes} MB — open it in File Explorer`,
   'preview.readFailed': (message) => `Could not read the file: ${message}`,
   'preview.remoteNoWatch': 'The files are on the core’s machine — they cannot be watched from here',
   'preview.watchFailed': (message) => `Could not start watching: ${message}`,
@@ -791,8 +781,6 @@ const en: Catalog = {
   'preview.guestNotFound': 'Preview guest not found',
   'preview.captureFailed': (message) => `Could not capture the preview: ${message}`,
   'preview.captureEmpty': 'The preview snapshot is empty',
-  'preview.outsideProject':
-    'Preview only shows files inside the project’s working folder. This file is outside it — open it in File Explorer.',
   'preview.externalOnly':
     'Only the project page, a file you picked, or something the preview exported itself can be opened in the browser',
   'preview.watchOutside':
@@ -816,7 +804,6 @@ const en: Catalog = {
   'files.notFoundOnCore': 'File not found on the core’s machine',
   'files.readFailedOnCore': (text) => `Could not read the file on the core’s machine: ${text}`,
   'files.badFileAnswer': 'The core returned the file in an unrecognizable form',
-  'files.badImageAnswer': 'The core returned the image in an unrecognizable form',
   'saveOut.remoteRefused':
     'This image is on the internet. Open its link in the browser and save it ' +
     'from there — the app does not download files over the network in place of the dialog.',
@@ -988,7 +975,6 @@ const en: Catalog = {
   'gateway.backupRemote':
     'A backup is made on the computer the agent runs on. Save it there: ' +
     'open Settings → Backup in the app on the server.',
-  'yolo.noLiveSession': 'no live session — YOLO can only be toggled within one',
   'secretFilter.notLoaded':
     'The secret filter did not load, so the turn was not sent: without it the agent could ' +
     'pass a key or password outside. Restart the app. If it repeats — ' +
@@ -1006,7 +992,9 @@ const en: Catalog = {
     'AECPilot server — the notification area icon → “Model keys…”.',
   'providerKey.invalidValue': 'The key value does not fit: empty, too long or with a line break.',
   'connection.noMachine': 'No machine to connect to is specified',
-  'connection.tunnelNoConnect': 'The tunnel is up, but the connection failed',
+  'connection.serverNeedsSsh':
+    'No core answers at this address. If it is your AECPilot server: since version 0.3 you sign in ' +
+    'to it over SSH, without an address or a token. Choose “SSH” and name the server.',
   'connection.badAddress': 'The address does not look like a server address',
   'connection.unreachable': (why) => `No server answers at this address: ${why}`,
   'connection.noToken': 'The token is not set',

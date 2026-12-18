@@ -82,9 +82,9 @@ flowchart LR
 | Выход из приложения | `gateway stop` (ядро дожидается хода и закрывает базы), не kill |
 
 На каком протоколе окно говорит с ядром, решает `coreWire` (`core-gateway-pure.ts`):
-канонический (билеты) — у полной установки со своим ядром и у мок-шлюза e2e, который её
-изображает; сервер, клиент сервера, удалённое ядро и SSH — прежний протокол `serve`
-(мок — тоже, когда задано `AEC_GATEWAY_WIRE=legacy`). Окно узнаёт это из
+канонический (билеты) — у полной установки, у сервера, у подключения по SSH и у мок-шлюза
+e2e; прежний протокол — только у отдельного Hermes старше 1.0, подключённого по адресу и
+токену (и у мока, когда задано `AEC_GATEWAY_WIRE=legacy`). Окно узнаёт это из
 `connection:get` и строит адрес-заглушку с `native_dial`, по которому их клиент
 (`HermesGateway`) переходит на канонический протокол поверх нашего моста. REST к шлюзу
 несёт билет в заголовке `X-Hermes-Gateway-Ticket`; маршруты расписаний и боковой панели
@@ -179,7 +179,7 @@ T90, UR57), а оставшиеся после сбоя — при следую�
 - `connection:probe` спрашивает у адреса сервера только `/api/status` и без токена
   (`connection-probe-pure.ts`). Это нужно форме удалённого подключения донора до того, как
   человек ввёл токен:
-  - ответ 401 или статус в JSON — значит, это наш сервер и вход по токену;
+  - ответ 401 или статус в JSON — значит, это шлюз Hermes и вход по токену;
   - любой другой ответ (страница 404, HTML) — сервер есть, но способ входа неизвестен.
 
 «Сохранить» у картинки в ленте (`save:image`, `save-out-pure.ts`) скачивает её только с
@@ -334,6 +334,9 @@ YAML (пакет `yaml`), а результат разбирается зано�
 | `apps/desktop/src/main/dictation.ts`, `dictation-pure.ts` | диктовка: модель, согласие, граница голоса в конфигах |
 | `apps/desktop/src/main/permission-policy.ts` | какие разрешения страницы проходят; микрофон — на одно нажатие |
 | `apps/desktop/src/main/server-tray.ts`, `server-door.ts`, `server-keys-window.ts` | роль сервера: трей, файл входа для клиентов по SSH, окно ключей |
+| `apps/desktop/src/main/ssh-gateway-pure.ts` | разговор с шлюзом другой машины по SSH: найти, спросить билет, понять отказ |
+| `apps/desktop/src/main/user-device/` | работа агента сервера на этом компьютере: режимы и разрешения (`authority.ts`), папки-источники в тексте команды (`source-guard.ts`), запуск Git Bash (`executor.ts`) — [путь команды](../flows/agent-on-this-computer.md) |
+| `apps/desktop/src/main/minimize-to-tray.ts`, `start-at-login.ts` | трей и «Запуск вместе с Windows» |
 | `apps/desktop/src/main/core-gateway.ts`, `local-gateway.ts`, `local-gateway-python.ts` | единый шлюз ядра: `ensure`, `stop`, билеты |
 | `apps/desktop/src/main/data-root-pure.ts` | раскладка `<root>/data` установленной программы |
 

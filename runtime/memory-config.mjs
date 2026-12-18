@@ -277,6 +277,13 @@ export function readMem0Json(hermesHomeDir) {
   }
 }
 
+/** Whether the blocks in `mem0.json` may go on working while the chosen provider cannot. */
+function keepsMemoryBlocks(existing, waiting) {
+  const address = existing?.oss?.embedder?.config?.openai_base_url;
+  if (typeof address !== "string" || !existing.oss.llm || !existing.oss.vector_store) return false;
+  return waiting !== "local" || /^http:\/\/(?:127\.0\.0\.1|localhost)[:/]/.test(address);
+}
+
 /**
  * Задача 5.2 — привести профиль в состояние, описанное спекой, под открытый
  * проект. Идемпотентно: зовётся при каждом открытии проекта.
@@ -288,7 +295,13 @@ export function readMem0Json(hermesHomeDir) {
  * Возвращает `{ changed, key }`. `changed` — правда, если что-то на диске
  * действительно изменилось: вызывающему это нужно, чтобы не дёргать ядро зря.
  */
-export function applyMemoryProfile({ hermesHomeDir, vaultPath, env = process.env, provider = null }) {
+export function applyMemoryProfile({
+  hermesHomeDir,
+  vaultPath,
+  env = process.env,
+  provider = null,
+  waiting = null,
+}) {
   const key = projectMemoryKey(vaultPath);
   const configPath = path.join(hermesHomeDir, "config.yaml");
   const mem0Path = path.join(hermesHomeDir, "mem0.json");
@@ -302,6 +315,18 @@ export function applyMemoryProfile({ hermesHomeDir, vaultPath, env = process.env
   } catch {
     // Конфига ещё нет — ядро создаст свой при старте, наш ключ его переживёт:
     // слияние текстовое и дописывает секцию, а не переписывает файл.
+  }
+
+  // Stage 6 review (UR70, C10): the chosen provider cannot work yet — the model of this computer
+  // is still downloading, models are not named. The blocks already there stay; without suitable
+  // ones the second layer is OFF, never OpenAI's defaults: facts would leave for an address
+  // nobody chose. «local» keeps only vectors made on this computer.
+  const existing = readMem0Json(hermesHomeDir);
+  const keeps = waiting !== null && keepsMemoryBlocks(existing, waiting);
+  if (waiting !== null && !keeps) {
+    const off = mergeMemoryProviderIntoConfigYaml(yamlText, '""');
+    if (off.changed) fs.writeFileSync(configPath, off.text, "utf-8");
+    return { changed: off.changed, key };
   }
 
   const merged = mergeMemoryProviderIntoConfigYaml(yamlText);
@@ -320,13 +345,14 @@ export function applyMemoryProfile({ hermesHomeDir, vaultPath, env = process.env
     changed = true;
   }
 
-  const existing = readMem0Json(hermesHomeDir);
   const next = {
-    ...buildMem0Json(existing, {
-      baseUrl: coreEndpoint(env),
-      vectorPath: vectorStorePath(hermesHomeDir),
-      provider,
-    }),
+    ...(keeps
+      ? { ...existing, mode: "oss", sync_max_chars: SYNC_MAX_CHARS }
+      : buildMem0Json(existing, {
+          baseUrl: coreEndpoint(env),
+          vectorPath: vectorStorePath(hermesHomeDir),
+          provider,
+        })),
     user_id: key,
   };
   const text = JSON.stringify(next, null, 2) + "\n";
