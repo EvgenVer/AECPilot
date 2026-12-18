@@ -22,10 +22,46 @@ const MAX_ROWS = 20_000
  *  Excel помнит, а человеку они не нужны. */
 const MAX_COLUMNS = 200
 
+/** Sheet parts the viewer never shows. Skipping them is what opens the agent's books
+ *  (T137): openpyxl names the parts by absolute paths (`/xl/tables/table1.xml`), exceljs
+ *  4.4.0 looks them up by relative ones and throws. It also spares a sheet with a rule on
+ *  a million empty cells, which exceljs unrolls cell by cell. */
+const IGNORED_NODES = [
+  'tableParts',
+  'drawing',
+  'picture',
+  'dataValidations',
+  'conditionalFormatting',
+  'extLst'
+]
+
+/** The part of exceljs's parsed package `withoutUnreadParts` touches. */
+interface ParsedPackage {
+  drawings?: Record<string, unknown>
+  worksheetRels?: ({ Type?: string }[] | undefined)[]
+}
+
+/** Comments have no node to ignore: exceljs reaches them through the sheet's relationships,
+ *  so only the hyperlinks stay there. `reconcile` is not in exceljs's types; its version is
+ *  pinned, and `sheet-read-agent-books.test.ts` fails if it moves. */
+function withoutUnreadParts(xlsx: import('exceljs').Xlsx): void {
+  const inner = xlsx as unknown as {
+    reconcile: (model: ParsedPackage, options: unknown) => void
+  }
+  const reconcile = inner.reconcile.bind(xlsx)
+  inner.reconcile = (model, options) => {
+    model.drawings = {}
+    model.worksheetRels = model.worksheetRels?.map((rels) =>
+      rels?.filter((rel) => rel.Type?.endsWith('/hyperlink'))
+    )
+    reconcile(model, options)
+  }
+}
+
 /** Значение ячейки как строка. exceljs отдаёт разнородное: число, дату,
  *  объект формулы с кешем, объект форматированного текста. Показываем то, что
  *  человек увидел бы в Excel, а не внутреннее представление. */
-function cellText(value: unknown): string {
+function cellText(value: unknown, formula?: string): string {
   if (value === null || value === undefined) return ''
   if (value instanceof Date) {
     // Дата без времени — обычный случай в ведомостях; время показывается,
@@ -36,14 +72,19 @@ function cellText(value: unknown): string {
   if (typeof value === 'object') {
     const record = value as Record<string, unknown>
     // Формула: показываем посчитанное значение, а не саму формулу — сверяют
-    // цитату, а не пересчитывают книгу.
-    if ('result' in record) return cellText(record.result)
+    // цитату, а не пересчитывают книгу. A book the agent wrote and Excel never saved has
+    // no counted values: there the formula itself is shown, not an empty cell (T137).
+    if ('formula' in record || 'sharedFormula' in record) {
+      return record.result === undefined || record.result === null
+        ? `=${String(record.formula ?? formula ?? '')}`
+        : cellText(record.result)
+    }
     if ('richText' in record && Array.isArray(record.richText)) {
       return record.richText.map((part) => String((part as { text?: string }).text ?? '')).join('')
     }
-    if ('text' in record) return String(record.text)
+    if ('text' in record) return cellText(record.text)
     if ('error' in record) return String(record.error)
-    if ('hyperlink' in record) return String(record.text ?? record.hyperlink)
+    if ('hyperlink' in record) return String(record.hyperlink)
     return ''
   }
   return String(value)
@@ -76,7 +117,9 @@ export async function readSheetsFromBuffer(bytes: Buffer): Promise<SheetReadResu
   if (refusal) return tooBig(refusal)
   // Приведение из-за собственных типов exceljs: их `Buffer` объявлен старой
   // формой, без параметра. Значение то же самое.
-  return readWorkbook((workbook) => workbook.xlsx.load(bytes as unknown as ArrayBuffer))
+  return readWorkbook((workbook) =>
+    workbook.xlsx.load(bytes as unknown as ArrayBuffer, { ignoreNodes: IGNORED_NODES })
+  )
 }
 
 async function readWorkbook(
@@ -84,6 +127,7 @@ async function readWorkbook(
 ): Promise<SheetReadResult> {
   const ExcelJS = await import('exceljs')
   const workbook = new ExcelJS.default.Workbook()
+  withoutUnreadParts(workbook.xlsx)
 
   try {
     await load(workbook)
@@ -113,7 +157,7 @@ async function readWorkbook(
         // в простой сетке заголовок «Наименование» повторился бы трижды подряд
         // и выглядел бы как ошибка. Значение остаётся только в левой верхней.
         const slave = cell.isMerged && cell.master.address !== cell.address
-        cells.push(slave ? '' : cellText(cell.value))
+        cells.push(slave ? '' : cellText(cell.value, cell.formula))
       }
       rows.push(cells)
     }
