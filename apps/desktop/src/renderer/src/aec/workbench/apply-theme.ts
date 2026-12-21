@@ -2,6 +2,8 @@
 // (`publish-theme.ts`). Without a main window yet (opened alone in a test) it follows the
 // system's light or dark.
 
+import { useSyncExternalStore } from 'react'
+
 import type { WorkbenchTheme } from '../../../../shared/workbench'
 
 export function applyTheme(root: HTMLElement, theme: WorkbenchTheme): void {
@@ -21,4 +23,17 @@ export function followMainWindowTheme(root: HTMLElement = document.documentEleme
   }
   void api.workbenchTheme().then((theme) => (theme ? applyTheme(root, theme) : fallback()))
   return api.onWorkbenchTheme((theme) => applyTheme(root, theme))
+}
+
+function followClass(changed: () => void): () => void {
+  const watch = new MutationObserver(changed)
+  watch.observe(document.documentElement, { attributeFilter: ['class'] })
+  return () => watch.disconnect()
+}
+
+/** Whether the window is dark now, for what does not read the theme from CSS (Excalidraw). */
+export function useDark(): boolean {
+  return useSyncExternalStore(followClass, () =>
+    document.documentElement.classList.contains('dark')
+  )
 }

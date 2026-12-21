@@ -5,13 +5,16 @@
 import { useEffect, useState } from 'react'
 
 import { Button } from '../../donor/components/ui/button'
-import { useAecT } from '../../shared/i18n'
+import { useAecT, useI18n } from '../../shared/i18n'
 import { AecPage } from '../shell/AecPage'
 
+import { shortDay } from './i18n'
 import { useWorkbench } from './use-workbench'
+import './workbench.css'
 
 export default function TasksPage(): React.JSX.Element {
   const t = useAecT()
+  const { locale } = useI18n()
   const [availability, setAvailability] = useState<{ available: boolean; reason: string } | null>(
     null
   )
@@ -102,14 +105,13 @@ export default function TasksPage(): React.JSX.Element {
           </ul>
         )}
         <form
-          className="flex max-w-md gap-2"
+          className="workbench-form flex max-w-md gap-2"
           onSubmit={(event) => {
             event.preventDefault()
             void createCanvas()
           }}
         >
           <input
-            className="border-input bg-background h-8 flex-1 rounded-md border px-2 text-sm"
             placeholder={t('workbench.canvasName')}
             value={canvasName}
             disabled={off}
@@ -133,13 +135,18 @@ export default function TasksPage(): React.JSX.Element {
       ) : null}
       {state.phase === 'ready' ? (
         <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold">{t('workbench.upcoming')}</h2>
           <p className="text-muted-foreground text-xs" data-testid="tasks-page-count">
-            {open_.length} / {tasks.length}
+            {tasks.length === 0
+              ? t('workbench.empty')
+              : t('workbench.openCount', open_.length, tasks.length)}
           </p>
           <ul className="flex flex-col gap-1 text-sm" data-testid="tasks-page-list">
             {upcoming.map((task) => (
               <li key={task.id} className="flex gap-3">
-                <span className="text-muted-foreground w-24 shrink-0 tabular-nums">{task.due}</span>
+                <span className="text-muted-foreground w-28 shrink-0 tabular-nums">
+                  {shortDay(task.due, locale)}
+                </span>
                 <span className="truncate">{task.title}</span>
               </li>
             ))}

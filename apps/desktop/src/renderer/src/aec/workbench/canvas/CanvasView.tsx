@@ -30,6 +30,8 @@ import type {
   WorkbenchSnapshot
 } from '../../../../../shared/workbench'
 import { AgentEdits } from '../AgentEdits'
+import { useDark } from '../apply-theme'
+import { WorkbenchFrame } from '../frame'
 import { dueState, localToday } from '../use-workbench'
 import type { WorkbenchT } from '../i18n'
 
@@ -129,7 +131,7 @@ export function CanvasView({
   const savedVersion = useRef<number>(-1)
   const savedFiles = useRef(new Set<string>())
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const dark = document.documentElement.classList.contains('dark')
+  const dark = useDark()
 
   useEffect(() => {
     document.title = t('windowCanvas', name)
@@ -525,18 +527,10 @@ export function CanvasView({
   }
 
   if (error && !loaded) {
-    return (
-      <div className="text-destructive flex h-screen items-center justify-center text-sm">
-        {error}
-      </div>
-    )
+    return <div className="workbench text-destructive items-center justify-center">{error}</div>
   }
   if (!loaded) {
-    return (
-      <div className="text-muted-foreground flex h-screen items-center justify-center text-sm">
-        {t('loading')}
-      </div>
-    )
+    return <div className="workbench items-center justify-center">{t('loading')}</div>
   }
 
   const elements = api ? (api.getSceneElements() as unknown as AnyElement[]) : []
@@ -556,21 +550,15 @@ export function CanvasView({
       }
     )
   return (
-    <div className="flex h-screen flex-col" data-testid="canvas">
-      <header className="border-border bg-background flex items-center gap-2 border-b px-3 py-1.5">
-        <h1 className="truncate text-sm font-semibold" data-testid="canvas-name">
-          {name}
-        </h1>
-        {error ? (
-          <span className="text-destructive truncate text-xs" role="alert">
-            {error}
-          </span>
-        ) : notice ? (
-          <span className="text-muted-foreground truncate text-xs" data-testid="canvas-notice">
-            {notice}
-          </span>
-        ) : null}
-        <div className="ml-auto flex items-center gap-2 text-xs">
+    <WorkbenchFrame
+      testId="canvas"
+      title={name}
+      titleTestId="canvas-name"
+      error={error}
+      notice={notice}
+      noticeTestId="canvas-notice"
+      actions={
+        <>
           <Button
             size="sm"
             variant="outline"
@@ -582,7 +570,6 @@ export function CanvasView({
           </Button>
           <AgentEdits t={t} />
           <select
-            className="border-input bg-background h-7 max-w-40 rounded-md border px-1"
             value=""
             data-testid="canvas-task-card"
             onChange={(event) => addTaskCard(event.target.value)}
@@ -595,7 +582,7 @@ export function CanvasView({
             ))}
           </select>
           <select
-            className="border-input bg-background h-7 max-w-40 rounded-md border px-1 disabled:opacity-50"
+            className="disabled:opacity-50"
             value=""
             disabled={selection.length === 0}
             data-testid="canvas-bind"
@@ -611,13 +598,13 @@ export function CanvasView({
           <Button size="sm" variant="outline" onClick={addSticker} data-testid="canvas-sticker">
             {t('canvas.sticker')}
           </Button>
-          <label className="flex items-center gap-1">
+          <label className="workbench-check">
             {t('canvas.page')}
             <input
               type="number"
               min={1}
               value={page}
-              className="border-input bg-background h-7 w-14 rounded-md border px-1"
+              className="w-16!"
               data-testid="canvas-page"
               onChange={(event) => setPage(Math.max(1, Number(event.target.value) || 1))}
             />
@@ -630,32 +617,32 @@ export function CanvasView({
           >
             {t('canvas.pdf')}
           </Button>
-        </div>
-      </header>
-      {asking && selection.length > 0 ? (
-        <div
-          className="border-border bg-background flex items-center gap-2 border-b px-3 py-1.5 text-xs"
-          data-testid="canvas-send-panel"
-        >
-          <span className="text-muted-foreground shrink-0">
-            {t('canvas.sendCount', selection.length)}
-          </span>
-          <input
-            className="border-input bg-background h-7 min-w-0 flex-1 rounded-md border px-2"
-            placeholder={t('canvas.sendPlaceholder')}
-            value={question}
-            data-testid="canvas-send-question"
-            onChange={(event) => setQuestion(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') void sendSelection()
-            }}
-          />
-          <Button size="sm" onClick={() => void sendSelection()} data-testid="canvas-send-go">
-            {t('canvas.sendGo')}
-          </Button>
-        </div>
-      ) : null}
-      <div className="relative min-h-0 flex-1">
+        </>
+      }
+      banner={
+        asking && selection.length > 0 ? (
+          <div className="workbench-banner items-center" data-testid="canvas-send-panel">
+            <span className="text-muted-foreground shrink-0">
+              {t('canvas.sendCount', selection.length)}
+            </span>
+            <input
+              className="min-w-0 flex-1 basis-60"
+              placeholder={t('canvas.sendPlaceholder')}
+              value={question}
+              data-testid="canvas-send-question"
+              onChange={(event) => setQuestion(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') void sendSelection()
+              }}
+            />
+            <Button size="sm" onClick={() => void sendSelection()} data-testid="canvas-send-go">
+              {t('canvas.sendGo')}
+            </Button>
+          </div>
+        ) : null
+      }
+    >
+      <>
         <Excalidraw
           excalidrawAPI={setApi}
           initialData={{
@@ -699,10 +686,7 @@ export function CanvasView({
             )
           })}
         {one ? (
-          <aside
-            className="border-border bg-background absolute top-16 right-3 z-20 flex w-72 flex-col gap-2 rounded-lg border p-3 text-xs shadow"
-            data-testid="canvas-object-panel"
-          >
+          <aside className="workbench-popover canvas-float" data-testid="canvas-object-panel">
             <div className="flex items-center gap-2">
               <span className="text-muted-foreground">{t('canvas.task')}:</span>
               <span className="truncate" data-testid="canvas-bound-task">
@@ -726,7 +710,7 @@ export function CanvasView({
                 <li key={item.at} className={item.resolved ? 'opacity-60' : ''}>
                   <div className="text-muted-foreground flex items-center gap-2">
                     {item.author} · {new Date(item.at).toLocaleString()}
-                    <label className="ml-auto flex items-center gap-1">
+                    <label className="workbench-check ml-auto">
                       <input
                         type="checkbox"
                         checked={!!item.resolved}
@@ -741,7 +725,6 @@ export function CanvasView({
             </ul>
             <textarea
               rows={2}
-              className="border-input bg-background rounded-md border p-1"
               placeholder={t('commentPlaceholder')}
               value={comment}
               data-testid="canvas-comment-input"
@@ -777,8 +760,8 @@ export function CanvasView({
             </div>
           )
         })}
-      </div>
-    </div>
+      </>
+    </WorkbenchFrame>
   )
 }
 
@@ -805,8 +788,8 @@ function LiveCard({
   const due = dueState(task.due, !!column?.complete, localToday())
   return (
     <div
-      className="bg-background border-border flex h-full flex-col gap-1 overflow-hidden rounded-lg border p-2 text-xs shadow-sm"
-      style={{ borderLeft: `4px solid ${column?.color ?? '#8a94a0'}` }}
+      className="board-card h-full overflow-hidden"
+      style={{ borderLeftColor: column?.color ?? '#8a94a0' }}
       data-testid="canvas-live-card"
     >
       <div className="truncate text-sm font-medium">{task.title}</div>

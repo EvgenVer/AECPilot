@@ -55,14 +55,14 @@ export function WorkbenchWindow({
       </Centered>
     )
   }
-  if (view === 'board') return <BoardView snapshot={state.snapshot} t={t} />
+  if (view === 'board') return <BoardView snapshot={state.snapshot} t={t} locale={locale} />
   if (view === 'gantt') return <GanttView snapshot={state.snapshot} t={t} locale={locale} />
   return <Centered>{view}</Centered>
 }
 
 function Centered({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
-    <div className="bg-background text-muted-foreground flex h-screen items-center justify-center text-sm">
+    <div className="workbench items-center justify-center" data-page-surface="">
       {children}
     </div>
   )

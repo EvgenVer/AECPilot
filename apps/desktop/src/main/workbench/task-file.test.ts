@@ -11,7 +11,7 @@ import {
 } from './people-board'
 import { newProjectTask, parseTaskFile, serializeTaskFile } from './task-file'
 
-const DEFAULTS = { title: 'Новая задача', today: '2026-11-27' }
+const DEFAULTS = { title: 'Новая задача' }
 
 describe('task file', () => {
   it('keeps every field, the attachments, the comments and foreign fields on a round trip', () => {
@@ -164,7 +164,7 @@ describe('free text that looks like our structure (review T107)', () => {
           }
         ]
       },
-      { title: 'Без названия', today: '2026-11-28' }
+      { title: 'Без названия' }
     )
     const back = parseTaskFile(serializeTaskFile(task), 'tasks/t1.md', 'Без названия')!
     expect(back.task.comments).toHaveLength(1)

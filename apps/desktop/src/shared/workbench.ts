@@ -63,7 +63,7 @@ export interface WorkbenchSnapshot {
 /** Task T102 (UR59): one task of a plan draft — who does it and when. */
 export interface PlanDraftItem {
   taskId: string
-  /** Null for a milestone. */
+  /** Null for a milestone, and for every task of a plan counted without people (T141). */
   personId: string | null
   start: string
   due: string
@@ -79,6 +79,10 @@ export interface PlanDraft {
   items: PlanDraftItem[]
   unplaced: { taskId: string; reason: 'cycle' | 'blocked' | 'no-person' | 'no-dates' }[]
   finish: string
+  /** Task T141: the tasks without effort, each counted as one working day. */
+  assumed?: string[]
+  /** Task T141: counted without people — dates only, `parallel` tasks at a time. */
+  parallel?: number
   /** Task id → its `updatedAt` when the plan was counted. */
   base: Record<string, string>
 }
@@ -144,4 +148,15 @@ export interface CanvasComment {
   at: string
   text: string
   resolved?: boolean
+}
+
+/** Without people, how many tasks a plan may run at the same time (T141). */
+export const MAX_PARALLEL = 20
+
+/** Working days a task takes, for the planner and for a task put on the chart by hand: by
+ *  its effort, at least one, one without effort; a milestone takes none. */
+export function workingDays(type: string, hours: number | undefined, hoursPerDay = 8): number {
+  if (type === 'milestone') return 0
+  if (hours === undefined || !Number.isFinite(hours) || hours <= 0) return 1
+  return Math.max(1, Math.ceil(hours / hoursPerDay - 1e-9))
 }

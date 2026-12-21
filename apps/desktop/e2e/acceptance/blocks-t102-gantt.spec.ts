@@ -178,11 +178,14 @@ test('UR59 сдвиг полосы на Ганте сдвигает зависи
   const loads = before.tasks.find((one) => one.id === ids.loads)!
   const frame = before.tasks.find((one) => one.id === ids.frame)!
   const bar = gantt.locator(`[data-testid=gantt-bar][data-task="${ids.loads}"]`)
+  // The plan of this test starts in the past: its row points to the bar (T140).
+  const away = gantt.locator(`[data-testid=gantt-off][data-task="${ids.loads}"]`)
+  if (await away.count()) await away.click()
   const box = (await bar.boundingBox())!
-  // Five days to the right: the bar is dragged with the mouse.
-  await gantt.mouse.move(box.x + 6, box.y + box.height / 2)
+  // Five days to the right: the bar is dragged by its middle (its edges stretch it, T140).
+  await gantt.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await gantt.mouse.down()
-  await gantt.mouse.move(box.x + 6 + 5 * 28, box.y + box.height / 2, { steps: 8 })
+  await gantt.mouse.move(box.x + box.width / 2 + 5 * 28, box.y + box.height / 2, { steps: 8 })
   await gantt.mouse.up()
   // The notice of this move, not the one «Применить» left above.
   await expect(gantt.getByTestId('gantt-notice')).toContainText(/Зависимые|waiting on it/, {

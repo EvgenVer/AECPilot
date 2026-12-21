@@ -14,6 +14,8 @@
 // Gantt chart or the agent's tool. Ceiling: the plan is not optimal and can be 10–20 %
 // longer than the best one.
 
+import { workingDays } from '../../shared/workbench'
+
 export interface PlanAway {
   from: string
   to: string
@@ -49,6 +51,8 @@ export interface PlanInput {
   tasks: readonly PlanTask[]
   fixed?: readonly PlanFixed[]
   people: readonly PlanPerson[]
+  /** Days people already spend on tasks outside the plan (T141): not planned over. */
+  busy?: readonly { personId: string; from: string; to: string }[]
   /** The first day work may start, `YYYY-MM-DD`. */
   start: string
   hoursPerDay?: number
@@ -103,10 +107,7 @@ export function isPlanDate(value: unknown): value is string {
 
 /** Working days a task takes: at least one, none for a milestone. */
 export function taskDays(task: PlanTask, hoursPerDay = 8): number {
-  if (task.type === 'milestone') return 0
-  const hours = task.effortHours
-  if (hours === undefined || !Number.isFinite(hours) || hours <= 0) return 1
-  return Math.max(1, Math.ceil(hours / hoursPerDay - 1e-9))
+  return workingDays(task.type, task.effortHours, hoursPerDay)
 }
 
 /** Tasks in the order the planner takes them, and those caught in a dependency cycle. */
@@ -163,6 +164,12 @@ export function planSchedule(input: PlanInput): PlanResult {
     (personId !== null &&
       (away.get(personId) ?? []).some((range) => range.from <= date && date <= range.to))
   const lastDay = addDays(input.start, HORIZON_DAYS)
+  for (const one of input.busy ?? []) {
+    const days = busy.get(one.personId)
+    if (!days || !isPlanDate(one.from) || !isPlanDate(one.to)) continue
+    let date = one.from > input.start ? one.from : input.start
+    for (; date <= one.to && date <= lastDay; date = addDays(date, 1)) days.add(date)
+  }
 
   const { order, cycle } = planOrder(input.tasks)
   const assignments: PlanAssignment[] = []

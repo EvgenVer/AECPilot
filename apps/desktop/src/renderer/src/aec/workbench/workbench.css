@@ -1,0 +1,622 @@
+/* The board, Gantt and canvas windows in the program's look (task T142): the same surfaces,
+   type, strokes and radii as the main window, taken from the donor's tokens
+   (`donor/app/redesign/tokens`). Colours come only from tokens, so light, dark and every
+   accent follow the main window. */
+
+.workbench {
+  display: flex;
+  height: 100vh;
+  flex-direction: column;
+  background: var(--portal-surface-canvas);
+  color: var(--ui-text-primary);
+  font-family: var(--portal-font-body);
+  font-size: var(--portal-type-ui-size);
+}
+
+.workbench-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.875rem 1.25rem 0.75rem;
+}
+
+.workbench-header h1 {
+  min-width: 0;
+  overflow: hidden;
+  font: 400 1.75rem / 1.15 var(--portal-font-display);
+  letter-spacing: var(--portal-tracking-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workbench-count {
+  align-self: flex-end;
+  padding-bottom: 0.2rem;
+  color: var(--ui-text-tertiary);
+  font-size: var(--portal-type-body-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.workbench-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.workbench-message,
+.workbench-hint {
+  padding: 0 1.25rem 0.625rem;
+  font-size: var(--portal-type-compact-size);
+}
+
+.workbench-message:not(.text-destructive),
+.workbench-hint {
+  color: var(--ui-text-secondary);
+}
+
+.workbench-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin: 0 0.75rem 0.625rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--portal-radius-panel);
+  background: var(--portal-surface-brand-card);
+  font-size: var(--portal-type-compact-size);
+}
+
+/* The stage: the rounded sheet everything lies on, as in the main window. */
+.workbench-stage {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  margin: 0 0.5rem 0.5rem;
+  overflow: hidden;
+  border: 1px solid var(--portal-stroke-hairline);
+  border-radius: var(--portal-radius-frame);
+  background: var(--portal-surface-stage);
+  box-shadow: var(--portal-shadow-workspace);
+}
+
+.workbench-main {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* Details on the right: a card, people, columns, a plan. */
+.workbench-panel {
+  display: flex;
+  width: 24rem;
+  max-width: 100%;
+  flex-shrink: 0;
+  flex-direction: column;
+  overflow-y: auto;
+  border-left: 1px solid var(--portal-stroke-divider);
+  background: var(--portal-surface-stage);
+  font-size: var(--portal-type-compact-size);
+}
+
+.workbench-panel-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0.75rem 0.75rem 1rem;
+  border-bottom: 1px solid var(--portal-stroke-divider);
+  background: var(--portal-surface-stage);
+}
+
+.workbench-panel-head h2 {
+  font-size: var(--portal-type-body-size);
+  font-weight: var(--portal-weight-semibold);
+}
+
+.workbench-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.workbench-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.875rem 1rem;
+  border-top: 1px solid var(--portal-stroke-divider);
+}
+
+.workbench-section > h2,
+.workbench-field > span,
+.workbench-field > legend {
+  color: var(--ui-text-secondary);
+  font-size: var(--portal-type-caption-size);
+  font-weight: var(--portal-weight-medium);
+}
+
+.workbench-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.workbench-check {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+/* A settings card inside a panel: a person, a column. */
+.workbench-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: var(--portal-radius-panel);
+  background: var(--portal-surface-collection);
+}
+
+/* The browser's own controls, drawn as the program's fields. */
+:is(.workbench, .workbench-form)
+  :is(select, input:is([type='date'], [type='number'], [type='text'], :not([type])), textarea):not(
+    [data-slot],
+    .excalidraw *
+  ) {
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--portal-stroke-field);
+  border-radius: var(--portal-radius-control);
+  background-color: var(--portal-surface-field);
+  color: var(--ui-text-primary);
+  font-size: var(--portal-type-compact-size);
+}
+
+.workbench textarea:not([data-slot], .excalidraw *) {
+  padding-block: 0.5rem;
+}
+
+.workbench select:not(.excalidraw *) option {
+  background-color: var(--portal-surface-floating);
+  color: var(--ui-text-primary);
+}
+
+.workbench .workbench-header .workbench-actions :is(select, input):not([data-slot], .excalidraw *) {
+  width: auto;
+  max-width: 11rem;
+  min-height: 2rem;
+  padding-inline: 0.5rem;
+}
+
+:is(.workbench, .workbench-form)
+  :is(select, input, textarea):not([data-slot], .excalidraw *):focus-visible {
+  border-color: var(--portal-text-brand);
+  outline: none;
+  box-shadow: inset 0 0 0 0.5px var(--portal-text-brand);
+}
+
+:is(.workbench, .workbench-popover) input:is([type='checkbox'], [type='radio']) {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  accent-color: var(--portal-surface-brand);
+}
+
+.workbench-link {
+  color: var(--portal-text-brand);
+  cursor: pointer;
+  text-align: start;
+}
+
+.workbench-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.125rem;
+}
+
+.workbench-popover {
+  z-index: 60;
+  display: flex;
+  min-width: 13rem;
+  max-height: 22rem;
+  flex-direction: column;
+  gap: 0.625rem;
+  overflow-y: auto;
+  padding: 0.75rem;
+  border: 1px solid var(--portal-stroke-floating);
+  border-radius: var(--portal-radius-floating);
+  background: var(--portal-surface-floating);
+  box-shadow: var(--portal-shadow-floating);
+  color: var(--ui-text-primary);
+  font-size: var(--portal-type-compact-size);
+}
+
+/* Agent's edits hang from a button of the header. */
+.workbench-floating {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 0.375rem);
+  right: 0;
+  width: 24rem;
+  max-width: calc(100vw - 2rem);
+  max-height: 24rem;
+}
+
+.workbench-segments {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--portal-radius-surface);
+  background: var(--portal-surface-control);
+}
+
+.workbench-segments > button {
+  height: 1.625rem;
+  padding: 0 0.625rem;
+  border-radius: var(--portal-radius-control);
+  color: var(--ui-text-secondary);
+  font-size: var(--portal-type-caption-size);
+  font-weight: var(--portal-weight-medium);
+}
+
+.workbench-segments > button:hover {
+  background: var(--portal-surface-control-hover);
+}
+
+.workbench-segments > button[aria-pressed='true'] {
+  background: var(--portal-surface-selected);
+  color: var(--ui-text-primary);
+}
+
+/* ── The board ── */
+
+.board-columns {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding: 0.875rem;
+}
+
+.board-column {
+  display: flex;
+  width: 18rem;
+  flex-shrink: 0;
+  flex-direction: column;
+  border: 1px solid transparent;
+  border-radius: var(--portal-radius-tile);
+  background: var(--portal-surface-collection);
+}
+
+.board-column[data-drop] {
+  border-color: var(--portal-text-brand);
+}
+
+.board-column-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0.875rem 0.5rem;
+  font-size: var(--portal-type-body-size);
+  font-weight: var(--portal-weight-semibold);
+}
+
+.board-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--portal-stroke-hairline);
+  border-left-width: 3px;
+  border-radius: var(--portal-radius-surface);
+  background: var(--portal-surface-elevated);
+  font-size: var(--portal-type-compact-size);
+  text-align: left;
+}
+
+.board-card:hover,
+.board-card[data-open] {
+  border-color: var(--portal-text-brand);
+}
+
+/* ── The Gantt chart ── */
+
+.gantt-scroller {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+}
+
+.gantt-head {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  display: flex;
+  border-bottom: 1px solid var(--portal-stroke-divider);
+  background: var(--portal-surface-stage);
+}
+
+.gantt-titles {
+  position: sticky;
+  z-index: 10;
+  left: 0;
+  flex-shrink: 0;
+  border-right: 1px solid var(--portal-stroke-divider);
+  background: var(--portal-surface-stage);
+}
+
+.gantt-titles-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  padding: 0 0.875rem 0.5rem;
+  color: var(--ui-text-secondary);
+  font-family: var(--portal-font-signal);
+  font-size: var(--portal-type-caption-size);
+  text-transform: uppercase;
+}
+
+.gantt-titles-head .workbench-link {
+  flex-shrink: 0;
+  font-family: var(--portal-font-body);
+  text-transform: none;
+}
+
+.gantt-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.875rem;
+  border-bottom: 1px solid var(--portal-stroke-hairline);
+  font-size: var(--portal-type-compact-size);
+}
+
+.gantt-title-row:hover {
+  background: var(--portal-surface-row-hover);
+}
+
+.gantt-title {
+  min-width: 3rem;
+  flex: 1;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  touch-action: none;
+  white-space: nowrap;
+}
+
+.gantt-title:hover {
+  color: var(--portal-text-brand);
+}
+
+.gantt-flag {
+  flex-shrink: 0;
+  padding: 0.0625rem 0.375rem;
+  border-radius: var(--portal-radius-chip);
+  background: var(--portal-surface-control-hover);
+  color: var(--ui-text-secondary);
+  font-size: var(--portal-type-caption-size);
+}
+
+.gantt-flag-warn {
+  color: var(--portal-text-danger);
+}
+
+.gantt-who {
+  max-width: 7.5rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  color: var(--ui-text-secondary);
+  font-size: var(--portal-type-caption-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gantt-who[data-empty] {
+  color: var(--ui-text-tertiary);
+}
+
+.gantt-who:not(:disabled):hover {
+  color: var(--portal-text-brand);
+}
+
+.gantt-resize {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: -4px;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.gantt-resize:is(:hover, :focus-visible, :active) {
+  outline: none;
+  background: linear-gradient(var(--portal-text-brand), var(--portal-text-brand)) center / 2px 100%
+    no-repeat;
+}
+
+/* The name of the month stays in view while its days are. */
+.gantt-month {
+  position: absolute;
+  top: 0;
+  height: 1.5rem;
+  padding-top: 0.25rem;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.gantt-month > span {
+  position: sticky;
+  padding-inline: 0.375rem;
+}
+
+/* The way to a bar outside the part of the timeline on screen. */
+.gantt-off {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  padding: 0 0.375rem;
+  color: var(--portal-text-brand);
+  font-size: var(--portal-type-caption-size);
+  white-space: nowrap;
+}
+
+.gantt-off:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.125rem;
+}
+
+.gantt-day {
+  fill: var(--ui-text-tertiary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gantt-day-today {
+  fill: var(--portal-text-brand);
+  font-weight: 700;
+}
+
+.gantt-weekend {
+  fill: var(--portal-surface-collection);
+}
+
+.gantt-line {
+  stroke: var(--portal-stroke-hairline);
+}
+
+.gantt-today {
+  stroke: var(--portal-text-brand);
+  stroke-dasharray: 3 3;
+}
+
+.gantt-link {
+  fill: none;
+  stroke: var(--ui-text-tertiary);
+  stroke-width: 1.25;
+}
+
+.gantt-link-live {
+  stroke: var(--portal-text-brand);
+}
+
+.gantt-arrow {
+  fill: var(--ui-text-tertiary);
+}
+
+.gantt-link-target {
+  fill: var(--portal-surface-brand-selected);
+}
+
+.gantt-ghost {
+  fill: var(--portal-surface-brand-selected);
+  pointer-events: none;
+  stroke: var(--portal-text-brand);
+  stroke-dasharray: 4 3;
+}
+
+.gantt-was {
+  fill: var(--ui-text-tertiary);
+  opacity: 0.5;
+}
+
+.gantt-live {
+  fill: var(--ui-text-primary);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.gantt-bar-group :is(rect, circle) {
+  touch-action: none;
+}
+
+.gantt-edge {
+  cursor: ew-resize;
+  fill: transparent;
+}
+
+.gantt-bar-group:hover .gantt-edge {
+  fill: rgb(0 0 0 / 25%);
+}
+
+.gantt-link-handle {
+  cursor: crosshair;
+  fill: var(--portal-surface-stage);
+  opacity: 0;
+  stroke: var(--portal-text-brand);
+  stroke-width: 2;
+}
+
+.gantt-bar-group:hover .gantt-link-handle {
+  opacity: 1;
+}
+
+/* ── Canvases ── */
+
+/* Excalidraw paints its panels from its own variables; these are the program's colours. */
+/* Twice the class: its own dark theme is loaded later with the same weight. */
+.workbench .excalidraw.excalidraw {
+  --color-primary: var(--portal-surface-brand);
+  --color-primary-darker: var(--portal-text-brand);
+  --color-primary-darkest: var(--portal-text-brand);
+  --color-primary-light: var(--portal-surface-brand-selected);
+  --color-primary-hover: var(--portal-text-brand);
+  --color-brand-hover: var(--portal-text-brand);
+  --color-brand-active: var(--portal-text-brand);
+  --color-surface-primary-container: var(--portal-surface-selected);
+  --color-on-primary-container: var(--ui-text-primary);
+  --color-surface-high: var(--portal-surface-control-hover);
+  --color-surface-mid: var(--portal-surface-control);
+  --color-surface-low: var(--portal-surface-control);
+  --color-surface-lowest: var(--portal-surface-floating);
+  --color-on-surface: var(--ui-text-primary);
+  --island-bg-color: var(--portal-surface-floating);
+  --default-border-color: var(--portal-stroke-hairline);
+  --ui-font: var(--portal-font-body);
+}
+
+.canvas-float {
+  position: absolute;
+  z-index: 20;
+  top: 4rem;
+  right: 0.75rem;
+  width: 18rem;
+}
+
+@media (max-width: 64rem) {
+  /* Excalidraw's own button runs over the edge at this width; its icon stays. */
+  .workbench .excalidraw .default-sidebar-trigger .sidebar-trigger__label {
+    display: none;
+  }
+}
+
+/* A narrow window: the panel lies over the work instead of squeezing it. */
+@media (max-width: 60rem) {
+  .workbench-panel {
+    position: absolute;
+    z-index: 30;
+    inset: 0 0 0 auto;
+    box-shadow: var(--portal-shadow-floating);
+  }
+
+  .workbench-actions {
+    margin-left: 0;
+  }
+}

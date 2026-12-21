@@ -9,8 +9,10 @@
  *     settings and the local API are dropped (decision 0025: one project per vault, our
  *     own views);
  *   - `Task.filePath` is the path inside the vault's `tasks/` folder;
- *   - `makeTask` takes its default title and today's date as arguments instead of
- *     `t('task.newTitle')` and Temporal `today()` — no i18n or Temporal dependency here.
+ *   - `makeTask` takes its default title as an argument instead of `t('task.newTitle')` —
+ *     no i18n dependency here;
+ *   - a new task has no start date (theirs starts today): a date nobody set looked like a
+ *     planned one on the Gantt chart (task T140).
  */
 
 export type TaskStatus = string
@@ -91,7 +93,7 @@ export function makeId(): string {
 
 export function makeTask(
   overrides: Partial<Task> = {},
-  defaults: { title: string; today: string } = { title: 'New task', today: '' }
+  defaults: { title: string } = { title: 'New task' }
 ): Task {
   const now = new Date().toISOString()
   return {
@@ -101,7 +103,7 @@ export function makeTask(
     type: 'task',
     status: 'todo',
     priority: 'medium',
-    start: defaults.today,
+    start: '',
     due: '',
     progress: 0,
     completed: '',

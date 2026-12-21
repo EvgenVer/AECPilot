@@ -61,10 +61,7 @@ export function AgentEdits({ t }: { t: WorkbenchT }): React.JSX.Element {
         {t('agentEdits.button')}
       </Button>
       {open ? (
-        <div
-          className="border-border bg-background absolute top-9 right-0 z-30 flex max-h-96 w-96 flex-col gap-2 overflow-y-auto rounded-lg border p-3 text-xs shadow-lg"
-          data-testid="agent-edits-panel"
-        >
+        <div className="workbench-popover workbench-floating" data-testid="agent-edits-panel">
           {message ? (
             <p className="text-muted-foreground" data-testid="agent-edits-message">
               {message}

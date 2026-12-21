@@ -88,6 +88,51 @@ describe('the plan draft', () => {
     expect(draft.unplaced).toEqual([])
   })
 
+  it('without people, dates and effort every open task still gets dates (T141)', async () => {
+    await service.setPeople([], HUMAN)
+    const first = await service.create({ title: 'Первая' }, HUMAN)
+    const second = await service.create({ title: 'Вторая', dependencies: [first.id] }, HUMAN)
+    const third = await service.create({ title: 'Третья', assignees: ['agent'] }, HUMAN)
+    const draft = count()
+    expect(draft.unplaced).toEqual([])
+    expect(draft.assumed?.sort()).toEqual([first.id, second.id, third.id].sort())
+    expect(draft.parallel).toBe(1)
+    // One at a time: three tasks of a day each on three different days, nobody named.
+    expect(new Set(draft.items.map((item) => item.start)).size).toBe(3)
+    expect(draft.items.every((item) => item.personId === null)).toBe(true)
+    const { patches } = applyPlan(draft, service.list(), 'agent')
+    for (const one of patches) await service.update(one.id, one.patch, HUMAN)
+    expect(service.get(third.id)?.assignees).toEqual(['agent'])
+    expect(service.list().every((task) => task.start && task.due)).toBe(true)
+  })
+
+  it('without people a wider plan runs tasks side by side (T141)', async () => {
+    for (const title of ['А', 'Б', 'В']) await service.create({ title }, HUMAN)
+    const draft = count({ peopleIds: [], parallel: 3 })
+    expect(new Set(draft.items.map((item) => item.start)).size).toBe(1)
+  })
+
+  it('who the task is assigned to keeps it, and their other tasks are not planned over', async () => {
+    const set = await service.create({ title: 'Назначена', assignees: ['olga'] }, HUMAN)
+    const own = await service.create(
+      { title: 'Стоит', assignees: ['olga'], start: TODAY, due: '2026-12-08' },
+      HUMAN
+    )
+    const draft = count({ taskIds: [set.id] })
+    expect(draft.items[0]).toMatchObject({ personId: 'olga', start: '2026-12-09' })
+    expect(own.start).toBe(TODAY)
+  })
+
+  it('a task two people share stays with both; one of a person left out goes to another', async () => {
+    const shared = await service.create({ title: 'Вдвоём', assignees: ['olga', 'ivan'] }, HUMAN)
+    const other = await service.create({ title: 'Ивана', assignees: ['ivan'] }, HUMAN)
+    const draft = count({ taskIds: [shared.id, other.id], peopleIds: ['olga'] })
+    const patchOf = (id: string) =>
+      applyPlan(draft, service.list(), 'agent').patches.find((one) => one.id === id)?.patch
+    expect(patchOf(shared.id)?.assignees).toEqual(['olga', 'ivan'])
+    expect(patchOf(other.id)?.assignees).toEqual(['olga'])
+  })
+
   it('a request names unknown things back instead of planning wrong', async () => {
     await section()
     expect(() => count({ taskIds: ['нет-такой'] })).toThrow(PlanRequestError)

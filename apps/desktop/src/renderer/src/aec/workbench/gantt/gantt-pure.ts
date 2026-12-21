@@ -5,6 +5,7 @@
 // ours, on the app's components.
 
 import type { PlanDraft, ProjectTask } from '../../../../../shared/workbench'
+import { workingDays } from '../../../../../shared/workbench'
 
 const DAY_MS = 86_400_000
 
@@ -25,6 +26,65 @@ export function isWeekend(date: string): boolean {
   return day === 0 || day === 6
 }
 
+/** Pixels a day takes on the chart. */
+export const SCALES = { day: 28, week: 12, month: 4 } as const
+export type GanttScale = keyof typeof SCALES
+
+/** How a pointer changes a task's dates (T140): a bar moved or stretched at an edge, a bar
+ *  drawn on an empty row, a name carried from the list onto a day. */
+export type DragKind = 'move' | 'start' | 'end' | 'place' | 'drop'
+
+/** Working days a task given its first date takes: by its effort, one without it — the
+ *  planner's rule (`plan-pure.ts`). */
+export function defaultSpan(task: Pick<ProjectTask, 'timeEstimate' | 'type'>): number {
+  return Math.max(1, workingDays(task.type, task.timeEstimate))
+}
+
+/** The last of `days` working days from `start`; `start` counts even on a weekend. */
+function lastDay(start: string, days: number): string {
+  let date = start
+  for (let left = days - 1; left > 0;) {
+    date = addDays(date, 1)
+    if (!isWeekend(date)) left -= 1
+  }
+  return date
+}
+
+/** The dates of a task dragged from the day `grabbed` to the day `at`. `dates` are its
+ *  dates now, null or empty when it has none; `span` is what it takes by default. */
+export function dragDates(
+  kind: DragKind,
+  dates: { start: string; due: string } | null,
+  grabbed: string,
+  at: string,
+  span: number
+): { start: string; due: string } {
+  const shift = daysBetween(grabbed, at)
+  if (dates?.start && kind !== 'place') {
+    const { start, due } = dates
+    if (kind === 'drop') return { start: at, due: addDays(at, daysBetween(start, due)) }
+    if (kind === 'move') return { start: addDays(start, shift), due: addDays(due, shift) }
+    if (kind === 'start') {
+      const next = addDays(start, shift)
+      return { start: next > due ? due : next, due }
+    }
+    const next = addDays(due, shift)
+    return { start, due: next < start ? start : next }
+  }
+  if (kind === 'place' && shift !== 0) {
+    return shift > 0 ? { start: grabbed, due: at } : { start: at, due: grabbed }
+  }
+  return { start: at, due: lastDay(at, span) }
+}
+
+/** `rows` in the order the person sees now; tasks it does not know yet go last, oldest
+ *  first, so a task does not move when it gets its dates. */
+export function keepOrder(rows: readonly GanttRow[], ids: readonly string[]): GanttRow[] {
+  const place = new Map(ids.map((id, i) => [id, i]))
+  const at = (row: GanttRow): number => place.get(row.task.id) ?? ids.length
+  return [...rows].sort((a, b) => at(a) - at(b) || a.task.createdAt.localeCompare(b.task.createdAt))
+}
+
 export interface GanttRow {
   task: ProjectTask
   /** The dates drawn: the draft's when a draft is shown, else the task's. */
@@ -42,7 +102,9 @@ export function ganttRows(tasks: readonly ProjectTask[], draft: PlanDraft | null
   const planned = new Map((draft?.items ?? []).map((item) => [item.taskId, item]))
   const rows = tasks.map((task): GanttRow => {
     const item = planned.get(task.id)
-    const milestone = task.type === 'milestone' || (!task.start && !!task.due)
+    // Only a milestone is a diamond: a task with a due date alone is a bar of one day, so
+    // that it can be stretched (T140).
+    const milestone = task.type === 'milestone'
     if (item) {
       const moved = item.start !== task.start || item.due !== task.due
       return {
@@ -51,11 +113,14 @@ export function ganttRows(tasks: readonly ProjectTask[], draft: PlanDraft | null
         due: item.due,
         draftPerson: item.personId,
         ...(moved ? { was: { start: task.start, due: task.due } } : {}),
-        milestone: task.type === 'milestone'
+        milestone
       }
     }
-    const start = task.start || task.due
-    const due = task.due || task.start
+    // A date written by hand that is no day counts as none; the card shows it as it is.
+    const from = isDay(task.start) ? task.start : ''
+    const to = isDay(task.due) ? task.due : ''
+    const start = from || to
+    const due = to < start ? start : to
     return { task, start, due, milestone }
   })
   const key = (row: GanttRow): string => row.start || '9999-99-99'
@@ -64,17 +129,18 @@ export function ganttRows(tasks: readonly ProjectTask[], draft: PlanDraft | null
   )
 }
 
-/** The days the axis shows: every bar with a margin, today, and at least `minDays`. */
 function isDay(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
   const time = Date.parse(`${value}T00:00:00Z`)
   return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value
 }
 
+/** The days the axis shows: every bar with a margin, today, and at least `minDays`. */
 export function ganttRange(
   rows: readonly GanttRow[],
   today: string,
-  minDays = 42
+  minDays = 42,
+  margin: { before: number; after: number } = { before: 3, after: 7 }
 ): { from: string; days: number } {
   const dates = rows.flatMap((row) => [
     row.start,
@@ -85,8 +151,8 @@ export function ganttRange(
   // Full review 2026-12-02 (H5): a date written by hand or by an older build may not be a
   // day at all; it is left off the axis instead of breaking the whole chart.
   const known = [...dates.filter(isDay), today].sort()
-  const from = addDays(known[0], -3)
-  const to = addDays(known[known.length - 1], 7)
+  const from = addDays(known[0], -margin.before)
+  const to = addDays(known[known.length - 1], margin.after)
   return { from, days: Math.max(minDays, daysBetween(from, to) + 1) }
 }
 

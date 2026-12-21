@@ -337,9 +337,11 @@ export function registerWorkbenchIpc(): void {
   ipcMain.handle('tasks:plan', (_event, request: unknown) => {
     const raw = (request && typeof request === 'object' ? request : {}) as Record<string, unknown>
     const peopleIds = Array.isArray(raw.peopleIds) ? raw.peopleIds.map(String) : undefined
+    const taskIds = Array.isArray(raw.taskIds) ? raw.taskIds.map(String) : undefined
     const start = typeof raw.start === 'string' && raw.start ? raw.start : undefined
+    const parallel = typeof raw.parallel === 'number' ? raw.parallel : undefined
     return withService(() =>
-      makePlan({ peopleIds, start }, 'person').catch((error: unknown) => {
+      makePlan({ taskIds, peopleIds, start, parallel }, 'person').catch((error: unknown) => {
         if (error instanceof PlanRequestError) {
           throw new Error(planErrorText(error))
         }
@@ -408,8 +410,6 @@ function planErrorText(error: PlanRequestError): string {
       return mainT('tasks.plan.error.noTasks')
     case 'unknownPerson':
       return mainT('tasks.plan.error.unknownPerson', error.detail)
-    case 'noPeople':
-      return mainT('tasks.plan.error.noPeople')
     case 'pinOutside':
       return mainT('tasks.plan.error.pinOutside', error.detail)
     case 'badStart':
@@ -463,7 +463,9 @@ async function moveTask(
     throw new Error(mainT('tasks.plan.badDates'))
   }
   await svc.update(id, { start, due }, HUMAN)
-  const { patches } = computeSchedule(svc.list(), id, svc.getBoard().columns)
+  // A task nobody has put on the chart yet is not placed behind the person's back (T140).
+  const dated = svc.list().filter((one) => one.start || one.due)
+  const { patches } = computeSchedule(dated, id, svc.getBoard().columns)
   for (const one of patches) {
     await svc.update(one.taskId, { start: one.start, due: one.due }, HUMAN)
   }

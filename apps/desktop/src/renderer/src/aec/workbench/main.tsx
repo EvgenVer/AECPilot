@@ -9,6 +9,12 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import '../../donor/styles.css'
+// Task T142: the new look lives in these sheets, not in `styles.css`; without them the
+// buttons and fields of these windows stayed as they were in 0.2. The order is `main.tsx`'s.
+import '../../donor/app/redesign/tokens/index.css'
+import '../appearance/portal-brand.css'
+import '../../donor/app/redesign/portal-stylesheets'
+import './workbench.css'
 
 import { followMainWindowTheme } from './apply-theme'
 import { WorkbenchWindow } from './WorkbenchWindow'

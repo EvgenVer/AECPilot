@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest'
 
 import type { PlanDraft, ProjectTask } from '../../../../../shared/workbench'
 
-import { dependencyLinks, ganttRange, ganttRows, monthSpans } from './gantt-pure'
+import {
+  defaultSpan,
+  dependencyLinks,
+  dragDates,
+  ganttRange,
+  ganttRows,
+  keepOrder,
+  monthSpans
+} from './gantt-pure'
 
 function task(id: string, extra: Partial<ProjectTask> = {}): ProjectTask {
   return {
@@ -31,7 +39,7 @@ function task(id: string, extra: Partial<ProjectTask> = {}): ProjectTask {
 }
 
 describe('Gantt geometry', () => {
-  it('rows go by start date, undated last; a due-only task is a milestone', () => {
+  it('rows go by start date, undated last; a due-only task is a day long', () => {
     const rows = ganttRows(
       [
         task('b', { start: '2026-12-09', due: '2026-12-10' }),
@@ -42,7 +50,56 @@ describe('Gantt geometry', () => {
       null
     )
     expect(rows.map((row) => row.task.id)).toEqual(['a', 'm', 'b', 'none'])
-    expect(rows[1]).toMatchObject({ start: '2026-12-08', due: '2026-12-08', milestone: true })
+    expect(rows[1]).toMatchObject({ start: '2026-12-08', due: '2026-12-08', milestone: false })
+  })
+
+  it('a click puts a task without dates on the chart for its effort, over a weekend', () => {
+    const none = { start: '', due: '' }
+    const friday = '2026-12-11'
+    expect(defaultSpan({ type: 'task' })).toBe(1)
+    expect(defaultSpan({ type: 'task', timeEstimate: 17 })).toBe(3)
+    expect(defaultSpan({ type: 'milestone', timeEstimate: 17 })).toBe(1)
+    expect(dragDates('place', none, friday, friday, 1)).toEqual({ start: friday, due: friday })
+    expect(dragDates('place', none, friday, friday, 3)).toEqual({
+      start: friday,
+      due: '2026-12-15'
+    })
+    expect(dragDates('drop', none, '2026-12-01', friday, 1).start).toBe(friday)
+  })
+
+  it('a bar drawn on an empty row goes from edge to edge, in either direction', () => {
+    const drawn = { start: '2026-12-08', due: '2026-12-11' }
+    expect(dragDates('place', null, '2026-12-08', '2026-12-11', 1)).toEqual(drawn)
+    expect(dragDates('place', null, '2026-12-11', '2026-12-08', 1)).toEqual(drawn)
+  })
+
+  it('a bar moves whole and stretches by one edge, never past the other', () => {
+    const bar = { start: '2026-12-08', due: '2026-12-10' }
+    expect(dragDates('move', bar, '2026-12-09', '2026-12-11', 1)).toEqual({
+      start: '2026-12-10',
+      due: '2026-12-12'
+    })
+    expect(dragDates('end', bar, '2026-12-10', '2026-12-14', 1).due).toBe('2026-12-14')
+    expect(dragDates('end', bar, '2026-12-10', '2026-12-01', 1).due).toBe(bar.start)
+    expect(dragDates('start', bar, '2026-12-08', '2026-12-07', 1).start).toBe('2026-12-07')
+    expect(dragDates('start', bar, '2026-12-08', '2026-12-20', 1).start).toBe(bar.due)
+    expect(dragDates('drop', bar, '2026-11-01', '2026-12-21', 1)).toEqual({
+      start: '2026-12-21',
+      due: '2026-12-23'
+    })
+  })
+
+  it('rows keep their places when a task gets dates; a new task goes last', () => {
+    const before = ganttRows([task('a', { start: '2026-12-07' }), task('b')], null)
+    const after = ganttRows(
+      [task('a', { start: '2026-12-07' }), task('b', { start: '2026-12-01' }), task('c')],
+      null
+    )
+    const ids = keepOrder(
+      after,
+      before.map((row) => row.task.id)
+    ).map((row) => row.task.id)
+    expect(ids).toEqual(['a', 'b', 'c'])
   })
 
   it('a draft draws its dates and remembers where the task was', () => {

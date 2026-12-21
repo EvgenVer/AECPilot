@@ -96,7 +96,7 @@ test('T100.2 правка в окне доски сразу видна в гла
   await expect(page.getByTestId('tasks-page-list')).toContainText('Расчёт узла У-5', {
     timeout: 10000
   })
-  await expect(page.getByTestId('tasks-page-list')).toContainText('2026-12-05')
+  await expect(page.getByTestId('tasks-page-list')).toContainText('5 дек')
   await expect(board.getByTestId('card')).toHaveCount(1)
   expect(taskFiles()).toHaveLength(1)
 })

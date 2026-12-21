@@ -248,7 +248,7 @@ export class TaskService {
       while (this.tasks.has(id)) id = makeId()
       const task = newProjectTask(
         { ...this.sanitize(input), id, createdAt: now, updatedAt: now },
-        { title: this.options.labels.newTask, today: this.options.today() }
+        { title: this.options.labels.newTask }
       )
       if (input.parentId) this.requireTask(input.parentId)
       this.stampCompleted(task, null)

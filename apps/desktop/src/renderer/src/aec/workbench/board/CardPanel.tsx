@@ -13,14 +13,13 @@ import type {
   TaskPatch,
   WorkbenchSnapshot
 } from '../../../../../shared/workbench'
+import { SidePanel } from '../frame'
 import type { WorkbenchT } from '../i18n'
 
 const PRIORITIES = ['critical', 'high', 'medium', 'low'] as const
 const TYPES = ['task', 'milestone', 'subtask'] as const
 /** The assignee that hands the task to the agent (UR58, task T103). */
 export const AGENT_ASSIGNEE = 'agent'
-
-const FIELD = 'border-input bg-background h-8 w-full rounded-md border px-2 text-sm'
 
 export function CardPanel({
   task,
@@ -118,11 +117,11 @@ export function CardPanel({
   ]
 
   return (
-    <aside
-      className="border-border bg-background flex w-96 shrink-0 flex-col overflow-y-auto border-l"
-      data-testid="card-panel"
-    >
-      <div className="flex items-center gap-2 border-b px-3 py-2">
+    <SidePanel
+      testId="card-panel"
+      closeLabel={t('close')}
+      onClose={onClose}
+      title={
         <Input
           key={`title-${task.updatedAt}`}
           aria-label={t('title_')}
@@ -135,19 +134,16 @@ export function CardPanel({
             if (event.key === 'Enter') event.currentTarget.blur()
           }}
         />
-        <Button size="sm" variant="ghost" onClick={onClose} aria-label={t('close')}>
-          ✕
-        </Button>
-      </div>
+      }
+    >
       {error ? (
-        <p className="text-destructive px-3 pt-2 text-xs" role="alert">
+        <p className="text-destructive px-4 pt-3" role="alert">
           {error}
         </p>
       ) : null}
-      <div className="grid grid-cols-2 gap-3 p-3 text-xs">
+      <div className="grid shrink-0 grid-cols-2 gap-3 p-4">
         <Field label={t('status')}>
           <select
-            className={FIELD}
             data-testid="card-status"
             value={task.status}
             onChange={(event) => void save({ status: event.target.value })}
@@ -161,7 +157,6 @@ export function CardPanel({
         </Field>
         <Field label={t('type')}>
           <select
-            className={FIELD}
             data-testid="card-type"
             value={task.type}
             onChange={(event) => void save({ type: event.target.value as ProjectTask['type'] })}
@@ -175,7 +170,6 @@ export function CardPanel({
         </Field>
         <Field label={t('priority')}>
           <select
-            className={FIELD}
             value={task.priority}
             onChange={(event) => void save({ priority: event.target.value })}
           >
@@ -189,7 +183,6 @@ export function CardPanel({
         <Field label={t('start')}>
           <input
             type="date"
-            className={FIELD}
             value={task.start}
             onChange={(event) => void save({ start: event.target.value })}
           />
@@ -197,7 +190,6 @@ export function CardPanel({
         <Field label={t('due')}>
           <input
             type="date"
-            className={FIELD}
             data-testid="card-due-input"
             value={task.due}
             onChange={(event) => void save({ due: event.target.value })}
@@ -209,7 +201,6 @@ export function CardPanel({
             type="number"
             min={0}
             max={100}
-            className={FIELD}
             defaultValue={task.progress}
             onBlur={(event) => void save({ progress: Number(event.target.value) || 0 })}
           />
@@ -220,7 +211,6 @@ export function CardPanel({
             type="number"
             min={0}
             step={0.5}
-            className={FIELD}
             data-testid="card-effort"
             defaultValue={task.timeEstimate ?? ''}
             onBlur={(event) => {
@@ -235,7 +225,6 @@ export function CardPanel({
           <Field label={t('tags')}>
             <input
               key={`tags-${task.updatedAt}`}
-              className={FIELD}
               placeholder={t('tagsHint')}
               data-testid="card-tags"
               defaultValue={task.tags.join(', ')}
@@ -251,9 +240,9 @@ export function CardPanel({
         </div>
       </div>
       <Section title={t('assignees')}>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
           {people.map((person) => (
-            <label key={person.id} className="flex items-center gap-1 text-xs">
+            <label key={person.id} className="workbench-check">
               <input
                 type="checkbox"
                 checked={task.assignees.includes(person.id)}
@@ -265,7 +254,7 @@ export function CardPanel({
         </div>
       </Section>
       <Section title={t('dependencies')}>
-        <ul className="flex flex-col gap-1 text-xs" data-testid="card-dependencies">
+        <ul className="flex flex-col gap-1.5" data-testid="card-dependencies">
           {task.dependencies.map((id) => (
             <li key={id} className="flex items-center gap-2">
               <span className="truncate">{titleOf(id)}</span>
@@ -283,7 +272,6 @@ export function CardPanel({
           ))}
         </ul>
         <select
-          className={FIELD}
           data-testid="card-dependency-add"
           value=""
           onChange={(event) => {
@@ -325,7 +313,7 @@ export function CardPanel({
           onDragLeave={() => setDropping(false)}
           onDrop={(event) => void drop(event)}
         >
-          <ul className="flex flex-col gap-1 text-xs" data-testid="card-attachments">
+          <ul className="flex flex-col gap-1.5" data-testid="card-attachments">
             {task.attachments.map((item) => (
               <li key={`${item.source}:${item.path}`} className="flex items-center gap-2">
                 <button
@@ -374,7 +362,7 @@ export function CardPanel({
         {links.length === 0 ? (
           <p className="text-muted-foreground text-xs">{t('onCanvasesNone')}</p>
         ) : (
-          <ul className="flex flex-col gap-1 text-xs" data-testid="card-canvases">
+          <ul className="flex flex-col gap-1.5" data-testid="card-canvases">
             {links.map((link) => (
               <li key={`${link.canvas}:${link.element}`}>
                 <button
@@ -399,15 +387,15 @@ export function CardPanel({
         )}
       </Section>
       <Section title={t('comments')}>
-        <ul className="flex flex-col gap-2 text-xs" data-testid="card-comments">
+        <ul className="flex flex-col gap-2" data-testid="card-comments">
           {task.comments.map((one) => (
             <li
               key={`${one.author}-${one.at}`}
-              className={`bg-muted/40 rounded p-2 ${one.resolved ? 'opacity-60' : ''}`}
+              className={`workbench-card ${one.resolved ? 'opacity-60' : ''}`}
             >
-              <div className="text-muted-foreground mb-1 flex items-center gap-2">
+              <div className="text-muted-foreground flex items-center gap-2">
                 {one.author} · {new Date(one.at).toLocaleString()}
-                <label className="ml-auto flex items-center gap-1">
+                <label className="workbench-check ml-auto">
                   <input
                     type="checkbox"
                     checked={!!one.resolved}
@@ -436,12 +424,12 @@ export function CardPanel({
           {t('addComment')}
         </Button>
       </Section>
-      <div className="mt-auto p-3">
+      <div className="mt-auto p-4">
         <Button size="sm" variant="destructive" onClick={() => void remove()}>
           {t('remove')}
         </Button>
       </div>
-    </aside>
+    </SidePanel>
   )
 }
 
@@ -453,8 +441,8 @@ function Field({
   children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-muted-foreground">{label}</span>
+    <label className="workbench-field">
+      <span>{label}</span>
       {children}
     </label>
   )
@@ -468,8 +456,8 @@ function Section({
   children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <section className="flex flex-col gap-2 border-t px-3 py-3">
-      <h2 className="text-muted-foreground text-xs font-medium">{title}</h2>
+    <section className="workbench-section">
+      <h2>{title}</h2>
       {children}
     </section>
   )

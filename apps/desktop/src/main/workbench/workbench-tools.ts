@@ -200,12 +200,22 @@ export const WORKBENCH_TOOLS: ToolDefinition[] = (
         'what: pass the role each task needs and pin tasks to people. The result is a ' +
         'DRAFT on the Gantt chart; the person applies or rejects it there — explain it ' +
         'to them in words. Set timeEstimate on tasks first if it is missing (a task ' +
-        'without it counts as one day).',
+        'without it counts as one day; "assumed" names those). A task already assigned to ' +
+        'one of the people of the plan stays with them unless you pin it elsewhere; one of ' +
+        'somebody left out of people_ids goes to the people of the plan. People are not ' +
+        'required: with none in the project (or people_ids: []) only dates are counted.',
       inputSchema: {
         type: 'object',
         properties: {
           task_ids: { ...STRING_LIST, description: 'Tasks to plan; omit for every open task' },
-          people_ids: { ...STRING_LIST, description: 'People to plan on; omit for everyone' },
+          people_ids: {
+            ...STRING_LIST,
+            description: 'People to plan on; omit for everyone; [] for dates without people'
+          },
+          parallel: {
+            type: 'number',
+            description: 'Without people only: how many tasks go at the same time (1 by default)'
+          },
           roles: {
             type: 'object',
             description: 'Task id → the role it needs (a role from people_list)',
@@ -489,6 +499,7 @@ export async function callWorkbenchTool(
           roles: strings(args.roles),
           pins: strings(args.pins),
           start: typeof args.start === 'string' && args.start ? args.start : undefined,
+          parallel: typeof args.parallel === 'number' ? args.parallel : undefined,
           holidays: list(args.holidays)
         })
         const title = new Map(service.list().map((task) => [task.id, task.title]))
@@ -508,6 +519,7 @@ export async function callWorkbenchTool(
             title: title.get(one.taskId),
             reason: one.reason
           })),
+          assumed: (draft.assumed ?? []).map((id) => title.get(id)),
           note: mainT('tasks.plan.agentNote')
         })
       }

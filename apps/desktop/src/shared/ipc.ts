@@ -1684,7 +1684,14 @@ export interface AecpilotApi {
   tasksSetBoard(board: Board): Promise<WorkbenchReply<Board>>
   /** Task T102: counts a plan of the open tasks on the chosen people (a worker thread)
    *  and puts it on the Gantt chart as the draft. */
-  tasksPlan(request: { peopleIds?: string[]; start?: string }): Promise<WorkbenchReply<PlanDraft>>
+  tasksPlan(request: {
+    /** Absent — every open task. */
+    taskIds?: string[]
+    /** An empty list — dates without people (T141), `parallel` tasks at a time. */
+    peopleIds?: string[]
+    start?: string
+    parallel?: number
+  }): Promise<WorkbenchReply<PlanDraft>>
   /** «Применить»: writes the draft into the tasks; `stale` — tasks changed since. */
   tasksPlanApply(id: string): Promise<WorkbenchReply<{ applied: number; stale: string[] }>>
   tasksPlanDiscard(id: string): Promise<WorkbenchReply<void>>

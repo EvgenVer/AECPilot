@@ -163,7 +163,7 @@ export function serializeTaskFile(
 /** A new task with dotpm's defaults and ours. */
 export function newProjectTask(
   overrides: Partial<ProjectTask>,
-  defaults: { title: string; today: string }
+  defaults: { title: string }
 ): ProjectTask {
   const { parentId = null, attachments = [], comments = [], ...rest } = overrides
   return { ...makeTask(rest, defaults), parentId, attachments, comments }
