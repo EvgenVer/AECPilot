@@ -23,6 +23,8 @@ export interface StubModel {
   answers: string[]
   /** Every tool result the model was given, in order. */
   results: string[]
+  /** The person's message of every chat request, as the core expanded it (attachments inlined). */
+  prompts: string[]
   /** The parameters of a tool in the last request of a chat; null — the tool was not offered. */
   offered(tool: string): string[] | null
   close(): Promise<void>
@@ -39,6 +41,7 @@ export async function startStubModel(): Promise<StubModel> {
     plan: [],
     answers: [],
     results: [],
+    prompts: [],
     offered: (name) => {
       const tool = tools.find((one) => one.function?.name === name)
       return tool ? Object.keys(tool.function?.parameters?.properties ?? {}) : null
@@ -74,6 +77,7 @@ export async function startStubModel(): Promise<StubModel> {
       const inChat = Boolean(body.tools?.length)
       if (inChat) tools = body.tools!
       if (inChat && last?.role === 'tool') stub.results.push(text(last.content))
+      if (inChat && last?.role === 'user') stub.prompts.push(text(last.content))
 
       const planned = inChat ? stub.plan.shift() : undefined
       const message = planned

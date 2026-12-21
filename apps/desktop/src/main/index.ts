@@ -407,7 +407,12 @@ import { restoreLastProject } from './restore-project'
 import { runDetach, runScan } from './scan-runner'
 import { ScanScheduler } from './scan-scheduler'
 import { sessionIdsForProject, tagSessionProject, untaggedSessionIds } from './session-projects'
-import { isInsideAttachmentsDir, readAttachmentDataUrl, saveAttachment } from './attachments'
+import {
+  isInsideAttachmentsDir,
+  readAttachmentDataUrl,
+  saveAttachment,
+  saveDroppedFile
+} from './attachments'
 import { rememberPickedPath, wasPickedByUser, wasPickedOrIsKnown } from './picked-paths'
 import { previewWatchCount, startPreviewWatch, stopPreviewWatch } from './preview-watch'
 import { decideOpenPreviewExternal } from './preview-external-pure'
@@ -4760,6 +4765,18 @@ ipcMain.handle('attachments:save-image', async (_event, payload: unknown) => {
   if (!(bytes instanceof Uint8Array)) return { ok: false, error: 'bytes must be a Uint8Array' }
   try {
     return { ok: true, path: await saveAttachment(ATTACHMENTS_DIR, bytes, extension) }
+  } catch (error: unknown) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
+})
+
+// Owner's remark 2026-12-21: a dropped file with no path on this computer, or any drop while
+// the core runs on another machine — `saveDroppedFile` (attachments.ts) says why.
+ipcMain.handle('attachments:save-file', async (_event, payload: unknown) => {
+  const { bytes, name } = (payload ?? {}) as { bytes?: unknown; name?: unknown }
+  if (!(bytes instanceof Uint8Array)) return { ok: false, error: 'bytes must be a Uint8Array' }
+  try {
+    return { ok: true, path: await saveDroppedFile(ATTACHMENTS_DIR, bytes, name) }
   } catch (error: unknown) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) }
   }

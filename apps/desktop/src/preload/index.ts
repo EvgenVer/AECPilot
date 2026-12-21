@@ -291,6 +291,7 @@ const api: AecpilotApi = {
   saveAttachmentImage: (bytes, extension) =>
     ipcRenderer.invoke('attachments:save-image', { bytes, extension }),
   readAttachmentDataUrl: (path) => ipcRenderer.invoke('attachments:read-data-url', { path }),
+  saveDroppedFile: (bytes, name) => ipcRenderer.invoke('attachments:save-file', { bytes, name }),
   saveClipboardImage: () => ipcRenderer.invoke('attachments:save-clipboard'),
   savePastedText: (text) => ipcRenderer.invoke('attachments:save-paste', { text }),
   selectSavePath: (options) => ipcRenderer.invoke('dialog:select-save-path', options),

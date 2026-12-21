@@ -8,7 +8,14 @@
 // `#aec-image/<path>` for an image to be shown in place. Absolute paths without spaces are
 // rewritten by the donor earlier (`lib/markdown-preprocess.ts`) and do not reach it.
 
+import {
+  mediaDisplayLabel,
+  mediaMarkdownHref,
+  mediaPathFromMarkdownHref
+} from '../../donor/lib/media'
+
 import { IMAGE_FILE as IMAGE, namedFile } from './file-kinds-pure'
+import { endsWithFileName, pathContinuation } from './media-path-pure'
 
 /** A scheme (`https:`, `mailto:`) — not a drive letter. */
 const SCHEME = /^[a-z][a-z0-9+.-]+:/i
@@ -71,10 +78,30 @@ function splitText(value: string): MdNode[] | null {
   return parts
 }
 
+/** A `MEDIA:` link the donor cut at a space, mended with the rest of its line (owner's
+ *  remark 2026-12-21, `media-path-pure.ts`). The text after the link loses what moved. */
+function mendCutMedia(children: MdNode[]): void {
+  for (let at = 0; at < children.length - 1; at += 1) {
+    const node = children[at]
+    const next = children[at + 1]
+    if (node.type !== 'link' || next.type !== 'text' || !next.value) continue
+    const path = mediaPathFromMarkdownHref(node.url)
+    if (!path || !isAbsolutePath(path) || endsWithFileName(path)) continue
+    const rest = pathContinuation(next.value)
+    if (!rest) continue
+    const full = path + rest
+    node.url = mediaMarkdownHref(full)
+    node.children = [{ type: 'text', value: mediaDisplayLabel(full).replace(/\\(.)/g, '$1') }]
+    next.value = next.value.slice(rest.length)
+    if (next.value === '') children.splice(at + 1, 1)
+  }
+}
+
 export function remarkProjectFiles() {
   return (tree: MdNode): void => {
     const visit = (node: MdNode): void => {
       if (!node.children) return
+      mendCutMedia(node.children)
       node.children = node.children.flatMap((child): MdNode[] => {
         if (child.type === 'text' && child.value?.includes('](')) {
           return splitText(child.value) ?? [child]

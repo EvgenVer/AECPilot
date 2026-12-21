@@ -11,6 +11,7 @@ import type { ArtifactRecord } from '../../donor/app/artifacts/artifact-utils'
 
 import { absoluteFrom } from '../viewers/document-link-pure'
 import { IMAGE_FILE, namedFile } from '../viewers/file-kinds-pure'
+import { mediaLinePaths } from '../viewers/media-path-pure'
 
 /** A link or an embedded image; the address may hold spaces and one pair of brackets. */
 const LINK = /\[[^\]\n]*\]\(<?((?:[^()<>\n]|\([^()\n]*\))+)>?(?:\s+"[^"\n]*")?\)/g
@@ -60,6 +61,8 @@ export function filesInAnswer(text: string, cwd: string | null | undefined): str
     const file = fileOf(raw, cwd)
     if (file && !found.includes(file)) found.push(file)
   }
+  // A `MEDIA:` line names its file whole, spaces included (owner's remark 2026-12-21).
+  for (const path of mediaLinePaths(text)) add(path)
   for (const match of text.matchAll(LINK)) add(match[1])
   for (const line of text.split('\n')) {
     if (MADE.test(line) && !FAILED.test(line))
@@ -86,7 +89,17 @@ export function withProjectFiles(
   // another line would be a second record.
   const list: ArtifactRecord[] = []
   const known = new Set<string>()
+  // The donor's parser cuts a `MEDIA:` path at its first space when the extension is not on
+  // its list (drawings); the start it keeps is a folder, not a file of the chat.
+  const whole = messages.flatMap((message) =>
+    message.role === 'assistant'
+      ? [message.content, message.text].flatMap((one) =>
+          typeof one === 'string' ? mediaLinePaths(one) : []
+        )
+      : []
+  )
   for (const record of records) {
+    if (whole.some((path) => path.startsWith(`${record.value} `))) continue
     const value = /^\.{1,2}[\\/]/.test(record.value)
       ? (fileOf(record.value, chat.cwd) ?? record.value)
       : record.value

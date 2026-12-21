@@ -49,6 +49,7 @@ import { withInboxDelivery, withInboxTarget } from '../aec/cron-inbox/inbox-deli
 
 import { noticePreviewLeftSandbox } from '../aec/preview-export/left-sandbox-notice'
 import { isLocalFileTarget, openLocalFile } from '../aec/viewers/open-local-file'
+import { isDesktopFsRemoteMode } from '../donor/lib/desktop-fs'
 import { localPreviewTarget } from '../donor/lib/local-preview'
 import type { UserDeviceBridge } from '../donor/hermes-electron/user-device/bridge-types'
 import type { PreviewTarget } from '../donor/store/preview'
@@ -505,6 +506,12 @@ const IMPLEMENTED: Record<string, unknown> = {
   //   Перетаскивание у нас идёт БАЙТАМИ (`saveImageBuffer`/`readFileDataUrl`,
   //   задача 4D-15), а нативный путь — их запасной путь «для старых оболочек»;
   //   его честный ответ здесь — «нет».
+  //   Замечание владельца 2026-12-21: «нет» остаётся и после того, как обычный
+  //   файл стали прикладывать перетаскиванием. С путём их композер вставил бы
+  //   файл с диска ссылкой `@file:` в текст, а ядро такую ссылку вне папки
+  //   проекта отклоняет («outside the allowed workspace»). Без пути файл идёт
+  //   их же дорогой вложения — `stageFileForAttach` ниже, — и ядро само
+  //   копирует внешний файл к себе (`file.attach`).
   //
   // Отсутствие их код обрабатывает ПО ПОСТРОЕНИЮ: до всех этих членов он ходит
   // через `window.hermesDesktop?.…`, а `hermesDesktop` в их контракте
@@ -780,9 +787,11 @@ const IMPLEMENTED: Record<string, unknown> = {
   // Члены, приехавшие с пином 0.23.0 (задача T52). Все необязательные в их
   // `global.d.ts`, и каждое место вызова проверяет НАЛИЧИЕ, так что отсутствие —
   // их же ветка, та самая, что работала у нас на 0.22.2:
-  //   вложения через «отложенную загрузку» (`stageFileForAttach`,
-  //     `getStagedFileForAttach`, `getStagedFileDisplayName`) — без них
-  //     перетаскивание и вставка идут прежним путём через путь к файлу;
+  //   учёт загрузок их браузерной версии (`getStagedFileForAttach`,
+  //     `getStagedFileDisplayName`) — у окна приложения таких загрузок нет;
+  //     сам `stageFileForAttach` нужен и нам — он ниже (замечание 2026-12-21:
+  //     «без него — прежним путём через путь к файлу» оказалось неверным, пути
+  //     у перетащенного файла не было, и всё, кроме картинок, не прикладывалось);
   //   `getAudioWsUrl`, `getGatewayFileStreamUrl` — адреса сокета речи и
   //     потока файла с билетом шлюза в URL: в окне нет ни сокета, ни токена
   //     (SPEC C9), речь идёт через главный процесс;
@@ -799,7 +808,24 @@ const IMPLEMENTED: Record<string, unknown> = {
   reconcileDesktopPluginsReport: undefined,
   spellcheckDictionary: undefined,
   uiPreferences: undefined,
-  stageFileForAttach: undefined,
+
+  // Owner's remark 2026-12-21: a dropped `.txt` or `.docx` was refused with «Could not
+  // attach». Their composer asks this member for a path of a dropped file that is not a
+  // picture; unserved, it had none. The answer is the file's own path on this computer: the
+  // chip carries it, and `file.attach` makes the core read a file of the project in place and
+  // copy any other into its attachments. A drop with no path here (dragged out of a mail
+  // client), or any drop while the core runs on another machine, is copied first
+  // (`attachments:save-file`) — the core there reads its bytes, and our reader admits the copy.
+  async stageFileForAttach(file: File): Promise<string> {
+    const own = window.aecpilot.pathForFile(file)
+    if (own && !isDesktopFsRemoteMode()) return own
+    const saved = await window.aecpilot.saveDroppedFile(
+      new Uint8Array(await file.arrayBuffer()),
+      file.name
+    )
+    if (!saved.ok) throw new Error(saved.error)
+    return saved.path
+  },
 
   // Their boot flow asks for a connection descriptor, builds a ws:// URL from
   // it and hands that to the client's `connect()`. Ours ignores the URL — main

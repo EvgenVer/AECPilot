@@ -70,3 +70,12 @@ describe('«Библиотека» lists the files of our chats (T139)', () => {
     expect(record).toMatchObject({ kind: 'link', value: 'https://example.com/sp63' })
   })
 })
+
+describe('a MEDIA path with a space (owner remark 2026-12-21)', () => {
+  it('the library lists the whole file once, not the folder the donor cut it to', () => {
+    const dwg = 'D:\\Мой проект\\Расчёты КЖ\\Узлы\\рамка торца.dwg'
+    const records = collect({ content: `Готово.\n\nMEDIA:${dwg}`, role: 'assistant' })
+    expect(records.map((one) => one.value)).toEqual([dwg])
+    expect(records[0].label).toBe('рамка торца.dwg')
+  })
+})

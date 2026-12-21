@@ -88,6 +88,78 @@ export async function saveAttachment(
   return target
 }
 
+// Owner's remark 2026-12-21: a file dropped into the chat («Вопросы.txt», a `.docx`) was
+// refused with «Could not attach». The donor's composer stages a dropped file through
+// `stageFileForAttach`, which we did not serve, so only pictures (sent as bytes) got through.
+// The bridge now answers with the file's own path when it has one; this is for a drop that
+// has none on this computer (a file dragged out of a mail client) and for the core on another
+// machine, where the bytes travel anyway. The copy keeps the person's file name — the agent
+// reads it — in a folder of its own, so two drops of one name never meet.
+
+/** Extensions Windows runs on a double click; a copy of such a file gets `.bin` after it. */
+const RUNNABLE = new Set([
+  'exe',
+  'com',
+  'bat',
+  'cmd',
+  'msi',
+  'msp',
+  'scr',
+  'pif',
+  'cpl',
+  'lnk',
+  'url',
+  'hta',
+  'jar',
+  'js',
+  'jse',
+  'vbs',
+  'vbe',
+  'wsf',
+  'wsh',
+  'ps1',
+  'psm1',
+  'reg',
+  'appref-ms',
+  'application'
+])
+const DROPS = 'drops'
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** A file name the window named, made safe for this disk: its last segment only, Windows'
+ *  forbidden characters replaced, a runnable extension disarmed. */
+export function safeDropName(raw: unknown): string {
+  const last = (typeof raw === 'string' ? raw : '').split(/[\\/]/).pop() ?? ''
+  // eslint-disable-next-line no-control-regex -- deliberate: control characters are never part of a name
+  let name = last.replace(/[<>:"|?*\x00-\x1f]/g, '_').replace(/^[\s.]+|[\s.]+$/g, '')
+  if (name.length > 120) name = name.slice(name.length - 120)
+  if (name === '') return 'file'
+  const ext = path.extname(name).slice(1).toLowerCase()
+  return RUNNABLE.has(ext) ? `${name}.bin` : name
+}
+
+/** Writes the bytes of a dropped file to `<dir>/drops/<uuid>/<its name>`. */
+export async function saveDroppedFile(
+  dir: string,
+  bytes: Uint8Array,
+  name: unknown
+): Promise<string> {
+  if (bytes.byteLength === 0) throw new Error(mainT('attach.empty'))
+  if (bytes.byteLength > MAX_ATTACHMENT_BYTES) throw new Error(mainT('attach.tooLarge'))
+  const folder = path.join(dir, DROPS, randomUUID())
+  await fs.mkdir(folder, { recursive: true })
+  const target = path.join(folder, safeDropName(name))
+  await fs.writeFile(target, bytes)
+  return target
+}
+
+/** Whether `candidate` is exactly a copy `saveDroppedFile` writes: `<dir>/drops/<uuid>/<name>`. */
+export function isDroppedCopy(dir: string, candidate: string): boolean {
+  const rel = path.relative(path.join(path.resolve(dir), DROPS), path.resolve(candidate))
+  const parts = rel.split(/[\\/]/)
+  return !path.isAbsolute(rel) && parts.length === 2 && UUID.test(parts[0]) && parts[1] !== '..'
+}
+
 /** Reads a file as a data URL. Only what the person, not the window, has opened to the
  * program: a file `saveAttachment` wrote here (a drop, the clipboard), or one
  * `openedByUser` admits — picked in a dialog of main (task 3.13b) or lying in the open
@@ -102,7 +174,11 @@ export async function readAttachmentDataUrl(
   filePath: string,
   openedByUser: (candidate: string) => boolean = () => false
 ): Promise<string> {
-  if (!isInsideAttachmentsDir(dir, filePath) && !openedByUser(filePath)) {
+  if (
+    !isInsideAttachmentsDir(dir, filePath) &&
+    !isDroppedCopy(dir, filePath) &&
+    !openedByUser(filePath)
+  ) {
     throw new Error(mainT('attach.readForbidden'))
   }
   if ((await fs.stat(filePath)).size > MAX_ATTACHMENT_BYTES) {

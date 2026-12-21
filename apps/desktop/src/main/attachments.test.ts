@@ -9,7 +9,9 @@ import {
   mediaTypeFor,
   normalizeExtension,
   readAttachmentDataUrl,
-  saveAttachment
+  saveAttachment,
+  saveDroppedFile,
+  isDroppedCopy
 } from './attachments'
 
 let dir = ''
@@ -161,5 +163,61 @@ describe('файл, выбранный человеком', () => {
     fs.writeFileSync(outside, Buffer.from([1]))
 
     await expect(readAttachmentDataUrl(path.join(root, 'attachments'), outside)).rejects.toThrow()
+  })
+})
+
+describe('перетащенный файл без пути на этом компьютере (замечание владельца 2026-12-21)', () => {
+  it('сохраняется под своим именем в отдельной папке и читается обратно', async () => {
+    const root = makeDir()
+    const bytes = new Uint8Array(Buffer.from('Вопросы к заданию', 'utf8'))
+
+    const saved = await saveDroppedFile(root, bytes, 'Вопросы.txt')
+
+    expect(path.basename(saved)).toBe('Вопросы.txt')
+    expect(isDroppedCopy(root, saved)).toBe(true)
+    expect(isInsideAttachmentsDir(root, saved)).toBe(false)
+    expect(await readAttachmentDataUrl(root, saved)).toBe(
+      `data:application/octet-stream;base64,${Buffer.from(bytes).toString('base64')}`
+    )
+  })
+
+  it('два файла с одним именем не сталкиваются', async () => {
+    const root = makeDir()
+    const one = await saveDroppedFile(root, PNG, 'план.docx')
+    const two = await saveDroppedFile(root, PNG, 'план.docx')
+    expect(one).not.toBe(two)
+  })
+
+  it('имя от окна не выводит из папки и не делает файл исполняемым', async () => {
+    const root = makeDir()
+    for (const name of ['..\\..\\evil.txt', '../evil.txt', 'C:\\Windows\\evil.txt']) {
+      const saved = await saveDroppedFile(root, PNG, name)
+      expect(isDroppedCopy(root, saved), name).toBe(true)
+      expect(path.basename(saved)).toBe('evil.txt')
+    }
+    expect(path.basename(await saveDroppedFile(root, PNG, 'setup.exe'))).toBe('setup.exe.bin')
+    expect(path.basename(await saveDroppedFile(root, PNG, 'a<b>:c?.txt'))).toBe('a_b__c_.txt')
+    expect(path.basename(await saveDroppedFile(root, PNG, '   '))).toBe('file')
+  })
+
+  it('отказывает пустому и слишком большому файлу', async () => {
+    const root = makeDir()
+    await expect(saveDroppedFile(root, new Uint8Array(), 'a.txt')).rejects.toThrow('пустой')
+    await expect(
+      saveDroppedFile(root, new Uint8Array(MAX_ATTACHMENT_BYTES + 1), 'a.txt')
+    ).rejects.toThrow('слишком велик')
+  })
+
+  it('isDroppedCopy не признаёт чужие пути', () => {
+    const root = makeDir()
+    expect(isDroppedCopy(root, path.join(root, 'drops', 'a.txt'))).toBe(false)
+    expect(isDroppedCopy(root, path.join(root, 'drops', 'not-a-uuid', 'a.txt'))).toBe(false)
+    expect(
+      isDroppedCopy(
+        root,
+        path.join(root, 'drops', '0b8f3a52-3c3a-4d2e-9d34-6f1d1b2a7c11', 'x', 'a.txt')
+      )
+    ).toBe(false)
+    expect(isDroppedCopy(root, path.join(os.tmpdir(), 'a.txt'))).toBe(false)
   })
 })

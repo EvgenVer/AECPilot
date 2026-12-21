@@ -128,6 +128,19 @@ without a person picking the folder, a server gateway that listens beyond loopba
 core that encrypts channel tokens itself, and the allow list for the window's calls.
 
 ### Specific notes
+- **A file dropped into the chat (owner's remark 2026-12-21).** The donor's composer asks
+  `stageFileForAttach` for the path of a dropped file that is not a picture. The bridge
+  answers with the file's own path (`webUtils.getPathForFile`: only a real `File` from an OS
+  drop has one), and the core's `file.attach` reads it in place inside the project or copies
+  it into its own attachments. The window could already name any path to `file.attach`
+  through the gateway, so this gives it nothing new. A drop with no path here, or any drop
+  while the core runs elsewhere, is written by `attachments:save-file` as
+  `<userData>/attachments/drops/<uuid>/<name>`: the name is cut to its last segment, Windows'
+  forbidden characters are replaced, a runnable extension (`.exe`, `.bat`, `.lnk`, …) gets
+  `.bin` after it, the size cap is that of any attachment (32 MiB). `attachments:read-data-url`
+  admits exactly that layout and nothing deeper. A compromised window can fill that folder
+  with files of its choosing — it could already do so with pictures and pastes; nothing there
+  is run or opened by the program.
 - **The window reads project files as images (T138).** `attachments:read-data-url` used to
   answer only for attachments and files picked in a dialog of main; every picture the agent
   made was refused. It now also answers for files inside the open project and its sources —

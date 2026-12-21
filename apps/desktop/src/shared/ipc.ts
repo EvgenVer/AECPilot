@@ -1096,6 +1096,13 @@ export interface AecpilotApi {
     bytes: Uint8Array,
     extension: string
   ): Promise<{ ok: true; path: string } | { ok: false; error: string }>
+  /** Saves the bytes of a file dropped into the composer under its own name and returns the
+   * copy's path (owner's remark 2026-12-21). Serves `hermesDesktop.stageFileForAttach` when
+   * the drop has no path on this computer or the core runs elsewhere. */
+  saveDroppedFile(
+    bytes: Uint8Array,
+    name: string
+  ): Promise<{ ok: true; path: string } | { ok: false; error: string }>
   /** Reads back a file `saveAttachmentImage` wrote, as a data URL. Refuses
    * anything else — it is deliberately not a general file reader. */
   readAttachmentDataUrl(

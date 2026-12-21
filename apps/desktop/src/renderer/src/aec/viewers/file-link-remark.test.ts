@@ -58,3 +58,37 @@ describe('remarkProjectFiles (T138)', () => {
     )
   })
 })
+
+describe('remarkProjectFiles: a MEDIA path cut at a space (owner remark 2026-12-21)', () => {
+  const cut = (path: string): MdNode => ({
+    type: 'link',
+    url: `#media:${encodeURIComponent(path)}`,
+    children: [text(`File: ${path.split('/').pop()}`)]
+  })
+
+  it('takes the rest of the line back into the path', () => {
+    const nodes = run(cut('D:/Проекты/ЖК'), text(' Север/Расчёты КЖ/рамка торца.dwg'))
+    expect(nodes).toHaveLength(1)
+    expect(decodeURIComponent(nodes[0].url!.slice('#media:'.length))).toBe(
+      'D:/Проекты/ЖК Север/Расчёты КЖ/рамка торца.dwg'
+    )
+    expect(nodes[0].children).toEqual([text('File: рамка торца.dwg')])
+  })
+
+  it('keeps the words after the file in the text', () => {
+    const nodes = run(text('Схема '), cut('D:/a/Расчёты'), text(' КЖ/рамка.dxf — проверьте.'))
+    expect(nodes.map((node) => node.type)).toEqual(['text', 'link', 'text'])
+    expect(decodeURIComponent(nodes[1].url!.slice('#media:'.length))).toBe(
+      'D:/a/Расчёты КЖ/рамка.dxf'
+    )
+    expect(nodes[2].value).toBe(' — проверьте.')
+  })
+
+  it('leaves a whole path and a link followed by prose alone', () => {
+    const whole = run(cut('D:/a/рамка.dwg'), text(' и лист 2.pdf'))
+    expect(decodeURIComponent(whole[0].url!.slice('#media:'.length))).toBe('D:/a/рамка.dwg')
+    expect(whole[1].value).toBe(' и лист 2.pdf')
+    const prose = run(cut('D:/a/Расчёты'), text(' готовы'))
+    expect(decodeURIComponent(prose[0].url!.slice('#media:'.length))).toBe('D:/a/Расчёты')
+  })
+})
