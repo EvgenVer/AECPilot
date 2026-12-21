@@ -1058,7 +1058,8 @@ export const aecLocales: PluginLocaleBundles = {
       connectionUnknown: (id: string) => `Connection “${id}” is not registered`,
       thisComputer: 'This computer',
       settingNotApplied: 'the setting was not applied',
-      settingNotSaved: 'the setting was not saved'
+      settingNotSaved: 'the setting was not saved',
+      fileTooLarge: (limitMb: number) => `the file is larger than ${limitMb} MB`
     },
     modelKeys: {
       noKeyMark: 'no key',
@@ -2188,7 +2189,8 @@ export const aecLocales: PluginLocaleBundles = {
       connectionUnknown: (id: string) => `Подключение «${id}» не зарегистрировано`,
       thisComputer: 'Этот компьютер',
       settingNotApplied: 'настройка не применена',
-      settingNotSaved: 'настройка не сохранена'
+      settingNotSaved: 'настройка не сохранена',
+      fileTooLarge: (limitMb: number) => `файл больше ${limitMb} МБ`
     },
     modelKeys: {
       noKeyMark: 'нет ключа',

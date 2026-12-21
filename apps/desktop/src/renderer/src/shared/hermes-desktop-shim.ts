@@ -49,6 +49,7 @@ import { withInboxDelivery, withInboxTarget } from '../aec/cron-inbox/inbox-deli
 
 import { noticePreviewLeftSandbox } from '../aec/preview-export/left-sandbox-notice'
 import { isLocalFileTarget, openLocalFile } from '../aec/viewers/open-local-file'
+import { MAX_ATTACHMENT_BYTES } from '../../../shared/attachment-limits'
 import { isDesktopFsRemoteMode } from '../donor/lib/desktop-fs'
 import { localPreviewTarget } from '../donor/lib/local-preview'
 import type { UserDeviceBridge } from '../donor/hermes-electron/user-device/bridge-types'
@@ -507,11 +508,12 @@ const IMPLEMENTED: Record<string, unknown> = {
   //   задача 4D-15), а нативный путь — их запасной путь «для старых оболочек»;
   //   его честный ответ здесь — «нет».
   //   Замечание владельца 2026-12-21: «нет» остаётся и после того, как обычный
-  //   файл стали прикладывать перетаскиванием. С путём их композер вставил бы
-  //   файл с диска ссылкой `@file:` в текст, а ядро такую ссылку вне папки
-  //   проекта отклоняет («outside the allowed workspace»). Без пути файл идёт
-  //   их же дорогой вложения — `stageFileForAttach` ниже, — и ядро само
-  //   копирует внешний файл к себе (`file.attach`).
+  //   файл стали прикладывать перетаскиванием. Путь отдаёт `stageFileForAttach`
+  //   ниже — тот же, что дал бы этот член, и вложение идёт тем же
+  //   `file.attach`. Но там решаем мы: при ядре на другой машине вместо пути —
+  //   копия байтов, а этот член их код зовёт и там, где путь ушёл бы на
+  //   чужую машину как есть (их перетаскивание в терминал, строка
+  //   `terminal-drop.ts`).
   //
   // Отсутствие их код обрабатывает ПО ПОСТРОЕНИЮ: до всех этих членов он ходит
   // через `window.hermesDesktop?.…`, а `hermesDesktop` в их контракте
@@ -819,6 +821,10 @@ const IMPLEMENTED: Record<string, unknown> = {
   async stageFileForAttach(file: File): Promise<string> {
     const own = window.aecpilot.pathForFile(file)
     if (own && !isDesktopFsRemoteMode()) return own
+    // Review 2026-12-21: refuse before reading, or a multi-gigabyte model is read whole.
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      throw new Error(aecT('shim.fileTooLarge', MAX_ATTACHMENT_BYTES / (1024 * 1024)))
+    }
     const saved = await window.aecpilot.saveDroppedFile(
       new Uint8Array(await file.arrayBuffer()),
       file.name

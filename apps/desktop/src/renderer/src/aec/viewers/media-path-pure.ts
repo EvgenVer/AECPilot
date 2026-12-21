@@ -36,13 +36,36 @@ export function pathContinuation(rest: string): string | null {
   return null
 }
 
-/** Full paths of the `MEDIA:` lines of a text: a line that holds the tag alone. */
-export function mediaLinePaths(text: string): string[] {
+const isAbsolute = (path: string): boolean => /^(?:[a-z]:)?[\\/]/i.test(path)
+
+/**
+ * The whole path a `MEDIA:` tag named, from the start the donor kept (`cut`) and the text
+ * right after it (`rest`), or `null` when nothing is to be mended. A start that already reads
+ * as a file name (`рамка.dwg` — or a folder `ул.Ленина`) is continued only by more path: a
+ * separator before the file name and no second path starting in it. Review 2026-12-21.
+ */
+export function mendedPath(cut: string, rest: string): string | null {
+  if (!isAbsolute(cut)) return null
+  const more = pathContinuation(rest)
+  if (!more) return null
+  if (/(?:^|\s)(?:[a-z]:[\\/]|[\\/]{2})/i.test(more)) return null
+  if (endsWithFileName(cut) && !/[\\/]/.test(more)) return null
+  return cut + more
+}
+
+/** Full paths the `MEDIA:` tags of a text name, mended where the donor cuts them. */
+export function mediaTagPaths(text: string): string[] {
   const found: string[] = []
-  for (const line of text.split('\n')) {
-    const match = /^[\t ]*[`"']?MEDIA:\s*(.+?)[`"']?[\t ]*$/.exec(line)
-    if (!match) continue
-    const path = match[1].replace(/^[`"']|[`"']$/g, '').trim()
+  for (const match of text.matchAll(
+    /MEDIA:\s*(?:`([^`\n]+)`|"([^"\n]+)"|'([^'\n]+)'|([^\s`"']+))/g
+  )) {
+    const quoted = match[1] ?? match[2] ?? match[3]
+    let path = quoted?.trim() ?? ''
+    if (!quoted) {
+      const bare = match[4] ?? ''
+      const rest = text.slice((match.index ?? 0) + match[0].length)
+      path = mendedPath(bare, rest) ?? bare.replace(/[.,;:!?]+$/, '')
+    }
     if (path && endsWithFileName(path) && !found.includes(path)) found.push(path)
   }
   return found

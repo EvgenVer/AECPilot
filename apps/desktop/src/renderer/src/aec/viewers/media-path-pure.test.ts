@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { renderMediaTags } from '../../donor/lib/chat-messages/parts'
 
-import { endsWithFileName, mediaLinePaths, pathContinuation } from './media-path-pure'
+import { endsWithFileName, mediaTagPaths, mendedPath, pathContinuation } from './media-path-pure'
 
 const DWG = 'D:/Проекты/ЖК Север/Расчёты КЖ/Узлы/рамка торца.dwg'
 
@@ -31,11 +31,29 @@ describe('MEDIA: with a space in the path (owner remark 2026-12-21)', () => {
     expect(pathContinuation('КЖ/рамка.dwg')).toBeNull()
   })
 
-  it('the library reads the whole path of a MEDIA line', () => {
+  it('the library reads the whole path of every MEDIA tag', () => {
     expect(
-      mediaLinePaths(
-        ['Готово:', '', `MEDIA:${DWG}`, '  `MEDIA:D:/a b/c.dxf`', 'MEDIA:D:/x y'].join('\n')
+      mediaTagPaths(
+        [
+          'Готово:',
+          '',
+          `MEDIA:${DWG}`,
+          '  `MEDIA:D:/a b/c.dxf`',
+          'Сохранил MEDIA:D:/x y/план этажа.dwg, проверьте.',
+          'MEDIA:D:/x y',
+          'MEDIA:D:/q/лист.pdf.'
+        ].join('\n')
       )
-    ).toEqual([DWG, 'D:/a b/c.dxf'])
+    ).toEqual([DWG, 'D:/a b/c.dxf', 'D:/x y/план этажа.dwg', 'D:/q/лист.pdf'])
+  })
+
+  it('a folder with a dot before the space is mended only by more path (review 2026-12-21)', () => {
+    expect(mendedPath('D:/Объекты/ул.Ленина', ' 5/Узлы/рамка.dwg')).toBe(
+      'D:/Объекты/ул.Ленина 5/Узлы/рамка.dwg'
+    )
+    expect(mendedPath('D:/a/рамка.dwg', ' и лист 2.pdf')).toBeNull()
+    expect(mendedPath('D:/a/x.dwg', ' и D:/b/y.dwg')).toBeNull()
+    expect(mendedPath('D:/a/План', ' этажа.dwg')).toBe('D:/a/План этажа.dwg')
+    expect(mendedPath('out/План', ' этажа.dwg')).toBeNull()
   })
 })

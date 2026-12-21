@@ -411,6 +411,7 @@ import {
   isInsideAttachmentsDir,
   readAttachmentDataUrl,
   saveAttachment,
+  pruneDroppedCopies,
   saveDroppedFile
 } from './attachments'
 import { rememberPickedPath, wasPickedByUser, wasPickedOrIsKnown } from './picked-paths'
@@ -7132,6 +7133,11 @@ app
       envOverride: Boolean(process.env.AEC_GATEWAY_URL)
     })
     startUserDevice()
+
+    // Copies of dropped files a week old are no longer needed (review 2026-12-21).
+    void pruneDroppedCopies(ATTACHMENTS_DIR, 7 * 24 * 60 * 60 * 1000).then((removed) => {
+      if (removed > 0) console.log(`aecpilot: removed ${removed} old dropped-file copies`)
+    })
 
     // Задача 3.8а: где лежит их конфиг и где мы храним доверие. Модуль шлюза
     // грузится тут же, откуда его берут все остальные — он знает их домашний

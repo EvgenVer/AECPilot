@@ -11,7 +11,7 @@ import type { ArtifactRecord } from '../../donor/app/artifacts/artifact-utils'
 
 import { absoluteFrom } from '../viewers/document-link-pure'
 import { IMAGE_FILE, namedFile } from '../viewers/file-kinds-pure'
-import { mediaLinePaths } from '../viewers/media-path-pure'
+import { mediaTagPaths } from '../viewers/media-path-pure'
 
 /** A link or an embedded image; the address may hold spaces and one pair of brackets. */
 const LINK = /\[[^\]\n]*\]\(<?((?:[^()<>\n]|\([^()\n]*\))+)>?(?:\s+"[^"\n]*")?\)/g
@@ -61,8 +61,8 @@ export function filesInAnswer(text: string, cwd: string | null | undefined): str
     const file = fileOf(raw, cwd)
     if (file && !found.includes(file)) found.push(file)
   }
-  // A `MEDIA:` line names its file whole, spaces included (owner's remark 2026-12-21).
-  for (const path of mediaLinePaths(text)) add(path)
+  // A `MEDIA:` tag names its file whole, spaces included (owner's remark 2026-12-21).
+  for (const path of mediaTagPaths(text)) add(path)
   for (const match of text.matchAll(LINK)) add(match[1])
   for (const line of text.split('\n')) {
     if (MADE.test(line) && !FAILED.test(line))
@@ -94,7 +94,7 @@ export function withProjectFiles(
   const whole = messages.flatMap((message) =>
     message.role === 'assistant'
       ? [message.content, message.text].flatMap((one) =>
-          typeof one === 'string' ? mediaLinePaths(one) : []
+          typeof one === 'string' ? mediaTagPaths(one) : []
         )
       : []
   )

@@ -78,4 +78,10 @@ describe('a MEDIA path with a space (owner remark 2026-12-21)', () => {
     expect(records.map((one) => one.value)).toEqual([dwg])
     expect(records[0].label).toBe('рамка торца.dwg')
   })
+
+  it('a tag inside a sentence is read whole too', () => {
+    const dwg = 'D:\\Мой проект\\Узлы\\план этажа.dwg'
+    const records = collect({ content: `Сохранил MEDIA:${dwg}, проверьте.`, role: 'assistant' })
+    expect(records.map((one) => one.value)).toEqual([dwg])
+  })
 })

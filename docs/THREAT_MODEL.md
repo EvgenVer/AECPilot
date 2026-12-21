@@ -136,8 +136,10 @@ core that encrypts channel tokens itself, and the allow list for the window's ca
   through the gateway, so this gives it nothing new. A drop with no path here, or any drop
   while the core runs elsewhere, is written by `attachments:save-file` as
   `<userData>/attachments/drops/<uuid>/<name>`: the name is cut to its last segment, Windows'
-  forbidden characters are replaced, a runnable extension (`.exe`, `.bat`, `.lnk`, …) gets
-  `.bin` after it, the size cap is that of any attachment (32 MiB). `attachments:read-data-url`
+  forbidden characters are replaced, a device name (`CON`, `NUL.txt`) gets a `_` before it,
+  a runnable or handler extension (`.exe`, `.bat`, `.lnk`, `.msc`, `.chm`, …) gets `.bin`
+  after it, the size cap is that of any attachment (32 MiB), checked by the window before it
+  reads the bytes; copies older than a week are removed at start. `attachments:read-data-url`
   admits exactly that layout and nothing deeper. A compromised window can fill that folder
   with files of its choosing — it could already do so with pictures and pastes; nothing there
   is run or opened by the program.

@@ -15,7 +15,7 @@ import {
 } from '../../donor/lib/media'
 
 import { IMAGE_FILE as IMAGE, namedFile } from './file-kinds-pure'
-import { endsWithFileName, pathContinuation } from './media-path-pure'
+import { mendedPath } from './media-path-pure'
 
 /** A scheme (`https:`, `mailto:`) — not a drive letter. */
 const SCHEME = /^[a-z][a-z0-9+.-]+:/i
@@ -86,10 +86,10 @@ function mendCutMedia(children: MdNode[]): void {
     const next = children[at + 1]
     if (node.type !== 'link' || next.type !== 'text' || !next.value) continue
     const path = mediaPathFromMarkdownHref(node.url)
-    if (!path || !isAbsolutePath(path) || endsWithFileName(path)) continue
-    const rest = pathContinuation(next.value)
-    if (!rest) continue
-    const full = path + rest
+    if (!path) continue
+    const full = mendedPath(path, next.value)
+    if (!full) continue
+    const rest = full.slice(path.length)
     node.url = mediaMarkdownHref(full)
     node.children = [{ type: 'text', value: mediaDisplayLabel(full).replace(/\\(.)/g, '$1') }]
     next.value = next.value.slice(rest.length)

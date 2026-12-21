@@ -11,7 +11,8 @@ import {
   readAttachmentDataUrl,
   saveAttachment,
   saveDroppedFile,
-  isDroppedCopy
+  isDroppedCopy,
+  pruneDroppedCopies
 } from './attachments'
 
 let dir = ''
@@ -219,5 +220,40 @@ describe('перетащенный файл без пути на этом ком
       )
     ).toBe(false)
     expect(isDroppedCopy(root, path.join(os.tmpdir(), 'a.txt'))).toBe(false)
+  })
+})
+
+describe('review 2026-12-21: device names, handlers, old copies', () => {
+  it('a device name gets a prefix; a handler extension gets .bin', async () => {
+    const root = makeDir()
+    for (const [name, want] of [
+      ['CON', '_CON'],
+      ['nul.txt', '_nul.txt'],
+      ['com1', '_com1'],
+      ['console.txt', 'console.txt'],
+      ['help.chm', 'help.chm.bin'],
+      ['snap.msc', 'snap.msc.bin'],
+      ['a.settingcontent-ms', 'a.settingcontent-ms.bin']
+    ]) {
+      expect(path.basename(await saveDroppedFile(root, PNG, name)), name).toBe(want)
+    }
+  })
+
+  it('removes only dropped copies older than the limit', async () => {
+    const root = makeDir()
+    const old = await saveDroppedFile(root, PNG, 'old.txt')
+    const fresh = await saveDroppedFile(root, PNG, 'fresh.txt')
+    const foreign = path.join(root, 'drops', 'not-ours')
+    fs.mkdirSync(foreign)
+    const week = 7 * 24 * 60 * 60 * 1000
+    const past = new Date(Date.now() - week - 60_000)
+    fs.utimesSync(path.dirname(old), past, past)
+    fs.utimesSync(foreign, past, past)
+
+    expect(await pruneDroppedCopies(root, week)).toBe(1)
+    expect(fs.existsSync(old)).toBe(false)
+    expect(fs.existsSync(fresh)).toBe(true)
+    expect(fs.existsSync(foreign)).toBe(true)
+    expect(await pruneDroppedCopies(path.join(root, 'missing'), week)).toBe(0)
   })
 })

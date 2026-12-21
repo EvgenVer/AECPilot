@@ -84,6 +84,13 @@ describe('remarkProjectFiles: a MEDIA path cut at a space (owner remark 2026-12-
     expect(nodes[2].value).toBe(' — проверьте.')
   })
 
+  it('mends a folder with a dot in its name', () => {
+    const nodes = run(cut('D:/Объекты/ул.Ленина'), text(' 5/Узлы/рамка.dwg'))
+    expect(decodeURIComponent(nodes[0].url!.slice('#media:'.length))).toBe(
+      'D:/Объекты/ул.Ленина 5/Узлы/рамка.dwg'
+    )
+  })
+
   it('leaves a whole path and a link followed by prose alone', () => {
     const whole = run(cut('D:/a/рамка.dwg'), text(' и лист 2.pdf'))
     expect(decodeURIComponent(whole[0].url!.slice('#media:'.length))).toBe('D:/a/рамка.dwg')

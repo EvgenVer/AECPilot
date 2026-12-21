@@ -23,6 +23,7 @@
 import { randomUUID } from 'node:crypto'
 import * as fs from 'node:fs/promises'
 import * as path from 'node:path'
+import { MAX_ATTACHMENT_BYTES } from '../shared/attachment-limits'
 import { mainT } from './i18n'
 
 /** Extensions we will write. Anything else becomes `.bin`: the extension ends
@@ -53,7 +54,7 @@ const MEDIA_TYPES: Record<string, string> = {
 /** Refuse a file large enough that turning it into a base64 data URL would
  * cost more memory than a chat attachment is worth (base64 is 4/3 of the
  * bytes, and the string is built whole). */
-export const MAX_ATTACHMENT_BYTES = 32 * 1024 * 1024
+export { MAX_ATTACHMENT_BYTES }
 
 export function normalizeExtension(raw: unknown): string {
   const value = typeof raw === 'string' ? raw.trim().toLowerCase().replace(/^\./, '') : ''
@@ -121,8 +122,25 @@ const RUNNABLE = new Set([
   'psm1',
   'reg',
   'appref-ms',
-  'application'
+  'application',
+  // Review 2026-12-21: more of what Windows opens with a handler on a double click.
+  'msc',
+  'chm',
+  'scf',
+  'inf',
+  'dll',
+  'sys',
+  'vb',
+  'ws',
+  'psd1',
+  'ps1xml',
+  'diagcab',
+  'settingcontent-ms',
+  'library-ms',
+  'search-ms'
 ])
+/** Names Windows keeps for devices: `CON`, `NUL.txt` open the device, not a file. */
+const DEVICE_NAME = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)/i
 const DROPS = 'drops'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -134,6 +152,7 @@ export function safeDropName(raw: unknown): string {
   let name = last.replace(/[<>:"|?*\x00-\x1f]/g, '_').replace(/^[\s.]+|[\s.]+$/g, '')
   if (name.length > 120) name = name.slice(name.length - 120)
   if (name === '') return 'file'
+  if (DEVICE_NAME.test(name)) name = `_${name}`
   const ext = path.extname(name).slice(1).toLowerCase()
   return RUNNABLE.has(ext) ? `${name}.bin` : name
 }
@@ -151,6 +170,37 @@ export async function saveDroppedFile(
   const target = path.join(folder, safeDropName(name))
   await fs.writeFile(target, bytes)
   return target
+}
+
+/** Removes copies of dropped files older than `maxAgeMs` (review 2026-12-21: nothing else
+ *  ever deletes them). A copy is needed only until its message is sent — the core keeps its
+ *  own — so a week is generous. Only folders `saveDroppedFile` makes are touched. */
+export async function pruneDroppedCopies(
+  dir: string,
+  maxAgeMs: number,
+  now = Date.now()
+): Promise<number> {
+  const root = path.join(dir, DROPS)
+  let removed = 0
+  let entries: string[]
+  try {
+    entries = await fs.readdir(root)
+  } catch {
+    return 0
+  }
+  for (const entry of entries) {
+    if (!UUID.test(entry)) continue
+    const folder = path.join(root, entry)
+    try {
+      const info = await fs.stat(folder)
+      if (!info.isDirectory() || now - info.mtimeMs < maxAgeMs) continue
+      await fs.rm(folder, { recursive: true, force: true })
+      removed += 1
+    } catch {
+      // A folder in use or already gone stays for the next start.
+    }
+  }
+  return removed
 }
 
 /** Whether `candidate` is exactly a copy `saveDroppedFile` writes: `<dir>/drops/<uuid>/<name>`. */
