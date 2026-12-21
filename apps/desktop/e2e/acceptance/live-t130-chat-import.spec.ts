@@ -94,8 +94,11 @@ async function openImport(page: Page): Promise<void> {
   // Their list does not listen to a mouse that stands still: the row is chosen by keyboard.
   const row = page.getByRole('option', { name: /Импортировать чат/ })
   await expect(row).toHaveCount(1)
-  await page.keyboard.press('ArrowDown')
-  await expect(row).toHaveAttribute('aria-selected', 'true')
+  // The list settles after the search a moment later and drops a choice made before that.
+  await expect(async () => {
+    await page.keyboard.press('ArrowDown')
+    await expect(row).toHaveAttribute('aria-selected', 'true', { timeout: 1_000 })
+  }).toPass({ timeout: 15_000 })
   await page.keyboard.press('Enter')
 }
 
