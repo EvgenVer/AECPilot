@@ -85,10 +85,10 @@ describe('readAttachmentDataUrl (задача 4D-15)', () => {
     try {
       // Ровно та привилегия, которую 4D-11 забрала на записи: окно не должно
       // получить её обратно на чтении.
-      await expect(readAttachmentDataUrl(root, outside)).rejects.toThrow('только вложения')
+      await expect(readAttachmentDataUrl(root, outside)).rejects.toThrow('файл вне проекта')
       await expect(
         readAttachmentDataUrl(root, 'C:\\Windows\\System32\\drivers\\etc\\hosts')
-      ).rejects.toThrow('только вложения')
+      ).rejects.toThrow('файл вне проекта')
     } finally {
       fs.rmSync(outside, { force: true })
     }

@@ -67,7 +67,6 @@ const ru = {
   'tasks.plan.error.unknownTasks': (ids: string) => `Таких задач нет: ${ids}`,
   'tasks.plan.error.noTasks': 'Раскладывать нечего: открытых задач нет',
   'tasks.plan.error.unknownPerson': (id: string) => `Такого человека в списке проекта нет: ${id}`,
-  'tasks.plan.error.noPeople': 'Раскладывать не на кого: добавьте людей проекта (кнопка «Люди»)',
   'tasks.plan.error.pinOutside': (id: string) =>
     `Задача закреплена за человеком, которого нет в раскладке: ${id}`,
   'tasks.plan.error.badStart': (value: string) => `Дата начала не прочитана: ${value}`,
@@ -180,7 +179,8 @@ const ru = {
   'quit.detail': 'Выход остановит его посреди хода. Всё, что он не успел дописать, пропадёт.',
   'attach.empty': 'пустой файл',
   'attach.tooLarge': 'файл слишком велик',
-  'attach.readForbidden': 'читать можно только вложения этого сеанса и выбранные вами файлы',
+  'attach.readForbidden':
+    'файл вне проекта и его папок источников — читать можно файлы проекта, вложения и выбранные вами файлы',
   'preview.navMessageHost': (host: string) => `Страница уводит на ${host}`,
   'preview.navMessageOther': 'Страница уводит на другой адрес',
   'preview.navDetail': (address: string) =>
@@ -227,11 +227,11 @@ const ru = {
   'preview.captureEmpty': 'Снимок предпросмотра пуст',
   'preview.externalOnly':
     'В браузере открывается только страница проекта, выбранный вами файл или то, что предпросмотр сам выгрузил',
-  'preview.watchOutside': 'Следить можно только за файлом внутри проекта или выбранным в диалоге',
+  'preview.watchOutside': 'Файл вне проекта и его папок источников — программа его не откроет',
   'preview.writeOutside': 'Сохранять можно только в файл внутри проекта или выбранный в диалоге',
   'reveal.outside':
     'Показать в папке можно только файл внутри проекта или в подключённой папке источников',
-  'document.outside': 'Файл вне проекта и его папок источников — окно документов его не откроет',
+  'document.outside': 'Файл вне проекта и его папок источников — программа его не откроет',
   'artifact.pathMissing': 'путь не указан',
   'artifact.isLink': 'это ссылка, а не файл',
   'artifact.controlChars': 'путь содержит управляющие символы',
@@ -628,7 +628,6 @@ const en: Catalog = {
   'tasks.plan.error.unknownTasks': (ids: string) => `No such tasks: ${ids}`,
   'tasks.plan.error.noTasks': 'Nothing to plan: there are no open tasks',
   'tasks.plan.error.unknownPerson': (id: string) => `No such person in the project: ${id}`,
-  'tasks.plan.error.noPeople': 'No one to plan on: add the project people («People»)',
   'tasks.plan.error.pinOutside': (id: string) =>
     `A task is pinned to someone left out of the plan: ${id}`,
   'tasks.plan.error.badStart': (value: string) => `The start date is not readable: ${value}`,
@@ -740,7 +739,8 @@ const en: Catalog = {
     'Quitting will stop it mid-turn. Anything it has not finished writing will be lost.',
   'attach.empty': 'empty file',
   'attach.tooLarge': 'the file is too large',
-  'attach.readForbidden': 'only this session’s attachments and files you picked can be read',
+  'attach.readForbidden':
+    'the file is outside the project and its source folders — only project files, attachments and files you picked can be read',
   'preview.navMessageHost': (host) => `The page redirects to ${host}`,
   'preview.navMessageOther': 'The page redirects to another address',
   'preview.navDetail': (address) =>
@@ -784,13 +784,13 @@ const en: Catalog = {
   'preview.externalOnly':
     'Only the project page, a file you picked, or something the preview exported itself can be opened in the browser',
   'preview.watchOutside':
-    'Only a file inside the project or one picked in the dialog can be watched',
+    'The file is outside the project and its source folders, so the program does not open it',
   'preview.writeOutside':
     'Only a file inside the project or one picked in the dialog can be saved to',
   'reveal.outside':
     'Only a file inside the project or a connected source folder can be shown in its folder',
   'document.outside':
-    'The file is outside the project and its source folders, so the document window cannot open it',
+    'The file is outside the project and its source folders, so the program does not open it',
   'artifact.pathMissing': 'no path specified',
   'artifact.isLink': 'this is a link, not a file',
   'artifact.controlChars': 'the path contains control characters',

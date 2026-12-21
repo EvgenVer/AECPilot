@@ -16,6 +16,8 @@ import { Button } from '../../donor/components/ui/button'
 import { useAecT } from '../../shared/i18n'
 
 import { DocxViewer } from './DocxViewer'
+import { IMAGE_FILE } from './file-kinds-pure'
+import { ImageViewer } from './ImageViewer'
 import { MarkdownEditor } from './MarkdownEditor'
 import { PdfViewer } from './PdfViewer'
 import { SheetViewer } from './SheetViewer'
@@ -41,6 +43,7 @@ const BY_FORMAT: {
 }[] = [
   { match: /\.pdf$/i, render: () => <PdfViewer /> },
   { match: /\.docx$/i, render: () => <DocxViewer /> },
+  { match: IMAGE_FILE, render: () => <ImageViewer /> },
   { match: /\.txt$/i, render: () => <TextViewer /> },
   { match: /\.(xlsx|csv)$/i, render: () => <SheetViewer /> },
   // .md правится, а не просматривается — но только в vault: файл источника
@@ -144,7 +147,7 @@ export function DocumentViewer(): React.JSX.Element {
   const format = request && BY_FORMAT.find((candidate) => candidate.match.test(request.relPath))
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col" data-testid="document-viewer">
       <TabStrip />
       <div className="min-h-0 flex-1">
         {!request ? (

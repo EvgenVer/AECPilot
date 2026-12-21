@@ -88,21 +88,25 @@ export async function saveAttachment(
   return target
 }
 
-/** Reads a file as a data URL. Разрешены ровно два случая, и оба означают
- * «этот файл назвал человек, а не окно»: файл, который сюда же записал
- * `saveAttachment` (перетаскивание, буфер обмена), и файл, который человек
- * выбрал в диалоге главного процесса (`pickedByUser`, задача 3.13b).
+/** Reads a file as a data URL. Only what the person, not the window, has opened to the
+ * program: a file `saveAttachment` wrote here (a drop, the clipboard), or one
+ * `openedByUser` admits — picked in a dialog of main (task 3.13b) or lying in the open
+ * project or its sources (T138, `media-read-pure.ts`: the pictures the agent makes).
  *
- * Второй случай появился не ради удобства: при ядре на другой машине путь этой
- * машины там не значит ничего, и вложение уезжает БАЙТАМИ — прочитать их
- * больше некому. Общего чтения файлов окну это по-прежнему не даёт. */
+ * Picked files are read because with the core on another machine a path of this one means
+ * nothing there and the attachment travels as bytes. This is still no general reader of
+ * files for the window. The size is checked before the bytes are read: the path may name
+ * a file of any size. */
 export async function readAttachmentDataUrl(
   dir: string,
   filePath: string,
-  pickedByUser: (candidate: string) => boolean = () => false
+  openedByUser: (candidate: string) => boolean = () => false
 ): Promise<string> {
-  if (!isInsideAttachmentsDir(dir, filePath) && !pickedByUser(filePath)) {
+  if (!isInsideAttachmentsDir(dir, filePath) && !openedByUser(filePath)) {
     throw new Error(mainT('attach.readForbidden'))
+  }
+  if ((await fs.stat(filePath)).size > MAX_ATTACHMENT_BYTES) {
+    throw new Error(mainT('attach.tooLarge'))
   }
   const bytes = await fs.readFile(filePath)
   if (bytes.byteLength > MAX_ATTACHMENT_BYTES) throw new Error(mainT('attach.tooLarge'))

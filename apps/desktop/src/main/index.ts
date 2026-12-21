@@ -196,7 +196,8 @@ import {
 import { parseKeepAwakeMode } from './keep-awake-pure'
 import { applyZoom, installZoomShortcuts, setZoomPercent, zoomPercent } from './zoom'
 import { levelForPercent } from './zoom-pure'
-import { isInside, resolveArtifactPath } from './artifact-files-pure'
+import { resolveArtifactPath } from './artifact-files-pure'
+import { isOpenedFile, mayReadMedia, type OpenedFiles } from './media-read-pure'
 import { hermesRest, type RestTarget } from './hermes-rest'
 import { readRemoteDocument } from './remote-files'
 import { configureRoster, listRoster } from './roster'
@@ -2409,14 +2410,26 @@ function previewGuestRoots(vaultPath: string): string[] {
 /** Full review 2026-12-02 (M5): which local file a preview guest may load — the open
  *  project, its sources, our attachments folder or a file the person picked — judged both
  *  as written and as it really is, so a link inside the project cannot lead out. */
-function previewGuestFileAllowed(absPath: string): boolean {
+function openedFiles(): OpenedFiles {
   const vaultPath = currentProject?.vaultPath
-  const roots = vaultPath ? previewGuestRoots(vaultPath) : []
-  const admitted = (candidate: string): boolean =>
-    isInside(roots, candidate) ||
-    isInsideAttachmentsDir(ATTACHMENTS_DIR, candidate) ||
-    wasPickedByUser(candidate)
-  return admitted(absPath) && admitted(realPathOrSelf(absPath))
+  return {
+    roots: vaultPath ? previewGuestRoots(vaultPath) : [],
+    own: (path) => isInsideAttachmentsDir(ATTACHMENTS_DIR, path) || wasPickedByUser(path),
+    realPath: realPathOrSelf
+  }
+}
+
+function previewGuestFileAllowed(absPath: string): boolean {
+  return isOpenedFile(absPath, openedFiles())
+}
+
+function mediaReadAllowed(absPath: string): boolean {
+  return mayReadMedia(absPath, {
+    ...openedFiles(),
+    remote: filesAreRemote(),
+    picked: wasPickedByUser,
+    fence: projectFenceRoots(currentProject?.vaultPath)
+  })
 }
 
 /** The main window brought to the front — from the tray and from a click on an OS
@@ -4753,14 +4766,15 @@ ipcMain.handle('attachments:save-image', async (_event, payload: unknown) => {
 })
 
 ipcMain.handle('attachments:read-data-url', async (_event, payload: unknown) => {
-  const { path: filePath } = (payload ?? {}) as { path?: unknown }
-  if (typeof filePath !== 'string' || filePath.length === 0) {
-    return { ok: false, error: 'path must be a non-empty string' }
-  }
+  const { path: named } = (payload ?? {}) as { path?: unknown }
+  // T138: the same spellings as everywhere a path comes from an answer — `file://`, the
+  // agent's Git Bash `/d/…`, a path relative to the project.
+  const resolved = resolveArtifactPath(projectFenceRoots(currentProject?.vaultPath), named)
+  if (!resolved.ok) return { ok: false, error: resolved.error }
   try {
     return {
       ok: true,
-      dataUrl: await readAttachmentDataUrl(ATTACHMENTS_DIR, filePath, wasPickedByUser)
+      dataUrl: await readAttachmentDataUrl(ATTACHMENTS_DIR, resolved.absPath, mediaReadAllowed)
     }
   } catch (error: unknown) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) }

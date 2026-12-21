@@ -5,6 +5,9 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
+ *   [3] `collectArtifactsForSession` registers our collector after theirs (task T139):
+ *       files an answer names in Russian, by relative paths or with spaces, and readable
+ *       names of Windows files (`aec/library/project-files-pure.ts`)
  * (no other edits)
  */
 import { fileUrlToNativePath } from '@hermes/shared'
@@ -21,6 +24,7 @@ import {
 } from '@/lib/media'
 import { notifyError } from '@/store/notifications'
 import type { SessionInfo, SessionMessage, SessionMessagesResponse } from '@/types/hermes'
+import { withProjectFiles } from '../../../aec/library/project-files-pure'
 import { aecLit } from '../../../shared/i18n/donor-literals'
 
 export type ArtifactKind = 'image' | 'file' | 'link'
@@ -617,7 +621,11 @@ export function collectArtifactsForSession(session: SessionInfo, messages: Sessi
     })
   }
 
-  return Array.from(found.values())
+  return withProjectFiles(Array.from(found.values()), session, messages, {
+    href: artifactHref,
+    identity: artifactIdentity,
+    title
+  })
 }
 
 export async function loadArtifactsForSessions(

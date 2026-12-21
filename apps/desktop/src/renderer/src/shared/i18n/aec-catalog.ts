@@ -21,6 +21,8 @@ export const aecLocales: PluginLocaleBundles = {
         "The project's task manager: a board, a Gantt chart and canvases, each in a window of its own. Not the agents' board.",
       openBoard: 'Open the board',
       openGantt: 'Open the Gantt chart',
+      upcoming: 'Nearest due dates',
+      openCount: (open: number, all: number) => `Open tasks: ${open} of ${all}`,
       unavailable: 'Not available',
       loading: 'Loading the tasks…',
       error: 'Could not load the tasks',
@@ -79,7 +81,6 @@ export const aecLocales: PluginLocaleBundles = {
           'The program lays the open tasks out on the chosen people by effort, dependencies and priority; a task labelled with a role goes to people with that role. The result is a draft: the cards change only after «Apply».',
         planRun: 'Count a draft',
         startFrom: 'Start from',
-        noPeople: 'Add the project people first',
         counted: (n: number) => `Draft counted: ${n} tasks`,
         draftAgent: 'Plan draft from AECPilot',
         draftPerson: 'Plan draft',
@@ -97,7 +98,42 @@ export const aecLocales: PluginLocaleBundles = {
         appliedStale: (n: number, stale: number) =>
           `Plan applied: ${n} tasks changed; ${stale} changed after the count and were left as they are`,
         movedDependents: (n: number) => `The tasks waiting on it moved too: ${n}`,
-        empty: 'No tasks yet. Create them on the board.'
+        empty: 'No tasks yet. Press «Add a task» or create them on the board.',
+        undated: (n: number) =>
+          `Without dates: ${n}. Click the task's row on the day it starts, draw its bar there with the mouse, or drag its name onto the timeline.`,
+        noDates: 'no dates',
+        noDue: 'no due date',
+        showBar: (title: string) => `Show “${title}” on the timeline`,
+        task: 'Task',
+        sort: 'By date',
+        sortHint: 'Put the rows in the order of their dates',
+        resize: 'Drag to change the width; double-click to fit the longest name',
+        today: 'Today',
+        scaleLabel: 'Scale',
+        scale: { day: 'Days', week: 'Weeks', month: 'Months' },
+        saved: (title: string, from: string, to: string) => `${title}: ${from} — ${to}`,
+        stretchStart: 'Drag to change the start',
+        stretchEnd: 'Drag to change the due date',
+        linkHint: 'Drag to the task that waits for this one',
+        linked: (after: string, before: string) => `“${after}” now waits for “${before}”.`,
+        linkCycle: (after: string, before: string) =>
+          `“${after}” cannot wait for “${before}”: “${before}” already waits for it.`,
+        assign: 'Assign…',
+        addPeople: 'Add people…',
+        which: 'Tasks',
+        whichAll: 'All open tasks',
+        whichUndated: (n: number) => `Only those without a due date (${n})`,
+        namelessHint:
+          'Nobody is chosen: the program counts dates only, from the effort and the dependencies. Assign people later.',
+        namelessOthers:
+          'Tasks that already have a due date are not taken into account: the new ones may run beside them.',
+        reassigned: (n: number) =>
+          `Tasks that go to another person: ${n}. They were assigned to people not chosen for this plan or without the role.`,
+        parallel: 'Tasks at the same time',
+        nameless: (n: number) =>
+          `Without people: dates only, ${n === 1 ? 'one task at a time' : `up to ${n} tasks at a time`}.`,
+        assumed: (n: number) =>
+          `Tasks without effort, counted as one working day each: ${n}. Set «Effort» in the card for a closer plan.`
       },
       newTask: 'New task',
       addTask: 'Add a task',
@@ -521,6 +557,7 @@ export const aecLocales: PluginLocaleBundles = {
       empty: 'Click a reference in the agent’s answer to open the document at that place.',
       opening: 'Opening the document…',
       failed: (reason: string) => `Could not open the document: ${reason}`,
+      openFailed: 'Could not open the file',
       pageOf: (page: number, pages: number) => `${page} / ${pages}`,
       previous: 'Previous page',
       next: 'Next page',
@@ -1137,6 +1174,8 @@ export const aecLocales: PluginLocaleBundles = {
         'Менеджер задач проекта: доска, диаграмма Ганта и холсты, каждый в своём окне. Это не «Доска агентов».',
       openBoard: 'Открыть доску',
       openGantt: 'Открыть диаграмму Ганта',
+      upcoming: 'Ближайшие сроки',
+      openCount: (open: number, all: number) => `Открыто задач: ${open} из ${all}`,
       unavailable: 'Недоступно',
       loading: 'Загружаю задачи…',
       error: 'Не удалось загрузить задачи',
@@ -1195,7 +1234,6 @@ export const aecLocales: PluginLocaleBundles = {
           'Программа раскладывает открытые задачи на выбранных людей по трудозатратам, зависимостям и приоритету; задача с меткой-ролью идёт людям с этой ролью. Получится черновик: карточки изменятся только после «Применить».',
         planRun: 'Посчитать черновик',
         startFrom: 'Начать с',
-        noPeople: 'Сначала добавьте людей проекта',
         counted: (n: number) => `Черновик посчитан: задач — ${n}`,
         draftAgent: 'Черновик плана от AECPilot',
         draftPerson: 'Черновик плана',
@@ -1213,7 +1251,42 @@ export const aecLocales: PluginLocaleBundles = {
         appliedStale: (n: number, stale: number) =>
           `План применён: изменено задач — ${n}; ${stale} изменились после расчёта и оставлены как есть`,
         movedDependents: (n: number) => `Зависимые задачи сдвинуты: ${n}`,
-        empty: 'Задач пока нет. Создайте их на доске.'
+        empty: 'Задач пока нет. Нажмите «Добавить задачу» или создайте их на доске.',
+        undated: (n: number) =>
+          `Без дат: ${n}. Нажмите на строку задачи в день начала, протяните по ней полосу мышью или перетащите название задачи на шкалу.`,
+        noDates: 'нет дат',
+        noDue: 'нет срока',
+        showBar: (title: string) => `Показать «${title}» на шкале`,
+        task: 'Задача',
+        sort: 'По датам',
+        sortHint: 'Расставить строки по порядку дат',
+        resize: 'Потяните, чтобы изменить ширину; двойной щелчок — по самому длинному названию',
+        today: 'Сегодня',
+        scaleLabel: 'Масштаб',
+        scale: { day: 'Дни', week: 'Недели', month: 'Месяцы' },
+        saved: (title: string, from: string, to: string) => `${title}: ${from} — ${to}`,
+        stretchStart: 'Потяните, чтобы изменить начало',
+        stretchEnd: 'Потяните, чтобы изменить срок',
+        linkHint: 'Протяните к задаче, которая ждёт эту',
+        linked: (after: string, before: string) => `«${after}» теперь ждёт «${before}».`,
+        linkCycle: (after: string, before: string) =>
+          `«${after}» не может ждать «${before}»: «${before}» уже ждёт её.`,
+        assign: 'Назначить…',
+        addPeople: 'Добавить людей…',
+        which: 'Задачи',
+        whichAll: 'Все открытые',
+        whichUndated: (n: number) => `Только без срока (${n})`,
+        namelessHint:
+          'Никто не выбран: программа посчитает только даты — по трудозатратам и зависимостям. Исполнителей можно назначить потом.',
+        namelessOthers:
+          'Задачи, у которых срок уже есть, в расчёт не входят: новые могут идти одновременно с ними.',
+        reassigned: (n: number) =>
+          `Сменится исполнитель у задач: ${n}. Сейчас их ведут люди, которых нет в этом плане или у которых нет нужной роли.`,
+        parallel: 'Сколько задач вести одновременно',
+        nameless: (n: number) =>
+          `Без исполнителей: только даты, ${n === 1 ? 'по одной задаче за раз' : `одновременно до ${n} задач`}.`,
+        assumed: (n: number) =>
+          `Задач без трудозатрат: ${n}, каждая посчитана как один рабочий день. Точнее будет, если указать «Трудозатраты» в карточке.`
       },
       newTask: 'Новая задача',
       addTask: 'Добавить задачу',
@@ -1619,6 +1692,7 @@ export const aecLocales: PluginLocaleBundles = {
       empty: 'Кликните ссылку в ответе агента, чтобы открыть документ на нужном месте.',
       opening: 'Открываю документ…',
       failed: (reason: string) => `Не удалось открыть документ: ${reason}`,
+      openFailed: 'Не удалось открыть файл',
       pageOf: (page: number, pages: number) => `${page} / ${pages}`,
       previous: 'Предыдущая страница',
       next: 'Следующая страница',

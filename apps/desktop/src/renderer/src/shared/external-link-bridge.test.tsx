@@ -41,7 +41,7 @@ describe('openExternal через мост', () => {
     // важно, что рендерер НИЧЕГО не решает сам и никуда не переходит.
     const bridge = createHermesDesktopBridge()
 
-    await bridge.openExternal('file:///C:/Windows/System32/calc.exe')
+    await bridge.openExternal('javascript:alert(1)')
 
     expect(openExternalLink).toHaveBeenCalledTimes(1)
   })

@@ -15,6 +15,10 @@
  *       (`aec/viewers/DocumentLink`) before the preview branches; a file outside
  *       the project falls back to their `PreviewAttachment` inside that
  *       component. Web pages, HTML and images keep their branches unchanged.
+ *   [3] Two more registrations of ours (task T138, UR55): `remarkProjectFiles` in
+ *       REMARK_PLUGINS gives links by relative paths and paths with spaces a form this
+ *       table understands (they were blocked or left as text), and the dispatch shows
+ *       its images with `aec/viewers/ProjectImage`.
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
@@ -44,6 +48,8 @@ import { CitationChip } from '../../../aec/citations/CitationLink'
 import { isCitationHref, parseCitationLabel } from '../../../aec/citations/citation-pure'
 import { DocumentLink } from '../../../aec/viewers/DocumentLink'
 import { documentTargetFromHref } from '../../../aec/viewers/document-link-pure'
+import { projectImageFromHref, remarkProjectFiles } from '../../../aec/viewers/file-link-remark'
+import { ProjectImage } from '../../../aec/viewers/ProjectImage'
 
 import { ExpandableBlock } from '@/components/chat/expandable-block'
 import {
@@ -116,6 +122,7 @@ const PLUGINS = { math: mathPlugin }
 
 const REMARK_PLUGINS = [
   ...Object.values(defaultRemarkPlugins),
+  remarkProjectFiles,
   remarkTranscriptDirectives,
   remarkSoftBreaks,
   remarkWrittenListNumbers
@@ -310,6 +317,12 @@ function MarkdownLink({ children, className, href, ...props }: ComponentProps<'a
         {childrenToText(children).trim() ? children : undefined}
       </DocumentLink>
     )
+  }
+
+  const projectImage = projectImageFromHref(href)
+
+  if (projectImage) {
+    return <ProjectImage alt={childrenToText(children)} target={projectImage} />
   }
 
   const internalLink = renderInternalMarkdownLink(href, children)

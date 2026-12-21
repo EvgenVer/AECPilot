@@ -14,6 +14,15 @@ const DOCUMENT = /\.(md|markdown|pdf|docx|xlsx|csv|txt)$/i
 /** Схема в начале ссылки (`https:`, `mailto:`), но не буква диска (`C:`). */
 const SCHEME = /^[a-z][a-z0-9+.-]+:/i
 
+/** T138: a path the agent named relative to the chat's folder, in full. Without a folder,
+ *  or when the path is already full, it stays as it is. */
+export function absoluteFrom(cwd: string | null | undefined, target: string): string {
+  if (!cwd || /^(?:[a-z][a-z0-9+.-]*:|[\\/~])/i.test(target)) return target
+  const slash = cwd.includes('\\') ? '\\' : '/'
+  const rest = target.replace(/^(?:\.[\\/])+/, '').replace(/[\\/]/g, slash)
+  return `${cwd.replace(/[\\/]+$/, '')}${slash}${rest}`
+}
+
 /** Путь к документу из ссылки агента, или `null`, если ссылка — не документ. */
 export function documentTargetFromHref(href: string | undefined): string | null {
   if (!href) return null
@@ -31,6 +40,8 @@ export function documentTargetFromHref(href: string | undefined): string | null 
   } catch {
     // Нераскодируемый путь берётся как есть.
   }
+  // T138: in a name like «Лист #1.pdf» the `#` is part of the name.
+  if (DOCUMENT.test(target)) return target
   // `#страница` и `?…` после имени — не часть имени файла.
   const bare = target.replace(/[?#].*$/, '')
   return DOCUMENT.test(bare) ? bare : null

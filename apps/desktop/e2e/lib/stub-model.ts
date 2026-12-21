@@ -19,6 +19,8 @@ export interface StubModel {
   configYaml: string
   /** The calls the model makes next, one per answer. */
   plan: { name: string; arguments: Record<string, unknown> }[]
+  /** The words of the next answers, one per answer without a call; empty — the last result. */
+  answers: string[]
   /** Every tool result the model was given, in order. */
   results: string[]
   /** The parameters of a tool in the last request of a chat; null — the tool was not offered. */
@@ -35,6 +37,7 @@ export async function startStubModel(): Promise<StubModel> {
   const stub: StubModel = {
     configYaml: '',
     plan: [],
+    answers: [],
     results: [],
     offered: (name) => {
       const tool = tools.find((one) => one.function?.name === name)
@@ -89,7 +92,8 @@ export async function startStubModel(): Promise<StubModel> {
         : {
             role: 'assistant',
             content:
-              last?.role === 'tool' ? `Итог: ${text(last.content).slice(0, 1500)}` : 'Готово.'
+              (inChat ? stub.answers.shift() : undefined) ??
+              (last?.role === 'tool' ? `Итог: ${text(last.content).slice(0, 1500)}` : 'Готово.')
           }
       const finish = planned ? 'tool_calls' : 'stop'
       const usage = { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 }

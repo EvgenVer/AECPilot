@@ -128,6 +128,13 @@ without a person picking the folder, a server gateway that listens beyond loopba
 core that encrypts channel tokens itself, and the allow list for the window's calls.
 
 ### Specific notes
+- **The window reads project files as images (T138).** `attachments:read-data-url` used to
+  answer only for attachments and files picked in a dialog of main; every picture the agent
+  made was refused. It now also answers for files inside the open project and its sources —
+  the same roots the preview may load (`projectFenceRoots`), checked after links are
+  resolved, and never the project's `.aecpilot` folder. A path outside them is refused. A
+  compromised window gains nothing new: the document window already reads those files. With
+  the core on another machine only picked files stay readable.
 - **The task tools listen on a local port (T99, decision 0025).** `aec-workbench` is an
   HTTP MCP server in the main process: 127.0.0.1 only, a port the OS picks, a token of 256
   random bits that lives as long as the gateway that knows it — kept encrypted with

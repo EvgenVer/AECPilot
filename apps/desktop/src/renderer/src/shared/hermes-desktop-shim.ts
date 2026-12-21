@@ -48,6 +48,7 @@ import { withContinuity } from '../aec/cron-continuity/continuity-pure'
 import { withInboxDelivery, withInboxTarget } from '../aec/cron-inbox/inbox-delivery'
 
 import { noticePreviewLeftSandbox } from '../aec/preview-export/left-sandbox-notice'
+import { isLocalFileTarget, openLocalFile } from '../aec/viewers/open-local-file'
 import { localPreviewTarget } from '../donor/lib/local-preview'
 import type { UserDeviceBridge } from '../donor/hermes-electron/user-device/bridge-types'
 import type { PreviewTarget } from '../donor/store/preview'
@@ -859,7 +860,12 @@ const IMPLEMENTED: Record<string, unknown> = {
   // — so it goes through main, where `decideExternalLink` allows http/https/mailto
   // and refuses everything else (`file:`, `javascript:`, …). The renderer never
   // navigates to it and never opens a window for it.
+  //
+  // Task T138: a file of this computer («Открыть изображение», a row of the library) never
+  // goes to the OS — it opens here, in the document window or the preview, and only when it
+  // belongs to the project or its sources; otherwise the person is told why not.
   openExternal(url: string): Promise<unknown> {
+    if (isLocalFileTarget(url)) return openLocalFile(url)
     return window.aecpilot.openExternalLink(url)
   },
 
@@ -1501,8 +1507,9 @@ const IMPLEMENTED: Record<string, unknown> = {
 
   // Task 4D-15. Their composer's drop engine calls these two; without them a
   // dropped image hit the unbridged-member path and the attachment silently
-  // was not one. `readFileDataUrl` answers only for files `saveImageBuffer`
-  // just wrote — see main/attachments.ts for why it is not a general reader.
+  // was not one. `readFileDataUrl` answers for files `saveImageBuffer` just wrote and for
+  // files of the open project and its sources (T138) — see main/attachments.ts for why it
+  // is not a general reader.
   async saveImageBuffer(bytes: Uint8Array, extension: string): Promise<null | string> {
     const result = await window.aecpilot.saveAttachmentImage(bytes, extension)
     return result.ok ? result.path : null
