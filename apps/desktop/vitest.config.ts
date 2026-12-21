@@ -21,7 +21,8 @@ const reactCompiler = reactWithCompiler
 
 // e2e/** is Playwright's test suite (task 0.16), not vitest's — its own
 // config (playwright.config.ts) runs it via `pnpm e2e`.
-const exclude = [...configDefaults.exclude, 'e2e/**']
+// `release/` holds the unpacked build with the core's own tests inside.
+const exclude = [...configDefaults.exclude, 'e2e/**', 'release/**']
 
 // У ЗОНЫ ДОНОРА СВОЙ ПРОЕКТ (задача 3D.2), повторяющий их собственный.
 //

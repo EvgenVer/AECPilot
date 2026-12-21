@@ -90,7 +90,9 @@ describe("a book written by the agent's openpyxl", () => {
         ['КР', 'План', '5'],
         ['КЖ', 'Разрез', '8']
       ])
-    }
+    },
+    // The first book loads exceljs itself: seconds alone, more under a full parallel run.
+    60_000
   )
 
   it('shows the formula when the book holds no counted value for it', async () => {

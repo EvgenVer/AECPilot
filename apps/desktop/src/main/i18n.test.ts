@@ -145,6 +145,6 @@ describe('видимые строки следуют за языком', () => {
     const ru = watchOutsideError()
     setUiLanguage('en')
     expect(watchOutsideError()).not.toBe(ru)
-    expect(watchOutsideError()).toMatch(/watched/)
+    expect(watchOutsideError()).toMatch(/outside the project/)
   })
 })
