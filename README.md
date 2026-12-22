@@ -146,7 +146,7 @@ the project.
 ### Server and laptop
 
 - **Two machines.** Install the heavy part on the machine that holds the documents and connect
-  a laptop to it through an SSH tunnel.
+  a laptop to it over SSH.
 - **Work continues without the laptop.** The server indexes and checks the sources even while
   the laptop is closed.
 - **Nothing exposed to the network.** The server listens only on `127.0.0.1`.
@@ -215,7 +215,7 @@ folder. `data` and project indexes are kept.
 **From the zip**, for example on a computer where installing from the network is not allowed:
 
 1. Close AECPilot.
-2. Unpack the new zip into a **new** folder, for example `C:\AECPilot-0.2`. Do not unpack it
+2. Unpack the new zip into a **new** folder, for example `C:\AECPilot-0.3`. Do not unpack it
    over the old folder, because files the new version no longer has would stay and get in the
    way.
 3. Move the `data` folder from the old folder into the new one.

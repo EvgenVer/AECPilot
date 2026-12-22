@@ -56,23 +56,29 @@ Silent install (for administrators):
 Install a server in "Server only" mode on the machine that holds the documents. It
 starts by itself when the user signs in and shows a tray icon:
 
-- "Copy connection token" — the token for clients. It is persistent: it survives a
-  server restart.
-- "Issue a new token" — the old one stops working; clients need the new one.
+- "Copy the connection address" — `user@machine` for the laptop.
+- "Model keys…" — the keys are entered here, on the server.
 - "Stop the server".
 
-The server's gateway listens only on `127.0.0.1:18789` — it is not visible on the
-network. A client reaches it through an SSH tunnel:
+A laptop signs in to the server over SSH. The core itself is not visible on the network, and
+AECPilot has no separate password.
 
-```bash
-ssh -N -L 18789:127.0.0.1:18789 user@server
-```
+**Prepare the sign-in once:**
 
-Then in the client app: "Settings" → "Gateways" → "Remote gateway", address
-`http://127.0.0.1:18789` and the token from the server. Projects then open on the
-server's disk: you pick the project folder and sources in a dialog that browses the
-server, and the server indexes and scans them — also while the laptop is closed. The
-index stays on the server.
+1. On the server turn on "OpenSSH Server": Windows "Settings" → "System" → "Optional
+   features" → "Add a feature", then start the service "OpenSSH SSH Server".
+2. On the laptop create a key if there is none, with the command `ssh-keygen`, and add the
+   contents of the `.pub` file on the server: to `%USERPROFILE%\.ssh\authorized_keys`, or, for
+   an administrator account, to `C:\ProgramData\ssh\administrators_authorized_keys`.
+3. Check that `ssh user@server` signs in without asking for a password.
+
+Then in the app on the laptop: "Settings" → "Gateways" → SSH, enter the server address, test
+the connection and connect. Projects then open on the server's disk: you pick the project
+folder and sources in a dialog that browses the server, and the server indexes and scans them,
+also while the laptop is closed. The index stays on the server.
+
+The server's agent can also work on the laptop: run a command or collect a folder. This is off
+by default and is turned on for each agent separately, in its safety settings.
 
 ## Updating
 
@@ -83,7 +89,7 @@ installer and pick the same folder: `data` and the project indexes are kept.
 allowed):
 
 1. Close AECPilot.
-2. Unpack the new zip into a **new** folder, for example `C:\AECPilot-0.2`. Do not unpack it
+2. Unpack the new zip into a **new** folder, for example `C:\AECPilot-0.3`. Do not unpack it
    over the old folder: files of the old version that the new one no longer has would stay
    and get in the way.
 3. Move the `data` folder from the old folder into the new one.
@@ -113,7 +119,7 @@ Ctrl+K → «Third-party licenses».
 
 - **The install takes very long** — see above: this is normal, the installer has not hung.
 - **The client cannot reach the server** — check the server's tray icon ("AECPilot
-  server is running"), that the SSH tunnel is up, and that the token was copied after
-  the last re-issue.
+  server is running"), and that `ssh user@server` signs in without a password. The connection
+  test in the settings names the cause in words.
 - **Logs** are in `<install folder>\data\userData\logs` and
   `<install folder>\data\profile\logs`.
