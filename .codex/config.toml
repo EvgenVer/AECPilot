@@ -3,6 +3,9 @@
 # operating-system sandbox stops writes outside the project folder.
 sandbox_mode = "workspace-write"
 approval_policy = "on-request"
+# Every request resends the whole conversation, so compact it before it grows past this
+# many tokens; docs/TASKS.md keeps where work stands.
+model_auto_compact_token_limit = 200000
 # Rules for Codex alone; AGENTS.md is read by Claude Code too, so they stay out of it.
 developer_instructions = '''
 The owner wants no progress updates while a command runs, which replaces the default of an
@@ -17,3 +20,8 @@ Start a subagent with `fork_turns: "none"`.
 [sandbox_workspace_write]
 # Package installs and documentation lookups need the network.
 network_access = true
+
+[agents]
+# At most four agents at once, the main one included, and no subagents of subagents.
+max_concurrent_threads_per_session = 4
+max_depth = 1
