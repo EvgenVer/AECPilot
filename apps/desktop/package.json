@@ -21,6 +21,7 @@
     "start": "electron-vite preview",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.e2e.json",
+    "check:quick": "eslint --cache --cache-location node_modules/.cache/eslint/ . && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/app.tsbuildinfo && vitest run --changed HEAD~1 --passWithNoTests",
     "test": "vitest run",
     "e2e": "corepack pnpm run build && playwright test --project smoke --project acceptance",
     "e2e:smoke": "corepack pnpm run build && playwright test --project smoke",
