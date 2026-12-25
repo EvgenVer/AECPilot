@@ -167,7 +167,8 @@ only `corepack pnpm`).
   `corepack pnpm e2e`. Live acceptance (`corepack pnpm e2e:acceptance`) and the evals in
   `eval/` call a paid model — only with the owner's consent and budget.
 - Quick check (a hook runs it before the agent stops; about a minute): `corepack pnpm check:quick`
-  — lint, types and the window tests that the last commit and the uncommitted changes touch.
+  — lint, types and the tests beside the files that the last commit and the uncommitted changes
+  touch (`runtime/check-quick.mjs`; the donor's tests are left to the full run).
   After a change in `mcp/` or `plugins/` also run `uv run pytest -q <folder>`.
 - Lint: `corepack pnpm lint`.
 - Format: `corepack pnpm -C apps/desktop format && uv run ruff format .`.
