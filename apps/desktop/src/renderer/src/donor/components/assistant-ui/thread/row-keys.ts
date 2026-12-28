@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/thread/row-keys.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -33,13 +33,23 @@ export function renderedRowIds(message: KeyedMessage): number[] {
 export const transcriptIdentitySignature = (messages: readonly KeyedMessage[]) =>
   messages.map(message => `${message.id}\t${renderedRowIds(message).join(',')}`).join('\n')
 
+function unusedKey(key: string, used: ReadonlySet<string>): string {
+  let candidate = key
+
+  for (let n = 1; used.has(candidate); n += 1) {
+    candidate = `${key}#${n}`
+  }
+
+  return candidate
+}
+
 /**
  * React identity for transcript messages that outlives their renderer ids.
  *
  * One message changes id several times without changing what it is: the live
  * turn (`user-<uuid>`, `assistant-stream-*`) is bound to its durable rows when
- * it completes, then replaced by the stored rows (`<ts>-<index>-<role>`), and
- * every newest-page re-read hands those rows new ids again. Keyed by id, each
+ * it completes, then replaced by the stored rows. Older backends without row
+ * identities can also change ids on every page read. Keyed by id, each
  * swap remounted the whole turn: the reply re-entered, reasoning that was open
  * while it streamed snapped shut, and a reader who had scrolled back lost their
  * place. Off screen, a remounted row is a new element with no remembered size,
@@ -85,8 +95,8 @@ export class TranscriptRowKeys {
     return keys
   }
 
-  // A durable row outranks an id: a stored row's renderer id is its timestamp and
-  // page position, so rows saved in one batch can hand the same id to a different
+  // A durable row outranks an id: legacy renderer ids use timestamp and page
+  // position, so rows saved in one batch can hand the same id to a different
   // row after the page slides. An id carries only while the rows it stood for
   // still agree (a live bubble that has none yet, or the same rows).
   private carriedKey(id: string, rows: readonly number[], used: ReadonlySet<string>): string {
@@ -100,8 +110,11 @@ export class TranscriptRowKeys {
     const preferred = byRow ?? (idAgrees ? this.byId.get(id) : undefined) ?? (rows.length ? `row:${rows[0]}` : id)
 
     // Two messages can share a durable row (hydration renders one stored row in
-    // parts); the later one keeps its own id.
-    return preferred && !used.has(preferred) ? preferred : id
+    // parts); the later one keeps its own id. That id can be taken too (an
+    // earlier message carried it in through a shared row), and React drops one
+    // of two siblings with the same key from its bookkeeping while its DOM
+    // stays painted, so the key is never one this list already handed out.
+    return unusedKey(preferred && !used.has(preferred) ? preferred : id, used)
   }
 
   /** The key `resolve` gave a message id, or the id itself when it has not seen it. */

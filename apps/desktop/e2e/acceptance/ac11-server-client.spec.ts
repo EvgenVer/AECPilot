@@ -380,7 +380,7 @@ test('AC11.5 вопрос — ответ со ссылкой; щелчок от�
     .locator('button[title^="[src:"]')
     .first()
   await expect(chip).toBeVisible({ timeout: 30000 })
-  const vaultTab = page.getByRole('tab', { name: /Vault/ })
+  const vaultTab = page.getByRole('tab', { name: /Файлы проекта/ })
   if ((await vaultTab.count()) > 0 && (await vaultTab.getAttribute('aria-selected')) !== 'true')
     await vaultTab.click()
   const showRight = page.getByRole('button', { name: /Показать правую панель|Show right sidebar/ })

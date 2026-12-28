@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/setup-guide.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -18,6 +18,7 @@ import { $setupGuidePhase } from './onboarding-phase'
 import {
   markOnboardingDecided,
   ONBOARDING_DECIDE_OFFER_MS,
+  rememberOnboardingDue,
   resetOnboardingDecided,
   setOnboardingSurfaceActive
 } from './onboarding-presence'
@@ -62,6 +63,7 @@ computed(
 ).subscribe(active => setOnboardingSurfaceActive('setup-guide', active))
 
 function show(state: OnboardingRunStateResult, request: OnboardingRequest, scope: OnboardingScope): void {
+  rememberOnboardingDue(true, scope.connectionId)
   $guideRecovery.set(null)
   $guideOfferDismissed.set(false)
   const previousScope = $guideScope.get()
@@ -319,6 +321,8 @@ async function readAndStart(request: OnboardingRequest, scope = captureOnboardin
       window.hermesDesktop?.assumeFreshInstall ? { assume_fresh: true } : {},
       0
     )
+
+    rememberOnboardingDue(state.run, scope.connectionId)
 
     if (released || current !== generation || !$setupGuideOnboarding.get()) {
       return

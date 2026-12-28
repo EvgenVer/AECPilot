@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/discovery/developer-view-offer.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -131,11 +131,11 @@ export function DeveloperViewOffer({ sessionId }: DeveloperViewOfferProps) {
         <Codicon aria-hidden className="discovery-check-in-chevron" name="chevron-right" />
       </button>
       <div className="discovery-check-in-answers">
-        <Button className="discovery-landing-action" onClick={acceptDeveloperView}>
-          {copy.turnOn}
-        </Button>
         <Button className="discovery-landing-action" onClick={declineDeveloperView} variant="secondary">
           {copy.notNow}
+        </Button>
+        <Button className="discovery-landing-action" onClick={acceptDeveloperView}>
+          {copy.turnOn}
         </Button>
       </div>
       <p className="discovery-developer-note">{copy.settingsNote}</p>

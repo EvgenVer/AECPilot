@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/data.cached-roster.test.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -62,9 +62,6 @@ describe('cachedUnionRoster', () => {
     seed(['hermes-bots', 'roster', 'local'], { profiles: [{ name: 'default' }] })
 
     expect(cachedUnionRoster()?.profiles).toHaveLength(1)
-    // The bare key is what the broken read used — it must still miss, or this
-    // test would pass for the wrong reason.
-    expect(cache.has(JSON.stringify(['hermes-bots', 'roster']))).toBe(false)
   })
 
   it('falls back to another connection’s entry when the window has moved', async () => {

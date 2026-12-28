@@ -1,21 +1,38 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/tool/user-device-badge.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 
-/** The tool call targeted the user's own computer (`device: "user"`), not the agent's machine. */
-export function ranOnUserDevice(args: unknown): boolean {
-  return typeof args === 'object' && args !== null && (args as { device?: unknown }).device === 'user'
+const DEVICE_TOOLS = new Set(['terminal', 'read_file', 'write_file', 'patch', 'search_files', 'computer_use'])
+
+interface DeviceCall {
+  args?: unknown
+  innerToolName?: string
+  toolName?: string
+}
+
+/** Only Desktop tools and connector file transfers use `device` to target this computer. */
+export function ranOnUserDevice({ args, innerToolName, toolName }: DeviceCall): boolean {
+  const name = innerToolName || toolName
+
+  return (
+    typeof name === 'string' &&
+    (DEVICE_TOOLS.has(name) || name.startsWith('connectors__')) &&
+    typeof args === 'object' &&
+    args !== null &&
+    'device' in args &&
+    args.device === 'user'
+  )
 }
 
 /** "Your computer" on a tool row whose call ran on this computer through the Desktop app. */
-export function UserDeviceBadge({ args }: { args: unknown }) {
-  return ranOnUserDevice(args) ? <UserDeviceMark /> : null
+export function UserDeviceBadge(props: DeviceCall) {
+  return ranOnUserDevice(props) ? <UserDeviceMark /> : null
 }
 
 /** The badge itself; a collapsed run of calls shows it when any call in it acted on this computer. */

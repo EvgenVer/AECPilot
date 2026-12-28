@@ -1,10 +1,11 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/model-pick-ledger.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import { contextPickBase } from '@/lib/context-variant'
 import { activeGatewayConnectionId } from '@/store/gateway'
 import { $activeGatewayProfile, normalizeProfileKey } from '@/store/profile'
 import { type ComposerModelSelection, composerScopeForOwner, getComposerSelectionScope } from '@/store/session'
@@ -33,7 +34,7 @@ export interface AuthoritativePolicySnapshot {
 
 export type ModelPickSettlement =
   | { authoritative: AuthoritativeModelState; kind: 'overtaken' }
-  | { kind: 'keep'; superseded?: boolean }
+  | { confirmedWhilePending?: boolean; kind: 'keep'; superseded?: boolean }
   | { kind: 'reconcile'; model: string; provider: string; revision?: number }
   | { kind: 'rollback'; policy?: AuthoritativePolicySnapshot; revision?: number; snapshot: ModelPickSnapshot }
 
@@ -116,6 +117,11 @@ export function clearReconciledPickRoute(pickKey: string, token?: number): void 
   reconciledRouteBySession.delete(pickKey)
 }
 
+/** A picker row edits the whole family. Only compare by family here; keep the exact id on the route. */
+export function modelPickFamilyId(model: string): string {
+  return contextPickBase(model) ?? model.replace(/-fast$/, '')
+}
+
 export function readReconciledPickRoute(
   pickKey: string,
   row: { model: string; provider: string }
@@ -125,7 +131,7 @@ export function readReconciledPickRoute(
   if (
     !entry ||
     entry.requested.provider !== row.provider ||
-    entry.requested.model.replace(/-fast$/, '') !== row.model.replace(/-fast$/, '')
+    modelPickFamilyId(entry.requested.model) !== modelPickFamilyId(row.model)
   ) {
     return undefined
   }
@@ -208,6 +214,12 @@ export function beginModelPick(
   pickEpochBySession.set(pickKey, token)
 
   return token
+}
+
+/** A rollback may restore an earlier, still unconfirmed selection. */
+export function hasPendingModelPick(pickKey: string): boolean {
+  const picks = picksBySession.get(pickKey)
+  return !!picks?.pending.some(entry => entry.token > picks.confirmedToken)
 }
 
 export function isPickSuperseded(pickKey: string, token: number): boolean {
@@ -462,7 +474,8 @@ function settleAppliedPick(
   }
 
   if (picks.pending.some(entry => entry.token > settled.token)) {
-    return { kind: 'keep', superseded: true }
+    // A newer optimistic paint can hide the confirmed rollback target.
+    return { confirmedWhilePending: picks.confirmedToken === settled.token, kind: 'keep', superseded: true }
   }
 
   if (revision !== undefined) {

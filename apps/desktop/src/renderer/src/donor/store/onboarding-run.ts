@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/onboarding-run.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -36,6 +36,7 @@ import { $onboardingPhase } from './onboarding-phase'
 import {
   markOnboardingDecided,
   ONBOARDING_DECIDE_OFFER_MS,
+  rememberOnboardingDue,
   resetOnboardingDecided,
   setOnboardingSurfaceActive
 } from './onboarding-presence'
@@ -152,6 +153,7 @@ export async function startOnboarding(
   if ($setupGuideOnboarding.get()) {
     return false
   }
+  rememberOnboardingDue(true, activeGatewayConnectionId())
   // A rerun withdraws the old run's card; its skipped_all must not match this window's session.
   $onboardingSession.set(null)
   $onboardingPhase.set('shown')
@@ -309,6 +311,7 @@ async function readAndStart(
     }
 
     const state = await request<OnboardingRunStateResult>('onboarding.state', params, NO_DEADLINE)
+    rememberOnboardingDue(state.run, activeGatewayConnectionId())
     disarm()
 
     if (!released && currentMode === modeGeneration && !$setupGuideOnboarding.get() && state.run && state.eligible) {

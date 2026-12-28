@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/projects/workspace-groups.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -74,6 +74,8 @@ export interface SidebarProjectTree {
   // claimed. It has no folder, so no repo/worktree structure — its one lane
   // exists only to carry the rows.
   isNoProject?: boolean
+  // An explicit project's declared folder paths. Absent on auto/Home nodes and from older backends.
+  folders?: null | string[]
   // Set only on a project that exists on another gateway (`withGatewayProjectRows`), with the
   // profile there that a new session in it starts on.
   connectionId?: string
@@ -142,6 +144,9 @@ const comparisonSegments = (path: string): string[] => {
 
 /** Canonical per-host comparison key (separator/case/trailing-slash agnostic). */
 const pathKey = (path: null | string | undefined): string => comparisonSegments(path ?? '').join('/')
+
+/** Segment depth of a path, counted like {@link isPathUnder} compares it. */
+export const pathDepth = (path: null | string | undefined): number => comparisonSegments(path ?? '').length
 
 /** Last path segment. */
 export const baseName = (path: string): string | undefined => segments(path).pop()
@@ -425,8 +430,8 @@ export function mergeRepoWorktreeGroups(
 
 const NO_OWNERS: ReadonlyMap<string, string> = new Map()
 
-/** True when `target` equals `folder` or is nested under it (segment-wise). */
-function isPathUnder(folder: string, target: string): boolean {
+/** True when `target` equals `folder` or is nested under it (segment-wise, NFC- and Windows-case-aware). */
+export function isPathUnder(folder: string, target: string): boolean {
   const f = comparisonSegments(folder)
   const t = comparisonSegments(target)
 
@@ -1252,7 +1257,7 @@ interface PreviewOverlayOptions {
   ownerKey?: SessionOwnerKey
   removed?: ReadonlySet<string>
   /** The active sort key as an id order; recency when empty. */
-  rankIds?: string[]
+  rankIds?: readonly string[]
 }
 
 /** Merge live sessions into per-project overview previews, keyed by project id. */

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/error-surface-copy.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -43,6 +43,15 @@ export function errorProviderName(thread: Translations['assistant']['thread'], s
   return surface?.providerLabel || surface?.provider || thread.errorGenericProvider
 }
 
+function oauthCardText(thread: Translations['assistant']['thread'], surface: ErrorSurface, provider: string) {
+  const renewedExternally = surface.code === 'claude_code_refresh_blocked'
+
+  return {
+    body: (renewedExternally && surface.message) || thread.errorOauthExpired(provider),
+    title: render(thread.errorAuthKinds.oauth.title, renewedExternally ? 'Claude Code' : provider)
+  }
+}
+
 export function errorCardText(
   thread: Translations['assistant']['thread'],
   surface: ErrorSurface | null | undefined
@@ -53,7 +62,7 @@ export function errorCardText(
   // A credential rejection is worded by HOW the provider is credentialed
   // (key vs sign-in), which the code alone (`auth`) cannot tell.
   if (surface?.layer === 'auth' && surface.authKind === 'oauth') {
-    return { body: thread.errorOauthExpired(provider), title: render(thread.errorAuthKinds.oauth.title, provider) }
+    return oauthCardText(thread, surface, provider)
   }
 
   if (surface?.layer === 'auth' && surface.authKind === 'api_key') {
@@ -62,9 +71,22 @@ export function errorCardText(
     return { body: render(copy.body, provider, model), title: render(copy.title, provider, model) }
   }
 
-  // A rate limit whose reset moment is known names it instead of "wait a moment".
+  // A rate limit on the user's own account that names its reset moment is a usage quota
+  // (a subscription window), not a busy moment: say so, and name the reset or that it passed.
+  // An upstream limit is not the user's quota, so it keeps its "busy" title.
+  if (surface?.code === 'rate_limit' && surface.resetsAt !== undefined) {
+    return {
+      body:
+        surface.resetsAt * 1000 <= Date.now()
+          ? thread.errorRateLimitQuotaResetBody(provider)
+          : thread.errorRateLimitResetBody(provider, formatResetClock(surface.resetsAt)),
+      title: thread.errorRateLimitQuotaTitle(provider)
+    }
+  }
+
+  // An upstream limit whose reset moment is known names it instead of "wait a moment".
   if (
-    (surface?.code === 'rate_limit' || surface?.code === 'upstream_rate_limit') &&
+    surface?.code === 'upstream_rate_limit' &&
     surface.resetsAt !== undefined &&
     scheduledRetryDelayMs(surface.resetsAt) !== null
   ) {

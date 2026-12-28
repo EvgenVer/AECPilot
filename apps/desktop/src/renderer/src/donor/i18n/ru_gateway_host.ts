@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ru_gateway_host.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -14,6 +14,8 @@ export const ruGatewayHost: GatewayHostTranslations = {
   webappHostTitle: 'Хост Hermes',
   webappHostDesc:
     'Webapp всегда работает на хосте Hermes, который её обслуживает. Сохранённые подключения ниже — список этого компьютера, общий с приложением Hermes Desktop; другие шлюзы доступны через этот хост.',
+  useTokenInstead: 'Использовать токен сессии',
+  signInInstead: 'Войти без токена',
   webappOauthPaste: {
     title: 'Завершить вход',
     description:
@@ -75,12 +77,13 @@ export const ruGatewayHost: GatewayHostTranslations = {
     title: 'Выполнение на этом компьютере',
     description:
       'Разрешите этому агенту, работающему на другой машине, выполнять команды, читать и изменять файлы и пользоваться приложениями на этом компьютере. У каждого агента своя настройка. Подтверждения команд Hermes по-прежнему действуют.',
-    modes: { off: 'Выкл.', ask: 'Спрашивать каждый раз', always: 'Всегда разрешать' },
+    overviewDescription: 'Выполнять команды, изменять файлы и пользоваться приложениями на этом компьютере',
     status: (os, shell) => `${os} · ${shell}`,
     noGitBash:
       'Для запуска команд здесь нужен Git for Windows. Установите его с git-scm.com и перезапустите Hermes.',
     computerUseOn: 'Управление компьютером доступно.',
     computerUseOff: 'Управление компьютером не установлено на этом компьютере.',
-    failed: 'Не удалось изменить настройку'
+    failed: 'Не удалось изменить настройку',
+    notAsked: 'Ещё не спрашивали: Hermes спросит, когда этот агент впервые обратится к этому компьютеру.'
   }
 }

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/redesign/tokens/shape.css
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -9,6 +9,12 @@
    otherwise land Tailwind's rounded-* between Figma's steps. Elevation is flat: only floating things
    cast a shadow. */
 :root[data-shell='portal'] {
+  /* The tray's own steps (HADESK-1076): the unread count's 6px rounded rectangle and the 8px card
+     badge tile. The notice card itself takes the 10px sheet-card step. */
+  --portal-radius-tray-count: 6px;
+  --portal-radius-tray-badge: 8px;
+  /* The mobile app card's QR tile: the tray's one white square. */
+  --portal-radius-tray-qr: 8px;
   /* Chips, counts, segments, tags (877:4186). */
   --portal-radius-chip: 2px;
   /* Buttons, inputs, selects, checkboxes, keycaps, chrome buttons, page-panel rows (1036:7409). */
@@ -28,6 +34,9 @@
   --portal-radius-panel: 9px;
   /* The redesigned composer's one rounded rectangle (HADESK-378). */
   --portal-radius-composer: 0.75rem;
+  /* Chat in-transcript connector and catalog-install cards (HADESK-1188): the quiet 16px surface
+     the card's rows sit on; the rows carry the dividers, not the card. */
+  --portal-radius-connector-card: 1rem;
   /* The composer's 36px icon buttons — plus, mic, ×, ■, Mute, … (HADESK-378, Yuna's 10px). */
   --portal-radius-composer-control: 0.625rem;
   /* The workspace frame: the one card the chat sidebar and the stage (or a page's nav and body) sit

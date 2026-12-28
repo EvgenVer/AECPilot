@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/browser-saved-connection-oauth.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -49,6 +49,12 @@ async function savedConnectionFor(
     identity?.connectionId ? row.id === identity.connectionId : sameUrl(row.url, remoteUrl)
   )
 
+  // Add passes a null id. Only URL-only reconnects (including Cloud) may reuse an OAuth row,
+  // and a URL match alone must never authorize an edit.
+  if (known && !identity?.connectionId && (identity?.connectionId === null || known.authMode !== 'oauth')) {
+    throw new Error(`A connection to this gateway URL already exists ("${known.label}").`)
+  }
+
   if (known && known.authMode === 'oauth' && sameUrl(known.url, remoteUrl)) {
     return known.id
   }
@@ -72,17 +78,34 @@ async function savedConnectionFor(
   return result.connection.id
 }
 
-async function waitForSignIn(api: Api, connectionId: string, expiresAt: number): Promise<boolean> {
+interface StartedSignIn {
+  attemptId?: string
+  authorizeUrl: string
+  expiresAt: number
+  redirectUri: string
+}
+
+async function waitForSignIn(
+  api: Api,
+  connectionId: string,
+  { attemptId, expiresAt }: StartedSignIn
+): Promise<boolean> {
   while (Date.now() / 1000 < expiresAt) {
-    const status = await api<{ pending?: boolean; signedIn?: boolean }>({ path: route(connectionId) })
+    const status = await api<{
+      completedAttemptIds?: string[]
+      pendingAttemptIds?: string[]
+      pending?: boolean
+      signedIn?: boolean
+    }>({
+      path: route(connectionId)
+    })
 
-    if (status?.signedIn) {
-      return true
-    }
+    // A previous login survives a failed retry. Older gateways only report pending and signedIn.
+    const pending =
+      attemptId && status?.pendingAttemptIds ? status.pendingAttemptIds.includes(attemptId) : status?.pending
 
-    // A completed or failed flight is no longer pending; a pasted address that failed says why itself.
-    if (status && status.pending === false) {
-      return false
+    if (pending === false) {
+      return Boolean(status.signedIn && (!attemptId || status.completedAttemptIds?.includes(attemptId)))
     }
 
     await new Promise(resolve => window.setTimeout(resolve, POLL_MS))
@@ -99,17 +122,20 @@ export async function signInSavedConnection(
 ): Promise<DesktopOauthLoginResult> {
   const connectionId = await savedConnectionFor(saved, remoteUrl, identity)
 
-  const started = await api<{ authorizeUrl: string; expiresAt: number; redirectUri: string }>({
-    body: {},
-    method: 'POST',
-    path: `${route(connectionId)}/start`
-  })
-
-  window.open(started.authorizeUrl, '_blank', 'noopener,noreferrer')
-  $webappOauthPending.set({ connectionId, redirectUri: started.redirectUri })
+  let pending: WebappOauthPending | undefined
 
   try {
-    const connected = await waitForSignIn(api, connectionId, started.expiresAt)
+    const started = await api<StartedSignIn>({
+      body: {},
+      method: 'POST',
+      path: `${route(connectionId)}/start`
+    })
+
+    window.open(started.authorizeUrl, '_blank', 'noopener,noreferrer')
+    pending = { connectionId, redirectUri: started.redirectUri }
+    $webappOauthPending.set(pending)
+
+    const connected = await waitForSignIn(api, connectionId, started)
 
     return {
       baseUrl: remoteUrl,
@@ -118,8 +144,21 @@ export async function signInSavedConnection(
       ...(connected ? {} : { error: 'The sign-in did not finish' }),
       ok: connected
     }
+  } catch (error) {
+    // Add already created its row. Settle the draft id even on failure so Retry can edit it.
+    if (identity?.connectionId !== null) {
+      throw error
+    }
+
+    return {
+      baseUrl: remoteUrl,
+      connected: false,
+      connectionId,
+      error: error instanceof Error ? error.message : String(error),
+      ok: false
+    }
   } finally {
-    if ($webappOauthPending.get()?.connectionId === connectionId) {
+    if (pending && $webappOauthPending.get() === pending) {
       $webappOauthPending.set(null)
     }
   }

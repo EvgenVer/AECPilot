@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/thread/use-free-plan-limit.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -81,7 +81,8 @@ export function useFreePlanLimitOwner({ messages, busy, isHistorical, sessionId,
   const profile = owner?.profile
   const target = owner?.targetProfile ?? profile
 
-  const key = owner && promptId
+  // Skip recovery binding when tools may have run so a plan refresh cannot offer or trigger blind prompt reload.
+  const key = owner && promptId && surface?.toolsMayHaveRun !== true
     ? JSON.stringify([connection, profile, target, sessionId, storedId, promptId, messageId, surface?.orgId, surface?.resetsAt])
     : null
 

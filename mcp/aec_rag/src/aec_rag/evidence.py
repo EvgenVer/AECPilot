@@ -34,9 +34,13 @@ SKILL_SCRIPT = Path("skills") / "research" / "grounded-citations" / "scripts" / 
 #: folder is writable by the agent, and a matcher rewritten to pass everything would
 #: switch UR26 off silently (full review 2026-12-02, L30). A pin lift changes them:
 #: `test_the_pinned_skill_is_the_one_the_core_ships` says so against the checkout.
+#: The order is the order of loading: a file imports only those above it.
 PINNED_SKILL_FILES = {
-    "sources.py": "0c216e29e092faedcaa1ebae129db15dfc100465169490704b3628446db96788",
     "_hermes_home.py": "e2fba7b30ee22afdb21e8411b6a18431da6efc9ec3ef55e2223481bf906f4376",
+    "citation_provenance.py": "03a13692e842b0798f860bb5b08fa7020f10d1142a4e6e08dce5b5e434dba6a2",
+    "citation_ledger.py": "e979e88144a4de802eebd5530e3f08da7c8bf04f3d55e2ba0f1d7537a2332250",
+    "citation_reports.py": "2926d1d530d7ecab4e383ae6b0c818f5c49a72114bc73d36220819f94bd5766f",
+    "sources.py": "0405a2279f70912446b1cc3505d12c9cd4c537e007655934e717dcf692c040f0",
 }
 
 
@@ -71,25 +75,26 @@ def _module_from(name: str, path: Path, source: bytes) -> ModuleType:
 
 
 def _load(path: Path, sources: dict[str, bytes]) -> ModuleType:
-    # Их скрипт сам добавляет свой каталог в sys.path и импортирует соседний
-    # `_hermes_home`. Review of the L30 fix: both run from the bytes that were hashed, the
-    # neighbour put in `sys.modules` first, so the import finds it without reading the disk.
-    saved = sys.modules.get("_hermes_home")
+    # Их скрипт сам добавляет свой каталог в sys.path и импортирует соседние файлы. Review of
+    # the L30 fix: all of them run from the bytes that were hashed, each neighbour put in
+    # `sys.modules` before the file that imports it, so nothing is read from the disk.
+    neighbours = [name for name in sources if name != path.name]
+    saved = {Path(name).stem: sys.modules.get(Path(name).stem) for name in neighbours}
     try:
-        if "_hermes_home.py" in sources:
-            sys.modules["_hermes_home"] = _module_from(
-                "_hermes_home", path.parent / "_hermes_home.py", sources["_hermes_home.py"]
-            )
+        for name in neighbours:
+            stem = Path(name).stem
+            sys.modules[stem] = _module_from(stem, path.parent / name, sources[name])
         module = _module_from("aec_grounded_citations", path, sources[path.name])
     except EvidenceUnavailable:
         raise
     except Exception as error:  # noqa: BLE001 - any failure of their script is «unavailable»
         raise EvidenceUnavailable(f"не удалось загрузить {path}: {error}") from error
     finally:
-        if saved is None:
-            sys.modules.pop("_hermes_home", None)
-        else:
-            sys.modules["_hermes_home"] = saved
+        for stem, before in saved.items():
+            if before is None:
+                sys.modules.pop(stem, None)
+            else:
+                sys.modules[stem] = before
     sys.modules["aec_grounded_citations"] = module
     return module
 

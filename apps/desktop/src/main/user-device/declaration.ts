@@ -2,9 +2,9 @@
 import type { UserDeviceDeclaration, UserDeviceState } from '../../shared/user-device'
 
 /**
- * Off is the default here, and the wire names the agents it is Off for, so every profile of that
- * machine without a mode goes into `off_profiles`. A profile made later is not in the list until
- * the next declaration; its requests are refused by the authority all the same.
+ * Off is the default here. The wire names both the agents that are on (`on_profiles`, core 1.1:
+ * a profile made later is Off by itself) and, for a core that does not know that list, every
+ * profile of that machine without a mode (`off_profiles`). Either way main judges each request.
  */
 export function userDeviceDeclaration(
   state: UserDeviceState,
@@ -23,6 +23,7 @@ export function userDeviceDeclaration(
     connection_id: machine ?? 'local',
     // Told for the record: main judges each action by the agent's own mode.
     mode: 'ask',
+    on_profiles: [...on.keys()].sort(),
     off_profiles: profiles.filter((name) => !on.has(name)).sort()
   }
 }

@@ -94,7 +94,7 @@ test('AC1.4 вопрос — ответ со ссылкой; щелчок отк
   expect(file).toBe(SAMPLE.pdf)
 
   await clearNotifications(page)
-  const vaultTab = page.getByRole('tab', { name: /Vault/ })
+  const vaultTab = page.getByRole('tab', { name: /Файлы проекта/ })
   if ((await vaultTab.count()) > 0 && (await vaultTab.getAttribute('aria-selected')) !== 'true')
     await vaultTab.click()
   const showRight = page.getByRole('button', { name: /Показать правую панель|Show right sidebar/ })

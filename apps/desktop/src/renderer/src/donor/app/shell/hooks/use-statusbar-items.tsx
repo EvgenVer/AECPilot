@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/shell/hooks/use-statusbar-items.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] dropped the 'terminal' statusbar toggle — SPEC HX7-прим. (owner decision 2026-10-12)
@@ -16,10 +16,10 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router'
 
 import { $apiRequestScope } from '@/api/client'
+import { tileOwnerRoute } from '@/app/chat/session-tile-owner'
 import { ConnectionSwitcher } from '@/app/chat/sidebar/connection-switcher'
 import { ProfileSwitcher } from '@/app/chat/sidebar/profile-dropdown-switcher'
 import type { CommandCenterSection } from '@/app/command-center'
-import { toggleTerminalPane } from '@/app/right-sidebar/terminal/reveal-focus'
 import { useApprovalModeStatusbarItem } from '@/app/shell/approval-mode-menu'
 import { useFocusedApprovalOwner } from '@/app/shell/approval-owner'
 import { ContextMeterDetail, ContextUsagePanel } from '@/app/shell/context-usage-panel'
@@ -55,7 +55,7 @@ import { resolveSessionTimerSince } from '@/lib/session-timer-since'
 import { cacheHitLabel, contextBarLabel, LiveDuration, tokensPerSecondLabel, usageContextLabel } from '@/lib/statusbar'
 import { rollbackSentence } from '@/lib/update-copy'
 import { formatPercentUsed, formatResetsIn } from '@/lib/usage-percent'
-import { useStoreSelector } from '@/lib/use-session-slice'
+import { useStoreSelector, useStoresSelector } from '@/lib/use-session-slice'
 import { cn } from '@/lib/utils'
 import { resolveVersionStatus } from '@/lib/version-status'
 import { $backendTransitions, backendTransitionLabel, transitionProfileKey } from '@/store/backend-transition'
@@ -70,14 +70,18 @@ import {
   $activeSessionId,
   $busy,
   $connection,
+  $cronSessions,
   $currentUsage,
+  $messagingSessions,
   $selectedStoredSessionId,
+  $sessions,
   $sessionStartedAt,
   $tileSessionFocusStartedAt,
-  $turnStartedAt
+  $turnStartedAt,
+  idsShareLineage
 } from '@/store/session'
 import { $focusedStoredSessionId } from '@/store/session-focus'
-import { $focusedRuntimeId, $focusedSessionState } from '@/store/session-states'
+import { $focusedRuntimeId, $focusedSessionState, $sessionTiles } from '@/store/session-states'
 import { usePortalShell } from '@/store/shell-variant'
 import { $statusbarHiddenIds } from '@/store/statusbar-prefs'
 import { $subagentsBySession, activeSubagentCount, failedSubagentCount } from '@/store/subagents'
@@ -327,6 +331,10 @@ export function useStatusbarItems({
   // reports new usage — far rarer than a delta — so its reference is a valid
   // bail-out key on its own.
   const focusedUsage = useStoreSelector($focusedSessionState, state => state?.usage ?? null)
+  // Selection can lead the runtime handoff. Neither the workspace nor the
+  // context meter should describe the previous chat during that gap.
+  const focusedStateStoredId = useStoreSelector($focusedSessionState, state => state?.storedSessionId?.trim() || null)
+
   const selectedStoredSessionId = useStore($selectedStoredSessionId)
   const primaryFocused = !focusedStoredSessionId || focusedStoredSessionId === selectedStoredSessionId
 
@@ -340,7 +348,18 @@ export function useStatusbarItems({
   const turnStartedAt = primaryFocused ? primaryTurnStartedAt : focusedTurnStartedAt
 
   // A tile's stored row: cold/fallback start and cwd, and which backend it runs on.
-  const { focusedRowConnectionId, focusedRowCwd, focusedRowStartedAt } = useFocusedSessionRow(focusedStoredSessionId)
+  const { focusedRowStartedAt } = useFocusedSessionRow(focusedStoredSessionId)
+
+  // Lineage match is a pure derivation of ($sessions + the two ids). Select it
+  // so a session-list write only re-renders when the answer actually flips —
+  // not on every title/archive refresh of an unrelated row.
+  const runtimeBelongsToFocus = useStoreSelector(
+    $sessions,
+    sessions =>
+      !focusedStoredSessionId ||
+      !focusedStateStoredId ||
+      idsShareLineage(focusedStoredSessionId, focusedStateStoredId, sessions)
+  )
 
   const sessionStartedAt = resolveSessionTimerSince({
     focusedStoredSessionId,
@@ -358,45 +377,39 @@ export function useStatusbarItems({
   // screen. Gated on the gauge being shown — the bar itself is unmounted while
   // toggled off, so this covers the rest.
   const contextItemHidden = useStore($statusbarHiddenIds).includes('context-usage')
+  const contextSessionId = runtimeBelongsToFocus ? activeSessionId : null
 
   const { breakdown: contextBreakdown, loading: contextBreakdownLoading } = useContextBreakdown({
     busy,
     compressions: currentUsage.compressions,
     enabled: !contextItemHidden,
     requestGateway,
-    sessionId: activeSessionId
+    sessionId: contextSessionId
   })
 
-  const compactConversation = useCompactConversation({ busy, sessionId: activeSessionId })
+  const compactConversation = useCompactConversation({ busy, sessionId: contextSessionId })
 
-  // The breakdown wins whenever we have one, for two reasons: it reports the
-  // MEASURED occupancy once the backend has it (falling back to the estimate
-  // only before that), and it is keyed to the session it describes. The global
-  // `$currentUsage` is neither — a resumed session reports no context fields,
-  // and the store merges rather than replaces, so the PREVIOUS session's gauge
-  // numbers survive the switch. Mid-turn useContextBreakdown returns null (the
-  // snapshot is pre-turn), so the streamed usage carries the gauge.
-  //
-  // An agentless breakdown (no resident agent) knows no window: it carries
-  // categories for the popover but zeroed header figures. The header then
-  // stays this session's own streamed reading — never the merged global,
-  // which can still hold the previous session's numbers.
+  // Stored totals merge into `$currentUsage` and can leave another chat's
+  // context fields behind. Only the focused runtime can bridge a pending
+  // breakdown or a live turn. An agentless breakdown still sizes the prompt,
+  // but its zeroed window must not displace a real reading.
   const gaugeUsage = useMemo<UsageStats>(() => {
-    if (!contextBreakdown) {
-      return currentUsage
+    const live = (contextSessionId && focusedUsage) || EMPTY_USAGE
+
+    if (!contextBreakdown || (!contextBreakdown.context_max && live.context_used)) {
+      return live
     }
 
-    const reading = contextBreakdown.context_max > 0 ? contextBreakdown : (focusedUsage ?? EMPTY_USAGE)
+    const estimateOnly = !contextBreakdown.context_max && !contextBreakdown.context_used
 
     return {
-      ...currentUsage,
-      context_estimated: reading.context_estimated,
-      context_source: reading.context_source,
-      context_max: reading.context_max,
-      context_percent: reading.context_percent,
-      context_used: reading.context_used
+      ...EMPTY_USAGE,
+      ...contextBreakdown,
+      compressions: currentUsage.compressions,
+      context_estimated: estimateOnly || contextBreakdown.context_estimated,
+      context_used: estimateOnly ? contextBreakdown.estimated_total : contextBreakdown.context_used
     }
-  }, [contextBreakdown, currentUsage, focusedUsage])
+  }, [contextBreakdown, contextSessionId, currentUsage.compressions, focusedUsage])
 
   const contextUsage = useMemo(() => usageContextLabel(gaugeUsage), [gaugeUsage])
   const contextBar = useMemo(() => contextBarLabel(gaugeUsage), [gaugeUsage])
@@ -409,8 +422,33 @@ export function useStatusbarItems({
   // gauges on a Nous usage-window plan — so read that cache (never fetch) and
   // fall back to it; the right-click menu's Plan usage row follows the same
   // gauge, so it does not silently disappear while the chat sits idle.
-  const cachedModelOptions = useSyncExternalStore(subscribeQueryCache, () =>
-    queryClient.getQueryData<ModelOptionsResult>(modelOptionsQueryKey(activeGatewayProfile, activeSessionId))
+  // Read the exact entry the focused chat's composer fills: a tile's catalog lives under its own
+  // owner route (profile + connection), the primary's under the window's connection. Never
+  // substitute a different owner's bare catalog while the focused route is loading.
+  const focusedCatalogKey = useStoresSelector(
+    [$sessionTiles, $sessions, $cronSessions, $messagingSessions, $connection],
+    () => {
+      const route =
+        !primaryFocused && focusedStoredSessionId
+          ? tileOwnerRoute(
+              $sessionTiles.get(),
+              [...$sessions.get(), ...$cronSessions.get(), ...$messagingSessions.get()],
+              focusedStoredSessionId
+            )
+          : undefined
+
+      const profile = route ? route.targetProfile || route.profile || activeGatewayProfile : activeGatewayProfile
+      const owner = route ? route.connectionId : $connection.get()?.connectionId
+
+      return JSON.stringify(modelOptionsQueryKey(profile, activeSessionId, owner))
+    }
+  )
+  const cachedModelOptions = useSyncExternalStore(
+    subscribeQueryCache,
+    () =>
+      focusedStoredSessionId && !activeSessionId
+        ? undefined
+        : queryClient.getQueryData<ModelOptionsResult>(JSON.parse(focusedCatalogKey) as unknown[])
   )
   const accountPlanGauge = useMemo(
     () => planGaugeFromPlanUsage(cachedModelOptions?.providers.find(provider => provider.slug === 'nous')?.plan_usage),
@@ -427,7 +465,7 @@ export function useStatusbarItems({
   const approvalModeItem = useApprovalModeStatusbarItem(useFocusedApprovalOwner(), gatewayState, activeSocket)
 
   const systemResourcesItem = useSystemResourcesStatusbarItem()
-  const promptCacheItem = usePromptCacheStatusbarItem(currentUsage.cache_warm_until)
+  const promptCacheItem = usePromptCacheStatusbarItem(currentUsage.cache_warm_until, currentUsage.cache_miss)
 
   const gatewayMenuContent = useMemo(
     () => (close: () => void) => (
@@ -723,6 +761,7 @@ export function useStatusbarItems({
             breakdown={contextBreakdown}
             compact={compactConversation}
             loading={contextBreakdownLoading}
+            routeCatalog={cachedModelOptions}
             usage={gaugeUsage}
           />
         ),
@@ -794,6 +833,7 @@ export function useStatusbarItems({
       backendVersionItem,
       busy,
       cacheHit,
+      cachedModelOptions,
       chatOpen,
       clientVersionItem,
       compactConversation,

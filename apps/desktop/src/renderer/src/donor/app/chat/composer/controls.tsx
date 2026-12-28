@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/controls.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in the wake-word fallback → ours (SPEC C12)
@@ -15,7 +15,6 @@
  * (no other edits)
  */
 import { useStore } from '@nanostores/react'
-import type { ReadableAtom } from 'nanostores'
 import type { MutableRefObject } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -24,7 +23,7 @@ import { Tip, TipKeybindLabel } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
 import { hostHas } from '@/lib/host-capabilities'
-import { Ear, EarOff, iconSize, Layers3, Loader2, Square } from '@/lib/icons'
+import { Ear, EarOff, iconSize, Layers3 } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { recordAction } from '@/store/desktop-metrics'
 import { $hudMode, closeHud, resetHudLayout } from '@/store/hud'
@@ -42,10 +41,10 @@ import { ACTIVE_ICON_BTN, GHOST_ICON_BTN, PRIMARY_ICON_BTN } from './control-cla
 import { ModelPill } from './model-pill'
 import { sendButtonDisabled } from './paused-reply'
 import { ReasoningPill } from './reasoning-pill'
+import { useTouchSendTap } from './touch-send-tap'
 import type { ChatBarState, VoiceStatus } from './types'
 import { VoiceFan } from './voice-fan'
 import { VoiceMenu } from './voice-menu'
-import { VoiceSpeechFailureNotice } from './voice-speech-failure-notice'
 import { ComposerWorkspaceControls } from './workspace-controls'
 // Re-exported: `context-menu.tsx` and other row neighbours have always reached
 // for these here, and the row is where they read as belonging.
@@ -211,12 +210,15 @@ function ComposerPrimaryAction({
   sendWhileDisabled
 }: ComposerPrimaryActionProps) {
   const { t } = useI18n()
+  const showStop = busy && !hasComposerPayload
+  const touchSend = useTouchSendTap(() =>
+    recordAction(showStop ? 'composer.cancel' : 'composer.send', 'click')
+  )
 
   // EDIT [3]: their big "start voice chat" button stood HERE — the primary button of an
   // empty classic composer, in place of Send. The conversation is gone (SPEC HX19), so the
   // primary button is always Send or Stop.
 
-  const showStop = busy && !hasComposerPayload
   const label = showStop ? t.composer.stop : sendLabel
 
   return (
@@ -225,8 +227,20 @@ function ComposerPrimaryAction({
         aria-label={label}
         className={redesigned ? 'composer-send-label' : PRIMARY_ICON_BTN}
         disabled={sendButtonDisabled(disabled, canSubmit, sendWhileDisabled)}
-        onClick={() => recordAction(showStop ? 'composer.cancel' : 'composer.send', 'click')}
+        onClick={event => {
+          if (touchSend.swallowTrailingClick(event)) {
+            return
+          }
+
+          recordAction(showStop ? 'composer.cancel' : 'composer.send', 'click')
+        }}
         onMouseDown={keepEditorFocus}
+        onPointerCancel={touchSend.onPointerCancel}
+        onPointerDown={event => {
+          keepEditorFocus(event)
+          touchSend.onPointerDown(event)
+        }}
+        onPointerUp={touchSend.onPointerUp}
         size={redesigned ? 'sm' : undefined}
         type="submit"
         variant={redesigned ? 'ghost' : undefined}

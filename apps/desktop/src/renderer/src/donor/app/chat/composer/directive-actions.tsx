@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/directive-actions.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -142,6 +142,7 @@ export function ComposerDirectiveActions({ editorRef }: { editorRef: RefObject<H
   return createPortal(
     <div
       className="fixed z-(--z-over-modal) -translate-y-full pb-1"
+      data-modal-inert=""
       data-slot="composer-directive-action"
       data-value={anchor.value}
       onMouseEnter={cancelHide}

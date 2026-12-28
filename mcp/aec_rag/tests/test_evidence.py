@@ -128,6 +128,21 @@ def test_the_pinned_skill_is_the_one_the_core_ships():
         pytest.skip("the core checkout is not installed")
     for name, digest in PINNED_SKILL_FILES.items():
         assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == digest, name
+    # Every file the skill imports from beside itself is pinned too (core 1.1 split it in five).
+    assert set(PINNED_SKILL_FILES) == {file.name for file in folder.glob("*.py")}
+
+
+def test_the_skill_of_the_pinned_core_checks_a_quote(monkeypatch):
+    core = Path(__file__).resolve().parents[3] / "runtime" / ".hermes-src"
+    if not (core / "skills").is_dir():
+        pytest.skip("the core checkout is not installed")
+    monkeypatch.setenv("AEC_HERMES_HOME", str(core))
+    check_quote.__globals__["_matcher"].cache_clear()
+    text = "Нагрузка на плиту перекрытия принята равной 4 кПа по заданию."
+
+    assert check_quote("нагрузка на плиту перекрытия принята равной 4 кПа", text)["ok"] is True
+    assert check_quote("нагрузка на плиту перекрытия принята равной 6 кПа", text)["ok"] is False
+    check_quote.__globals__["_matcher"].cache_clear()
 
 
 def test_the_home_directory_comes_from_our_own_variable(monkeypatch):

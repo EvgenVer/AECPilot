@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/contrib/session-rpc-dispatcher.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -42,6 +42,7 @@ import type { MutableRefObject } from 'react'
 
 import { resolveSessionOwner } from '@/app/session/hooks/use-session-actions/utils'
 import type { ClientSessionState } from '@/app/types'
+import { primaryConnectionForProfile, type PrimaryIdentity, primaryIdentity } from '@/store/gateway-shared-route'
 import { isSessionGoneForBackgroundPolling } from '@/store/runtime-gone'
 import { getSessionOwnerHint, knownSessionOwner, ownerLookupSessionRows, requestSessionResume } from '@/store/session'
 import { $focusedStoredSessionId } from '@/store/session-focus'
@@ -84,64 +85,102 @@ export function sessionRpcOwner(routingSessionId: null | string, paramSessionId?
   })
 }
 
+export interface DispatchedSessionRpcOwner {
+  connectionId: null | string
+  owner: SessionOwnerScope
+  primary: PrimaryIdentity | null
+}
+
+const dispatchedOwners = new WeakMap<Promise<unknown>, DispatchedSessionRpcOwner>()
+
+/** Owner metadata captured at dispatch time for a promise returned by `createSessionRpcDispatcher`. */
+export function dispatchedSessionRpcOwner(pending: Promise<unknown>): DispatchedSessionRpcOwner | undefined {
+  return dispatchedOwners.get(pending)
+}
+
 export function createSessionRpcDispatcher(deps: SessionRpcDispatcherDeps): AmbientGatewayRequest {
   const { ambientRequest, runtimeIdByStoredSessionIdRef, selectedStoredSessionIdRef, sessionStateByRuntimeIdRef } = deps
 
-  return async <T>(method: string, params?: Record<string, unknown>, timeoutMs?: number, signal?: AbortSignal) => {
-    const paramSessionId = typeof params?.session_id === 'string' && params.session_id ? params.session_id : undefined
+  return <T>(method: string, params?: Record<string, unknown>, timeoutMs?: number, signal?: AbortSignal) => {
+    const slot: { pending?: Promise<unknown>; recorded?: DispatchedSessionRpcOwner } = {}
 
-    const routingSessionId = resolveRoutingSessionId({
-      focusedStoredSessionId: $focusedStoredSessionId.get(),
-      paramSessionId,
-      selectedStoredSessionId: selectedStoredSessionIdRef.current,
-      storedIdForRuntime: runtimeId =>
-        sessionStateByRuntimeIdRef.current.get(runtimeId)?.storedSessionId ??
-        findStoredIdForRuntimeId(runtimeIdByStoredSessionIdRef.current, runtimeId) ??
-        storedSessionIdForRuntimeId(runtimeId) ??
-        undefined
-    })
+    const recordOwner = (owner: SessionOwnerScope) => {
+      slot.recorded = {
+        connectionId: typeof owner === 'string' ? primaryConnectionForProfile(owner) : null,
+        owner,
+        primary: typeof owner === 'string' ? primaryIdentity(owner) : null
+      }
 
-    let owner = sessionRpcOwner(routingSessionId, paramSessionId)
-
-    if (!owner && routingSessionId) {
-      // Unknown owner for a REAL session: probe across profiles (REST, not the
-      // gateway socket, so no recursion) rather than defaulting to active. A
-      // hit stamps ownership on the row (exact when the row came back
-      // connection-tagged); a miss leaves owner undefined.
-      const probed = await resolveSessionOwner(routingSessionId)
-
-      if (probed) {
-        owner = probed
+      if (slot.pending) {
+        dispatchedOwners.set(slot.pending, slot.recorded)
       }
     }
 
-    // A request that names a session but whose owner nobody can name must not
-    // ride the ambient socket: that turns missing metadata into a misleading
-    // backend "session not found" on a backend that never held the runtime.
-    assertSessionOwnerResolved(owner, { method, sessionId: paramSessionId ? routingSessionId : null })
+    const pending = (async () => {
+      const paramSessionId = typeof params?.session_id === 'string' && params.session_id ? params.session_id : undefined
 
-    try {
-      return await requestForSessionProfile<T>(owner, ambientRequest, method, params ?? {}, timeoutMs, signal)
-    } catch (error) {
-      // A missed session.reclaimed leaves later RPCs answering 4001 against a
-      // still-resumable stored row. Prompt actions already retry their own
-      // calls; this seam covers the other session-scoped callers and wakes
-      // route-resume for the visible main session only. Do not retry the
-      // failing RPC — it may be destructive, and a fresh binding is async.
-      // A session the user just deleted is filtered by requestSessionResume,
-      // which drops resume requests for a removal-pending id.
-      if (
-        method !== 'session.resume' &&
-        method !== 'session.activate' &&
-        paramSessionId &&
-        routingSessionId &&
-        routingSessionId === selectedStoredSessionIdRef.current &&
-        isSessionGoneForBackgroundPolling(error)
-      ) {
-        requestSessionResume(routingSessionId, typeof owner === 'object' && owner ? owner : undefined)
+      const routingSessionId = resolveRoutingSessionId({
+        focusedStoredSessionId: $focusedStoredSessionId.get(),
+        paramSessionId,
+        selectedStoredSessionId: selectedStoredSessionIdRef.current,
+        storedIdForRuntime: runtimeId =>
+          sessionStateByRuntimeIdRef.current.get(runtimeId)?.storedSessionId ??
+          findStoredIdForRuntimeId(runtimeIdByStoredSessionIdRef.current, runtimeId) ??
+          storedSessionIdForRuntimeId(runtimeId) ??
+          undefined
+      })
+
+      let owner = sessionRpcOwner(routingSessionId, paramSessionId)
+
+      if (!owner && routingSessionId) {
+        // Unknown owner for a REAL session: probe across profiles (REST, not the
+        // gateway socket, so no recursion) rather than defaulting to active. A
+        // hit stamps ownership on the row (exact when the row came back
+        // connection-tagged); a miss leaves owner undefined.
+        const probed = await resolveSessionOwner(routingSessionId)
+
+        if (probed) {
+          owner = probed
+        }
       }
 
-      throw error
+      // A request that names a session but whose owner nobody can name must not
+      // ride the ambient socket: that turns missing metadata into a misleading
+      // backend "session not found" on a backend that never held the runtime.
+      assertSessionOwnerResolved(owner, { method, sessionId: paramSessionId ? routingSessionId : null })
+      recordOwner(owner)
+
+      try {
+        return await requestForSessionProfile<T>(owner, ambientRequest, method, params ?? {}, timeoutMs, signal)
+      } catch (error) {
+        // A missed session.reclaimed leaves later RPCs answering 4001 against a
+        // still-resumable stored row. Prompt actions already retry their own
+        // calls; this seam covers the other session-scoped callers and wakes
+        // route-resume for the visible main session only. Do not retry the
+        // failing RPC — it may be destructive, and a fresh binding is async.
+        // A session the user just deleted is filtered by requestSessionResume,
+        // which drops resume requests for a removal-pending id.
+        if (
+          method !== 'session.resume' &&
+          method !== 'session.activate' &&
+          paramSessionId &&
+          routingSessionId &&
+          routingSessionId === selectedStoredSessionIdRef.current &&
+          isSessionGoneForBackgroundPolling(error)
+        ) {
+          requestSessionResume(routingSessionId, typeof owner === 'object' && owner ? owner : undefined)
+        }
+
+        throw error
+      }
+    })()
+
+    slot.pending = pending
+
+    if (slot.recorded) {
+      dispatchedOwners.set(pending, slot.recorded)
     }
+
+    return pending
   }
 }

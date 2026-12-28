@@ -1,14 +1,14 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/status-stack/use-background-process-sync.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import { useEffect, useRef } from 'react'
 
 import { usePaneVisible } from '@/components/pane-shell/pane-visibility'
-import { refreshBackgroundProcesses } from '@/store/composer-status'
+import { backgroundRefreshSince, refreshBackgroundProcesses } from '@/store/composer-status'
 import { $liveWorkRoster, latestRosterKindAt } from '@/store/live-work-roster'
 import { $gatewayState, $sessions, lineageAliases } from '@/store/session'
 import { onSessionRebound } from '@/store/session-gone-latch'
@@ -60,10 +60,36 @@ export function useBackgroundProcessSync(
       }
     })
 
-    const unlistenRebind = onSessionRebound(ids => {
-      if (ids.includes(sessionId)) {
-        void refreshBackgroundProcesses(sessionId)
+    let active = true
+    const unlistenRebind = onSessionRebound((ids, info) => {
+      if (!ids.includes(sessionId)) {
+        return
       }
+
+      // On a warm switch, `session.activate` is dispatched right before the
+      // mount/switch effect above issues its seed `process.list`. Skip the
+      // duplicate read when `session.activate` resolves without recovering a
+      // gone latch and that newer seed already succeeded (or wait on an
+      // in-flight seed and refresh only if it fails).
+      if (!info.recovered.includes(sessionId) && info.startedAt > 0) {
+        const covered = backgroundRefreshSince(sessionId, info.startedAt)
+
+        if (covered === true) {
+          return
+        }
+
+        if (covered !== false) {
+          void covered.then(ok => {
+            if (!ok && active) {
+              void refreshBackgroundProcesses(sessionId)
+            }
+          })
+
+          return
+        }
+      }
+
+      void refreshBackgroundProcesses(sessionId)
     })
 
     const onReturn = () => {
@@ -76,6 +102,7 @@ export function useBackgroundProcessSync(
     document.addEventListener('visibilitychange', onReturn)
 
     return () => {
+      active = false
       unlistenGateway()
       unlistenRebind()
       window.removeEventListener('focus', onReturn)

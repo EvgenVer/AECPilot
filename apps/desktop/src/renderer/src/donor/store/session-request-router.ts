@@ -1,14 +1,16 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/session-request-router.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import type { ProfileScope } from '@/hermes'
+import type { GatewayRequestOptions } from '@/store/gateway'
 import { requestGatewayForAgent, requestGatewayForProfile, retainGatewayForSessionTurn } from '@/store/gateway'
+import { retainGatewayForSessionTurnNow } from '@/store/gateway-turn-leases'
 
-import { resetBackgroundPollingGuardAfterRebind } from './session-gone-latch'
+import { nextSessionClock, resetBackgroundPollingGuardAfterRebind } from './session-gone-latch'
 
 /**
  * The ONE authoritative exact owner of a session: the registry connection whose
@@ -180,11 +182,14 @@ async function withRoutedTurnLease<T>(
     return requestWithRebindGuard(method, params, request)
   }
 
-  const release = await retainGatewayForSessionTurn(connectionId, profile, sessionId)
+  const release =
+    retainGatewayForSessionTurnNow(connectionId, profile, sessionId) ??
+    (await retainGatewayForSessionTurn(connectionId, profile, sessionId))
 
   try {
+    const startedAt = nextSessionClock()
     const result = await request()
-    resetBackgroundPollingGuardAfterRebind(method, params, result)
+    resetBackgroundPollingGuardAfterRebind(method, params, result, startedAt)
 
     if (!turnKeepsRunning(result)) {
       release()
@@ -202,8 +207,9 @@ async function requestWithRebindGuard<T>(
   params: Record<string, unknown>,
   request: () => Promise<T>
 ): Promise<T> {
+  const startedAt = nextSessionClock()
   const result = await request()
-  resetBackgroundPollingGuardAfterRebind(method, params, result)
+  resetBackgroundPollingGuardAfterRebind(method, params, result, startedAt)
 
   return result
 }
@@ -247,7 +253,8 @@ export function requestForSessionProfile<T>(
   method: string,
   params: Record<string, unknown> = {},
   timeoutMs?: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  ...options: [Pick<GatewayRequestOptions, 'onServed'>?]
 ): Promise<T> {
   if (isRoute(ownerProfile)) {
     const connectionId = ownerProfile.connectionId.trim()
@@ -261,9 +268,9 @@ export function requestForSessionProfile<T>(
     const profile = normKey(ownerProfile.profile)
 
     return withRoutedTurnLease(connectionId, profile, method, routedParams, () =>
-      timeoutMs === undefined && signal === undefined
+      !options.length && timeoutMs === undefined && signal === undefined
         ? requestGatewayForAgent<T>(connectionId, profile, method, routedParams)
-        : requestGatewayForAgent<T>(connectionId, profile, method, routedParams, timeoutMs, signal)
+        : requestGatewayForAgent<T>(connectionId, profile, method, routedParams, timeoutMs, signal, ...options)
     )
   }
 
@@ -288,6 +295,6 @@ export function requestForSessionProfile<T>(
   const profile = normKey(ownerProfile)
 
   return withRoutedTurnLease(null, profile, method, params, () =>
-    requestGatewayForProfile<T>(profile, method, params, timeoutMs, signal)
+    requestGatewayForProfile<T>(profile, method, params, timeoutMs, signal, ...options)
   )
 }

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/pet.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -9,9 +9,7 @@ import { atom, computed } from 'nanostores'
 
 import { PRIMARY_SESSION_VIEW } from '@/app/chat/session-view'
 import { persistBoolean, storedBoolean } from '@/lib/storage'
-import { $focusedAgentOwner, $focusedAgentProfile } from '@/store/focused-agent'
-import { $activeGatewayProfile, normalizeProfileKey } from '@/store/profile'
-import { $connection } from '@/store/session'
+import { $focusedWindowProfile } from '@/store/focused-agent'
 
 /**
  * Petdex mascot state for the desktop floating pet.
@@ -158,25 +156,8 @@ export const $petActive = computed($petInfo, info => info.enabled && Boolean(inf
  * launch profile (own-profile backends already resolve it) and rebinds for any
  * other profile, which is what makes per-profile pets work in app-global remote
  * mode (one backend serving every profile).
- *
- * The pet follows the agent whose chat is on screen (`$focusedAgentProfile`: the
- * focused chat's owner, or for a draft the agent its Send goes to), not the
- * window socket's home: one multiplexed backend serves every local agent, so
- * opening another agent's chat never moves `$activeGatewayProfile`. Pet RPCs go
- * out on the window's own connection, so a chat owned by ANOTHER connection
- * keeps the window's agent rather than asking this backend for a same-named
- * local profile's pet.
  */
-export const $petProfile = computed(
-  [$focusedAgentOwner, $focusedAgentProfile, $activeGatewayProfile, $connection],
-  (owner, focusedProfile, activeProfile, connection): string => {
-    const windowConnection = String(connection?.connectionId || (connection?.mode === 'local' ? 'local' : '')).trim()
-    const ownerConnection = (owner?.connectionId ?? '').trim()
-    const foreign = Boolean(ownerConnection && windowConnection && ownerConnection !== windowConnection)
-
-    return normalizeProfileKey(foreign ? activeProfile : focusedProfile)
-  }
-)
+export const $petProfile = $focusedWindowProfile
 
 export function petProfile(): string {
   return $petProfile.get()

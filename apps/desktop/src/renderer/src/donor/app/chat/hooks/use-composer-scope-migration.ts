@@ -1,20 +1,22 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/hooks/use-composer-scope-migration.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
 import { migrateSessionDraft } from '@/store/composer'
 import { migrateQueuedPrompts } from '@/store/composer-queue'
+import { migrateReplyTarget } from '@/store/reply-target'
 import { shouldMigrateComposerScope } from '@/store/session'
+import { $sessionStates } from '@/store/session-states'
 import type { SessionInfo } from '@/types/hermes'
 
 /**
- * Move a draft and its queued prompts onto the durable lineage key when
- * auto-compression rotates a session's tip id.
+ * Move a draft, its queued prompts and a pending quote onto the durable lineage
+ * key when auto-compression rotates a session's tip id.
  *
  * ONLY same-conversation rekeys (tip → root). The route-driven queue key can
  * flip to Session B a frame before the store selection leaves Session A;
@@ -24,7 +26,8 @@ import type { SessionInfo } from '@/types/hermes'
 export function useComposerScopeMigration(
   selectedSessionId: null | string,
   queueSessionKey: null | string,
-  sessions: readonly SessionInfo[]
+  sessions: readonly SessionInfo[],
+  runtimeSessionId?: null | string
 ): void {
   useEffect(() => {
     if (!shouldMigrateComposerScope(selectedSessionId, queueSessionKey, sessions)) {
@@ -33,5 +36,27 @@ export function useComposerScopeMigration(
 
     migrateSessionDraft(selectedSessionId, queueSessionKey)
     migrateQueuedPrompts(selectedSessionId, queueSessionKey)
+    migrateReplyTarget(selectedSessionId, queueSessionKey)
   }, [queueSessionKey, selectedSessionId, sessions])
+
+  // A brand-new chat's composer keys on the live runtime id until the backend
+  // persists it; once that runtime reports its stored id, re-home any pending
+  // quote onto the durable key (same lineage only).
+  const effectiveKey = queueSessionKey ?? runtimeSessionId ?? null
+  const previousKeyRef = useRef(effectiveKey)
+
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- tracks the PREVIOUS render's scope key so a real key change can be re-homed; it is not an atom mirror
+  useEffect(() => {
+    const previousKey = previousKeyRef.current
+
+    previousKeyRef.current = effectiveKey
+
+    if (!previousKey || !effectiveKey || previousKey === effectiveKey) {
+      return
+    }
+
+    if ($sessionStates.get()[previousKey]?.storedSessionId === effectiveKey) {
+      migrateReplyTarget(previousKey, effectiveKey)
+    }
+  }, [effectiveKey])
 }

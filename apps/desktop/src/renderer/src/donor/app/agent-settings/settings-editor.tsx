@@ -1,11 +1,12 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/agent-settings/settings-editor.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] the browser section shows its settings without their vault (`VaultSettings`,
  *       SPEC HX24) and without the real-profile panel (`BrowserRealProfilePanel`, SPEC HX36)
+ *   [3] the agent's access to this computer is ours: three modes, Off by default (UR73, 0031)
  * (no other edits)
  */
 import './settings-editor.css'
@@ -45,7 +46,7 @@ import {
   type AgentSettingsSection,
   resolveAgentSettingsSection
 } from './settings-routes'
-import { AgentUserDeviceSetting } from './user-device-setting'
+import { AgentUserDeviceSetting } from '../../../aec/user-device/UserDeviceSetting'
 
 interface AgentSettingsEditorProps extends SettingsPageProps {
   owner: AgentRouteOwner
@@ -170,18 +171,18 @@ function AgentSettingsEditorContent({
             onOpenAdvanced={() => open(section === 'tools-advanced' ? 'tools' : 'tools-advanced')}
             owner={owner}
             params={params}
+            primary={
+              section === 'tools' || section === 'tools-advanced' ? <AgentToolKeys owner={owner} /> : undefined
+            }
             section={section}
           >
             {(section === 'tools' || section === 'tools-advanced') && (
-              <>
-                <AgentToolKeys owner={owner} />
-                <ConfigSettings
-                  activeSectionId="advanced"
-                  importInputRef={importInputRef}
-                  onConfigSaved={onConfigSaved}
-                  subpage="tools"
-                />
-              </>
+              <ConfigSettings
+                activeSectionId="advanced"
+                importInputRef={importInputRef}
+                onConfigSaved={onConfigSaved}
+                subpage="tools"
+              />
             )}
           </AgentCapabilitiesSettings>
         )}
@@ -192,7 +193,7 @@ function AgentSettingsEditorContent({
           // EDIT [3]: no vault around the browser settings (SPEC HX24).
           <SettingsDisclosure
                 description={layout.summaries.browser}
-                open={tab === 'config:browser' && Boolean(page)}
+                open={tab === 'config:browser' && page === 'network'}
                 title={t.settings.sections.advanced}
               >
                 {/* EDIT [3]: the real-profile panel (SPEC HX36). */}
@@ -257,6 +258,8 @@ interface AgentCapabilitiesSettingsProps {
   section: AgentSettingsSection
   params: URLSearchParams
   onOpenAdvanced: () => void
+  /** Everyday controls rendered above Advanced (the Tools page's API keys). */
+  primary?: ReactNode
   children: ReactNode
 }
 
@@ -266,6 +269,7 @@ function AgentCapabilitiesSettings({
   section,
   params,
   onOpenAdvanced,
+  primary,
   children
 }: AgentCapabilitiesSettingsProps) {
   const { t } = useI18n()
@@ -286,6 +290,7 @@ function AgentCapabilitiesSettings({
         fixedProfile={owner.profile}
         installedPluginsOnly
       />
+      {tools && primary}
       {tools && (
         // The route owns the expanded state (tab=agent:tools-advanced): opening follows a deep link,
         // and the user's toggle writes back to it.

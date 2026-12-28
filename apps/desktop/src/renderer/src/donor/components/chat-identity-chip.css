@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/chat-identity-chip.css
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -18,6 +18,22 @@
   inset-block-start: var(--portal-space-compact);
   inset-inline-start: var(--portal-space-tight);
   pointer-events: none;
+}
+
+/* When a scheduled cron report opens the thread on the left edge, clear the floating
+   agent identity chip so the pill never overlaps the report's title or heading. */
+:root[data-shell='portal']
+  [data-slot='aui_thread-content']
+  > [data-slot='aui_message-group']:first-child
+  > :first-child
+  > [data-slot='aui_scheduled-report']:first-child,
+:root[data-shell='portal']
+  [data-slot='aui_thread-content']
+  > [data-slot='aui_message-group']:first-child
+  > [data-slot='aui_system-message-root']:first-child
+  > div:first-child
+  > [data-slot='aui_scheduled-report']:first-child {
+  padding-block-start: calc(var(--portal-space-compact) + 2rem + var(--portal-space-tight));
 }
 
 /* Simple mode mounts the chip in the 44px top band beside the panel toggle, so

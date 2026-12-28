@@ -1,13 +1,14 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/pane-shell/tree/renderer/zone-header-provider.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import { useStore } from '@nanostores/react'
 import type { ReactNode } from 'react'
 
+import type { MenuKit } from '@/components/ui/actions-menu'
 import { $tabStripDefault } from '@/store/tabstrip-prefs'
 
 import type { GroupNode } from '../model'
@@ -23,6 +24,10 @@ export interface ZoneHeaderChrome {
   /** True when the zone's header is the redesign's chat bar: the strip and this chrome share one
    *  48px row at the top of the column. */
   conversationBar: boolean
+  /** What a right-click on the header's EMPTY areas opens (the redesign's side panel serves its
+   *  ⋮ rows here). Supplied as an items function so the strip's zone menu and the header's own
+   *  trigger render the exact same rows. */
+  gapMenu?: (kit: MenuKit) => ReactNode
   conversationHeader: ReactNode
   /** Leading chrome at the inline start of `[data-panel-header]` (e.g. compact nav menu button). */
   headerLeading?: ReactNode

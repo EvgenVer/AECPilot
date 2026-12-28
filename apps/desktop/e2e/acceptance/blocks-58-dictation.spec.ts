@@ -154,7 +154,9 @@ test('58.3 модель на месте: речь становится текс�
   const before = sent()
 
   await microphone(page).click()
-  const stop = page.getByRole('button', { name: /^(Stop dictation|Остановить диктовку)$/ }).first()
+  const stop = page
+    .getByRole('button', { name: /^(Turn off dictation|Выключить диктовку)$/ })
+    .first()
   await expect(stop).toBeVisible({ timeout: 20_000 })
   await record(test.info(), page)
   await page.waitForTimeout(2000)

@@ -1,6 +1,10 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import type { AecpilotApi } from '../shared/ipc'
 
+// One listener per surface that catches up after sleep: about a dozen in v1.1.2, each
+// removed with its surface. Node's default of 10 reports that as a leak.
+ipcRenderer.setMaxListeners(40)
+
 const api: AecpilotApi = {
   getGatewayState: () => ipcRenderer.invoke('gateway:get-state'),
   getGatewayReady: () => ipcRenderer.invoke('gateway:get-ready'),
@@ -158,6 +162,7 @@ const api: AecpilotApi = {
   setNativeTheme: (mode) => ipcRenderer.send('theme:set-native', mode),
   revealLogs: () => ipcRenderer.invoke('log:reveal'),
   getRecentLogs: () => ipcRenderer.invoke('log:recent'),
+  takeCrashRecoveryNotices: () => ipcRenderer.invoke('crash-notice:take'),
   reportRendererError: (report) => ipcRenderer.send('log:renderer-error', report),
   showNotification: (payload) => ipcRenderer.invoke('notify:show', payload),
   notificationsSupported: () => ipcRenderer.invoke('notify:supported'),

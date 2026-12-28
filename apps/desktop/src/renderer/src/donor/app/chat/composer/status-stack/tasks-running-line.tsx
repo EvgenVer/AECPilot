@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/status-stack/tasks-running-line.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -21,8 +21,7 @@ export interface SimpleTasks {
   expanded: boolean
   /** A group's default fold: the line opening them means the user asked to see their rows. */
   groupCollapsed: (type: StatusGroup['type']) => boolean
-  /** Subagent polling: while the group is on the shelf, or while the line counts subagents a
-   *  missed completion event could otherwise strand. */
+  /** Subagent polling: armed only while live/unsettled subagents exist for this chat. */
   pollSubagents: boolean
   runningBackground: number
   /** The shelf's visibility: the mode's answer, plus the execution groups while expanded. */
@@ -95,7 +94,7 @@ export function useSimpleTasks(input: SimpleTasksInput): SimpleTasks {
     count,
     expanded,
     groupCollapsed: type => type !== 'todo' && !expanded,
-    pollSubagents: groupShown('subagent') || expanded || (executionHidden && runningSubagents > 0),
+    pollSubagents: runningSubagents > 0,
     runningBackground,
     showGroup,
     toggle: () => setExpandedFor(expanded ? null : here)

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/use-message-stream/gateway-event/approval-request.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -13,7 +13,8 @@ import {
   approvalKindFields,
   approvalNamesNothing,
   type ApprovalRequest,
-  isCommandApproval,
+  isScheduleApproval,
+  isTurnApproval,
   networkTarget,
   networkTargetName,
   receiveApprovalRequest,
@@ -60,15 +61,16 @@ export const approval: Handler = ctx => {
     serverRequestId: request.id,
     sessionId: sessionId || null,
     smartDenied: p.smart_denied === true,
+    why: str(p.why) || undefined,
     ...kindFields
   }
 
   rememberServerRequest(request)
   void receiveApprovalRequest(null, parked).catch(() => undefined)
 
-  // A command approval blocks its turn, and the turn lowers the flag again. A folder or site
-  // card marks its session by being parked, for as long as it is parked.
-  if (isCommandApproval(parked)) {
+  // A command or job approval blocks its turn, and the turn lowers the flag again. A folder or
+  // site card marks its session by being parked, for as long as it is parked.
+  if (isTurnApproval(parked)) {
     markNeedsInput(ctx)
   } else if (sessionId) {
     // The store's views find the chat through its published state.
@@ -98,14 +100,14 @@ export const approval: Handler = ctx => {
   }
 }
 
-/** Native notification copy per approval kind: a folder or site card names
- *  what it asks for, never "Approve" a command that does not exist. */
+/** Native notification copy per approval kind: a folder, site or new-job card
+ *  names what it asks for, never "Approve" a command that does not exist. */
 function approvalNotice(request: ApprovalRequest) {
   const access = accessTarget(request)
   const network = networkTarget(request)
 
-  if (request.kind === 'access' || request.kind === 'network') {
-    const prefix = request.kind === 'access' ? 'accessTitle' : 'networkTitle'
+  if (request.kind === 'access' || request.kind === 'network' || isScheduleApproval(request)) {
+    const prefix = request.kind === 'schedule_edit' ? 'scheduleEditTitle' : `${request.kind}Title`
 
     return {
       approveKey: 'notifications.native.allowAction',
@@ -122,7 +124,7 @@ function approvalNotice(request: ApprovalRequest) {
 
   return {
     approveKey: 'notifications.native.approveAction',
-    body: request.command || request.description,
+    body: request.fileDiff ? withSpaceRuns(request.fileDiff.path) : request.command || request.description,
     namedTitleKey: undefined,
     rejectKey: 'notifications.native.rejectAction',
     titleKey: 'notifications.native.approvalTitle'

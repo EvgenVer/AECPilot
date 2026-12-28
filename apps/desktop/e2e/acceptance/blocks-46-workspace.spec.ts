@@ -60,6 +60,7 @@ test('55.2.2 в строке состояния нет кнопки «Терми
   await expect(menu).toBeVisible()
   await expect(menu.getByRole('menuitemcheckbox', { name: /^(Терминал|Terminal)$/ })).toHaveCount(0)
   await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
 })
 
 test('55.2.3 Ctrl+K не предлагает терминал', async () => {

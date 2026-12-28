@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/skills/skills-tab.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -119,9 +119,11 @@ function ScopedSkillsTab({
         }
 
         const previous =
-          queryClient.getQueryData<SkillInfo[]>(skillsQueryKey(profile))?.find(skill => skill.name === row.name) ?? row
+          queryClient.getQueryData<SkillInfo[]>(skillsQueryKey(profile))?.find(skill => skill.name === row.name && !skill.revoked) ?? row
 
-        setSkills(current => current?.map(skill => (skill.name === row.name ? { ...skill, enabled } : skill)))
+        setSkills(current =>
+          current?.map(skill => (skill.name === row.name && !skill.revoked ? { ...skill, enabled } : skill))
+        )
 
         try {
           await setSkillEnabled(row.name, enabled, profile)
@@ -130,7 +132,9 @@ function ScopedSkillsTab({
           if (mounted.current) {
             setSkills(current =>
               current?.map(skill =>
-                skill.name === row.name && skill.enabled === enabled ? { ...skill, enabled: previous.enabled } : skill
+                skill.name === row.name && !skill.revoked && skill.enabled === enabled
+                  ? { ...skill, enabled: previous.enabled }
+                  : skill
               )
             )
           }
@@ -158,6 +162,16 @@ function ScopedSkillsTab({
   }
 
   const controlsDisabled = busy || installedPending || Boolean(installedError)
+
+  const enabledSwitch = (skill: SkillInfo) => (
+    <CatalogSwitch
+      aria-label={skill.name}
+      checked={skill.enabled}
+      disabled={controlsDisabled}
+      onCheckedChange={enabled => void applyEnabled([skill], enabled)}
+      size="xs"
+    />
+  )
 
   // Bulk always means the whole profile, never just a search/filter result.
   const bulkSwitch: ListStripMenuToggle = {
@@ -385,15 +399,7 @@ function ScopedSkillsTab({
                   <Lock className="size-3.5" />
                 </span>
               )}
-              {agentControls && (
-                <CatalogSwitch
-                  aria-label={skill.name}
-                  checked={skill.enabled}
-                  disabled={controlsDisabled}
-                  onCheckedChange={enabled => void applyEnabled([skill], enabled)}
-                  size="xs"
-                />
-              )}
+              {agentControls && enabledSwitch(skill)}
             </span>
           )
         }}
@@ -437,6 +443,7 @@ function ScopedSkillsTab({
             </>
           )
         }}
+        renderManagedToggle={agentControls ? enabledSwitch : undefined}
         skills={skills}
       />
       {archiveTarget && (

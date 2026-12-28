@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/connector-tool.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -41,6 +41,7 @@ import {
   connectionRequestOpen,
   type ConnectionTarget,
   continueConnectionRequest,
+  skipRemainingTargets,
   toolConnectionRequest
 } from '@/store/connection-request'
 import { requestGatewayForAgent } from '@/store/gateway'
@@ -258,12 +259,14 @@ const skipped = (copy: ConnectorCopy): SettledWord => ({ meta: copy.skipped })
 
 export const CONNECTOR_CARD_PHASES = {
   connected: { mark: 'connected', resolved: true, settled: connected, verb: 'none' },
-  expired: { mark: 'idle', resolved: false, settled: notConnected, verb: 'reissue' },
-  failed: { mark: 'idle', resolved: false, settled: notConnected, verb: 'reissue' },
-  initiated: { mark: 'waiting', resolved: false, settled: notConnected, verb: 'open' },
-  not_connected: { mark: 'idle', resolved: false, settled: notConnected, verb: 'none' },
-  pending: { mark: 'idle', resolved: false, settled: notConnected, verb: 'open' },
-  skipped: { mark: 'idle', resolved: true, settled: skipped, verb: 'none' }
+  expired: { mark: 'failed', resolved: false, settled: notConnected, verb: 'reissue' },
+  failed: { mark: 'failed', resolved: false, settled: notConnected, verb: 'reissue' },
+  // A row only spins once the user has opened its link (ConnectorOffer tracks that click); before
+  // then offering Connect is the whole mark. One app gets one primary action, never an empty circle.
+  initiated: { mark: 'none', resolved: false, settled: notConnected, verb: 'open' },
+  not_connected: { mark: 'none', resolved: false, settled: notConnected, verb: 'none' },
+  pending: { mark: 'none', resolved: false, settled: notConnected, verb: 'open' },
+  skipped: { mark: 'none', resolved: true, settled: skipped, verb: 'none' }
 } satisfies Record<ConnectionTargetState, ConnectorCardPhase>
 
 // A disabled verb (a working row, a waiting row with no link yet) refuses focus, and the keyboard
@@ -319,7 +322,8 @@ export function useConnectorFocusHandoff(
 
 export const MARK_LABEL = {
   connected: (copy: ConnectorCopy) => copy.connected,
-  idle: (copy: ConnectorCopy) => copy.notConnected,
+  failed: (copy: ConnectorCopy) => copy.failed,
+  none: (copy: ConnectorCopy) => copy.notConnected,
   waiting: (copy: ConnectorCopy) => copy.waiting
 } satisfies Record<ConnectorRowMark, (copy: ConnectorCopy) => string>
 
@@ -337,6 +341,8 @@ export function ConnectorOffer({ owner, request }: ConnectorOfferProps) {
   // "Waiting for your browser…" cue belongs to a row the user actually opened.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
   const unresolved = request.targets.some(target => !CONNECTOR_CARD_PHASES[target.state].resolved)
+  // One row already answered: dismissing now skips only what is left, keeping that confirmation.
+  const anyResolved = request.targets.some(target => CONNECTOR_CARD_PHASES[target.state].resolved)
   // A DOM handle for the focus handoff, never rendered state.
   const cardRef = useRef<HTMLDivElement | null>(null)
 
@@ -382,7 +388,7 @@ export function ConnectorOffer({ owner, request }: ConnectorOfferProps) {
                 title: connectorTitle(target.name)
               }}
               key={target.name}
-              meta={meta}
+              status={meta}
               tone={tone}
             />
           )
@@ -398,15 +404,22 @@ export function ConnectorOffer({ owner, request }: ConnectorOfferProps) {
         {request.targets.map(target => {
           const phase = CONNECTOR_CARD_PHASES[target.state]
           const busy = reissuing.has(target.name)
-          const mark = phase.mark === 'waiting' && !opened.has(target.name) ? 'idle' : phase.mark
+          // The click is the only thing that turns a Connect row into a waiting one; every other row
+          // keeps its own verb, so connecting one app never stalls another.
+          const mark =
+            (target.state === 'pending' || target.state === 'initiated') &&
+            opened.has(target.name) &&
+            target.connectUrl !== null
+              ? 'waiting'
+              : phase.mark
 
           const action =
             phase.verb === 'none'
               ? undefined
               : {
                   busy,
-                  // Prevent concurrent sign-in tabs; a waiting row without a link has nothing to open yet.
-                  disabled: (reissuing.size > 0 && !busy) || (phase.verb === 'open' && target.connectUrl === null),
+                  // A row without a minted link has nothing to open yet; every other row stays live.
+                  disabled: phase.verb === 'open' && target.connectUrl === null,
                   label: phase.verb === 'open' ? copy.connect : copy.retry,
                   onClick: () => {
                     if (phase.verb === 'open' && target.connectUrl && window.hermesDesktop?.openExternal) {
@@ -439,8 +452,13 @@ export function ConnectorOffer({ owner, request }: ConnectorOfferProps) {
       <NamedAccountNotices owner={owner} targets={request.targets} />
       {unresolved ? (
         <div className="px-3.5">
-          <Button onClick={() => void continueConnectionRequest(request)} size="xs" variant="textStrong">
-            {t.common.continue}
+          <Button
+            className="connector-skip"
+            onClick={() => void skipRemainingTargets(request)}
+            size="xs"
+            variant="secondary"
+          >
+            {anyResolved ? copy.skipRemaining : copy.skip}
           </Button>
         </div>
       ) : null}

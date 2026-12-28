@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/chat/zoomable-image.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -10,6 +10,7 @@
 import { useStore } from '@nanostores/react'
 import { type ComponentProps, type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 
+import { ShowInFolder } from '@/components/chat/show-in-folder'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { useZoomPan } from '@/components/ui/use-zoom-pan'
 import { useImageDownload } from '@/hooks/use-image-download'
@@ -29,6 +30,8 @@ export interface ZoomableImageProps extends ComponentProps<'img'> {
   /** Classes for the click target around the image, e.g. a definite height inside a reserved frame. */
   buttonClassName?: string
   containerClassName?: string
+  /** The image's file as the transcript names it: offers "Show in Explorer" when it is on this computer. */
+  filePath?: string
   slot?: string
   /** Full-resolution source for the lightbox and download. When set, the inline
    * `<img>` keeps its bounded `src` (avoiding heavy inline paints) while the
@@ -56,6 +59,7 @@ export function ZoomableImage({
   buttonClassName,
   className,
   containerClassName,
+  filePath,
   src,
   zoomSrc,
   alt,
@@ -120,11 +124,13 @@ export function ZoomableImage({
         {src && (
           <ImageActionButton className="group-hover/image:opacity-100" copy={copy} onClick={download} saving={saving} />
         )}
+        {src && filePath && <ShowImageInFolder className="group-hover/image:opacity-100" path={filePath} />}
       </span>
       {src && (
         <ImageLightbox
           alt={alt}
           copy={copy}
+          filePath={filePath}
           gallery={gallery}
           onClick={download}
           onOpenChange={open => (open ? openTranscriptLightbox(fullSrc) : closeTranscriptLightbox(fullSrc))}
@@ -144,6 +150,7 @@ export function ZoomableImage({
 export function ImageLightbox({
   alt,
   copy,
+  filePath,
   gallery,
   onClick,
   onOpenChange,
@@ -154,6 +161,8 @@ export function ImageLightbox({
 }: {
   alt?: string
   copy: ImageActionCopy
+  /** The image's file, for "Show in Explorer". */
+  filePath?: string
   /** Step to the previous/next image with ←/→, the toolbar arrows or a sideways swipe. */
   gallery?: LightboxGallery
   onClick: () => void
@@ -307,6 +316,7 @@ export function ImageLightbox({
           <ToolbarButton disabled={scale >= 8} label={copy.zoomIn} onClick={() => zoomIn()}>
             <ZoomIn className="size-4" />
           </ToolbarButton>
+          {filePath && <ShowInFolder className="size-8 rounded-full hover:bg-accent" path={filePath} />}
           {hasGallery && (
             <ToolbarButton disabled={!gallery?.next} label={copy.nextImage} onClick={() => step(gallery?.next)}>
               <ChevronRight className="size-4" />
@@ -339,6 +349,19 @@ function ToolbarButton({
     >
       {children}
     </button>
+  )
+}
+
+/** The folder button beside an image's Save button, shown on hover like it. */
+export function ShowImageInFolder({ className, path }: { className?: string; path: string }) {
+  return (
+    <ShowInFolder
+      className={cn(
+        'absolute right-12 top-2 size-8 rounded-full border border-border/70 bg-background/80 opacity-0 shadow-sm backdrop-blur transition-opacity hover:bg-accent focus-visible:opacity-100',
+        className
+      )}
+      path={path}
+    />
   )
 }
 

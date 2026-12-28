@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/fr_shared_metrics.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -12,8 +12,8 @@ export const frSharedMetrics = {
     'Hermes peut compter la façon dont vous l’utilisez : durée des sessions, modèles et outils utilisés, et moments où quelque chose échoue. Il n’enregistre jamais vos messages, fichiers, chemins ni textes d’erreur.',
   whatIsCollected: 'Ce qui est compté',
   collectedActivity: 'Sessions : durée, résultat, type d’erreur, temps actif par jour',
-  collectedModels: 'Modèles : lesquels, totaux de tokens',
-  collectedNames: 'Fonctionnalités : outils intégrés, commandes et zones de l’app utilisés, réglages modifiés ou désactivés',
+  collectedModels: 'Modèles, totaux de tokens, routage Welcome ou Portal, nouvelles tentatives et bascules. Aussi : origine des installations, tâches interrompues et état de transmission des métriques',
+  collectedNames: 'Fonctionnalités : outils intégrés, commandes et zones de l’app utilisés, réglages modifiés ou désactivés. Disposition du jour : interface classique ou repensée, style enregistré de la barre latérale, densité de l’interface et de la liste des sessions (valeurs par défaut comprises). Tests de fonctionnalités : une nouvelle installation qui partage peut recevoir une nouveauté plus tard que d’autres, et la moitié à laquelle elle appartient est comptée',
   collectedMilestones:
     'Configuration : étapes terminées, connexions aux fournisseurs, nombre de skills, plugins et tâches',
   collectedReliability:

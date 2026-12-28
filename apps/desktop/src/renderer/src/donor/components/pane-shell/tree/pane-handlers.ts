@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/pane-shell/tree/pane-handlers.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -45,3 +45,17 @@ export function registerPaneOpener(paneId: string, open: () => void) {
 export const paneCloser = (paneId: string): (() => void) | undefined => paneClosers[paneId]
 
 export const paneOpener = (paneId: string): (() => void) | undefined => paneOpeners[paneId]
+
+type TabCloseHook = (paneId: string, close: () => void) => void
+
+let tabCloseHook: TabCloseHook | undefined
+
+/** ⌘⇧T's history (`store/closed-tabs.ts`) wraps every tab Close: it reads the
+ *  pane BEFORE the close (a closer may unregister it, losing what it was) and
+ *  records it AFTER, only if the close really took the pane off screen. */
+export function onTabPaneClose(hook: TabCloseHook) {
+  tabCloseHook = hook
+}
+
+export const runTabPaneClose = (paneId: string, close: () => void): void =>
+  tabCloseHook ? tabCloseHook(paneId, close) : close()

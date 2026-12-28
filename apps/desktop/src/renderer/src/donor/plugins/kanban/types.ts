@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/kanban/types.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -54,6 +54,13 @@ export interface KanbanBoard {
   assignees: string[]
   latest_event_id: number
   now: number
+  /** Set when the gateway answered with drawn fields only (`body` is then a preview). */
+  cards?: 'compact'
+}
+
+/** `GET /stats`: the counts the status bar reads (archived cards excluded). */
+export interface KanbanStats {
+  by_status: Record<string, number>
 }
 
 /** A structured recovery action attached to a diagnostic. */

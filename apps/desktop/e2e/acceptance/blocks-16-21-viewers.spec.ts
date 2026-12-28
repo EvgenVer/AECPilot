@@ -75,7 +75,7 @@ async function ui(): Promise<Page> {
   }
   const showRight = page.getByRole('button', { name: /Показать правую панель|Show right sidebar/ })
   if ((await showRight.count()) > 0) await showRight.click()
-  await expect(page.getByRole('tab', { name: /Vault/ })).toBeVisible({ timeout: 30000 })
+  await expect(page.getByRole('tab', { name: /Файлы проекта/ })).toBeVisible({ timeout: 30000 })
   // Новый вид (v1.0.3, задача T124): дерево и просмотрщик — вкладки одной правой полосы.
   // Блок проверяет просмотрщик: впереди «Документ», когда он есть; шаги по дереву сами
   // переходят на «Vault» (`showVault`).
@@ -91,7 +91,7 @@ async function selectTab(tab: Locator): Promise<void> {
 
 /** Вкладка «Vault» правой полосы — перед каждым шагом по дереву. */
 async function showVault(page: Page): Promise<void> {
-  await selectTab(page.getByRole('tab', { name: /Vault/ }))
+  await selectTab(page.getByRole('tab', { name: /Файлы проекта/ }))
 }
 
 /** Строка дерева (vault или источника) по `title` — пути узла. */

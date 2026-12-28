@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/use-message-stream/interrupted-reply.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -12,6 +12,7 @@ import {
   assistantTextPart,
   type ChatMessage,
   chatMessageText,
+  isTurnPrompt,
   mergeFinalAssistantText,
   renderMediaTags
 } from '@/lib/chat-messages'
@@ -37,7 +38,7 @@ export function extendInterruptedReply(messages: ChatMessage[], rawText: string,
     return messages
   }
 
-  const lastUserIndex = messages.findLastIndex(message => message.role === 'user')
+  const lastUserIndex = messages.findLastIndex(isTurnPrompt)
 
   const turn = messages.filter(
     (message, index) => index > lastUserIndex && message.role === 'assistant' && !message.hidden
@@ -86,11 +87,21 @@ export function extendInterruptedReply(messages: ChatMessage[], rawText: string,
  * Display only: `interrupted` stays, since the stopped turn's receipt
  * bookkeeping reads it (transcript-receipt-turns.ts).
  */
-export function continueStoppedReply(messages: ChatMessage[], start?: { display_kind?: string }): ChatMessage[] {
+export function continueStoppedReply(
+  messages: ChatMessage[],
+  start?: { display_kind?: string; user_prompt_deferred?: boolean }
+): ChatMessage[] {
   const last = messages.findLastIndex(message => !message.hidden)
   const reply = messages[last]
 
-  if (!reply || reply.role !== 'assistant' || !reply.interrupted || reply.continued || start?.display_kind) {
+  if (
+    !reply ||
+    reply.role !== 'assistant' ||
+    !reply.interrupted ||
+    reply.continued ||
+    start?.display_kind ||
+    start?.user_prompt_deferred
+  ) {
     return messages
   }
 
@@ -143,7 +154,7 @@ export function bindStoppedTurnReceipt(
   }
 
   const bound = dropStoredCopiesOfTheTurn(bindReceiptUserRows(messages, receipt), receipt)
-  const lastUserIndex = bound.findLastIndex(message => message.role === 'user')
+  const lastUserIndex = bound.findLastIndex(isTurnPrompt)
   const target = bound.findLastIndex(message => message.role === 'assistant' && !message.hidden)
 
   if (target < 0 || target < lastUserIndex || bound[target].persistedTurn) {

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/en_connector_card.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -11,6 +11,7 @@ export const enConnectorCard: Translations['connectors'] = {
   title: 'Connect your apps',
   connect: 'Connect',
   skip: 'Not now',
+  skipRemaining: 'Skip remaining',
   cancel: 'Stop waiting',
   retry: 'Try again',
   grant: 'Reconnect',

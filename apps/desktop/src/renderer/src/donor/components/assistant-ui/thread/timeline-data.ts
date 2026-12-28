@@ -1,18 +1,19 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/thread/timeline-data.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 // Pure timeline helpers — no React/DOM; tested in thread-timeline-data.test.ts.
-import { PROCESS_NOTIFICATION_RE } from './content'
 
 export interface TimelineSourceMessage {
   id: string
   rowId?: number
   role: string
   text: string
+  /** A process notice stored as a user row before producers declared presentation: not a prompt. */
+  legacyProcessNotice?: boolean
 }
 
 export interface TimelineEntry {
@@ -60,7 +61,7 @@ export function deriveTimelineEntries(messages: readonly TimelineSourceMessage[]
 
     const text = message.text.trim()
 
-    if (!text || PROCESS_NOTIFICATION_RE.test(text)) {
+    if (!text || message.legacyProcessNotice) {
       continue
     }
 

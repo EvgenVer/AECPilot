@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/update-feed.d.cts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -25,10 +25,10 @@ interface NativeFeed {
 declare function darwinFeed(channel: string, light?: boolean): NativeFeed
 
 /**
- * The AppImage feed: "releases/linux/<channel>", with electron-updater's
- * "<channel>-linux.yml" on x64 and "<channel>-linux-<arch>.yml" elsewhere.
+ * The AppImage feed: "releases/linux/<channel>" ("releases/linux/light/<channel>" for Light), with
+ * electron-updater's "<channel>-linux.yml" on x64 and "<channel>-linux-<arch>.yml" elsewhere.
  */
-declare function linuxFeed(channel: string, arch: string): NativeFeed
+declare function linuxFeed(channel: string, arch: string, light?: boolean): NativeFeed
 
 /** Validate and canonicalize the public updater feed base URL. */
 declare function feedBaseUrl(raw: string | undefined): string | undefined

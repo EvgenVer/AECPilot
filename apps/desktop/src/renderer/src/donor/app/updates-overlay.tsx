@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/updates-overlay.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -533,12 +533,14 @@ function ErrorView({
       }
       title={<DialogTitle className="text-center text-xl font-semibold tracking-tight">{u.errorTitle}</DialogTitle>}
     >
-      <Button className="font-semibold" onClick={onRetry} size="lg">
-        {u.tryAgain}
-      </Button>
-      <Button onClick={onDismiss} variant="text">
-        {u.notNow}
-      </Button>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button onClick={onDismiss} variant="text">
+          {u.notNow}
+        </Button>
+        <Button className="font-semibold" onClick={onRetry} size="lg">
+          {u.tryAgain}
+        </Button>
+      </div>
       <UpdateErrorReport log={log} message={message || u.errorBody} />
     </ErrorState>
   )

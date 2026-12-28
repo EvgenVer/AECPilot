@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/en_memory_layers.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -35,5 +35,42 @@ export const enMemoryLayers: MemoryLayersTranslations = {
   off: 'Off',
   onlyFile: file => `${file} only`,
   builtinDesc:
-    'MEMORY.md and USER.md are Hermes’s own memory, separate from any external provider. Both load into sessions by default; the memory and user profile toggles in Settings › Memory & Context turn each off. A provider adds to this layer; it never replaces it.'
+    'MEMORY.md and USER.md are Hermes’s own memory, separate from any external provider. Both load into sessions by default; the memory and user profile toggles in Settings › Memory & Context turn each off. A provider adds to this layer; it never replaces it.',
+  pendingMemory: {
+    title: 'Pending memory changes',
+    description: 'Review the changes Hermes wants to save to memory before they take effect.',
+    loading: 'Loading pending memory changes…',
+    emptyTitle: 'No pending memory changes',
+    emptyDescription: 'Hermes has nothing waiting for review. New memory writes appear here when approval is on.',
+    originBackground: 'Background review',
+    originForeground: 'Proposed edit',
+    originUnknown: 'Memory change',
+    targetMemory: 'Agent memory (MEMORY.md)',
+    targetUser: 'Your profile (USER.md)',
+    actionAdd: 'Add',
+    actionEdit: 'Edit',
+    actionRemove: 'Remove',
+    before: 'Before',
+    after: 'After',
+    stale: 'Out of date',
+    unpinned: 'Cannot verify',
+    staleWhy: 'The entry changed after this was proposed, so it cannot be applied as written. Discard it, then ask Hermes again.',
+    unpinnedWhy: 'Hermes cannot find the entry this change was based on. Discard it, then ask Hermes again.',
+    approve: 'Approve',
+    discard: 'Discard',
+    approveAll: 'Approve all',
+    discardAll: 'Discard all',
+    done: 'Done',
+    retry: 'Retry',
+    approvalGateOn: 'Approval gate: On',
+    approvalGateOff: 'Approval gate: Off',
+    loadFailed: "Couldn't load pending memory changes.",
+    approveFailed: "Couldn't approve this change.",
+    discardFailed: "Couldn't discard this change.",
+    partialFailure: count =>
+      `${count} change${count === 1 ? '' : 's'} could not be applied and ${count === 1 ? 'stays' : 'stay'} in the list.`,
+    pendingRowDesc: count => `${count} change${count === 1 ? '' : 's'} waiting for review.`,
+    pendingRowAction: 'Review',
+    reviewChanges: 'Review changes'
+  }
 }

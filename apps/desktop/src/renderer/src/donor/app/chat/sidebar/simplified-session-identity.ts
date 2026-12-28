@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/simplified-session-identity.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -19,11 +19,17 @@ export function sessionRowKey(row: Pick<SessionInfo, 'id' | 'profile' | 'connect
  *  same machine whenever this window's ambient request is local — the loaded list may stamp one
  *  spelling while a search hit arrives with the other. Comparing the raw tags made one chat look
  *  like the twin of itself, which stood its menus down (HADESK-608). A remote ambient connection is
- *  still distinct from `local` and from every other machine, so genuine twins stay ambiguous. */
+ *  still distinct from `local` and from every other machine, so genuine twins stay ambiguous.
+ *
+ *  `installIdOf` folds the routes that reach one gateway into one owner (HADESK-1258): a chat listed
+ *  through both a direct address and an SSH connection is one chat, not a twin of itself. Machines
+ *  are spelled `install:<installId>` / `connection:<connectionId>` so an install id can never
+ *  collide with a connection id. Without it the key is byte-for-byte the raw connection id. */
 export function sessionOwnerKey(
   row: Pick<SessionInfo, 'id' | 'profile' | 'connection_id'>,
   id = row.id,
-  ambient = ambientOwnerConnectionId()
+  ambient = ambientOwnerConnectionId(),
+  installIdOf?: (connectionId: string) => string | undefined
 ): string {
   const tag = row.connection_id?.trim()
 
@@ -37,7 +43,10 @@ export function sessionOwnerKey(
     connectionId = ambient && ambient !== 'local' ? ambient : 'local'
   }
 
-  return JSON.stringify([connectionId, row.profile?.trim() || 'default', id])
+  const installId = installIdOf?.(connectionId)?.trim()
+  const machine = installId ? `install:${installId}` : installIdOf ? `connection:${connectionId}` : connectionId
+
+  return JSON.stringify([machine, row.profile?.trim() || 'default', id])
 }
 
 /** Reactive `ambientOwnerConnectionId`. Owner-derived memos (the twin guard, pin retention,

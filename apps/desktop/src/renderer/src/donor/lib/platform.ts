@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/platform.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -27,6 +27,17 @@ export const isWindowsPlatform = (): boolean =>
 
 export const isLinuxPlatform = (): boolean =>
   typeof navigator !== 'undefined' && /linux/i.test(navigator.platform || navigator.userAgent || '')
+
+/**
+ * Safari, and every browser on iPhone and iPad (Chrome and Firefox there are WebKit too).
+ *
+ * Read from the engine version: Chromium froze its `AppleWebKit/` token at 537.36, so any other
+ * number is WebKit itself. `CSS.supports('overflow-anchor', 'auto')` cannot tell them apart:
+ * WebKit answers yes, but does not hold the view when a `content-visibility: auto` row above it
+ * changes height.
+ */
+export const isWebKitEngine = (): boolean =>
+  typeof navigator !== 'undefined' && /AppleWebKit\/(?!537\.36)\d/.test(navigator.userAgent || '')
 
 /** The OS this window runs on, for telemetry rows measured in the renderer (the backend may run on
  * another machine). Android reports `Linux` too, so it reads as not known. */

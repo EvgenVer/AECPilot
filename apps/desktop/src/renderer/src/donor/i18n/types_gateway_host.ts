@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/types_gateway_host.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -14,6 +14,9 @@ export interface GatewayHostTranslations {
   unavailableDesc: string
   webappHostTitle: string
   webappHostDesc: string
+  /** Switches the remote form between the two ways in, when the gateway takes both. */
+  useTokenInstead: string
+  signInInstead: string
   /** Finishing a saved gateway's sign-in from the address a browser on another machine landed on. */
   webappOauthPaste: { title: string; description: string; placeholder: string; finish: string; failed: string }
   webAccess: WebAccessTranslations
@@ -25,12 +28,15 @@ export interface UserDeviceSettingsTranslations {
   section: string
   title: string
   description: string
-  modes: { off: string; ask: string; always: string }
+  /** The Overview row's second line, under the section title. */
+  overviewDescription: string
   /** The detected OS and the shell commands run with. */
   status: (os: string, shell: string) => string
   noGitBash: string
   computerUseOn: string
   computerUseOff: string
+  /** Under the switch while the user has not answered for this agent (it reads Off until then). */
+  notAsked: string
   failed: string
 }
 

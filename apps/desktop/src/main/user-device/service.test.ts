@@ -36,6 +36,7 @@ afterEach(() => rmSync(dir, { force: true, recursive: true }))
 function setup(machine: null | string = 'ssh:server') {
   const state = {
     machine,
+    refuse: '',
     sources: async (): Promise<string[]> => ['D:\\Нормы']
   }
   const responses: [string, unknown][] = []
@@ -43,7 +44,12 @@ function setup(machine: null | string = 'ssh:server') {
   const changed = vi.fn()
   const service = new UserDeviceService({
     changed,
-    declare: async (device) => declared.push(device),
+    declare: async (device) => {
+      if (state.refuse && state.refuse in device) {
+        throw new Error(`device.${state.refuse}: Extra inputs are not permitted`)
+      }
+      declared.push(device)
+    },
     host: () => HOST,
     machine: () => state.machine,
     profileNames: async () => ['default', 'coder', 'smeta'],
@@ -87,8 +93,19 @@ describe('what the other machine is told', () => {
       hostname: 'LAPTOP',
       mode: 'ask',
       off_profiles: ['default', 'smeta'],
+      on_profiles: ['coder'],
       os_version: 'Windows 11 Pro (build 10.0.26300)'
     })
+  })
+
+  it('a server on core 1.0 refuses the list of agents that are on and is told without it', async () => {
+    const { declared, service, state } = setup()
+    state.refuse = 'on_profiles'
+    service.setMode('coder', 'always')
+    await settled()
+    expect(declared).toHaveLength(1)
+    expect(declared[0]).toMatchObject({ off_profiles: ['default', 'smeta'] })
+    expect(declared[0]).not.toHaveProperty('on_profiles')
   })
 
   it('the core of this computer is told nothing', async () => {

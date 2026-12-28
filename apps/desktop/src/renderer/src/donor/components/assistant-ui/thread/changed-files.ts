@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/thread/changed-files.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -11,6 +11,7 @@
 import {
   countDiffLineStats,
   fileEditBasename,
+  fileEditDiskPath,
   fileEditPath,
   inlineDiffFromResult,
   isFileEditTool,
@@ -20,10 +21,14 @@ import { type ToolResultMetadata, toolResultRecord } from '@/lib/tool-result-met
 
 export interface ChangedFile {
   added: number
+  /** Full path on the machine the tool ran on. */
+  diskPath: string
   /** Basename, for the row label. */
   name: string
   /** Path exactly as the tool reported it (absolute or repo-relative). */
   path: string
+  /** An edit ran on another machine (`device`), so the path is not the chat's own file. */
+  elsewhere?: true
   removed: number
 }
 
@@ -57,20 +62,32 @@ export function deriveChangedFiles(parts: readonly unknown[]): ChangedFile[] {
       continue
     }
 
-    const path = fileEditPath(parseMaybeObject(part.args), result)
+    const args = parseMaybeObject(part.args)
+    const path = fileEditPath(args, result)
 
     if (!path) {
       continue
     }
 
     const stats = countDiffLineStats(diff)
+    const elsewhere = typeof args.device === 'string' && args.device !== '' && args.device !== 'agent'
     const existing = byPath.get(path)
 
     if (existing) {
       existing.added += stats.added
       existing.removed += stats.removed
+      if (elsewhere) {
+        existing.elsewhere = true
+      }
     } else {
-      byPath.set(path, { added: stats.added, name: fileEditBasename(path), path, removed: stats.removed })
+      byPath.set(path, {
+        added: stats.added,
+        diskPath: fileEditDiskPath(args, result),
+        ...(elsewhere && { elsewhere: true }),
+        name: fileEditBasename(path),
+        path,
+        removed: stats.removed
+      })
     }
   }
 

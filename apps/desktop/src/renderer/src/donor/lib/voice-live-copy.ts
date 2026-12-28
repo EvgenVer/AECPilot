@@ -1,13 +1,20 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/voice-live-copy.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import type { Translations } from '@/i18n'
 
-import { isLiveEngineMode, type LiveEngineMode, type VoiceChatMode } from './voice-live'
+import {
+  isLiveEngineMode,
+  LIVE_ENGINE_SIGN_IN,
+  LIVE_ENGINE_VENDOR,
+  type LiveAuthFallback,
+  type LiveEngineMode,
+  type VoiceChatMode
+} from './voice-live'
 
 type ComposerCopy = Translations['composer']
 
@@ -36,4 +43,24 @@ export const ENGINE_COPY: Record<
 
 export function engineShortName(c: ComposerCopy, mode: Exclude<VoiceChatMode, 'auto'>): string {
   return isLiveEngineMode(mode) ? ENGINE_COPY[mode](c).short : c.voiceEngineChainedShort
+}
+
+/** The one-time notice for a call Auto moved off a credential that could not take it (`auth_fallback`):
+ *  onto the user's Nous credits, or from the plan onto the API key. Null on an engine without a sign-in. */
+export function authFallbackNotice(t: Translations, fallback: LiveAuthFallback, mode: LiveEngineMode): string | null {
+  const signIn = LIVE_ENGINE_SIGN_IN[mode]
+
+  if (!signIn) {
+    return null
+  }
+
+  const copy = t.notifications.voice
+  const engine = engineShortName(t.composer, mode)
+  const vendor = LIVE_ENGINE_VENDOR[mode]
+
+  if (fallback.to === 'nous') {
+    return copy.authFallbackToNous(engine, signIn.plan, vendor, fallback.from === 'api_key')
+  }
+
+  return (fallback.reason === 'quota' ? copy.authFallbackQuota : copy.authFallbackRefused)(engine, signIn.plan, vendor)
 }

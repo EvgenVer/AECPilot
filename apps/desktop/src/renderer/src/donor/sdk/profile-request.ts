@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/sdk/profile-request.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
@@ -122,6 +122,13 @@ export async function pluginRouteStillRegistered(route: PluginProfileRoute): Pro
   }
 }
 
+// `rawProfileNames` passed to Electron's `getProfileRoutes` is only the fallback
+// when local disk enumeration fails; explicit profile mutations and picker opens
+// still call `refreshProfiles()` directly with no cache age. Reuse a recent
+// answer here so passive route/relay polls do not re-fetch `/api/profiles`
+// (which currently has no ETag) every few seconds.
+const PROFILE_ROUTES_REFRESH_MAX_AGE_MS = 5 * 60_000
+
 /** Credential-free route discovery, optionally limited to one captured connection. */
 export async function pluginProfileRoutes(connectionId?: string) {
   const desktop = window.hermesDesktop
@@ -135,7 +142,7 @@ export async function pluginProfileRoutes(connectionId?: string) {
 
   if (!connectionId) {
     try {
-      profiles = await refreshProfiles()
+      profiles = await refreshProfiles({ maxAgeMs: PROFILE_ROUTES_REFRESH_MAX_AGE_MS })
     } catch {
       // Route inventory is a read: a transient backend failure falls back to
       // the last cache. Electron always adds the primary Desktop profile.

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ru_model_menu.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -39,12 +39,16 @@ export const ruModelMenu = {
   allowanceRemaining: (percent: string) => `${percent}% осталось`,
   modelShares: 'Доля использования по моделям',
   usageUnavailable: 'Данные об использовании временно недоступны',
+  usageLastKnown: (percent: number, ago: string) => `Осталось ${percent}%, данные ${ago}`,
   usageLeft: (percent: number, time: null | string) =>
     time ? `Осталось ${percent}% · сброс в ${time}` : `Осталось ${percent}%`,
   poolAccounts: (count: number) => `Аккаунтов: ${count}`,
   poolLimited: (limited: number, total: number) => `Лимит у ${limited}/${total} аккаунтов`,
   poolAccount: (number: number) => `Аккаунт ${number}`,
   poolUnknown: 'Данные об использовании недоступны',
+  sessionExpired: 'Сеанс истёк',
+  sessionExpiredDetail: 'Срок действия сеанса истёк. Подключитесь заново, чтобы продолжить.',
+  signInExpired: (provider: string) => (provider ? `Срок действия входа в ${provider} истёк` : 'Срок действия входа истёк'),
   poolUnavailable: 'Войдите снова',
   usageTip: (provider: string) => `${provider} почти исчерпал лимит использования.`,
   usageWindow: (label: string, percent: number, time: null | string) =>

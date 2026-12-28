@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/reorderable-list.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -167,6 +167,14 @@ export function ReorderableList({
     releaseEscapeRef.current = null
   }
 
+  // dnd-kit rebuilds its sortable context, re-rendering every item, whenever `items` is a new
+  // array: callers build `ids` per render, so hand it the same one until the order changes.
+  const items = useRef(ids)
+
+  if (ids.length !== items.current.length || ids.some((id, index) => id !== items.current[index])) {
+    items.current = ids
+  }
+
   const mark = (target: HTMLElement | null) => {
     if (target !== over.current) {
       over.current?.removeAttribute(PROJECT_ROW_DROP_ATTR)
@@ -267,7 +275,7 @@ export function ReorderableList({
       onDragStart={handleDragStart}
       sensors={sensors}
     >
-      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+      <SortableContext items={items.current} strategy={verticalListSortingStrategy}>
         {children}
       </SortableContext>
     </DndContext>

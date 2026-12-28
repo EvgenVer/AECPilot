@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/voice-playback.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [1] the speech WebSocket is main's, not the renderer's (SPEC C9):
@@ -44,6 +44,15 @@ let currentAudio: HTMLAudioElement | null = null
 // stopVoicePlayback() deterministic no matter how playbacks overlap.
 const liveStops = new Set<() => void>()
 let sequence = 0
+// Talk-over silence (voice-barge-in): the mic heard the user over the reply before the barge-in
+// confirmed. Every live output mutes at once, and one that starts meanwhile (the next sentence)
+// starts muted; the monitor that set it clears it (a cough, the barge-in, its teardown).
+let silenced = false
+const outputs = new Map<AudioContext, GainNode>()
+// When each playback context's last scheduled speech ends (its own clock, seconds). The playback
+// status stays 'speaking' for a whole session, through a tool run's silence; this is when audio
+// actually comes out of the speakers.
+const soundingUntil = new Map<AudioContext, number>()
 let claimTurnKey: string | null = null
 let inFlight: { done: Promise<boolean>; turnKey: string } | null = null
 
@@ -119,6 +128,11 @@ function firstAudible(options: VoicePlaybackOptions | undefined) {
 // spin-up before the first sample, which is the delay the cache exists to remove.
 let clipCtx: AudioContext | null = null
 
+/** `context` plays speech from now until `until` (its clock, seconds). */
+function markSounding(context: AudioContext, until: number) {
+  soundingUntil.set(context, Math.max(soundingUntil.get(context) ?? 0, until))
+}
+
 function clipContext(): AudioContext {
   clipCtx ??= new AudioContext()
 
@@ -139,7 +153,7 @@ function playSpeechBuffer(buffer: AudioBuffer, speakableText: string, options: V
   const context = clipContext()
   const source = context.createBufferSource()
   source.buffer = buffer
-  source.connect(context.destination)
+  source.connect(speechOutput(context))
 
   return new Promise<void>(resolve => {
     let endAudible = (): void => undefined
@@ -154,6 +168,7 @@ function playSpeechBuffer(buffer: AudioBuffer, speakableText: string, options: V
 
     const stop = () => {
       source.stop()
+      soundingUntil.delete(context)
       finish()
     }
 
@@ -163,10 +178,66 @@ function playSpeechBuffer(buffer: AudioBuffer, speakableText: string, options: V
     liveStops.add(stop)
     source.onended = finish
     source.start()
+    markSounding(context, context.currentTime + buffer.duration)
     endAudible = markSpeechAudible(speakableText)
     setVoicePlaybackState(currentState('speaking', options))
     firstAudible(options)
   })
+}
+
+/** Where a playback context's speech goes: one gain per context, muted while silenced. */
+function speechOutput(context: AudioContext): AudioNode {
+  for (const known of outputs.keys()) {
+    if (known.state === 'closed') {
+      outputs.delete(known)
+    }
+  }
+
+  let output = outputs.get(context)
+
+  if (!output) {
+    output = context.createGain()
+    output.gain.value = silenced ? 0 : 1
+    output.connect(context.destination)
+    outputs.set(context, output)
+  }
+
+  return output
+}
+
+/** Mute (or unmute) every live reply without stopping it: the user may be talking over it. */
+export function silenceVoicePlayback(next: boolean) {
+  silenced = next
+
+  for (const output of outputs.values()) {
+    output.gain.value = next ? 0 : 1
+  }
+
+  if (currentAudio) {
+    currentAudio.muted = next
+  }
+}
+
+export function isVoicePlaybackSilenced(): boolean {
+  return silenced
+}
+
+/** Speech is coming out right now: a scheduled source is playing, or the audio element is. */
+export function isVoicePlaybackSounding(): boolean {
+  for (const [context, until] of soundingUntil) {
+    if (context.state === 'closed') {
+      soundingUntil.delete(context)
+    } else if (context.state === 'running' && context.currentTime < until) {
+      return true
+    }
+  }
+
+  return Boolean(currentAudio && !currentAudio.paused && !currentAudio.ended)
+}
+
+/** The reply is audible: sounding and not muted by a talk-over. The mic's echo evidence reads this. */
+export function isVoiceReplyAudible(): boolean {
+  return isVoicePlaybackSounding() && !silenced
 }
 
 export function stopVoicePlayback() {
@@ -180,6 +251,7 @@ export function stopVoicePlayback() {
   }
 
   liveStops.clear()
+  soundingUntil.clear()
   endAudibleSpeech()
 
   if (currentAudio) {
@@ -244,6 +316,8 @@ export interface SpeechStreamSession {
 function openDirectSession(tts: DirectTtsConfig, options: VoicePlaybackOptions): SpeechStreamSession {
   return openClientDirectSpeechSession(tts, {
     onFailure: reportVoiceSpeechFailure,
+    output: speechOutput,
+    sounding: markSounding,
     onFirstAudio: () => {
       setVoicePlaybackState(currentState('speaking', options))
       firstAudible(options)
@@ -308,7 +382,11 @@ function openSpeechStream(wsUrl: string, options: VoicePlaybackOptions): SpeechS
         // already closed
       }
 
-      void context?.close().catch(() => undefined)
+      if (context) {
+        soundingUntil.delete(context)
+        void context.close().catch(() => undefined)
+      }
+
       context = null
       resolve(value)
     }
@@ -377,11 +455,12 @@ function openSpeechStream(wsUrl: string, options: VoicePlaybackOptions): SpeechS
 
     const source = context.createBufferSource()
     source.buffer = buffer
-    source.connect(context.destination)
+    source.connect(speechOutput(context))
 
     const startAt = Math.max(context.currentTime + 0.05, nextStartAt)
     source.start(startAt)
     nextStartAt = startAt + buffer.duration
+    markSounding(context, nextStartAt)
 
     if (!started) {
       started = true
@@ -549,6 +628,7 @@ async function playSpeechDataUrl(
   }
 
   const audio = new Audio(response.data_url)
+  audio.muted = silenced
   currentAudio = audio
   let endAudible = (): void => undefined
 

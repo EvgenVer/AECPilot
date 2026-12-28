@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/chat/code-editor-theme.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -86,7 +86,7 @@ function makeHighlightStyle(p: GithubPalette): HighlightStyle {
 const DARK_STYLE = makeHighlightStyle(DARK)
 const LIGHT_STYLE = makeHighlightStyle(LIGHT)
 
-// Editor chrome (caret, selection, active line, gutters) on a transparent
+// Editor chrome (caret, selection, active line) on a transparent
 // background so the pane surface shows through, paired with the matching
 // GitHub highlight style.
 export function githubEditorTheme(dark: boolean): Extension {
@@ -99,10 +99,8 @@ export function githubEditorTheme(dark: boolean): Extension {
         '&.cm-focused .cm-selectionBackground, .cm-content ::selection, .cm-selectionBackground': {
           backgroundColor: dark ? 'rgba(56,139,253,0.25)' : 'rgba(84,174,255,0.28)'
         },
-        // Match the read view's gutter: dim, right-aligned line numbers.
         '.cm-content': { caretColor: p.fg },
-        '.cm-cursor, .cm-dropCursor': { borderLeftColor: p.fg },
-        '.cm-gutters': { backgroundColor: 'transparent', border: 'none' }
+        '.cm-cursor, .cm-dropCursor': { borderLeftColor: p.fg }
       },
       { dark }
     ),

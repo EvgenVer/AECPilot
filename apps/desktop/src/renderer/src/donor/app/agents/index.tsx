@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/agents/index.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -34,7 +34,11 @@ import { Panel, PanelEmpty, PanelHeader } from '../overlays/panel'
 // Mirrors statusGlyph() in tool-fallback.tsx so subagent rows speak the
 // same visual vocabulary as the chat tool blocks.
 function statusGlyph(status: SubagentStatus, a: Translations['agents']): ReactNode {
-  if (status === 'running' || status === 'queued') {
+  if (status === 'queued') {
+    return <span aria-label={a.queued} className="mx-1 size-1.5 rounded-full bg-(--ui-text-tertiary)" role="img" />
+  }
+
+  if (status === 'running') {
     return (
       <GlyphSpinner
         ariaLabel={a.running}
@@ -348,7 +352,7 @@ function StreamLine({
 
 export function SubagentRow({ node, depth = 0, nowMs }: { node: SubagentNode; depth?: number; nowMs: number }) {
   const { t } = useI18n()
-  const running = node.status === 'running' || node.status === 'queued'
+  const running = node.status === 'running'
   const elapsed = useElapsedSeconds(running, `subagent:${node.id}`, node.startedAt)
 
   const durationSeconds =
@@ -368,7 +372,7 @@ export function SubagentRow({ node, depth = 0, nowMs }: { node: SubagentNode; de
 
   const subtitle = [
     node.model,
-    fmtDuration(durationSeconds, t.agents),
+    node.status === 'queued' ? t.agents.queued : fmtDuration(durationSeconds, t.agents),
     node.toolCount ? t.agents.toolsCount(node.toolCount) : '',
     fmtTokens((node.inputTokens ?? 0) + (node.outputTokens ?? 0), t.agents),
     t.agents.updatedAgo(fmtAge(node.updatedAt, nowMs, t.agents))

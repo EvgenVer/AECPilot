@@ -85,7 +85,7 @@ async function ui(): Promise<Page> {
       return report
     })
     expect(scanned, 'скан отчитался').not.toBeNull()
-    const vaultTab = page.getByRole('tab', { name: /Vault/ })
+    const vaultTab = page.getByRole('tab', { name: /Файлы проекта/ })
     await expect(vaultTab).toBeVisible({ timeout: 30000 })
     if ((await vaultTab.getAttribute('aria-selected')) !== 'true') await vaultTab.click()
   }

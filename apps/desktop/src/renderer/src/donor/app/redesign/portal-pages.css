@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/redesign/portal-pages.css
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -53,6 +53,16 @@
 
   overflow-y: auto;
   scrollbar-gutter: stable both-edges;
+}
+
+/* Narrow windows cannot spare a 14px blank scrollbar reservation on the leading edge — keeping it
+   pushes Library and Routines titles 14px past the 16px compact menu glyph. */
+@media (max-width: 639.98px) {
+  :root[data-shell='portal'] [data-page-surface] .page-stage[data-scrolls] {
+    --page-stage-scrollbar: 0px;
+
+    scrollbar-gutter: auto;
+  }
 }
 
 @media (min-width: 1024px) {

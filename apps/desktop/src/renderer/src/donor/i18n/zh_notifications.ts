@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/zh_notifications.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -75,5 +75,7 @@ export const zhNotifications = {
   muteSoundsDesc: '关闭自动完成、唤醒词和思考提示音、触感反馈以及系统通知声音。声音预览和语音回复仍会播放。',
   completionSoundTitle: '完成提示音',
   completionSoundDesc: '智能体回合结束时播放。可在此选择预设并预览。',
-  completionSoundPreview: '预览'
+  completionSoundPreview: '预览',
+  completionSoundVolumeTitle: '完成提示音音量',
+  completionSoundVolumeDesc: '调整智能体回合结束时提示音的播放音量。'
 }

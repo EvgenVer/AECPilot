@@ -244,6 +244,11 @@ corepack pnpm -C apps/desktop run dist:win
 2. Сменить пин в `runtime/hermes-env.mjs`; при смене версии Python — отложить старый
    `.hermes-venv` как `.hermes-venv-<версия>` (это и есть откат). Запустить
    `node runtime/setup.mjs`.
+   Перед этим обновить зависимости памяти — `uv` на PATH и
+   `runtime/.hermes-venv/Scripts/python runtime/payload/lock_mem0.py` (замок помнит пин, со
+   старым сборка останавливается). Копий ядра две: `--no-payload` обновляет только исходники
+   и venv, а окно, пробы и e2e берут `runtime/core`; на старой копии они отказываются
+   запускаться и называют эту команду.
 3. Перенести файлы донора заново с нового `DONOR_SHA` и повторить правки по их
    заголовкам — не патчить старые файлы к новой версии.
 4. Проверить машиной всё заново: `corepack pnpm e2e` трижды и `corepack pnpm

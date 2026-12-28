@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ru_catalog.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -82,6 +82,31 @@ export const ruCatalog = {
   results: (count: number) =>
     `${count.toLocaleString('ru')} ${resultWord(count)}`,
   back: 'Назад к результатам'
+,
+  provider: {
+    review: (action: string) => `Проверить ${action}`,
+    confirm: (action: string) => `Подтвердить ${action}`,
+    actions: { install: 'установку', update: 'обновление', uninstall: 'удаление' },
+    managed: 'Установлено из этого источника. Обновление и удаление сначала проходят проверку; как обрабатывать локальные изменения, решает источник.',
+    loading: 'Загрузка источника…',
+    empty: 'В этом источнике нет подходящих навыков.',
+    signIn: 'Войдите через плагин-поставщик, чтобы просматривать этот источник.',
+    unavailable: 'Этот источник недоступен. Ваши локальные навыки не изменены.',
+    incomplete: 'Проверка не завершена, или политика поставщика не разрешает подтверждение.',
+    changed: 'Эта проверка устарела. Закройте её и запросите новую проверку.',
+    unknown: 'Результат пока неизвестен. Восстановите исходное подтверждение, прежде чем начинать другое действие.',
+    recover: 'Восстановить исходную операцию',
+    setup: 'Только инструкции по настройке. Подтверждение не выполняет эти инструкции.',
+    more: (source: string) => `Загрузить ещё: ${source}`,
+    scanVerdict: 'Вердикт проверки',
+    verdicts: { safe: 'безопасно', caution: 'осторожно', dangerous: 'опасно', unknown: 'неизвестно' },
+    preview: 'Предпросмотр навыка',
+    status: {
+      not_installed: 'Не установлен', installed: 'Установлен', removed: 'Удалён вне этого источника',
+      unmanaged_local: 'Неуправляемая локальная копия', pending: 'Операция ожидает', unavailable: 'Источник недоступен',
+      unknown: 'Результат неизвестен', completed: 'Завершено', failed: 'Операция отклонена'
+    }
+  }
 } satisfies TranslationOverrides['catalog']
 
 export const ruSkillDeepLink = {

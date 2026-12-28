@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/use-picker-usage.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -23,6 +23,30 @@ export function isSingleAccountRow(row: ModelOptionProvider) {
 /** The provider declared a persistent pooled allowance (`account_usage_policy().display_mode`). */
 export function hasPersistentUsage(row: ModelOptionProvider) {
   return isSingleAccountRow(row) && row.usage?.display_mode === 'persistent'
+}
+
+// The gateway answers from its cache and reads the accounts in the background, one after another.
+const CATCH_UP_DELAYS_MS = [2_000, 3_000, 5_000, 8_000, 13_000]
+
+/** Re-read the catalog while an open picker still has logins without a reading. Bounded per open:
+ *  a provider with no usage API leaves its accounts unknown forever. */
+export function useAccountUsageCatchUp(rows: ModelOptionProvider[] | undefined, refetch: () => unknown, open = true) {
+  const waiting =
+    open &&
+    Boolean(rows?.some(row => row.usage_pending || row.usage?.accounts?.some(account => account.state === 'unknown')))
+
+  const reread = useEffectEvent(() => void refetch())
+
+  useEffect(() => {
+    if (!waiting) {
+      return
+    }
+
+    let elapsed = 0
+    const timers = CATCH_UP_DELAYS_MS.map(delay => setTimeout(reread, (elapsed += delay)))
+
+    return () => timers.forEach(clearTimeout)
+  }, [waiting])
 }
 
 function isOnDemand(row: ModelOptionProvider) {

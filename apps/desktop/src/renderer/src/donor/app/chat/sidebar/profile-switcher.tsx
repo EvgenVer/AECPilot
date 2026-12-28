@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/profile-switcher.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -32,6 +32,7 @@ import { useNavigate } from 'react-router'
 
 import type { ProfileScope } from '@/api/client'
 import { CodeEditor } from '@/components/chat/code-editor'
+import { DiskChangedNotice } from '@/components/chat/disk-changed-notice'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { ColorSwatches } from '@/components/ui/color-swatches'
@@ -60,6 +61,7 @@ import { sortConnectionsForDisplay } from '@/lib/connection-display'
 import { triggerHaptic } from '@/lib/haptics'
 import { hostHas } from '@/lib/host-capabilities'
 import { Loader2 } from '@/lib/icons'
+import { agentDisplayName, connectionMachineName, qualifiedAgentLabel } from '@/lib/machine-label'
 import { PROFILE_SWATCHES, profileColorSoft, resolveProfileColor } from '@/lib/profile-color'
 import { profileShortLabel } from '@/lib/profile-short-label'
 import {
@@ -68,6 +70,7 @@ import {
   reorderCommitHaptic,
   reorderStepHaptic
 } from '@/lib/reorder'
+import { saveProfileSoul } from '@/lib/save-profile-soul'
 import { useStoreSelector } from '@/lib/use-session-slice'
 import { cn } from '@/lib/utils'
 import { clearProfileBackend } from '@/sdk/profile-backend'
@@ -116,7 +119,14 @@ import { sessionDotClassName } from '../session-status-dot'
 
 import { ConnectionGlyph } from './connection-glyph'
 import { FleetGatewayMenuGroup } from './fleet-gateway-menu-group'
-import { buildRestGroups, countRestAgents, type FleetAgent, type FleetGroup, fleetRouteKey } from './fleet-rail'
+import {
+  buildRestGroups,
+  countRestAgents,
+  type FleetAgent,
+  fleetAgentLabel,
+  type FleetGroup,
+  fleetRouteKey
+} from './fleet-rail'
 import { useLocalDeviceSwitch } from './local-device-switch'
 import { ProfileLaunchContextMenu, ProfileLaunchMenuSection } from './profile-launch-menu'
 import { ProfileRemoteOverrideDialog } from './profile-remote-override-dialog'
@@ -141,6 +151,15 @@ const ALWAYS_CONDENSED = !hostHas('profileRailSquares')
 // pill is then the plain all toggle, as on a gateway without a default.
 function servedHomeProfile(defaultProfile: ProfileInfo | undefined, unserved: ReadonlySet<string>) {
   return defaultProfile && !unserved.has(normalizeProfileKey(defaultProfile.name)) ? defaultProfile : undefined
+}
+
+// The active gateway's label, or null before the registry lists it: naming an untitled default
+// agent after the machine without adding a branch per call site in the rail.
+function connectionLabelOf(connection: DesktopRegistryConnection | null): null | string {
+  return connection
+    ? (connectionMachineName({ connectionId: connection.id, connections: [connection], isActiveConnection: true }) ??
+        null)
+    : null
 }
 
 // The threshold counts the whole fleet: fourteen squares are fourteen squares
@@ -281,9 +300,9 @@ export function ProfileRail() {
   // keeps the rail on its single-gateway path.
   const fleet = restGroups.length > 0
 
-  // Registry order for the whole strip, active group included — the active
-  // gateway keeps its slot instead of jumping to the front on a switch.
+  // Registry order for the whole strip: the active gateway keeps its slot on a switch.
   const activeConnection = connections?.find(connection => connection.id === activeConnectionId) ?? null
+  const activeConnectionLabel = connectionLabelOf(activeConnection)
   // Named picks on This device retain the legacy profile door, which resolves
   // per-profile remote overrides. At-rest fleet actions keep their exact source.
   const namedProfileConnectionId = activeConnectionId === LOCAL_CONNECTION_ID ? null : activeConnectionId
@@ -587,7 +606,7 @@ export function ProfileRail() {
             active={isAll || onDefault}
             connectionId={activeConnectionId ?? undefined}
             glyph={isAll ? 'layers' : 'home'}
-            label={onDefault ? p.showAllProfiles : p.switchToProfile(profileLabel(homeProfile))}
+            label={onDefault ? p.showAllProfiles : p.switchToProfile(profileLabel(homeProfile, activeConnectionLabel))}
             onSelect={() => (onDefault ? setShowAllProfiles(true) : selectProfile(homeProfile.name))}
             pending={switchPending === normalizeProfileKey(homeProfile.name)}
             profile={homeProfile.name}
@@ -602,7 +621,7 @@ export function ProfileRail() {
           active
           connectionId={activeConnectionId ?? undefined}
           glyph="home"
-          label={profileLabel(defaultProfile)}
+          label={profileLabel(defaultProfile, activeConnectionLabel)}
           onSelect={() => selectProfile(defaultProfile.name)}
           profile={defaultProfile.name}
         />
@@ -617,6 +636,7 @@ export function ProfileRail() {
             activeKey={isAll ? null : activeKey}
             colors={colors}
             connectionId={namedProfileConnectionId}
+            gatewayLabel={activeConnectionLabel}
             homeConnectionId={activeConnectionId}
             onCreate={() => setCreateOpen(true)}
             onImport={() => void runImportProfileFlow()}
@@ -664,7 +684,7 @@ export function ProfileRail() {
                               active={onDefault}
                               connectionId={activeConnectionId ?? undefined}
                               glyph="home"
-                              label={profileLabel(defaultProfile)}
+                              label={profileLabel(defaultProfile, activeConnectionLabel)}
                               onSelect={() => selectProfile(defaultProfile.name)}
                               profile={defaultProfile.name}
                             />
@@ -790,6 +810,9 @@ function EditSoulDialog({
   const { t } = useI18n()
   const p = t.profiles
   const [content, setContent] = useState('')
+  const [original, setOriginal] = useState('')
+  const [conflict, setConflict] = useState(false)
+  const [reload, setReload] = useState(0)
   const [missing, setMissing] = useState(false)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -802,12 +825,15 @@ function EditSoulDialog({
     let cancelled = false
     setLoading(true)
     setContent('')
+    setOriginal('')
+    setConflict(false)
     setMissing(false)
 
     getProfileSoul(profileName, scope)
       .then(soul => {
         if (!cancelled) {
           setContent(soul.content)
+          setOriginal(soul.content)
           setMissing(soul.exists === false)
         }
       })
@@ -815,17 +841,25 @@ function EditSoulDialog({
       .finally(() => !cancelled && setLoading(false))
 
     return () => void (cancelled = true)
-  }, [p, profileName, scope])
+  }, [p, profileName, reload, scope])
 
-  const save = async () => {
+  const save = async (overwrite = false) => {
     if (!profileName) {
       return
     }
 
     setSaving(true)
+    setConflict(false)
 
     try {
-      await updateProfileSoul(profileName, content, scope)
+      if (overwrite) {
+        await updateProfileSoul(profileName, content, scope)
+      } else if ((await saveProfileSoul(profileName, content, original, scope)) === 'conflict') {
+        setConflict(true)
+
+        return
+      }
+
       notify({ kind: 'success', title: p.soulSaved, message: profileName })
       onClose()
     } catch (err) {
@@ -840,10 +874,20 @@ function EditSoulDialog({
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>
-            {gatewayLabel && profileName ? p.fleet.onGateway(profileName, gatewayLabel) : profileName} · SOUL.md
+            {gatewayLabel && profileName
+              ? qualifiedAgentLabel(agentDisplayName(profileName, gatewayLabel), gatewayLabel)
+              : profileName}{' '}
+            · SOUL.md
           </DialogTitle>
         </DialogHeader>
         {missing && <p className="text-xs text-muted-foreground">{p.soulMissing}</p>}
+        {conflict && (
+          <DiskChangedNotice
+            className="rounded"
+            onDiscard={() => setReload(value => value + 1)}
+            onOverwrite={() => void save(true)}
+          />
+        )}
         <div className="h-80">
           {!loading && profileName && (
             <CodeEditor
@@ -912,6 +956,7 @@ function ProfileDropdown({
   activeKey,
   colors,
   connectionId,
+  gatewayLabel,
   homeConnectionId,
   onCreate,
   onImport,
@@ -924,6 +969,8 @@ function ProfileDropdown({
   activeKey: null | string
   colors: Record<string, string>
   connectionId: null | string
+  /** The active gateway's label, naming an untitled default agent after the machine. */
+  gatewayLabel: null | string
   /** The default row's route, like the home pill's: the active connection. */
   homeConnectionId: null | string
   onCreate: () => void
@@ -962,7 +1009,7 @@ function ProfileDropdown({
                   isDefault={activeProfile.is_default}
                   name={activeProfile.name}
                 />
-                <span className="truncate">{profileLabel(activeProfile)}</span>
+                <span className="truncate">{profileLabel(activeProfile, gatewayLabel)}</span>
               </>
             ) : (
               <span className="truncate">{p.title}</span>
@@ -989,7 +1036,7 @@ function ProfileDropdown({
               hideStatus={profile.name === value}
               isDefault={profile.is_default}
               key={profile.name}
-              label={profileLabel(profile)}
+              label={profileLabel(profile, profile.is_default ? gatewayLabel : null)}
               name={profile.name}
               unserved={unserved.has(normalizeProfileKey(profile.name))}
             />
@@ -1063,47 +1110,6 @@ function ProfileDropdownItem({
         {statusText && <span className="sr-only">{`, ${statusText}`}</span>}
         {unserved && <UnservedProfileNote />}
       </DropdownMenuRadioItem>
-    </ProfileLaunchContextMenu>
-  )
-}
-
-// One at-rest gateway's profile row in the condensed dropdown — the dropdown
-// twin of RestSquare, carrying the same rollup (#91710).
-function RestDropdownItem({
-  agent,
-  colors,
-  gatewayLabel,
-  onSelect
-}: {
-  agent: FleetAgent
-  colors: Record<string, string>
-  gatewayLabel: string
-  onSelect: (agent: FleetAgent) => void
-}) {
-  const { t } = useI18n()
-  const p = t.profiles
-  const label = p.fleet.onGateway(agent.profile, gatewayLabel)
-  const summary = useProfileStatus(agent.profile, agent.connectionId)
-  const statusText = summary ? profileStatusLabel(p, summary) : null
-
-  return (
-    <ProfileLaunchContextMenu connectionId={agent.connectionId} label={label} profile={agent.profile}>
-      <DropdownMenuItem
-        aria-label={statusText ? `${label}, ${statusText}` : label}
-        className="min-w-0"
-        onSelect={() => onSelect(agent)}
-      >
-        <span className="flex min-w-0 items-center gap-1.5">
-          <ProfileGlyph
-            aria-hidden="true"
-            color={resolveProfileColor(agent.profile, colors)}
-            isDefault={agent.isDefault}
-            name={agent.profile}
-          />
-          <span className="truncate">{agent.profile}</span>
-          {summary && <ProfileStatusDot summary={summary} />}
-        </span>
-      </DropdownMenuItem>
     </ProfileLaunchContextMenu>
   )
 }
@@ -1271,7 +1277,7 @@ function FleetRestGroup({
           active={false}
           connectionId={group.connectionId}
           glyph={localDefault ? 'device-desktop' : 'home'}
-          label={localDefault ? p.fleet.localDevice : p.fleet.onGateway(group.defaultAgent.profile, group.label)}
+          label={localDefault ? p.fleet.localDevice : fleetAgentLabel(group.defaultAgent)}
           muted
           onSelect={() => onSelect(group.defaultAgent)}
           pending={pendingRoute === defaultKey}
@@ -1324,7 +1330,7 @@ function RestSquare({
   const p = t.profiles
   const hue = color ?? 'var(--ui-text-quaternary)'
   const [pickerOpen, setPickerOpen] = useState(false)
-  const label = p.fleet.onGateway(agent.profile, agent.connectionLabel)
+  const label = fleetAgentLabel(agent)
 
   // An at-rest gateway's square always carries its profiles' rollup — it is
   // never the active square, and its sessions are not on screen anywhere

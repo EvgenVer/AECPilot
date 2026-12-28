@@ -1,13 +1,13 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/reasoning-pill.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import { DEFAULT_REASONING_EFFORT } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 
 import { useSessionView } from '@/app/chat/session-view'
 import { ModelMenuCloseContext } from '@/app/shell/model-menu-panel'
@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils'
 import { $defaultReasoningEffort } from '@/store/session'
 
 import type { ChatBarState } from './types'
+import { usePaneGatedMenu } from './use-pane-gated-menu'
 
 const PILL = cn(
   'h-(--composer-control-size) shrink-0 gap-1 rounded-md px-2 text-xs font-normal',
@@ -45,13 +46,14 @@ export function ReasoningPill({ disabled, model }: { disabled: boolean; model: C
   const reasoningEffortWire = useStore(view.$reasoningEffortWire)
   const pending = useStore(view.$reasoningEffortPending)
   const defaultEffort = useStore($defaultReasoningEffort)
-  const [open, setOpen] = useState(false)
+  const menu = usePaneGatedMenu()
+  const { paneVisible, setOpen } = menu
 
   useEffect(() => {
     if (disabled) {
       setOpen(false)
     }
-  }, [disabled])
+  }, [disabled, setOpen])
 
   if (!model.reasoningMenuContent || model.supportsReasoning === false) {
     return null
@@ -78,13 +80,15 @@ export function ReasoningPill({ disabled, model }: { disabled: boolean; model: C
   const setMenuOpen = (next: boolean) => {
     setOpen(next)
 
-    if (!next) {
+    // Only a user dismissal hands the keyboard back: a forced close as the
+    // pane hides must leave focus with the tab that just came forward.
+    if (!next && paneVisible) {
       releaseTypingFocus()
     }
   }
 
   return (
-    <DropdownMenu onOpenChange={setMenuOpen} open={open}>
+    <DropdownMenu onOpenChange={setMenuOpen} open={menu.open}>
       <Tip delayDuration={HOVERABLE_TIP_DELAY_MS} hoverable label={title} side="top">
         <DropdownMenuTrigger asChild>
           <Button
@@ -100,7 +104,20 @@ export function ReasoningPill({ disabled, model }: { disabled: boolean; model: C
           </Button>
         </DropdownMenuTrigger>
       </Tip>
-      <DropdownMenuContent align="end" className="w-52 p-0" data-model-picker-surface="true" side="top" sideOffset={8}>
+      <DropdownMenuContent
+        align="end"
+        className="w-52 p-0"
+        data-model-picker-surface="true"
+        onCloseAutoFocus={event => {
+          // A forced close as the pane hides must not hand focus back to this
+          // pill (inert inside the hidden keep-alive layer).
+          if (!paneVisible) {
+            event.preventDefault()
+          }
+        }}
+        side="top"
+        sideOffset={8}
+      >
         <ModelMenuCloseContext.Provider value={() => setMenuOpen(false)}>
           {model.reasoningMenuContent}
         </ModelMenuCloseContext.Provider>

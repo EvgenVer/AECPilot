@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/new-compact-guard.test.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -56,24 +56,6 @@ function bot(canonical: null | { id?: string; resolved_id?: string }): RosterRow
 }
 
 describe('isCanonicalChatOnScreen', () => {
-  it('matches the durable registry row', () => {
-    expect(isCanonicalChatOnScreen(bot({ id: 'forever-chat' }), 'forever-chat')).toBe(true)
-  })
-
-  it('matches the compression-lineage tip', () => {
-    // A compacted Bot Chat is on screen under its tip id while the registry
-    // still names it by the root — both are the same forever-chat.
-    const compacted = bot({ id: 'root-1', resolved_id: 'tip-9' })
-
-    expect(isCanonicalChatOnScreen(compacted, 'tip-9')).toBe(true)
-    expect(isCanonicalChatOnScreen(compacted, 'root-1')).toBe(true)
-  })
-
-  it('leaves an ordinary session alone', () => {
-    // Sessions-mode scratchpads on the same profile keep full /new freedom.
-    expect(isCanonicalChatOnScreen(bot({ id: 'forever-chat' }), 'scratch')).toBe(false)
-  })
-
   it('declines when the bot has no registry row yet', () => {
     expect(isCanonicalChatOnScreen(bot(null), 'anything')).toBe(false)
   })

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/zh_memory_layers.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -32,5 +32,41 @@ export const zhMemoryLayers: MemoryLayersTranslations = {
   off: '关闭',
   onlyFile: file => `仅 ${file}`,
   builtinDesc:
-    'MEMORY.md 和 USER.md 是 Hermes 自己的记忆，独立于任何外部提供方。两者默认都会载入会话；可在 设置 › 记忆与上下文 中用记忆和用户档案开关分别关闭。提供方是对这一层的补充，绝不会取代它。'
+    'MEMORY.md 和 USER.md 是 Hermes 自己的记忆，独立于任何外部提供方。两者默认都会载入会话；可在 设置 › 记忆与上下文 中用记忆和用户档案开关分别关闭。提供方是对这一层的补充，绝不会取代它。',
+  pendingMemory: {
+    title: '待处理的记忆更改',
+    description: '在这些更改生效前，查看 Hermes 想要保存到记忆中的内容。',
+    loading: '正在加载待处理的记忆更改…',
+    emptyTitle: '没有待处理的记忆更改',
+    emptyDescription: '没有需要查看的内容。开启批准后，新的记忆写入会显示在这里。',
+    originBackground: '后台审查',
+    originForeground: '提议的修改',
+    originUnknown: '记忆更改',
+    targetMemory: '代理记忆 (MEMORY.md)',
+    targetUser: '你的个人资料 (USER.md)',
+    actionAdd: '添加',
+    actionEdit: '修改',
+    actionRemove: '删除',
+    before: '修改前',
+    after: '修改后',
+    stale: '已过期',
+    unpinned: '无法验证',
+    staleWhy: '提案之后该条目已发生变化，因此无法按原样应用。请丢弃后让 Hermes 重试。',
+    unpinnedWhy: 'Hermes 找不到这项更改所基于的条目。请丢弃后让 Hermes 重试。',
+    approve: '批准',
+    discard: '丢弃',
+    approveAll: '全部批准',
+    discardAll: '全部丢弃',
+    done: '完成',
+    retry: '重试',
+    approvalGateOn: '批准：开启',
+    approvalGateOff: '批准：关闭',
+    loadFailed: '无法加载待处理的记忆更改。',
+    approveFailed: '无法批准这项更改。',
+    discardFailed: '无法丢弃这项更改。',
+    partialFailure: count => `${count} 项更改未能应用，仍留在列表中。`,
+    pendingRowDesc: count => `有 ${count} 项更改等待查看。`,
+    pendingRowAction: '查看',
+    reviewChanges: '查看更改'
+  }
 }

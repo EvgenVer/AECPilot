@@ -374,7 +374,7 @@ function richestPage(): string {
 }
 
 async function openWikiPage(page: Page, rel: string): Promise<void> {
-  const vaultTab = page.getByRole('tab', { name: /Vault/ })
+  const vaultTab = page.getByRole('tab', { name: /Файлы проекта/ })
   if ((await vaultTab.count()) > 0 && (await vaultTab.getAttribute('aria-selected')) !== 'true')
     await vaultTab.click()
   const parts = rel.split(/[\\/]/)

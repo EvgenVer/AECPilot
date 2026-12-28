@@ -1,13 +1,17 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/chat/activity-timer.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   - (2) the seconds of the timer go through our catalog
+ * (no other edits)
  */
 import { useEffect, useRef, useState } from 'react'
 
 import { useViewedInterval } from '@/hooks/use-viewed-interval'
+
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 // Module-level registry so timers survive component unmount/remount (e.g.
 // when a tool row scrolls out and back). Keyed by caller-supplied timerKey;
@@ -37,14 +41,14 @@ function startedAt(key?: string): number {
 
 export function formatElapsed(seconds: number): string {
   if (seconds < 60) {
-    return `${seconds}s`
+    return aecLit('{0}s', seconds)
   }
 
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
 /**
- * Seconds since the timer's origin, reported once a second while `active`.
+ * Seconds since the timer's origin, kept current while `active`.
  *
  * Origin, in order: an explicit `since` timestamp, else the `timerKey`'s
  * registry entry (survives unmount/remount), else mount time. Pass `since` when
@@ -75,7 +79,10 @@ export function useElapsedSeconds(active = true, timerKey?: string, since?: numb
     }
   }, [active, since, timerKey])
 
-  useViewedInterval(() => setElapsed(Math.max(0, Math.floor((Date.now() - start.current) / 1000))), 1000, active)
+  // A quarter-second tick, not one per second from mount: an origin earlier than the mount (the
+  // waiting row counts from Enter) would otherwise turn each second over up to a second late. An
+  // unchanged value re-renders nothing.
+  useViewedInterval(() => setElapsed(Math.max(0, Math.floor((Date.now() - start.current) / 1000))), 250, active)
 
   return elapsed
 }

@@ -71,8 +71,8 @@ MEM0_LOCK = RUNTIME / "mem0-plugin-lock.txt"
 EXCLUDED_PACKAGES = ("pillow-heif",)
 OVERRIDES = RUNTIME / "uv-overrides.txt"
 # PyPI yanked this PyAV release for a double free when decoding audio. Until core 1.0 the
-# core locked it and we installed 18.1.1 over it (task T59); the core 1.0.3 lock has the fix
-# itself (task T122). A core that locks it again stops the build here.
+# core locked it and we installed 18.1.1 over it (task T59); since 1.0.3 the core lock has
+# the fix itself (task T122). A core that locks it again stops the build here.
 YANKED_AV = "18.1.0"
 # NVIDIA's proprietary library, needed only to recognise on a GPU (SPEC C3).
 EXCLUDED_FILES = ("ctranslate2/cudnn64_9.dll",)

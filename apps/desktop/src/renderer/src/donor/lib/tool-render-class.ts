@@ -1,10 +1,12 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/tool-render-class.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import { connectorText, recordOf } from './connector-tools'
+
 /**
  * Which surface a tool call renders as.
  *
@@ -64,16 +66,34 @@ export function isCardTool(toolName: string): boolean {
 // image the user asked for, and the cards they answered or set something up
 // through. Everything else (reads, commands, edits, questions, subagents) is the
 // work itself and folds with it; the changed-files card still sums the edits.
-const VISIBLE_WHEN_WORK_FOLDED = new Set<string>([
-  'image_generate',
-  'manage_catalog',
-  'manage_connections',
-  CONNECTION_CARD_KEY,
-  'set_theme',
-  'setup_beat'
-])
+const VISIBLE_WHEN_WORK_FOLDED = new Set<string>(['image_generate', 'manage_catalog', 'set_theme', 'setup_beat'])
 
-export function isVisibleWhenWorkFolded(toolName: string): boolean {
+// Work owned entirely by the turn's summary: its rows are drawn from the fold's
+// task list, never again beside the answer.
+const WORK_SUMMARY_ONLY_TOOLS: Record<string, true> = { delegate_task: true }
+
+/**
+ * Whether a card stays outside a finished turn's folded work.
+ *
+ * A live `manage_connections` offer is the one card that also has to stay while
+ * it is unsettled: a Connect / Reconnect / Install button must never hide in
+ * history. Once it settles it is the work the summary names, so it folds with
+ * everything else.
+ */
+export function keepsWhenWorkFolded(part: { result?: unknown; toolName: string }): boolean {
+  const { result, toolName } = part
+
+  if (WORK_SUMMARY_ONLY_TOOLS[toolName] === true) {
+    return false
+  }
+
+  // A reloaded transcript can name a connection card by its split key rather
+  // than the tool itself.
+  if (toolName === 'manage_connections' || toolName === CONNECTION_CARD_KEY) {
+    // A directory reply has no separate user message: the receipt renders it.
+    return result === undefined || Boolean(connectorText(recordOf(result).said)?.trim())
+  }
+
   return VISIBLE_WHEN_WORK_FOLDED.has(toolName)
 }
 

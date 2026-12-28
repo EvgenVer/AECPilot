@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/right-sidebar/file-actions.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -19,8 +19,8 @@ import {
 import { translateNow, useI18n } from '@/i18n'
 import { canRenameDesktopFiles, isDesktopFsRemoteMode } from '@/lib/desktop-fs'
 import { isSubmitEnter } from '@/lib/ime'
-import { IS_MAC } from '@/lib/keybinds/combo'
 import { $remoteFsRenameByKey } from '@/lib/remote-fs-rename'
+import { pickRevealLabel } from '@/lib/reveal-label'
 import { cn } from '@/lib/utils'
 import {
   $fileActionDialog,
@@ -42,17 +42,9 @@ import {
 import { notifyError } from '@/store/notifications'
 import { $connection } from '@/store/session'
 
-const IS_WIN = typeof navigator !== 'undefined' && /win/i.test(navigator.platform || navigator.userAgent || '')
-
 // F2 starts a rename anywhere; Enter starts one when a row is focused (VS Code).
 export function isRenameShortcut(event: KeyboardEvent | ReactKeyboardEvent): boolean {
   return event.key === 'F2' || event.key === 'Enter'
-}
-
-/** The platform-appropriate "reveal in file manager" label (Finder / Explorer
- *  / containing folder). Shared so every file menu reads consistently. */
-export function pickRevealLabel(finder: string, explorer: string, fileManager: string): string {
-  return IS_MAC ? finder : IS_WIN ? explorer : fileManager
 }
 
 interface FileEntryContextMenuProps {

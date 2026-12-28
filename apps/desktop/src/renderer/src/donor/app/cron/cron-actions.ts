@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/cron/cron-actions.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -70,28 +70,31 @@ export async function recoverCronAuth(): Promise<boolean> {
 
 export async function mutateAndRefreshCronJobs<T>(
   profile: string,
-  mutate: () => Promise<T>
+  mutate: (isCurrent: () => boolean) => Promise<T>,
+  ownsAction: () => boolean = () => true
 ): Promise<CronMutationRefreshResult<T>> {
   const scopeToken = beginCronJobsAction(cronRequestScope(profile))
+  // Multi-step writes must check the same generation before dispatch, not just after completion.
+  const isCurrent = () => isCronJobsScopeCurrent(scopeToken) && ownsAction()
   let value: T
 
   try {
-    value = await mutate()
+    value = await mutate(isCurrent)
   } catch (mutationError) {
-    if (!isCronJobsScopeCurrent(scopeToken)) {
+    if (!isCurrent()) {
       return { jobs: null, refreshError: null, stale: true, value: null }
     }
 
     throw mutationError
   }
 
-  if (!isCronJobsScopeCurrent(scopeToken)) {
+  if (!isCurrent()) {
     return { jobs: null, refreshError: null, stale: true, value: null }
   }
 
   const refreshed = await refreshCronJobs(profile)
 
-  if (!isCronJobsScopeCurrent(scopeToken)) {
+  if (!isCurrent()) {
     return { jobs: null, refreshError: null, stale: true, value: null }
   }
 

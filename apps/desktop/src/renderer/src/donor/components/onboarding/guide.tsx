@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/onboarding/guide.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -317,7 +317,13 @@ export function SetupGuide({ ctx }: { ctx: OnboardingContext }) {
             {!ready && free?.enabled === false && (
               <p className="text-sm text-muted-foreground">{copy.freeUnavailable}</p>
             )}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button className="me-auto" disabled={busy || checking} onClick={() => void check()} variant="ghost">
+                {copy.check}
+              </Button>
+              <Button disabled={busy} onClick={() => startManualOnboarding(null, scope)} variant="outline">
+                {copy.providers}
+              </Button>
               {!ready && free?.enabled && (
                 <Button
                   disabled={busy || checking || (failure !== null && !failure.retryable)}
@@ -326,12 +332,6 @@ export function SetupGuide({ ctx }: { ctx: OnboardingContext }) {
                   {copy.freeModel}
                 </Button>
               )}
-              <Button disabled={busy} onClick={() => startManualOnboarding(null, scope)} variant="outline">
-                {copy.providers}
-              </Button>
-              <Button disabled={busy || checking} onClick={() => void check()} variant="ghost">
-                {copy.check}
-              </Button>
             </div>
             <StartupPreferenceSection autostart={autostart} className="mt-1" disabled={busy} hidden={sawPreferences} />
           </div>

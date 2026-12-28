@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/provisional-chats.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -16,10 +16,11 @@ import type { SessionInfo } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { runtimeTranslations } from '@/i18n/runtime'
 import { sessionTitle } from '@/lib/chat-runtime'
-import { useStoresSelector } from '@/lib/use-session-slice'
+import { useStoreSelector, useStoresSelector } from '@/lib/use-session-slice'
 import { confirm } from '@/store/confirm'
 import { $activeConnectionId } from '@/store/connections'
 import { $draftTabFolders, draftTabFolder, resolveFreshDraftCwd } from '@/store/fresh-draft-cwd'
+import { $newChatShown } from '@/store/launch-restore'
 import {
   $activeGatewayProfile,
   $newChatConnectionId,
@@ -35,7 +36,6 @@ import {
   $cronSessions,
   $currentCwd,
   $freshDraftKey,
-  $freshDraftReady,
   $messagingSessions,
   $newChatWorkspaceTarget,
   $selectedStoredSessionId,
@@ -81,7 +81,7 @@ interface ProvisionalChatInput {
   stubs: readonly SessionInfo[]
   /** The folder the client last asked each tab to use, by runtime id (`$draftTabFolders`). */
   tabFolders: Readonly<Record<string, string>>
-  tiles: readonly SessionTile[]
+  tiles: readonly Pick<SessionTile, 'runtimeId' | 'storedSessionId'>[]
   /** The localized "Untitled chat" copy for this shell. */
   untitledLabel: string
 }
@@ -178,7 +178,7 @@ export function collectProvisionalChats(input: ProvisionalChatInput): SessionInf
  *  `resolveNewChatOwnerRoute`). Null when main is not showing a fresh draft. */
 export function mainDraftOwner(): MainDraft | null {
   if (
-    !$freshDraftReady.get() ||
+    !$newChatShown.get() ||
     $selectedStoredSessionId.get() ||
     $activeSessionId.get() ||
     $workspaceIsPage.get() ||
@@ -253,7 +253,14 @@ export function useProvisionalChats(): SessionInfo[] {
   const draftCwd = useFreshDraftCwd()
   const stubs = useStore($unlistedSessionOwnerRows)
   const tabFolders = useStore($draftTabFolders)
-  const tiles = useStore($sessionTiles)
+  // Only the unsent drafts' own tabs: opening, moving or binding any other tab moves no row here.
+  const draftTiles = useStoreSelector($sessionTiles, tiles =>
+    JSON.stringify(
+      tiles
+        .filter(tile => stubs.some(stub => stub.id === tile.storedSessionId))
+        .map(({ runtimeId, storedSessionId }) => ({ runtimeId, storedSessionId }))
+    )
+  )
   const sessions = useStore($sessions)
   const cron = useStore($cronSessions)
   const messaging = useStore($messagingSessions)
@@ -262,7 +269,7 @@ export function useProvisionalChats(): SessionInfo[] {
   // sidebar's rows (and with them every agent card) when the draft row stays closed either way.
   const mainDraftOpen = useStoresSelector(
     [
-      $freshDraftReady,
+      $newChatShown,
       $selectedStoredSessionId,
       $activeSessionId,
       $workspaceIsPage,
@@ -270,7 +277,7 @@ export function useProvisionalChats(): SessionInfo[] {
       $dismissedMainDraftKey
     ],
     () =>
-      $freshDraftReady.get() &&
+      $newChatShown.get() &&
       !$selectedStoredSessionId.get() &&
       !$activeSessionId.get() &&
       !$workspaceIsPage.get() &&
@@ -288,10 +295,22 @@ export function useProvisionalChats(): SessionInfo[] {
       removed,
       stubs,
       tabFolders,
-      tiles,
+      tiles: JSON.parse(draftTiles) as ProvisionalChatInput['tiles'],
       untitledLabel
     })
-  }, [cron, draftCwd, draftOwner, mainDraftOpen, messaging, removed, sessions, stubs, tabFolders, tiles, untitledLabel])
+  }, [
+    cron,
+    draftCwd,
+    draftOwner,
+    draftTiles,
+    mainDraftOpen,
+    messaging,
+    removed,
+    sessions,
+    stubs,
+    tabFolders,
+    untitledLabel
+  ])
 }
 
 /** Whether a provisional row's draft tab may have history: its live runtime

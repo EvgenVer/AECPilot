@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/fr_plugin_update.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -28,6 +28,8 @@ export const frPluginUpdate: PluginUpdateTranslations = {
   },
   updateToPin: (sha: string) => `Mettre à jour vers ${sha}`,
   updateFailed: (name: string) => `Impossible de mettre à jour ${name}`,
+  updateDesktopHalfFailed: (name: string, reason: string) =>
+    `${name} a été mis à jour dans Hermes, mais pas sa page dans cette app : ${reason}`,
   updated: (name: string) =>
     `${name} mis à jour vers l’épinglage actuel du catalogue. Redémarrez le gateway pour l’appliquer.`,
   updateConsentTitle: (name: string) => `${name} demande davantage`,

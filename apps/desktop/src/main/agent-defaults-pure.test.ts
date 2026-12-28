@@ -209,7 +209,10 @@ describe('умолчания ядра 0.22, закрытые в профиле (
       // T122: модель видит описания наших навыков целиком (у ядра 1.0 — 60 символов)
       'skills.index_desc_limit': 450,
       // T126: первый запуск ведёт наше окно, а не ядро (его экран и пробный период Nous)
-      'onboarding.run': false
+      'onboarding.run': false,
+      // T146 (core 1.1, decision 0031): both would spend paid requests on their own
+      'display.prompt_suggestions': false,
+      'goals.max_turns': 20
     })
   })
 

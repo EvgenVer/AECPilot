@@ -1,13 +1,15 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/updates-overlay-idle.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import { useEffect, useState } from 'react'
 
 import { SETTINGS_ROUTE } from '@/app/routes'
+import { useWindowMachineLabel } from '@/app/settings/machine-version'
+import { type MachineVersionCopy, useMachineVersionCopy } from '@/app/settings/machine-version-copy'
 import { SETTING_IDS } from '@/app/settings/settings-manifest'
 import { settingsSearchTargetQuery } from '@/app/settings/settings-search'
 import { BrandMark } from '@/components/brand-mark'
@@ -25,6 +27,7 @@ import { buildCommitChangelog, type CommitGroup, formatFullChangelogText } from 
 import { AlertCircle, ExternalLink } from '@/lib/icons'
 import { resolveUpdateCopy, rollbackRelease, type UpdateTarget } from '@/lib/update-copy'
 import { fetchUpdateNoteItems, updateNotesSource, updateNotesUrl, updateReleaseTag } from '@/lib/update-notes'
+import { shortVersion } from '@/lib/version-label'
 import type { BackendUpdateWaitState } from '@/store/backend-update-wait'
 import { usePortalShell } from '@/store/shell-variant'
 import { retryBackendUpdatePreflight, setUpdateOverlayOpen } from '@/store/updates'
@@ -265,6 +268,44 @@ function CenteredStatus({
   )
 }
 
+/** "Cloud box: update available" and "It runs v1.0.2. Updating installs v1.0.3.", when the window's
+ *  machine has a name; the body keeps the generic copy unless the backend names both versions. */
+export function namedMachineUpdate(
+  machine: null | string,
+  status: DesktopUpdateStatus,
+  copy: MachineVersionCopy
+): null | { body?: string; title: string } {
+  if (!machine) {
+    return null
+  }
+
+  const from = status.currentVersion && status.currentVersion !== 'unknown' ? shortVersion(status.currentVersion) : null
+  const to = updateReleaseTag(status)
+
+  return {
+    title: copy.machineAvailable(machine),
+    ...(from && to ? { body: copy.machineAvailableBody(from, shortVersion(to)) } : {})
+  }
+}
+
+interface PitchNaming {
+  copy: MachineVersionCopy
+  machine: null | string
+  rollback: boolean
+  status: DesktopUpdateStatus
+  target: UpdateTarget
+}
+
+/** The redesign pitch's title and body: a backend update (never a move back) names its machine. */
+function portalPitchCopy(
+  generic: { body: string; title: string },
+  { copy, machine, rollback, status, target }: PitchNaming
+): { body: string; title: string } {
+  const named = target === 'backend' && !rollback ? namedMachineUpdate(machine, status, copy) : null
+
+  return { body: named?.body ?? generic.body, title: named?.title ?? generic.title }
+}
+
 interface UpdatesOverlayIdleViewProps {
   backendWait: BackendUpdateWaitState
   behind: number
@@ -298,6 +339,8 @@ export function UpdatesOverlayIdleView({
   const u = t.updates
   const notes = useUpdateNotes(status, updateAvailable)
   const portal = usePortalShell()
+  const machine = useWindowMachineLabel()
+  const machineCopy = useMachineVersionCopy()
 
   if (!status && checking) {
     return (
@@ -356,6 +399,7 @@ export function UpdatesOverlayIdleView({
           renderHeading={heading => (
             <DialogTitle className="text-lg font-semibold tracking-tight">{heading}</DialogTitle>
           )}
+          target={target}
           version={version}
         />
         <div className="flex flex-col items-center gap-2 text-center">
@@ -382,6 +426,7 @@ export function UpdatesOverlayIdleView({
           renderHeading={heading => (
             <DialogTitle className="text-lg font-semibold tracking-tight">{heading}</DialogTitle>
           )}
+          target={target}
           version={version}
         />
         <UpdateStatusCard target={target} version={version} />
@@ -434,6 +479,11 @@ export function UpdatesOverlayIdleView({
       })
 
   const handleCopyFullLog = () => formatFullChangelogText(commits, behind, status.branch)
+  // The redesign names the machine a backend update is for, and both ends of the move.
+  const pitch = portalPitchCopy(
+    { body, title },
+    { copy: machineCopy, machine, rollback: Boolean(rollbackTag), status, target }
+  )
   const readyToRestart = target === 'client' && Boolean(status.preparedVersion)
 
   const preflight = buildPreflightPitch(target, backendWait, onForceInstall, u.wait.updateWhenIdle)
@@ -441,7 +491,7 @@ export function UpdatesOverlayIdleView({
   if (portal) {
     return (
       <PortalUpdatePitch
-        body={body}
+        body={pitch.body}
         changelog={groups.flatMap(group => group.items)}
         installDisabled={preflight.installDisabled}
         installLabelOverride={preflight.installLabelOverride}
@@ -451,7 +501,7 @@ export function UpdatesOverlayIdleView({
         preflight={preflight.notice}
         readyToRestart={readyToRestart}
         rollbackTag={rollbackTag}
-        title={title}
+        title={pitch.title}
       />
     )
   }

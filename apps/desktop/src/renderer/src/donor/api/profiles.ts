@@ -1,11 +1,14 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/api/profiles.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [3] the agent's access to this computer is ours: three modes, Off by default (UR73, 0031)
+ * (no other edits)
  */
-import { forgetUserDeviceAgent } from '@/store/user-device'
+import { transferOwner, updateTransferOwner } from '@/store/agent-transfer'
+import { forgetUserDeviceAgent } from '../../aec/user-device/store'
 import type {
   ProfileCreatePayload,
   ProfileDesktopOverlay,
@@ -75,6 +78,8 @@ export async function renameProfile(
   newName: string,
   scope?: ProfileScope
 ): Promise<{ name: string; ok: boolean; path: string }> {
+  const owner = deviceAgent(name, scope)
+  const transfer = transferOwner(owner)
   const renamed = await hermesApi<{ name: string; ok: boolean; path: string }>({
     ...profileOwnerScoped(scope),
     path: `/api/profiles/${encodeURIComponent(name)}`,
@@ -82,7 +87,10 @@ export async function renameProfile(
     body: { new_name: newName }
   })
 
-  await forgetUserDeviceAgent(deviceAgent(name, scope), renamed.name || newName)
+  if (renamed.ok) {
+    updateTransferOwner(transfer, renamed.name || newName)
+    await forgetUserDeviceAgent(owner, renamed.name || newName)
+  }
 
   return renamed
 }
@@ -99,13 +107,18 @@ export async function deleteProfile(name: string, scope?: ProfileScope): Promise
     throw new Error('The default profile cannot be deleted.')
   }
 
+  const owner = deviceAgent(normalized, scope)
+  const transfer = transferOwner(owner)
   const deleted = await hermesApi<{ ok: boolean; path: string }>({
     ...profileOwnerScoped(scope),
     path: `/api/profiles/${encodeURIComponent(normalized)}`,
     method: 'DELETE'
   })
 
-  await forgetUserDeviceAgent(deviceAgent(normalized, scope))
+  if (deleted.ok) {
+    updateTransferOwner(transfer)
+    await forgetUserDeviceAgent(owner)
+  }
 
   return deleted
 }

@@ -214,6 +214,16 @@ HX36) and the browser terminal socket (`lib/browser-terminal.ts`, HX7-прим.)
 dropped once the edits [3] and [1] in their importers left them with no caller.
 Session import (`session-import`) is kept: HX30 was cancelled for 0.3 (task T130).
 
+**v1.1.2 (task T147).** Not vendored: the real-profile browser panel and pickers and
+`lib/preview-signins.ts` (HX36), the welcome and the cloud sign-in of their «Light» build
+(`components/remote-setup/light-*`, `use-portal-setup.ts` — HX3, HX4), the phone app notice
+(`store/mobile-app-notice.ts`), `hermes-electron/user-device/target.ts` and the socket client
+`shared/json-rpc-gateway.ts` (SPEC C9). `store/agent-transfer.ts` and
+`lib/agent-transfer-profiles.ts` are kept for `transferOwner` only; the transfer has no screen.
+Their device-access card and its stores were replaced by ours in `aec/user-device/`: ours is off by
+default, has three modes and checks source folders (decision 0031), so it is carried by hand at
+every lift.
+
 Separately, one vendored test is temporarily excluded from the run rather than
 dropped — see `DONOR_TEMPORARILY_OFF` in `apps/desktop/vitest.config.ts`, which
 carries the measured reason.

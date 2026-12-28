@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/teammate-waits.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -219,7 +219,7 @@ export function DeliveryRow({ now, row, sender, roster }: DeliveryRowProps) {
 export function TeammateWaits() {
   const b = useBots()
   const { sessionId, storedSessionId } = useComposerSession()
-  const roster = useRoster().data?.profiles ?? []
+  const roster = useRoster({ pollMs: false }).data?.profiles ?? []
   const sender = senderForSession(roster, [storedSessionId, sessionId])
   const dismissed = useValue($dismissedDeliveries)
 

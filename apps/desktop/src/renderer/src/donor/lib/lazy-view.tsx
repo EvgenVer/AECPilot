@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/lazy-view.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -13,6 +13,29 @@ export interface LazyView<P extends object> {
   preload: () => Promise<ComponentType<P>>
 }
 
+export interface LazyViewOptions {
+  /** Backoff delays before retrying a transient dynamic-import fetch failure. */
+  retryDelaysMs?: readonly number[]
+}
+
+// Chromium/Electron, Vite, and WebKit messages when a lazy chunk fetch aborts mid-flight
+// (e.g. brief loopback/Wi-Fi churn on wake or Linux netlink ERR_NETWORK_CHANGED).
+const CHUNK_FETCH_ERROR_RE =
+  /Failed to fetch dynamically imported module|error loading a dynamically imported module|Dynamically imported module .*couldn't be instantiated/u
+const DEFAULT_RETRY_DELAYS_MS: readonly number[] = [200, 500]
+
+function isTransientChunkFetchError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? '')
+
+  return CHUNK_FETCH_ERROR_RE.test(message)
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise(resolve => {
+    setTimeout(resolve, ms)
+  })
+}
+
 /**
  * A code-split view that renders synchronously once its chunk is in.
  *
@@ -21,12 +44,30 @@ export interface LazyView<P extends object> {
  * page sat on a blank frame for at least that long. Here a preloaded (or once-rendered) view
  * renders its component directly; only a genuinely missing chunk goes through `React.lazy`.
  */
-export function lazyView<P extends object>(load: () => Promise<ComponentType<P>>): LazyView<P> {
+export function lazyView<P extends object>(
+  load: () => Promise<ComponentType<P>>,
+  options: LazyViewOptions = {}
+): LazyView<P> {
+  const retryDelaysMs = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS
   let loaded: ComponentType<P> | undefined
   let pending: Promise<ComponentType<P>> | undefined
 
+  const loadWithRetry = async (): Promise<ComponentType<P>> => {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await load()
+      } catch (error) {
+        if (!isTransientChunkFetchError(error) || attempt >= retryDelaysMs.length) {
+          throw error
+        }
+
+        await wait(retryDelaysMs[attempt]!)
+      }
+    }
+  }
+
   const preload = () =>
-    (pending ??= load().then(
+    (pending ??= loadWithRetry().then(
       component => (loaded = component),
       (error: unknown) => {
         // A failed warm-up (offline Webapp, replaced build) must not poison the next attempt.

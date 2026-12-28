@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/redesign/portal-tab-overflow.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
@@ -10,10 +10,11 @@
  * (no other edits)
  */
 import { useStore } from '@nanostores/react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
 import { toggleLayoutEditMode } from '@/components/pane-shell/edit-mode'
 import { $paneVisible, activateTreePane, closeTabPane, revealTreePane } from '@/components/pane-shell/tree/store'
+import { ActionsContextMenu, ActionsMenu, type MenuKit, renderActionItem } from '@/components/ui/actions-menu'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import {
@@ -21,11 +22,12 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
+import { useKeybindHint } from '@/lib/keybinds/use-keybind-hint'
+import { cn } from '@/lib/utils'
 import { $rightRailActiveTabId, setFileBrowserOpen } from '@/store/layout'
 import { OVERVIEW_PANE_ID } from '@/store/overview-pane'
 import { $visiblePreviewTabs, browserTabFor, newBrowserTab, openBrowserTab } from '@/store/preview'
@@ -33,7 +35,11 @@ import { PREVIEW_TILE_PREFIX } from '@/store/preview-explicit'
 import { focusedReviewOrigin, openReview } from '@/store/review'
 
 import { $widthClass } from './breakpoints'
-import { prepareDeveloperToolPanel, toggleDeveloperToolPanel } from './developer-tool-panel'
+import {
+  $developerToolShown,
+  prepareDeveloperToolPanel,
+  toggleDeveloperToolPanel
+} from './developer-tool-panel'
 import { aecLit } from '../../../shared/i18n/donor-literals'
 export interface OverflowTabEntry {
   active: boolean
@@ -333,7 +339,7 @@ export function PortalPanelAddToolMenu({ groupId, shownPanes }: { groupId: strin
         <DropdownMenuTrigger asChild>
           <Button
             aria-label={aecLit('Open in this panel')}
-            className="portal-panel-add-tool [-webkit-app-region:no-drag]"
+            className={cn('portal-panel-add-tool [-webkit-app-region:no-drag]', PANEL_TOOL_HIT_TARGET)}
             data-slot="portal-panel-add-tool"
             onPointerDown={event => event.stopPropagation()}
             size="icon-xs"
@@ -358,50 +364,91 @@ export function PortalPanelAddToolMenu({ groupId, shownPanes }: { groupId: strin
   )
 }
 
-/** Engineer-mode `⋮` More menu right next to `+` in the side panel tab row (Figma 2366:20758). */
-export function PortalPanelMoreMenu({ shownPanes }: { shownPanes: readonly string[] }) {
+/** The ⋮ More menu's rows — ONE items function shared by BOTH entry points (the
+ *  ⋮ dropdown and the right-click that opens the same rows at the cursor), so the
+ *  two cannot drift apart. The Hide/Show row carries the LIVE ⌘\ binding and the
+ *  Layout editor row its own (⌘⇧\ or whatever the user remapped them to) — the
+ *  same contract as the zone menu's tab-strip row. */
+export function usePortalPanelMoreItems(shownPanes: readonly string[]): (kit: MenuKit) => ReactNode {
   const { t } = useI18n()
   const compact = useStore($widthClass) === 'compact'
+  const panelShown = useStore($developerToolShown)
   const closeable = shownPanes.filter(id => id !== OVERVIEW_PANE_ID)
+  const hideHint = useKeybindHint('view.toggleRightSidebar')
+  const editHint = useKeybindHint('layout.editMode')
+
+  return (kit: MenuKit) => (
+    <>
+      {renderActionItem(kit, {
+        hint: hideHint ?? undefined,
+        icon: panelShown ? 'layout-sidebar-right-off' : 'layout-sidebar-right',
+        label: panelShown ? t.titlebar.hideRightSidebar : t.titlebar.showRightSidebar,
+        onSelect: () => toggleDeveloperToolPanel()
+      })}
+      {closeable.length > 0 &&
+        renderActionItem(kit, {
+          icon: 'close-all',
+          label: aecLit('Close tool tabs'),
+          onSelect: () => closeable.forEach(id => closeTabPane(id))
+        })}
+      {!compact && (
+        <>
+          <kit.Separator />
+          {renderActionItem(kit, {
+            hint: editHint ?? undefined,
+            icon: 'layout',
+            label: t.titlebar.layoutEditor,
+            onSelect: () => toggleLayoutEditMode()
+          })}
+        </>
+      )}
+    </>
+  )
+}
+
+/** The icon-xs `+` / ⋮ buttons are 24px islands in a 28px row: the after-pseudo
+ *  widens each one's hit area 4px past the glyph on every side — part of the
+ *  button for hit testing, no layout shift, nothing painted. */
+const PANEL_TOOL_HIT_TARGET = "relative after:absolute after:-inset-1 after:content-['']"
+
+/** Engineer-mode `⋮` More menu right next to `+` in the side panel tab row (Figma 2366:20758). */
+export function PortalPanelMoreMenu({ shownPanes }: { shownPanes: readonly string[] }) {
+  const items = usePortalPanelMoreItems(shownPanes)
 
   return (
-    <DropdownMenu>
-      <Tip label={aecLit('More panel actions')} placement="toolbar">
-        <DropdownMenuTrigger asChild>
-          <Button
-            aria-label={aecLit('More panel actions')}
-            className="portal-panel-more-tool [-webkit-app-region:no-drag]"
-            data-slot="portal-panel-more-tool"
-            onPointerDown={event => event.stopPropagation()}
-            size="icon-xs"
-            type="button"
-            variant="ghost"
-          >
-            <Codicon name="ellipsis" size="0.8125rem" />
-          </Button>
-        </DropdownMenuTrigger>
-      </Tip>
-      <DropdownMenuContent align="end" className="portal-panel-add-menu" sideOffset={6}>
-        <DropdownMenuItem onSelect={() => toggleDeveloperToolPanel()}>
-          <Codicon name="layout-sidebar-right-off" size="0.875rem" />
-          <span>{t.titlebar.hideRightSidebar}</span>
-        </DropdownMenuItem>
-        {closeable.length > 0 && (
-          <DropdownMenuItem onSelect={() => closeable.forEach(id => closeTabPane(id))}>
-            <Codicon name="close-all" size="0.875rem" />
-            <span>{aecLit('Close tool tabs')}</span>
-          </DropdownMenuItem>
-        )}
-        {!compact && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => toggleLayoutEditMode()}>
-              <Codicon name="layout" size="0.875rem" />
-              <span>{t.titlebar.layoutEditor}</span>
-            </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <ActionsMenu ariaLabel={aecLit('More panel actions')} contentClassName="portal-panel-add-menu" items={items}>
+      <Button
+        aria-label={aecLit('More panel actions')}
+        className={cn('portal-panel-more-tool [-webkit-app-region:no-drag]', PANEL_TOOL_HIT_TARGET)}
+        data-slot="portal-panel-more-tool"
+        onPointerDown={event => event.stopPropagation()}
+        size="icon-xs"
+        type="button"
+        variant="ghost"
+      >
+        <Codicon name="ellipsis" size="0.8125rem" />
+      </Button>
+    </ActionsMenu>
+  )
+}
+
+/** The same rows at the cursor: right-click the side panel's tool cluster (the
+ *  `+` / ⋮ end of its tab row) opens the ⋮ menu's exact content where the pointer
+ *  is. It sits inside the strip's own zone menu, and Radix stands the outer
+ *  trigger down once this inner one claims the press (defaultPrevented), so only
+ *  one menu ever opens. */
+export function PortalPanelMoreContextMenu({
+  children,
+  shownPanes
+}: {
+  children: ReactNode
+  shownPanes: readonly string[]
+}) {
+  const items = usePortalPanelMoreItems(shownPanes)
+
+  return (
+    <ActionsContextMenu ariaLabel={aecLit('More panel actions')} contentClassName="w-max min-w-40" items={items}>
+      {children}
+    </ActionsContextMenu>
   )
 }

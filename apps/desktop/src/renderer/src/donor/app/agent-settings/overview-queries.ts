@@ -1,10 +1,12 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/agent-settings/overview-queries.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import { LOCAL_CONNECTION_ID } from '@hermes/shared'
+
 import { $apiRequestScope, resolveOwnerNow } from '@/api/client'
 import { getHermesConfigRecord, getProfileSoul, getSkills, getToolsets } from '@/hermes'
 import { queryClient } from '@/lib/query-client'
@@ -88,7 +90,8 @@ const PREFETCH_STALE_MS = 30_000
 export async function prefetchLandingAgentOverview(): Promise<void> {
   const owner = $portalShell.get() ? landingOwner() : null
 
-  if (!owner) {
+  // A URL override need not have a registry id. Do not warm This device for it.
+  if (!owner || (owner.connectionId === LOCAL_CONNECTION_ID && globalThis.window?.hermesDesktop?.remoteOnlyBackend)) {
     return
   }
 

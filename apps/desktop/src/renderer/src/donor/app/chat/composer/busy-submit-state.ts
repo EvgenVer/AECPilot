@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/busy-submit-state.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -16,6 +16,8 @@ export interface BusySubmitInputs {
   busyInputMode: BusyInputMode | null
   compacting: boolean
   hasComposerPayload: boolean
+  /** A pending quote reply for this composer: the redirect wire carries no reply metadata. */
+  hasReplyTarget: boolean
   hasSteerHandler: boolean
   isSteerableText: boolean
 }
@@ -26,6 +28,12 @@ export interface BusySubmitState {
   canSubmit: boolean
 }
 
+// A redirect can only carry text. In interrupt mode an attachment instead
+// ends the turn and goes through the normal upload path on settlement.
+export function interruptAttachment(mode: BusyInputMode | null, count: number, blocked: boolean, compacting: boolean) {
+  return mode === 'interrupt' && count > 0 && !blocked && !compacting
+}
+
 /** The Send button's gate plus the busy-turn routing (steer / queue / stop). */
 export function deriveBusySubmitState({
   attachmentCount,
@@ -34,21 +42,26 @@ export function deriveBusySubmitState({
   busyInputMode,
   compacting,
   hasComposerPayload,
+  hasReplyTarget,
   hasSteerHandler,
   isSteerableText
 }: BusySubmitInputs): BusySubmitState {
-  const canSubmit =
-    (busy || hasComposerPayload) &&
-    !(busy && isSteerableText && attachmentCount === 0 && !compacting && !blockingPrompt && busyInputMode === null)
+  // Also while the busy policy is unread: the submit engine holds that press until it is.
+  const canSubmit = busy || hasComposerPayload
 
   // Steer only makes sense mid-turn, text-only (the gateway can't carry images
   // into a tool result) and never for a slash command (those execute inline).
   // A blocking prompt (approval/sudo/secret) also rules it out: the tool batch
   // is parked on the user, so a steer can't reach the model — text queues.
   // Compaction does not: the gateway holds the correction until it finishes.
-  const canSteer = busy && !blockingPrompt && hasSteerHandler && attachmentCount === 0 && isSteerableText
+  // A quote reply cannot either: the redirect carries no reply target, so it queues as the next turn.
+  const canSteer =
+    busy && !blockingPrompt && !hasReplyTarget && hasSteerHandler && attachmentCount === 0 && isSteerableText
 
-  // Ordinary busy Send follows backend policy; attachments queue and empty stops.
+  if (busy && interruptAttachment(busyInputMode, attachmentCount, blockingPrompt, compacting)) {
+    return { busyAction: 'interrupt', canSteer, canSubmit }
+  }
+
   const busyAction: ComposerBusyAction = canSteer
     ? (busyInputMode ?? 'interrupt')
     : compacting || hasComposerPayload

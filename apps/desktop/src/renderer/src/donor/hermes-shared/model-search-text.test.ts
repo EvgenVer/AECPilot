@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/shared/src/model-search-text.test.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -9,13 +9,6 @@ import { describe, expect, it } from 'vitest'
 
 import { fuzzyRank } from './fuzzy'
 import { modelSearchText } from './model-search-text'
-
-describe('modelSearchText', () => {
-  it('keeps ordinary model ids unchanged', () => {
-    expect(modelSearchText('kimi-k2.6')).toBe('kimi-k2.6')
-    expect(modelSearchText('glm-5.2')).toBe('glm-5.2')
-  })
-})
 
 describe('model picker search with aliases', () => {
   const models = ['kimi-k2.6', 'kimi-k2.5', 'k3', 'kimi-for-coding']

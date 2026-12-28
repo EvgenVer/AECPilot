@@ -111,7 +111,7 @@ test('15.2.1 щелчок по фишке открывает документ н
   // перестала отвечать» — D-111).
   await clearNotifications(page)
   // Вьюер живёт в правой панели на вкладке Vault — как в блоках 16–21.
-  const vaultTab = page.getByRole('tab', { name: /Vault/ })
+  const vaultTab = page.getByRole('tab', { name: /Файлы проекта/ })
   if ((await vaultTab.count()) > 0 && (await vaultTab.getAttribute('aria-selected')) !== 'true')
     await vaultTab.click()
   const showRight = page.getByRole('button', { name: /Показать правую панель|Show right sidebar/ })

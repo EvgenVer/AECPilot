@@ -126,7 +126,7 @@ function row(page: Page, title: string): Locator {
 test('3.6.1 «Показать в проводнике»: настоящий проводник открыт на папке и выделил файл', async () => {
   test.skip(locked(), LOCKED_REASON)
   const page = await ui()
-  const vaultTab = page.getByRole('tab', { name: /Vault/ })
+  const vaultTab = page.getByRole('tab', { name: /Файлы проекта/ })
   await expect(vaultTab).toBeVisible({ timeout: 30000 })
   if ((await vaultTab.getAttribute('aria-selected')) !== 'true') await vaultTab.click()
 

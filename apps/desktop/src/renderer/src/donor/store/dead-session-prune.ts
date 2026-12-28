@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/dead-session-prune.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -32,9 +32,10 @@ import { mapPool } from '@/lib/pool'
 import { clearSessionDraft, isFreshDraftScope, stashedDraftScopes } from '@/store/composer'
 import { dropInterruptedSends, interruptedSendScopes } from '@/store/composer-outbox'
 import { $queuedPromptsBySession, clearQueuedPrompts } from '@/store/composer-queue'
-import { $pinnedSessionIds, unpinSession } from '@/store/layout'
-import { $activeGatewayProfile, $profiles, normalizeProfileKey } from '@/store/profile'
+import { $pinnedSessionIds, dropPinnedSession } from '@/store/layout'
+import { $profiles, normalizeProfileKey } from '@/store/profile'
 import { $sessions } from '@/store/session'
+import { isSessionNotFoundError } from '@/store/session-gone-latch'
 
 import { forgetPinSyncState } from './session-pin-sync'
 
@@ -66,14 +67,10 @@ let sweepTimer: ReturnType<typeof setTimeout> | undefined
 
 type Verdict = 'alive' | 'dead' | 'unknown'
 
-function isNotFoundError(error: unknown): boolean {
-  return /session not found/i.test(error instanceof Error ? error.message : String(error))
-}
-
 /**
- * A stored id is dead only if a by-id lookup 404s on the active profile AND on
- * every named profile. The active-scope probe covers single-profile installs;
- * named-profile probes rule out sessions living on another profile.
+ * A stored id is dead only if a by-id lookup 404s unscoped AND on every named
+ * profile. The unscoped probe reads the gateway's launch profile, which need not
+ * be the active one, so the active profile is asked by name like the rest.
  *
  * Completeness assumption: `$profiles` is the same profile list the UI uses to
  * route and resolve sessions (resolveStoredSession, the picker). A session on
@@ -83,8 +80,6 @@ function isNotFoundError(error: unknown): boolean {
  * dead: another profile we can't rule out might own the id.
  */
 async function sessionVerdict(id: string): Promise<Verdict> {
-  const activeKey = normalizeProfileKey($activeGatewayProfile.get())
-
   // No known profiles → another profile we can't rule out might own the id.
   // Skip the probe entirely; there is nothing to gain from a lone unscoped hit.
   if ($profiles.get().length === 0) {
@@ -96,34 +91,27 @@ async function sessionVerdict(id: string): Promise<Verdict> {
 
     return 'alive'
   } catch (error) {
-    if (!isNotFoundError(error)) {
+    if (!isSessionNotFoundError(error)) {
       return 'unknown'
     }
   }
 
   const knownProfiles = [...new Set($profiles.get().map(profile => normalizeProfileKey(profile.name)))]
 
-  // Without the profile list we can't rule out another profile — defer rather
-  // than risk pruning a session that lives elsewhere.
-  const otherProfiles = knownProfiles.filter(key => key !== activeKey)
-
-  if (knownProfiles.length === 0) {
-    return 'unknown'
-  }
-
-  for (const profile of otherProfiles) {
+  for (const profile of knownProfiles) {
     try {
       await getSession(id, profile)
 
       return 'alive'
     } catch (error) {
-      if (!isNotFoundError(error)) {
+      if (!isSessionNotFoundError(error)) {
         return 'unknown'
       }
     }
   }
 
-  return 'dead'
+  // A connection change can empty the list while a lookup is pending; those 404s prove nothing.
+  return $profiles.get().length === 0 ? 'unknown' : 'dead'
 }
 
 /** Stored ids no loaded sidebar row covers — the only ids that can be dead. */
@@ -192,7 +180,7 @@ function dropDeadId(id: string): void {
   // re-PATCH the dead id (a fresh 404 on every boot — the noise we're removing).
   if ($pinnedSessionIds.get().includes(id)) {
     forgetPinSyncState(id)
-    unpinSession(id)
+    dropPinnedSession(id)
   }
 
   // No-ops for surfaces that don't hold the id — the guards also skip the

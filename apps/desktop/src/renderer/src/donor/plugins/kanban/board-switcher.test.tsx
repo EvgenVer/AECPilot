@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/kanban/board-switcher.test.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -82,16 +82,6 @@ const tabNames = () =>
 const tab = (name: string) => within(screen.getByRole('group', { name: 'Pinned boards' })).getByRole('button', { name })
 
 describe('board switcher', () => {
-  // The rename and settings dialogs stay mounted while closed, so they render
-  // with a null board on every pass. Reading the slug inside their mutation
-  // callback used to crash the whole contribution, because the React Compiler
-  // lifts a callback's property reads into its render-time dependency check.
-  it('renders while its dialogs are closed', async () => {
-    mount()
-
-    expect(await screen.findByText('Shipping')).toBeTruthy()
-  })
-
   it('pins boards as tabs that switch, reorder without switching, and survive a reload', async () => {
     const storage = bindPersistence()
     const view = mount()

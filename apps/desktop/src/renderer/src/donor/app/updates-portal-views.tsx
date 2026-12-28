@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/updates-portal-views.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -112,11 +112,11 @@ export function PortalUpdatePitch(props: PortalUpdatePitchProps) {
       {more > 0 && <p className="discovery-welcome-footnote">{t.updates.moreChanges(more)}</p>}
       {preflight}
       <div className="discovery-welcome-actions">
-        <Button className="discovery-welcome-action" disabled={installDisabled} onClick={onInstall}>
-          {installLabel}
-        </Button>
         <Button className="discovery-welcome-action" onClick={onLater} variant="secondary">
           {t.updates.maybeLater}
+        </Button>
+        <Button className="discovery-welcome-action" disabled={installDisabled} onClick={onInstall}>
+          {installLabel}
         </Button>
       </div>
       {notesUrl && (

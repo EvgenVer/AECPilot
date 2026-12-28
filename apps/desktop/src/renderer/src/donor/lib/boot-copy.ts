@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/boot-copy.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
@@ -20,6 +20,14 @@ import { hostHas } from '@/lib/host-capabilities'
  * Read per call (never cached): the browser bridge writes the host marker after some modules
  * evaluate, so `hostHas` must be asked at the moment the step is produced.
  */
+
+/** Main can only send text across invoke(). Translate the cooldown line alone:
+ *  the gateway's own reason and recovery instructions follow it verbatim. */
+export function sshAttachMessage(message: string): string {
+  return message.replace(/^Retry paused for (\d+) s\.(?=\n)/, (_, seconds) =>
+    translateNow('settings.gateway.sshRetryPaused', Number(seconds))
+  )
+}
 
 type BootStepKey = 'startingDesktopConnection' | 'startingHermesDesktop'
 

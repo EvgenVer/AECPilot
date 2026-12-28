@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/es_plugin_update.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -28,6 +28,8 @@ export const esPluginUpdate: PluginUpdateTranslations = {
   },
   updateToPin: (sha: string) => `Actualizar a ${sha}`,
   updateFailed: (name: string) => `No se pudo actualizar ${name}`,
+  updateDesktopHalfFailed: (name: string, reason: string) =>
+    `${name} se actualizó en Hermes, pero su página en esta app no: ${reason}`,
   updated: (name: string) =>
     `${name} se actualizó al commit fijado actual del catálogo. Reinicia el gateway para aplicarlo.`,
   updateConsentTitle: (name: string) => `${name} pide más`,

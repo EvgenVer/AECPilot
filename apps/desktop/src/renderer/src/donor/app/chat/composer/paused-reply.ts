@@ -1,11 +1,18 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/paused-reply.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import type { BackendTransitionKind } from '@/store/backend-transition'
+
 import type { ComposerBusyAction } from './busy-submit-state'
+
+// A lost socket can pause a reply too. Only a planned restart can promise
+// to hold a send while the machine is unreachable.
+export const queueableReplyPause = (paused: boolean, unusable: boolean, transition: BackendTransitionKind | null) =>
+  paused && (!unusable || transition === 'restarting')
 
 /*
  * A reply paused for its automatic continuation (store/paused-replies.ts) holds a send in the chat's

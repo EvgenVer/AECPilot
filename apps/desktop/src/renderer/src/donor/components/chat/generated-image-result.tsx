@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/chat/generated-image-result.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
@@ -15,7 +15,7 @@ import { type FC, useState } from 'react'
 import { useSessionView } from '@/app/chat/session-view'
 import { resolveSessionOwner } from '@/app/session/hooks/use-session-actions/utils'
 import { DiffusionCanvas } from '@/components/chat/image-generation-placeholder'
-import { ImageActionButton, ImageLightbox } from '@/components/chat/zoomable-image'
+import { ImageActionButton, ImageLightbox, ShowImageInFolder } from '@/components/chat/zoomable-image'
 import { useImageDownload } from '@/hooks/use-image-download'
 import { useMediaImage } from '@/hooks/use-media-image'
 import { useI18n } from '@/i18n'
@@ -169,11 +169,13 @@ export const GeneratedImage: FC<{ aspectRatio?: string; result?: unknown }> = ({
         {loaded && src && (
           <ImageActionButton className="group-hover/image:opacity-100" copy={copy} onClick={download} saving={saving} />
         )}
+        {loaded && image && <ShowImageInFolder className="group-hover/image:opacity-100" path={image} />}
       </span>
       {src && (
         <ImageLightbox
           alt={aecLit('Generated image')}
           copy={copy}
+          filePath={image ?? undefined}
           onClick={download}
           onOpenChange={open => setLightboxOpen(open ? media.key : null)}
           open={lightboxOpen === media.key}

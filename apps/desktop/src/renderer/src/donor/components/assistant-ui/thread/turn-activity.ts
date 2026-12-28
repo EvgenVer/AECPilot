@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/thread/turn-activity.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -85,6 +85,56 @@ export function toolNarratesWait(content: readonly ActivityPart[]): boolean {
   return content.some(
     part => part.type === 'tool-call' && !settled(part) && !isSilentTool(part.toolName ?? '') && !isQuestionCard(part)
   )
+}
+
+export interface ActivityMessage {
+  content: readonly ActivityPart[]
+  metadata?: { custom?: Record<string, unknown> }
+  role: string
+  status?: { type: string }
+}
+
+const NO_PARTS: readonly ActivityPart[] = []
+
+/**
+ * The reply the row at the tail speaks for, or undefined when the tail stands for a reply still to come.
+ *
+ * A notice landing mid-turn (a self-improvement review, a steer) goes under the reply, and the runtime then
+ * appends an empty reply under the notice. The work is still the one above it, unless that reply had already
+ * finished: the notice then came between turns.
+ */
+export function tailReply<M extends ActivityMessage>(messages: readonly M[]): M | undefined {
+  const tail = messages.at(-1)
+
+  if (!tail || tail.content.length > 0 || messages.at(-2)?.role !== 'system') {
+    return tail?.content.length ? tail : undefined
+  }
+
+  const above = messages.findLast((message, index) => index < messages.length - 1 && message.role !== 'system')
+  const open = above?.status?.type === 'running' || above?.metadata?.custom?.interim === true
+
+  return above?.role === 'assistant' && open ? above : undefined
+}
+
+export const tailContent = (messages: readonly ActivityMessage[]): readonly ActivityPart[] =>
+  tailReply(messages)?.content ?? NO_PARTS
+
+/**
+ * The tools of the last reply with anything in it, for the empty reply drawn under a message sent mid-turn:
+ * whether one still runs above, else when the last one ended (epoch ms, 0 for none).
+ */
+export function toolsAbove(messages: readonly ActivityMessage[]): 'running' | number {
+  const reply = messages.findLast(message => message.role === 'assistant' && message.content.length > 0)
+
+  if (!reply) {
+    return 0
+  }
+
+  if (reply.status?.type === 'running' && toolNarratesWait(reply.content)) {
+    return 'running'
+  }
+
+  return Math.max(0, ...reply.content.map(part => (part.type === 'tool-call' ? (part.completedAt ?? 0) * 1000 : 0)))
 }
 
 /** Seconds before initial TTFT clarifies that we are waiting for the first token. */

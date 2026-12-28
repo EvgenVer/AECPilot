@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/agent-settings/directory.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
@@ -22,6 +22,7 @@ import { ErrorState } from '@/components/ui/error-state'
 import { SearchField } from '@/components/ui/search-field'
 import { useI18n } from '@/i18n'
 import { ChevronDown } from '@/lib/icons'
+import { qualifiedAgentLabel } from '@/lib/machine-label'
 import { $lastRoster } from '@/plugins/hermes-bots/data'
 import { useBots } from '@/plugins/hermes-bots/i18n'
 import type { RosterRow } from '@/plugins/hermes-bots/types'
@@ -148,7 +149,7 @@ function AgentRows({ agents, isDefault, selected }: AgentRowsProps) {
       <PageSidebarCaption>{t.agents.agentsCount(agents.length)}</PageSidebarCaption>
       {agents.map(agent => (
         <PageSidebarRow
-          aria-label={`${agent.label} · ${agent.gateway}`}
+          aria-label={qualifiedAgentLabel(agent.label, agent.gateway)}
           current={selected?.(agent)}
           key={agent.id}
           onClick={() => navigate(agentTabHref(agent, search))}
@@ -212,7 +213,7 @@ function AgentDirectoryGrid({ agents, isDefault, onNewSection }: AgentDirectoryG
 
           const card = (
             <button
-              aria-label={`${agent.label} · ${agent.gateway}`}
+              aria-label={qualifiedAgentLabel(agent.label, agent.gateway)}
               className="agent-directory-card"
               draggable={onNewSection ? true : undefined}
               key={agent.id}
@@ -466,7 +467,7 @@ export function AgentDirectory({ onClose }: { onClose: () => void }) {
                 </div>
                 <button
                   className="agent-directory-settings-link"
-                  onClick={() => navigate(`${SETTINGS_ROUTE}?tab=billing`)}
+                  onClick={() => navigate(`${SETTINGS_ROUTE}?tab=providers`)}
                   type="button"
                 >
                   {aecLit('Open in Settings')}

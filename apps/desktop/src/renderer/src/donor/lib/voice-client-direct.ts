@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/voice-client-direct.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -68,8 +68,15 @@ interface RelayConfig {
 export interface VoiceClientConfig {
   /** `streaming`: the host serves live dictation over /api/audio/transcribe-stream (stt.streaming).
    *  `streaming_conversation`: the same wire serves Voice Chat turns (voice.streaming_stt). */
-  stt: (DirectSttConfig | RelayConfig) & { streaming?: boolean; streaming_conversation?: boolean }
-  tts: DirectTtsConfig | RelayConfig
+  stt: (DirectSttConfig | RelayConfig) & {
+    /** No live wire, but the host re-transcribes the take for display-only live words (preview.py). */
+    preview?: boolean
+    preview_conversation?: boolean
+    streaming?: boolean
+    streaming_conversation?: boolean
+  }
+  /** `available`: the agent can speak at all (its text_to_speech check); absent on older backends. */
+  tts: (DirectTtsConfig | RelayConfig) & { available?: boolean }
 }
 
 // ---------------------------------------------------------------------------

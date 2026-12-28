@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/types_onboarding.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -61,6 +61,8 @@ export interface OnboardingTranslations {
   reopenVerification: string
   copy: string
   defaultModel: string
+  defaultReadyDesc: string
+  defaultUnchangedDesc: string
   freeTier: string
   pro: string
   free: string
@@ -68,4 +70,30 @@ export interface OnboardingTranslations {
   change: string
   startChatting: string
   docs: (provider: string) => string
+  cliSignIn: {
+    intro: string
+    runYourself: string
+    starting: string
+    opened: string
+    startButton: string
+    rowSubtitle: string
+    codeLabel: string
+    codePlaceholder: string
+    reopen: string
+    waiting: string
+    accountAddedTitle: string
+    signedInAgainTitle: string
+    accountAdded: (provider: string) => string
+    signedInAgain: (provider: string) => string
+    accountsTitle: string
+    accountsIntro: string
+    addAccount: (provider: string) => string
+    stateActive: string
+    stateReady: string
+    stateSignedOut: string
+    stateRateLimited: (time: string) => string
+    signInAgain: string
+    remove: (label: string) => string
+    removeDetail: string
+  }
 }

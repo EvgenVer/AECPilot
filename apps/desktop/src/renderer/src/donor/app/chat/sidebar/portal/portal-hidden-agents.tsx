@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/portal/portal-hidden-agents.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -13,6 +13,7 @@ import { RowButton } from '@/components/ui/row-button'
 import type { SessionInfo } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { ChevronDown, ChevronRight, EyeOff } from '@/lib/icons'
+import { qualifiedAgentLabel } from '@/lib/machine-label'
 import { coarseElapsed } from '@/lib/time'
 import { $hiddenSidebarAgentsExpanded, setSidebarAgentHidden } from '@/store/agent-sidebar-preferences'
 
@@ -114,7 +115,7 @@ export function PortalHiddenAgents({ agents, allAgents, allSessions, onResumeSes
                 />
                 {status && <AttentionDot attention={status} />}
                 <Button
-                  aria-label={`${c.show}: ${agent.label} · ${agent.gateway}`}
+                  aria-label={`${c.show}: ${qualifiedAgentLabel(agent.label, agent.gateway)}`}
                   className="portal-hidden-show"
                   onClick={() => setSidebarAgentHidden(agentOwner(agent), false)}
                   size="sm"

@@ -6,6 +6,21 @@
 // Order follows their tree. `donor-literals.test.ts` fails on a wrapped string
 // without a pair here and on a new unwrapped one.
 export const DONOR_LITERALS_RU: Record<string, string> = {
+  // Completion sounds
+  'Two-note comfort': 'Две ноты',
+  'Glass ping': 'Стеклянный звон',
+  'Soft marimba': 'Мягкая маримба',
+  'Tri-tone message': 'Три тона',
+  'Airy whoosh': 'Лёгкий шорох',
+  'Discovery cluster': 'Россыпь нот',
+  'Systems online': 'Системы в строю',
+  'IBM terminal': 'Старый терминал',
+  'Modem chirp': 'Щебет модема',
+  'Wind chimes': 'Музыка ветра',
+  'Singing bowl': 'Поющая чаша',
+  'Harp lift': 'Перебор арфы',
+  'Sonar ping': 'Сигнал эхолота',
+  'Music box': 'Музыкальная шкатулка',
   // Agents
   'Your agents': 'Ваши агенты',
   'All agents': 'Все агенты',
@@ -316,7 +331,6 @@ export const DONOR_LITERALS_RU: Record<string, string> = {
   '{0} {1} in terminal': '{0} {1} в терминале',
   'unexpected flow: {0}': 'неожиданный способ входа: {0}',
   'Sign-in timed out': 'Время на вход истекло',
-  'MoA presets': 'Наборы моделей (MoA)',
   'Could not save the max attachment size': 'Не удалось сохранить наибольший размер вложения',
 
   // Theme descriptions (names stay as they are)
@@ -372,6 +386,11 @@ export const DONOR_LITERALS_RU: Record<string, string> = {
   '{0}\n\n… {1} more characters truncated — use Copy for the full output.':
     '{0}\n\n… ещё символов: {1}. Весь вывод — по кнопке «Копировать».',
   '{0}ms': '{0} мс',
+  '{0}s': '{0} с',
+  '{0}m': '{0} мин',
+  '{0}m {1}s': '{0} мин {1} с',
+  '{0}h': '{0} ч',
+  '{0}h {1}m': '{0} ч {1} мин',
   '{0}\nTop controls: {1}': '{0}\nОсновные элементы: {1}',
   'Tool returned an error.': 'Инструмент вернул ошибку.',
   'Tool returned success=false.': 'Инструмент сообщил о неудаче.',
@@ -489,5 +508,24 @@ export const DONOR_LITERALS_RU: Record<string, string> = {
   'Hooks, wake triggers and session automation':
     'Обработчики событий, запуск по сигналу и автоматизация чатов',
   'Model and inference providers': 'Поставщики моделей',
-  'Plugins that span several areas': 'Плагины сразу для нескольких областей'
+  'Plugins that span several areas': 'Плагины сразу для нескольких областей',
+  // v1.1.2 (T147)
+  'Delivery unconfirmed. Check the chat before sending again.':
+    'Доставка не подтверждена. Проверьте чат, прежде чем отправлять снова.',
+  'Cron delivery: {0}': 'Регулярная задача: {0}',
+  'Cronjob "{0}" output': 'Результат регулярной задачи «{0}»',
+  'Could not update project sharing': 'Не удалось изменить общий доступ к проекту',
+  'Could not reach {0} to verify sign-in. Click Refresh to retry.':
+    'Не удалось связаться с {0}, чтобы проверить вход. Нажмите «Обновить», чтобы повторить.',
+  '{0} sign-in expired. Sign in again, then click Refresh.':
+    'Вход в {0} истёк. Войдите снова и нажмите «Обновить».',
+  'Sign in': 'Войти',
+  'Refreshing…': 'Обновляем…',
+  File: 'Файл',
+  Image: 'Изображение',
+  Audio: 'Аудио',
+  Video: 'Видео',
+  Refresh: 'Обновить',
+  '{0} verification unavailable': '{0}: проверить вход не удалось',
+  '{0} sign-in expired': '{0}: вход истёк'
 }

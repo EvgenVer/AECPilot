@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/contrib/registry.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -17,6 +17,22 @@ export const $registryVersion = atom(0)
 type Listener = () => void
 
 const EMPTY: readonly Contribution[] = Object.freeze([])
+
+const byId = new WeakMap<readonly Contribution[], Map<string, Contribution>>()
+
+/** The contribution called `id` in a `getArea` / `useContributions` snapshot. A snapshot never
+ *  changes in place, so its index lives exactly as long as it does. Per-pane loops must use this
+ *  rather than `.find`: a scan inside a scan made each tab switch slower with every open tab. */
+export function contributionById(snapshot: readonly Contribution[], id: string): Contribution | undefined {
+  let index = byId.get(snapshot)
+
+  if (!index) {
+    index = new Map(snapshot.map(c => [c.id, c]))
+    byId.set(snapshot, index)
+  }
+
+  return index.get(id)
+}
 
 /**
  * The one registry every area reads from. Keyed by namespaced area id so the
@@ -39,10 +55,15 @@ const EMPTY: readonly Contribution[] = Object.freeze([])
  * reactive `when`.
  */
 class ContributionRegistry {
+  private registrationKeys = new WeakMap<Contribution, number>()
+  private nextKey = 0
   private byArea = new Map<string, Contribution[]>()
   private snapshot = new Map<string, readonly Contribution[]>()
   private areaListeners = new Map<string, Set<Listener>>()
   private globalListeners = new Set<Listener>()
+
+  /** A fresh lifetime even when a caller re-registers the same object in one React batch. */
+  registrationKey = (c: Contribution) => this.registrationKeys.get(c)
 
   /** Register one contribution. Returns a disposer that removes it. */
   register = (c: Contribution): (() => void) => this.registerMany([c])
@@ -120,6 +141,7 @@ class ContributionRegistry {
 
   /** Insert/replace an entry without notifying (batchable). */
   private put(c: Contribution) {
+    this.registrationKeys.set(c, ++this.nextKey)
     const list = this.byArea.get(c.area) ?? []
     this.byArea.set(c.area, [...list.filter(e => e.id !== c.id), c])
   }

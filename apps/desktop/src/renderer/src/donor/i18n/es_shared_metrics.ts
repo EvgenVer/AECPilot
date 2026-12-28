@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/es_shared_metrics.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -12,8 +12,8 @@ export const esSharedMetrics = {
     'Hermes puede contar cómo lo usas: duración de las sesiones, qué modelos y herramientas se ejecutan y cuándo algo falla. Nunca registra tus mensajes, archivos, rutas ni textos de error.',
   whatIsCollected: 'Qué se cuenta',
   collectedActivity: 'Sesiones: duración, resultado, tipo de error, tiempo activo por día',
-  collectedModels: 'Modelos: cuáles, totales de tokens',
-  collectedNames: 'Funciones: herramientas integradas, comandos y áreas de la app usados, ajustes cambiados o desactivados',
+  collectedModels: 'Modelos, totales de tokens, rutas de Welcome o Portal, reintentos y rutas alternativas. También: origen de las instalaciones, tareas interrumpidas y estado del envío de métricas',
+  collectedNames: 'Funciones: herramientas integradas, comandos y áreas de la app usados, ajustes cambiados o desactivados. Diseño diario: interfaz clásica o rediseñada, estilo guardado de la barra lateral y densidad de la interfaz y de la lista de sesiones (incluidos los valores predeterminados). Pruebas de funciones: una instalación nueva que comparte puede recibir una función nueva más tarde que otras, y se cuenta en qué mitad está',
   collectedMilestones:
     'Configuración: qué pasos se completaron, conexiones con proveedores, cuántos skills, plugins y tareas',
   collectedReliability:

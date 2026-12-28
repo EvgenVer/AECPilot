@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/webhooks-rest.test.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -24,12 +24,6 @@ describe('Webhook REST parity helpers', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     Reflect.deleteProperty(window, 'hermesDesktop')
-  })
-
-  it('encodes the name when deleting a subscription', async () => {
-    await deleteWebhook('my hook')
-
-    expect(api).toHaveBeenCalledWith(expect.objectContaining({ method: 'DELETE', path: '/api/webhooks/my%20hook' }))
   })
 
   it('routes an explicitly owned delete to that profile, not the ambient scope', async () => {

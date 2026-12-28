@@ -70,7 +70,7 @@ const LABEL = new Set([
 
 /** Names, paths and codes: the same in every language. */
 const NOT_PROSE =
-  /^(SOUL\.md|AECPilot( Market| \(default\))?|Claude Code|Codex|Ctrl K|Git Bash|Markdown|Git|OpenRouter|Fireworks AI|MoA:|HTML|SVG)$|^(CF-|@|hermes |~\/|https|every 1d|·|— SOUL|omnirouter)|^[^\s]+$(?<![A-Z][a-z]+)|SKILL\.md|\/Mtok|^(GPU|RAM|PR) /
+  /^(SOUL\.md|AECPilot( Market| \(default\))?|Claude Code|Codex|Ctrl K|Tab|Git Bash|Markdown|Git|OpenRouter|Fireworks AI|MoA:|HTML|SVG)$|^(CF-|@|hermes |~\/|https|every 1d|·|— SOUL|omnirouter)|^[^\s]+$(?<![A-Z][a-z]+)|SKILL\.md|\/Mtok|^(GPU|RAM|PR) /
 
 const isProse = (text: string): boolean => {
   const bare = text.replace(/\{\d+\}/g, '').trim()

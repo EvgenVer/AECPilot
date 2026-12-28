@@ -1,13 +1,14 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/chat-header.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 import { useStore } from '@nanostores/react'
+import { type CSSProperties, useContext } from 'react'
 
 import { ChatHeaderIdentitySlot } from '@/components/chat-header-identity-slot'
 import { NEW_SESSION_TITLE, sessionTitle } from '@/lib/chat-runtime'
@@ -19,7 +20,12 @@ import { $botChatScopes, type SessionTileWorkspaceScope } from '@/store/session-
 import { isAuxiliaryWindow } from '@/store/windows'
 import type { SessionInfo } from '@/types/hermes'
 
-import { titlebarHeaderBaseClass, titlebarHeaderShadowClass, titlebarHeaderTitleClass } from '../shell/titlebar'
+import {
+  titlebarHeaderBaseClass,
+  titlebarHeaderShadowClass,
+  titlebarHeaderTitleClass,
+  TitlebarToolsWidthContext
+} from '../shell/titlebar'
 
 import { ProfileTag } from './profile-tag'
 import { SessionActionsMenu } from './sidebar/session-actions-menu'
@@ -75,6 +81,7 @@ export function ChatHeader({
   const botChatScopes = useStore($botChatScopes)
   const pinnedSessionIds = useStore($pinnedSessionIds)
   const profiles = useStore($profiles)
+  const titlebarToolsWidth = useContext(TitlebarToolsWidthContext)
 
   const activeStoredSession =
     ((selectedSessionId || activeSessionId) &&
@@ -106,7 +113,10 @@ export function ChatHeader({
   const identitySessionId = activeStoredSession?.id || selectedSessionId || activeSessionId || ''
 
   return (
-    <header className={cn(titlebarHeaderBaseClass, isRoutedSessionView && titlebarHeaderShadowClass)}>
+    <header
+      className={cn(titlebarHeaderBaseClass, isRoutedSessionView && titlebarHeaderShadowClass)}
+      style={titlebarToolsWidth ? ({ '--titlebar-tools-width': titlebarToolsWidth } as CSSProperties) : undefined}
+    >
       <div
         className={cn(titlebarHeaderTitleClass, showProfileTag && 'flex items-center')}
         style={{

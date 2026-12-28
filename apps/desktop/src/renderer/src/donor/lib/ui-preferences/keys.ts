@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/ui-preferences/keys.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -33,6 +33,7 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'hermes-desktop-user-themes-v1',
   'hermes.desktop.backdrop.v1',
   'hermes.desktop.chat-text-scale.v1',
+  'hermes.desktop.edgeHoverReveal.v1',
   'hermes.desktop.interfaceMode.v1',
   'hermes.desktop.portalAccent.v1',
   'hermes.desktop.portalArtwork.v1',
@@ -73,6 +74,7 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   // Shell, panes and behaviour.
   'hermes.desktop.alwaysExternalLinks.v1',
   'hermes.desktop.capabilities.catalogCardView',
+  'hermes.desktop.composerAutopredict.v1',
   'hermes.desktop.composerPopout.enabled',
   'hermes.desktop.composerPopout.gesturesEnabled',
   'hermes.desktop.files.showIgnored',
@@ -94,6 +96,7 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   // Sound and media.
   'hermes.desktop.autoSpeakReplies',
   'hermes.desktop.completionSoundVariantId',
+  'hermes.desktop.completionSoundVolume',
   'hermes.desktop.hapticsMuted',
   'hermes.desktop.videoPlaybackSpeed',
   // Model picker.

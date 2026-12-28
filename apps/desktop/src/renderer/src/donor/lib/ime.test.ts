@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/ime.test.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -10,16 +10,8 @@ import { describe, expect, it } from 'vitest'
 import { isImeComposing, isSubmitEnter } from './ime'
 
 describe('isImeComposing', () => {
-  it('detects composition via nativeEvent.isComposing (React events)', () => {
-    expect(isImeComposing({ key: 'Enter', nativeEvent: { isComposing: true } })).toBe(true)
-  })
-
   it('detects composition via isComposing on the event itself (DOM events)', () => {
     expect(isImeComposing({ isComposing: true, key: 'Enter' })).toBe(true)
-  })
-
-  it('detects the legacy 229 keyCode on nativeEvent', () => {
-    expect(isImeComposing({ key: 'Enter', nativeEvent: { keyCode: 229 } })).toBe(true)
   })
 
   it('detects the legacy 229 keyCode on a DOM event', () => {

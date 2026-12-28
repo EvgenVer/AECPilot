@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/roster-pane-toolbar.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -18,7 +18,7 @@ import {
   Tip
 } from '@hermes/plugin-sdk'
 
-import { connectionName, groupSelectionElsewhere, seatableGroupBots, useGroupCapability } from './canonical-group-capabilities'
+import { seatableGroupBots, useGroupCapability } from './canonical-group-capabilities'
 import { botSourceStatus } from './data'
 import type { useBots } from './i18n'
 import { setActivityToasts } from './roster-actions'
@@ -28,35 +28,21 @@ import type { RosterActivityFilter, RosterKindFilter, RosterRow } from './types'
 
 interface NewGroupChatItemProps {
   label: string
-  /** The dialog's "these bots all live on <connection>" note. */
-  elsewhereNote: (connection: string) => string
   onSelect: () => void
   roster: RosterRow[]
 }
 
 /** Mounted only while the menu is open, so the capability read happens on
  *  demand. Offered only when the dialog it opens can create a room: two
- *  seatable bots by the same predicate the dialog's picker uses, and not all of
- *  them on ONE other connection (every selection there is refused, so the item
- *  says why instead of opening a dead Create button). */
-function NewGroupChatItem({ elsewhereNote, label, onSelect, roster }: NewGroupChatItemProps) {
+ *  seatable bots by the same predicate the dialog's picker uses. */
+function NewGroupChatItem({ label, onSelect, roster }: NewGroupChatItemProps) {
   const { connectionId, mode, seatable } = useGroupCapability(true)
   const seatableBots = seatableGroupBots(roster, { connectionId, mode, seatable })
-  const elsewhere = mode === 'canonical' && groupSelectionElsewhere(seatableBots, connectionId)
 
   return (
-    <DropdownMenuItem disabled={seatableBots.length < 2 || elsewhere} onSelect={onSelect}>
+    <DropdownMenuItem disabled={seatableBots.length < 2} onSelect={onSelect}>
       <Codicon className="mr-1.5" name="organization" />
-      {elsewhere ? (
-        <span className="grid gap-0.5">
-          <span>{label}</span>
-          <span className="text-xs text-(--ui-text-secondary)" role="note">
-            {elsewhereNote(connectionName(seatableBots[0]))}
-          </span>
-        </span>
-      ) : (
-        label
-      )}
+      {label}
     </DropdownMenuItem>
   )
 }
@@ -147,7 +133,6 @@ export function renderRosterToolbar({
                 {b.bot.newTitle}
               </DropdownMenuItem>
               <NewGroupChatItem
-                elsewhereNote={b.crossGateway.selectionElsewhere}
                 label={b.group.newTitle}
                 onSelect={() => setGroupCreateOpen(true)}
                 roster={roster}

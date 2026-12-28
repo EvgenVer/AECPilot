@@ -5,6 +5,7 @@ import {
   app,
   BrowserWindow,
   clipboard,
+  desktopCapturer,
   dialog,
   ipcMain,
   nativeTheme,
@@ -108,6 +109,7 @@ import {
 } from './windows-pure'
 import { projectFenceRoots } from './project-fence'
 import { isNetworkPath, locateDocument } from './document-locate-pure'
+import { findNamedFile } from './named-file'
 import { startVaultWatch, type VaultWatch } from './vault-watch'
 import {
   openWorkbench,
@@ -181,6 +183,7 @@ import {
   setProjectSkillsTrust
 } from './project-skills'
 import { hideQuickEntry, registerQuickEntry, unregisterQuickEntry } from './quick-entry'
+import { createWindowShots } from './window-shots'
 import { loadAgentLanguage, saveAgentLanguage } from './agent-language'
 import { loadUiLanguage, registerUiLanguageIpc } from './ui-language'
 import { applySoulLanguage, soulLanguageLine } from './agent-language-pure'
@@ -194,6 +197,11 @@ import {
   setKeepAwakeMode
 } from './keep-awake'
 import { parseKeepAwakeMode } from './keep-awake-pure'
+import {
+  createCrashRecoveryTracker,
+  createReloadBudget,
+  fileRunStateStore
+} from './crash-recovery-notice'
 import { applyZoom, installZoomShortcuts, setZoomPercent, zoomPercent } from './zoom'
 import { levelForPercent } from './zoom-pure'
 import { resolveArtifactPath } from './artifact-files-pure'
@@ -293,6 +301,7 @@ import {
   checkRpcAction,
   checkRpcCall,
   classifyEnvWrite,
+  exportedReportPath,
   describeRpcFailure,
   explainProfileDeleteFailure,
   guardBackupArchiveAccess,
@@ -1939,6 +1948,14 @@ function applyCoreOptOuts(homeDir: string): void {
   applyConfigMerge(homeDir, 'browser', 'the real-profile browser off (HX36)', (text) =>
     forceSectionScalar(text, 'browser', 'use_real_profile', false)
   )
+  // Task T149: the core writes the reason of a consent request, its command descriptions and its
+  // errors in `display.language`, English when it is unset. Always the window's language: the
+  // person chooses it in the window, not in this file. A switch reaches the core at its next
+  // start (it reads the value once).
+  const uiLanguage = loadUiLanguage()
+  applyConfigMerge(homeDir, 'display', 'the interface language', (text) =>
+    forceSectionScalar(text, 'display', 'language', uiLanguage)
+  )
   // Задача 3G.10 (UR42): канбан, браузер и сейф — за поиском инструментов.
   // Ключ заменяет их умолчание целиком, поэтому оно внутри списка. Наш прежний
   // список (ядро 0.21.5) заменяется новым, свой список человека — нет (T20.5).
@@ -2483,6 +2500,28 @@ function createWindow(plan: WindowPlan = planAppWindow()): BrowserWindow {
     console.error(
       `aecpilot: renderer process gone (${details.reason}, exitCode ${details.exitCode})`
     )
+    // UR81: the window comes back by itself and says so once. A page that keeps dying is not
+    // reloaded for ever: the person is asked instead of being left with an empty window.
+    if (quitting || win.isDestroyed() || details.reason === 'clean-exit') return
+    crashRecovery.recordRendererGone(details.reason)
+    if (reloadBudget(details.reason) === 'reload') {
+      setImmediate(() => !quitting && !win.isDestroyed() && win.webContents.reload())
+      return
+    }
+    void dialog
+      .showMessageBox(win, {
+        type: 'error',
+        message: mainT('crash.message'),
+        detail: mainT('crash.detail'),
+        buttons: [mainT('crash.reload'), mainT('crash.close')],
+        defaultId: 0,
+        cancelId: 1
+      })
+      .then(({ response }) => {
+        if (win.isDestroyed()) return
+        if (response === 0) win.webContents.reload()
+        else win.destroy()
+      })
   })
 
   win.webContents.on('unresponsive', () => console.warn('aecpilot: renderer unresponsive'))
@@ -2498,6 +2537,9 @@ function createWindow(plan: WindowPlan = planAppWindow()): BrowserWindow {
     }
     if (shouldBlockDevtoolsKey(input, isDevtoolsBlocked())) event.preventDefault()
   })
+
+  // Windows ends the session without a `quit`: a shutdown is not a crash.
+  win.on('session-end', () => crashRecovery.markCleanExit())
 
   const primary =
     Object.keys(plan.query).length === 0 && (!trayPrimary || trayPrimary.isDestroyed())
@@ -2664,16 +2706,19 @@ ipcMain.handle('document:locate', async (_event, payload: unknown) => {
   const vaultPath = currentProject?.vaultPath
   if (!vaultPath) return { ok: false, error: mainT('chat.projectNotOpen') }
   const { target, baseDir } = (payload ?? {}) as { baseDir?: unknown; target?: unknown }
-  const resolved = resolveArtifactPath(
-    typeof baseDir === 'string' && baseDir !== '' ? baseDir : vaultPath,
-    target
-  )
-  if (!resolved.ok) return { ok: false, error: resolved.error }
   const sources = listProjectSources(vaultPath).map((source) => ({
     roots: projectFenceRoots(source.root_path),
     sourceId: source.id
   }))
   const roots = projectFenceRoots(vaultPath)
+  // T159: which file the words name is decided by the disk (`named-file.ts`).
+  const resolved = await findNamedFile(
+    target,
+    [typeof baseDir === 'string' ? baseDir : undefined, vaultPath],
+    vaultPath,
+    (absPath) => locateDocument(absPath, roots, sources) !== null
+  )
+  if (!resolved.ok) return { ok: false, error: resolved.error }
   let located = locateDocument(resolved.absPath, roots, sources)
   // Сетевой путь вне проекта не трогаем на диске: realpath постучался бы на чужой
   // сервер SMB (ревью T84).
@@ -2683,6 +2728,23 @@ ipcMain.handle('document:locate', async (_event, payload: unknown) => {
   }
   return located ? { ok: true, ...located } : { ok: false, error: mainT('document.outside') }
 })
+
+/** A file of the open project itself, not of a connected source; judged by its real path. */
+async function isOwnProjectFile(value: string): Promise<boolean> {
+  const vaultPath = currentProject?.vaultPath
+  const resolved = resolveArtifactPath(vaultPath, value)
+  if (!vaultPath || !resolved.ok || isNetworkPath(resolved.absPath) !== isNetworkPath(vaultPath)) {
+    return false
+  }
+  const real = await fs.promises.realpath(resolved.absPath).catch(() => null)
+  if (!real) return false
+  const sources = listProjectSources(vaultPath).map((source) => ({
+    roots: projectFenceRoots(source.root_path),
+    sourceId: source.id
+  }))
+  const place = locateDocument(real, projectFenceRoots(vaultPath), sources)
+  return place !== null && place.sourceId === undefined && !/^\.aecpilot\//i.test(place.relPath)
+}
 
 // Задача 3E.25 (SPEC UR22, замечание D-75). Их панель перерисовывается сама,
 // когда файл на диске изменился, и ждёт для этого трёх членов моста. Решение,
@@ -2859,14 +2921,34 @@ ipcMain.handle('preview:watch-count', () => previewWatchCount())
 // что не начинается со `/`, — то есть на Windows ломает `D:\отчёт.html`.
 // Классификацию (текст / html / картинка / pdf) оставляем ИХ таблице: она у них
 // есть, и вторая такая же рядом разошлась бы с первой.
-ipcMain.handle('preview:resolve-target', (_event, payload: unknown) => {
+//
+// T159: the answer also says what is there (`kind`): their card tells «файла нет» from a
+// folder and from a file. With the core on another machine the disk here knows nothing, and
+// `unchecked` keeps their card as it was.
+ipcMain.handle('preview:resolve-target', async (_event, payload: unknown) => {
   const { target, baseDir } = (payload ?? {}) as { baseDir?: unknown; target?: unknown }
-  const root = typeof baseDir === 'string' && baseDir !== '' ? baseDir : currentProject?.vaultPath
-  const resolved = resolveArtifactPath(root, target)
+  const vaultPath = currentProject?.vaultPath
+  const base = typeof baseDir === 'string' && baseDir !== '' ? baseDir : undefined
+  if (filesAreRemote()) {
+    const resolved = resolveArtifactPath(base ?? vaultPath, target)
+    return resolved.ok
+      ? { ok: true, absPath: resolved.absPath, kind: 'unchecked' }
+      : { ok: false, error: resolved.error }
+  }
 
-  return resolved.ok
-    ? { ok: true, absPath: resolved.absPath }
-    : { ok: false, error: resolved.error }
+  const roots = vaultPath ? projectFenceRoots(vaultPath) : []
+  const sources = vaultPath
+    ? listProjectSources(vaultPath).map((source) => ({
+        roots: projectFenceRoots(source.root_path),
+        sourceId: source.id
+      }))
+    : []
+  return findNamedFile(
+    target,
+    [base, vaultPath],
+    vaultPath,
+    (absPath) => locateDocument(absPath, roots, sources) !== null
+  )
 })
 
 // --- Quick entry: the global-hotkey capture window (task 3.15) --------------
@@ -2878,7 +2960,11 @@ ipcMain.handle('preview:resolve-target', (_event, payload: unknown) => {
 
 /** A prompt into the project's chat — the current session, or a new one — through the
  *  same `prompt.submit` the composer uses (quick entry, T106 «Отправить выделенное агенту»). */
-async function submitToProjectChat(text: string, fresh: boolean): Promise<void> {
+async function submitToProjectChat(
+  text: string,
+  fresh: boolean,
+  picture?: { name: string; png: Buffer }
+): Promise<void> {
   if (!gateway) throw new Error(mainT('common.noGatewayLc'))
   if (fresh) await newSession()
   const activeSessionId = await ensureSession()
@@ -2898,17 +2984,58 @@ async function submitToProjectChat(text: string, fresh: boolean): Promise<void> 
       ...(sessionProfile ? { profile: sessionProfile } : {})
     })
   }
-  await gateway.request('prompt.submit', {
-    session_id: activeSessionId,
-    text,
-    ...(canonical ? { submission_id: randomUUID() } : {})
-  })
+  let attached = ''
+  if (picture) {
+    const reply = await gateway.request('image.attach_bytes', {
+      session_id: activeSessionId,
+      content_base64: picture.png.toString('base64'),
+      filename: 'window.png'
+    })
+    attached = String((reply as { path?: unknown } | null)?.path ?? '')
+  }
+  try {
+    await gateway.request('prompt.submit', {
+      session_id: activeSessionId,
+      text,
+      ...(canonical ? { submission_id: randomUUID() } : {})
+    })
+  } catch (error) {
+    // The core keeps an attached picture for the chat's next message, whatever it is about.
+    if (attached) {
+      await gateway
+        .request('image.detach', { session_id: activeSessionId, path: attached })
+        .catch(() => undefined)
+    }
+    throw error
+  }
 }
 
+// A picture of another program's window for the quick question (T150): only the capture
+// window may ask for one.
+const windowShots = createWindowShots({
+  sources: (size) =>
+    desktopCapturer.getSources({
+      types: ['window'],
+      thumbnailSize: size,
+      fetchWindowIcons: false
+    }),
+  ownIds: () => BrowserWindow.getAllWindows().map((win) => win.getMediaSourceId())
+})
+const fromQuickEntry = (event: Electron.IpcMainInvokeEvent): boolean =>
+  /[\\/]quick-entry\.html$/.test(new URL(event.sender.getURL()).pathname)
+
+ipcMain.handle('quick:windows', (event) => (fromQuickEntry(event) ? windowShots.list() : []))
+ipcMain.handle('quick:window-shot', (event, id: unknown) =>
+  fromQuickEntry(event) ? windowShots.capture(id) : { ok: false }
+)
+ipcMain.handle('quick:window-shot-drop', (event, id: unknown) => {
+  if (fromQuickEntry(event)) windowShots.release(id)
+})
+
 ipcMain.handle('quick:submit', async (_event, payload: unknown) => {
-  const { text, target } =
+  const { text, target, shotId } =
     typeof payload === 'object' && payload !== null
-      ? (payload as { text?: unknown; target?: unknown })
+      ? (payload as { text?: unknown; target?: unknown; shotId?: unknown })
       : {}
 
   if (typeof text !== 'string' || text.trim() === '')
@@ -2917,8 +3044,12 @@ ipcMain.handle('quick:submit', async (_event, payload: unknown) => {
   if (!gateway) return { ok: false, error: mainT('common.noGatewayLc') }
   if (!currentProject) return { ok: false, error: mainT('chat.projectNotOpen') }
 
+  const picture = shotId == null ? undefined : windowShots.read(shotId)
+  if (picture === null) return { ok: false, error: mainT('chat.windowShotGone') }
+
   try {
-    await submitToProjectChat(text, target === 'new')
+    await submitToProjectChat(text, target === 'new', picture)
+    windowShots.release(shotId)
     // The answer arrives in the main window, so bring it forward — otherwise a
     // prompt fired from another app looks like it went nowhere.
     for (const win of BrowserWindow.getAllWindows()) {
@@ -3887,6 +4018,13 @@ ipcMain.handle(
     )
     if (envWrite.action !== 'forward') return captureCredentialWrite(envWrite)
 
+    // UR80 (review T146): the core writes the exported files beside the report. Beside a file of
+    // a source, which is read-only, or outside the project it writes nothing.
+    const report = exportedReportPath(method, path, payload?.body)
+    if (report !== null && !filesAreRemote() && !(await isOwnProjectFile(report))) {
+      throw new Error(mainT('report.exportOutside'))
+    }
+
     // Task T90: a backup goes only into the profile's own folder (UR57), is never read back
     // through the core's file routes, and is made only where it can be saved — on this machine.
     guardBackupRequest(method, path, payload?.body)
@@ -4135,6 +4273,14 @@ let restartQueue: Promise<unknown> = Promise.resolve()
  *  between its stop and its new start, and `before-quit` must wait for it, not judge by
  *  `localGatewayActive()` at that moment. */
 let restartsPending = 0
+
+// UR81 (T150): an unclean last quit and a reloaded window are told to the person once.
+const crashRecovery = createCrashRecoveryTracker({
+  store: fileRunStateStore(() => app.getPath('userData')),
+  version: app.getVersion(),
+  log: (line) => console.log(`aecpilot: ${line}`)
+})
+const reloadBudget = createReloadBudget()
 
 function restartBackend(
   ...args: Parameters<typeof restartBackendNow>
@@ -5209,9 +5355,9 @@ ipcMain.handle('connection:probe', (_event, remoteUrl: unknown) =>
 // Задача T111: их запись в буфер обмена (`writeClipboard`). Главный процесс пишет в буфер
 // и тогда, когда документ потерял фокус (меню в портале), где `navigator.clipboard`
 // отказывает; «Копировать путь» их дерева зовёт только этот член.
-ipcMain.handle('clipboard:write-text', (_event, text: unknown) => {
+ipcMain.handle('clipboard:write-text', async (_event, text: unknown) => {
   if (typeof text !== 'string') return false
-  clipboard.writeText(text)
+  await clipboard.writeText(text)
   return true
 })
 
@@ -5340,6 +5486,13 @@ ipcMain.handle('log:reveal', async () => {
 })
 
 ipcMain.handle('log:recent', () => recentLogs())
+
+// Only the primary window says it; a second window must not consume the notice.
+ipcMain.handle('crash-notice:take', (event) =>
+  trayPrimary && !trayPrimary.isDestroyed() && event.sender === trayPrimary.webContents
+    ? crashRecovery.take()
+    : []
+)
 
 ipcMain.on('log:renderer-error', (_event, report: unknown) => logRendererError(report))
 
@@ -7124,6 +7277,8 @@ app
     // Задача 3.29. Первым делом: всё, что записано раньше, в журнал не попадёт,
     // а самое интересное происходит как раз на старте.
     console.log(`aecpilot: app log at ${installAppLog(app.getPath('logs'))}`)
+    // The server program has no window to say it in.
+    if (currentRole() !== 'server') crashRecovery.beginRun()
 
     // Задача 3.12: к какому ядру подключаться, решается ДО того, как что-то
     // запускается: в удалённом режиме свой процесс не поднимается вовсе.
@@ -7448,6 +7603,7 @@ let quitting = false
 // but not on a quit that hangs on the backend shutdown below — and a shortcut
 // still held by a closing app is a shortcut nobody else can take.
 app.on('will-quit', () => {
+  crashRecovery.markCleanExit()
   // Задача T83: локальная модель эмбеддингов не переживает приложение.
   localEmbeddings.stop()
   // Задача T90: несохранённая резервная копия (ключи открытым текстом) не остаётся в профиле.

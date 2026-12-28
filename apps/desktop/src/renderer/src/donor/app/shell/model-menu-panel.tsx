@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/shell/model-menu-panel.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -26,6 +26,7 @@ export { ModelMenuCloseContext } from './model-catalog-menu'
 export type { ModelSelection } from './use-model-menu-controller'
 
 interface ModelMenuPanelProps extends ModelMenuHostProps {
+  setupProfile?: string
   /** Drop the sticky composer pick so new chats follow Settings → Model. */
   onFollowDefaultModel?: () => void
 }
@@ -115,6 +116,7 @@ export function ModelMenuPanel({ onFollowDefaultModel, ...props }: ModelMenuPane
       profile={profile}
       request={requestGateway}
       sessionId={activeSessionId}
+      setupProfile={props.setupProfile}
     />
   )
 }

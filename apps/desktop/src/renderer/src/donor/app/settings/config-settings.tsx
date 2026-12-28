@@ -1,13 +1,14 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/config-settings.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] dropped the "Run onboarding again" row (`<OnboardingSettings />`) — it
  *       opens their onboarding chat, SPEC HX26
  *   [3] dropped the shared-metrics opt-ins (`<SharedMetricsSettings />`) — usage
  *       telemetry for Nous is SPEC HX31; the profile pins it off
+ *   [3] registered our `<ToolRulesSetting />` under the safety page (UR78)
  * (no other edits)
  */
 import { useStore } from '@nanostores/react'
@@ -47,10 +48,12 @@ import { $settingsRequestProfile } from '@/store/settings-scope'
 import { usePortalShell } from '@/store/shell-variant'
 import type { ConfigFieldSchema, HermesConfigRecord } from '@/types/hermes'
 
+import { ToolRulesSetting } from '../../../aec/settings/ToolRulesSetting'
 import { useAgentSettingsEditorCopy } from '../agent-settings/settings-copy'
 import { useAgentSettingsLayoutCopy } from '../agent-settings/settings-layout-copy'
 import { hermesConfigCacheWriter, hermesConfigKey, useHermesConfigRecord } from '../hooks/use-config-record'
 import { useOnProfileSwitch } from '../hooks/use-on-profile-switch'
+import { useSaveOnLeave } from '../hooks/use-save-on-leave'
 import { PanelEmpty } from '../overlays/panel'
 
 import { advancedSearchEntries as advancedSearchEntriesForPage } from './advanced-search'
@@ -107,8 +110,10 @@ import { settingsSubpages } from './subpages'
 import { useDeepLinkHighlight } from './use-deep-link-highlight'
 import { useSettingDeepLink } from './use-setting-deep-link'
 import { VoiceDesktopRows } from './voice-desktop-rows'
+import { useVoiceKindsCopy } from './voice-kinds-copy'
 
-// One display name per engine, on every surface and in every locale (brand names stay as-is).
+// One display name per engine, on every surface and in every locale (brand names stay as-is);
+// Auto and Voice Chat are words, so the picker swaps in their translated labels.
 const VOICE_MODE_LABELS = {
   auto: 'Auto',
   chained: 'Chained',
@@ -456,6 +461,38 @@ function renderUnifiedContextLength(
   return entry ? renderField(entry) : undefined
 }
 
+/** The model page's field sets: the agent page keeps the context window with the visible defaults. */
+function modelPageFields(
+  activeSectionId: string,
+  visibleFields: [string, ConfigFieldSchema][],
+  agentModel: boolean | undefined
+) {
+  const modelFields =
+    activeSectionId === 'model' ? visibleFields.filter(([key]) => !key.startsWith('delegation.')) : []
+  const contextFields = agentModel ? modelFields.filter(([key]) => key === 'model_context_length') : []
+  const mainFields = agentModel ? modelFields.filter(([key]) => key !== 'model_context_length') : modelFields
+  const trailingFields = visibleFields.filter(
+    field => !mainFields.includes(field) && !contextFields.includes(field)
+  )
+
+  return { contextFields, mainFields, trailingFields }
+}
+
+/** The context-window row above Advanced: the agent page's field, or the global model's own row. */
+function modelDefaultsExtra(
+  agentModel: boolean | undefined,
+  contextFields: [string, ConfigFieldSchema][],
+  unifiedGlobalModel: boolean,
+  fields: [string, ConfigFieldSchema][],
+  renderField: (entry: [string, ConfigFieldSchema]) => ReactNode
+) {
+  if (agentModel) {
+    return contextFields.length > 0 ? contextFields.map(renderField) : undefined
+  }
+
+  return renderUnifiedContextLength(unifiedGlobalModel, fields, renderField)
+}
+
 function ConfigSettingsInner({
   activeSectionId,
   subpage,
@@ -472,6 +509,7 @@ function ConfigSettingsInner({
   const redesign = usePortalShell()
   const compactAgent = redesign && agentLayout
   const agentCopy = useAgentSettingsEditorCopy()
+  const voiceKinds = useVoiceKindsCopy()
   const agentRows = useAgentSettingsLayoutCopy().rows
   const requestScope = useSettingsRequestScope(scopeProfile)
   const editsActiveAgent = useSettingsEditsActiveAgent(scopeProfile)
@@ -600,79 +638,88 @@ function ConfigSettingsInner({
     // scopeProfile is constant per mount (the inner component is keyed on it).
   }, [requestScope])
 
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- autosave bookkeeping refs, not an atom mirror
-  useEffect(() => {
+  /** Queue a save of the draft as it stands; nothing to do when every edit is already saved. */
+  const saveDraft = () => {
     const pending = draft.current
 
-    if (!config || !pending || saveVersion === 0) {
+    if (!pending || pending.version <= pending.savedVersion) {
       return
     }
 
-    const v = saveVersion
-    const snapshot = config
+    const v = pending.version
+    const snapshot = pending.config
 
-    const t = window.setTimeout(() => {
-      // Chained onto the queue (not fired directly) so an older save that's
-      // still awaiting its response can't land after this one and undo its
-      // baseline advance — each save's diff is computed once its predecessor
-      // has fully resolved.
-      pending.queue = pending.queue.then(async () => {
-        // A queued save still runs after the page closes (Esc mid-save): only
-        // a newer save of the same draft supersedes it.
-        if (pending.savedVersion >= v) {
-          return
+    // Chained onto the queue (not fired directly) so an older save that's
+    // still awaiting its response can't land after this one and undo its
+    // baseline advance — each save's diff is computed once its predecessor
+    // has fully resolved.
+    pending.queue = pending.queue.then(async () => {
+      // A queued save still runs after the page closes (Esc mid-save): only
+      // a newer save of the same draft supersedes it.
+      if (pending.savedVersion >= v) {
+        return
+      }
+
+      try {
+        const patch = await saveDraftSnapshot(pending, v, snapshot, c.autosaveFailed)
+
+        // A background GET that started before this PUT can resolve afterwards
+        // and paint the pre-save record over the draft (the resync effect
+        // adopts any clean loadedConfig). Drop it before caching our write.
+        await queryClient.cancelQueries({ queryKey: hermesConfigKey(pending.writeScope), exact: true })
+
+        // Mirror the saved record into the shared cache so MCP/model surfaces
+        // reflect the edit without their own refetch.
+        hermesConfigCacheWriter(pending.writeScope)(pending.baseline)
+        const savedScope = pending.writeScope
+
+        recordSettingsSaved(patch, schema ?? {}, typeof savedScope === 'string' ? savedScope : savedScope?.profile)
+
+        // The Memory summary's "active" provider is the saved one; reread it.
+        if ('memory' in patch) {
+          refreshMemoryStatus()
         }
 
-        try {
-          const patch = await saveDraftSnapshot(pending, v, snapshot, c.autosaveFailed)
+        afterPlainSave(patch)
 
-          // A background GET that started before this PUT can resolve afterwards
-          // and paint the pre-save record over the draft (the resync effect
-          // adopts any clean loadedConfig). Drop it before caching our write.
-          await queryClient.cancelQueries({ queryKey: hermesConfigKey(pending.writeScope), exact: true })
+        if (pending.version === v) {
+          // The repo-discovery scan reads the ACTIVE agent's workspace
+          // policy; skip it when this page is editing another one.
+          if (editsActiveAgent) {
+            const discoverySignature = repoDiscoveryPolicySignature(repoDiscoveryPolicyFromConfig(snapshot))
 
-          // Mirror the saved record into the shared cache so MCP/model surfaces
-          // reflect the edit without their own refetch.
-          hermesConfigCacheWriter(pending.writeScope)(pending.baseline)
-          const savedScope = pending.writeScope
-
-          recordSettingsSaved(patch, schema ?? {}, typeof savedScope === 'string' ? savedScope : savedScope?.profile)
-
-          // The Memory summary's "active" provider is the saved one; reread it.
-          if ('memory' in patch) {
-            refreshMemoryStatus()
-          }
-
-          afterPlainSave(patch)
-
-          if (pending.version === v) {
-            // The repo-discovery scan reads the ACTIVE agent's workspace
-            // policy; skip it when this page is editing another one.
-            if (editsActiveAgent) {
-              const discoverySignature = repoDiscoveryPolicySignature(repoDiscoveryPolicyFromConfig(snapshot))
-
-              if (savedDiscoverySignatureRef.current !== discoverySignature) {
-                savedDiscoverySignatureRef.current = discoverySignature
-                await scanAndRecordRepos(true)
-              }
-            }
-
-            // An agent page's callback belongs to that open page; the global page refreshes the
-            // live config and model stores even after it closed mid-save.
-            if (!owner || mounted.current) {
-              onConfigSaved?.()
+            if (savedDiscoverySignatureRef.current !== discoverySignature) {
+              savedDiscoverySignatureRef.current = discoverySignature
+              await scanAndRecordRepos(true)
             }
           }
-        } catch (err) {
-          if (pending.version === v) {
-            notifyError(err, c.autosaveFailed)
+
+          // An agent page's callback belongs to that open page; the global page refreshes the
+          // live config and model stores even after it closed mid-save.
+          if (!owner || mounted.current) {
+            onConfigSaved?.()
           }
         }
-      })
-    }, 550)
+      } catch (err) {
+        if (pending.version === v) {
+          notifyError(err, c.autosaveFailed)
+        }
+      }
+    })
+  }
+
+  // Leaving before the debounce below fires still saves the edit.
+  useSaveOnLeave(saveDraft)
+
+  useEffect(() => {
+    if (!config || saveVersion === 0) {
+      return
+    }
+
+    const t = window.setTimeout(saveDraft, 550)
 
     return () => window.clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- copy is stable; avoid re-scheduling autosave on locale change
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-arm per edit, not when copy or saveDraft's identity changes
   }, [config, draft, editsActiveAgent, onConfigSaved, owner, queryClient, saveVersion])
 
   /** *removed*: entries the user deleted in this edit (saved as `unset`, see saveDraftSnapshot). */
@@ -703,6 +750,11 @@ function ConfigSettingsInner({
       void confirm({ destructive: true, title: c.toolsetsWipeConfirm }).then(ok => {
         if (ok) {
           applyConfig(next)
+
+          // Answered after the page closed: no autosave effect is left to pick this up.
+          if (!mounted.current) {
+            saveDraft()
+          }
         }
       })
 
@@ -866,13 +918,10 @@ function ConfigSettingsInner({
   const visibleFields = filterConfigVisibleFields(activeSectionId, fields, config, agentModel, unifiedGlobalModel)
   if (portalSafety) {
     return renderPage(
-      <PortalSafetySettings
-        config={config}
-        fields={sectionFields.get('safety')}
-        onChange={updateConfig}
-        subpage={subpage}
-        usageStats={showSharedMetrics}
-      />
+      <>
+        <PortalSafetySettings config={config} fields={sectionFields.get('safety')} onChange={updateConfig} />
+        <ToolRulesSetting config={config} onChange={updateConfig} scope={requestScope} />
+      </>
     )
   }
 
@@ -939,11 +988,12 @@ function ConfigSettingsInner({
           }
           labelOverride={compactAgent ? agentRows[key]?.[0] : undefined}
           onChange={value => updateConfig(setConfigField(config, key, value))}
+          onOwnedSave={runOwnedSave}
           optionLabels={
             key === 'tts.elevenlabs.voice_id'
               ? elevenLabsVoiceLabels
               : key === 'voice.voice_chat_mode'
-                ? VOICE_MODE_LABELS
+                ? { ...VOICE_MODE_LABELS, auto: voiceKinds.autoOption, chained: voiceKinds.chatOption }
                 : undefined
           }
           profile={hostScope()}
@@ -984,10 +1034,11 @@ function ConfigSettingsInner({
 
   // The routing section ends on the "Subagent defaults" heading, so only delegation.* rows may follow
   // it; the model section's other rows (the main model's context window) go above it.
-  const mainModelFields =
-    activeSectionId === 'model' ? visibleFields.filter(([key]) => !key.startsWith('delegation.')) : []
-
-  const trailingFields = visibleFields.filter(field => !mainModelFields.includes(field))
+  const { contextFields: agentContextFields, mainFields: mainModelFields, trailingFields } = modelPageFields(
+    activeSectionId,
+    visibleFields,
+    agentModel
+  )
 
   const renderFields = (list: [string, ConfigFieldSchema][]) =>
     list.length === 0 ? null : compactAgent ? (
@@ -1049,7 +1100,7 @@ function ConfigSettingsInner({
     >
       {pageContent}
     </AdvancedPageSearch>,
-    renderUnifiedContextLength(unifiedGlobalModel, fields, renderField)
+    modelDefaultsExtra(agentModel, agentContextFields, unifiedGlobalModel, fields, renderField)
   )
 }
 

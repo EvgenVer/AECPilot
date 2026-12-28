@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/backend-update-wait-panel.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -192,12 +192,12 @@ function ForceConfirmBlock({
     <div className={boxClass} data-testid="backend-update-force-confirm">
       <p className="text-xs font-semibold text-foreground">{w.forceConfirmTitle}</p>
       <p className="text-xs leading-relaxed text-muted-foreground">{w.forceConfirmBody(Math.max(1, count))}</p>
-      <div className="flex flex-wrap gap-2">
-        <Button disabled={forcing} onClick={onConfirm} size="sm" type="button" variant="destructive">
-          {forcing ? w.forcing : w.forceConfirmAction}
-        </Button>
+      <div className="flex flex-wrap justify-end gap-2">
         <Button disabled={forcing} onClick={onCancel} size="sm" type="button" variant="secondary">
           {w.keepWaiting}
+        </Button>
+        <Button disabled={forcing} onClick={onConfirm} size="sm" type="button" variant="destructive">
+          {forcing ? w.forcing : w.forceConfirmAction}
         </Button>
       </div>
     </div>
@@ -297,6 +297,96 @@ export function BackendUpdatePreflightNotice({
   )
 }
 
+function WaitingActions({
+  count,
+  onCancel,
+  onContinueInBackground,
+  onForce,
+  wait
+}: {
+  count: number
+  onCancel: () => void
+  onContinueInBackground: () => void
+  onForce: () => void
+  wait: BackendUpdateWaitState
+}) {
+  const { t } = useI18n()
+  const w = t.updates.wait
+  const portal = usePortalShell()
+  const [confirmForce, setConfirmForce] = useState(false)
+
+  if (confirmForce) {
+    return (
+      <ForceConfirmBlock
+        count={count}
+        forcing={wait.forcing}
+        onCancel={() => setConfirmForce(false)}
+        onConfirm={onForce}
+      />
+    )
+  }
+
+  if (portal) {
+    return (
+      <div className="discovery-welcome-actions">
+        <Button
+          className="me-auto text-xs text-muted-foreground hover:text-destructive"
+          disabled={wait.cancelling || wait.forcing}
+          onClick={() => setConfirmForce(true)}
+          size="sm"
+          type="button"
+          variant="text"
+        >
+          {wait.forcing ? w.forcing : w.forceAction}
+        </Button>
+        {wait.canCancel && (
+          <Button
+            className="discovery-welcome-action"
+            disabled={wait.cancelling || wait.forcing}
+            onClick={onCancel}
+            type="button"
+            variant="secondary"
+          >
+            {wait.cancelling ? w.cancelling : w.cancelUpdate}
+          </Button>
+        )}
+        <Button className="discovery-welcome-action" onClick={onContinueInBackground} type="button">
+          {w.continueInBackground}
+        </Button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="grid gap-2">
+      <Button className="font-semibold" onClick={onContinueInBackground} size="lg" type="button">
+        {w.continueInBackground}
+      </Button>
+      {wait.canCancel && (
+        <Button
+          className="font-medium"
+          disabled={wait.cancelling || wait.forcing}
+          onClick={onCancel}
+          type="button"
+          variant="secondary"
+        >
+          {wait.cancelling ? w.cancelling : w.cancelUpdate}
+        </Button>
+      )}
+      <Button
+        className="text-xs text-muted-foreground hover:text-destructive"
+        disabled={wait.cancelling || wait.forcing}
+        onClick={() => setConfirmForce(true)}
+        size="sm"
+        type="button"
+        variant="text"
+      >
+        {wait.forcing ? w.forcing : w.forceAction}
+      </Button>
+    </div>
+  )
+}
+
 export function BackendUpdateWaitingView({
   onCancel,
   onContinueInBackground,
@@ -311,7 +401,6 @@ export function BackendUpdateWaitingView({
   const { t } = useI18n()
   const w = t.updates.wait
   const portal = usePortalShell()
-  const [confirmForce, setConfirmForce] = useState(false)
 
   const remaining = formatWaitDuration(wait.waitRemainingS)
   const count = wait.activeWork.length
@@ -344,46 +433,13 @@ export function BackendUpdateWaitingView({
         </p>
       )}
 
-      {confirmForce ? (
-        <ForceConfirmBlock
-          count={count}
-          forcing={wait.forcing}
-          onCancel={() => setConfirmForce(false)}
-          onConfirm={onForce}
-        />
-      ) : (
-        <div className={portal ? 'discovery-welcome-actions' : 'grid gap-2'}>
-          <Button
-            className={portal ? 'discovery-welcome-action' : 'font-semibold'}
-            onClick={onContinueInBackground}
-            size={portal ? 'default' : 'lg'}
-            type="button"
-          >
-            {w.continueInBackground}
-          </Button>
-          {wait.canCancel && (
-            <Button
-              className={portal ? 'discovery-welcome-action' : 'font-medium'}
-              disabled={wait.cancelling || wait.forcing}
-              onClick={onCancel}
-              type="button"
-              variant="secondary"
-            >
-              {wait.cancelling ? w.cancelling : w.cancelUpdate}
-            </Button>
-          )}
-          <Button
-            className="text-xs text-muted-foreground hover:text-destructive"
-            disabled={wait.cancelling || wait.forcing}
-            onClick={() => setConfirmForce(true)}
-            size="sm"
-            type="button"
-            variant="text"
-          >
-            {wait.forcing ? w.forcing : w.forceAction}
-          </Button>
-        </div>
-      )}
+      <WaitingActions
+        count={count}
+        onCancel={onCancel}
+        onContinueInBackground={onContinueInBackground}
+        onForce={onForce}
+        wait={wait}
+      />
     </>
   )
 

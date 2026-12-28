@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/electron/ui-preferences.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -28,6 +28,8 @@ import path from 'node:path'
 // Relative, not `@hermes/shared`: esbuild bundles electron/ without tsconfig paths.
 import { rebaseWrite } from '../../shared/src/ui-preferences-merge'
 
+import { watchFileInParentDir } from './watch-storm-breaker'
+
 export const UI_PREFERENCES_FILE = 'ui-preferences.json'
 const KEY_PREFIXES = ['hermes.desktop.', 'hermes-desktop-', 'hermes-onboarding-']
 const MAX_KEY_CHARS = 256
@@ -37,7 +39,7 @@ const MAX_TOTAL_CHARS = 2 * 1024 * 1024
 const LOCK_WAIT_MS = 3000
 const LOCK_STALE_MS = 10_000
 const LOCK_POLL_MS = 20
-const WATCH_INTERVAL_MS = 1500
+const WATCH_POLL_INTERVAL_MS = 5000
 
 export interface UiPreferencesSnapshot {
   exists: boolean
@@ -388,7 +390,5 @@ export function registerUiPreferencesIpc({ ipcMain, hermesHome, broadcast }: UiP
 
   const onStat = () => publish(tryReadUiPreferences(file))
 
-  fs.watchFile(file, { interval: WATCH_INTERVAL_MS, persistent: false }, onStat)
-
-  return () => fs.unwatchFile(file, onStat)
+  return watchFileInParentDir(file, onStat, { pollMs: WATCH_POLL_INTERVAL_MS })
 }

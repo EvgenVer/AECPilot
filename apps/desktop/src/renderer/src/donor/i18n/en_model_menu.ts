@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/en_model_menu.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -41,12 +41,16 @@ export const enModelMenu: Translations['shell']['modelMenu'] = {
   allowanceRemaining: (percent: string) => `${percent}% remaining`,
   modelShares: 'Share of usage by model',
   usageUnavailable: 'Usage temporarily unavailable',
+  usageLastKnown: (percent: number, ago: string) => `${percent}% left as of ${ago}`,
   usageLeft: (percent: number, time: null | string) =>
     time ? `${percent}% left · resets ${time}` : `${percent}% left`,
   poolAccounts: (count: number) => `${count} ${count === 1 ? 'account' : 'accounts'}`,
   poolLimited: (limited: number, total: number) => `${limited}/${total} accounts limited`,
   poolAccount: (number: number) => `Account ${number}`,
   poolUnknown: 'Usage unavailable',
+  sessionExpired: 'Session expired',
+  sessionExpiredDetail: 'Your session expired. Reconnect to resume.',
+  signInExpired: (provider: string) => (provider ? `${provider} sign-in expired` : 'Sign-in expired'),
   poolUnavailable: 'Sign in again',
   usageTip: (provider: string) => `${provider} is close to its usage limit.`,
   usageWindow: (label: string, percent: number, time: null | string) =>

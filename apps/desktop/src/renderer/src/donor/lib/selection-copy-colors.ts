@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/selection-copy-colors.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -217,6 +217,14 @@ export function selectionInkLuma(sel: Selection, doc: Document): number | null {
   return lumas.reduce((sum, l) => sum + l, 0) / lumas.length
 }
 
+/** A view of a text file whose rows are layout, not structure. cloneContents()
+ *  would copy its unselectable line numbers, which the plain text leaves out. */
+function isPlainTextView(node: Node): boolean {
+  const el = node instanceof Element ? node : node.parentElement
+
+  return Boolean(el?.closest('[data-copy-as-text]'))
+}
+
 /**
  * Serialize the selection as tag-structured HTML with no paint and no
  * app-internal attributes: semantic elements (p, strong, em, a, ul, pre,
@@ -232,6 +240,17 @@ export function selectionInkLuma(sel: Selection, doc: Document): number | null {
  * renders it, while each platform resolves it to its own system face.
  */
 export function serializeSelectionStructure(sel: Selection, doc: Document): string {
+  const ranges = Array.from({ length: sel.rangeCount }, (_, i) => sel.getRangeAt(i))
+
+  if (ranges.length > 0 && ranges.every(range => isPlainTextView(range.commonAncestorContainer))) {
+    const pre = doc.createElement('pre')
+
+    pre.style.fontFamily = 'monospace'
+    pre.textContent = sel.toString()
+
+    return pre.outerHTML
+  }
+
   const container = doc.createElement('div')
 
   for (let i = 0; i < sel.rangeCount; i++) {

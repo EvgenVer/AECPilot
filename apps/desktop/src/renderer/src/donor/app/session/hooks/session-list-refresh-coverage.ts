@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/session-list-refresh-coverage.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -25,6 +25,7 @@ import {
   type SessionTombstoneGenerationSnapshot,
   tombstoneRowIds
 } from '@/store/session-removal'
+import { confirmUnreadWrites } from '@/store/session-unread-remote'
 
 interface ScopedProfileScanError {
   connection_id?: string
@@ -295,6 +296,7 @@ export function recordListSliceRefreshCommit(
   target: DeltaWriteTarget,
   params: ListSliceRefreshCommitParams
 ): void {
+  confirmUnreadWrites(params.fetchedRows, params.startedAt)
   const isAll = params.sessionProfile === 'all' || params.sessionProfile === ALL_PROFILES
   const excludedProfiles = failedProfileNames(params.errors)
   // On a primary `profile: 'all'` scan error, per-profile remote overrides can still

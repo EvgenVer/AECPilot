@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/en_plugin_update.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -27,6 +27,8 @@ export const enPluginUpdate: PluginUpdateTranslations = {
   },
   updateToPin: (sha: string) => `Update to ${sha}`,
   updateFailed: (name: string) => `Could not update ${name}`,
+  updateDesktopHalfFailed: (name: string, reason: string) =>
+    `${name} was updated in Hermes, but its page in this app was not: ${reason}`,
   updated: (name: string) => `${name} updated to the current catalog pin. Restart the gateway to apply.`,
   updateConsentTitle: (name: string) => `${name} asks for more`,
   updateConsentBody: (name: string, sha: string) =>

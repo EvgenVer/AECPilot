@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/fr_boot.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -56,7 +56,9 @@ export const frBoot = {
       diskFull: "Le disque est plein ; Hermes n'a donc pas pu démarrer.",
       portInUse: 'Un autre programme utilise le port réseau nécessaire à Hermes.',
       installMissing:
-        "Une partie de l'installation de Hermes est manquante. Choisissez Réparer l'installation pour la restaurer."
+        "Une partie de l'installation de Hermes est manquante. Choisissez Réparer l'installation pour la restaurer.",
+      savedState:
+        "Cette version de Hermes ne peut pas lire une partie de votre travail enregistré ; elle n'a donc pas démarré."
     },
     failure: {
       title: "Hermes n'a pas pu démarrer",
@@ -73,6 +75,9 @@ export const frBoot = {
       back: 'Retour',
       openLogs: 'Ouvrir les journaux',
       repairHint: "La réparation relance l'installateur et peut prendre quelques minutes sur une machine neuve.",
+      savedStateGuide: 'Ouvrir le guide de récupération',
+      savedStateHint:
+        "Si vous êtes récemment revenu à une version plus ancienne de Hermes, réinstallez la plus récente. Sinon, suivez le guide pour restaurer vos conversations d'avant la mise à jour.",
       remoteSignInHint: signInLabel =>
         `Déconnecte la session navigateur distante enregistrée, puis ouvre ${signInLabel}. Utilisez le gateway local pour passer au backend intégré.`,
       signOutAndSignIn: 'Se déconnecter et se reconnecter',

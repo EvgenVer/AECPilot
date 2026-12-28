@@ -1,18 +1,19 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/hooks/use-voice-live-prewarm.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
-import { useStore } from '@nanostores/react'
 import { useCallback, useEffect } from 'react'
 
 import { type ChatMessage, chatMessageText } from '@/lib/chat-messages'
 import { type LiveHistoryMessage, toLiveHistory } from '@/lib/voice-live'
-import { $voiceLiveStatus, prewarmVoiceLive } from '@/store/voice-live'
+import { prewarmVoiceLive } from '@/store/voice-live'
 
 import { useComposerScope } from '../scope'
+
+import { useVoiceLiveStatus } from './use-voice-live-status'
 
 /** A chat's recent text turns, as the live voice model's startup history. */
 export function chatLiveHistory(messages: ChatMessage[]): LiveHistoryMessage[] {
@@ -31,7 +32,8 @@ export function chatLiveHistory(messages: ChatMessage[]): LiveHistoryMessage[] {
  */
 export function useVoiceLivePrewarm(enabled: boolean): () => void {
   const { $messages, connectionId, profile } = useComposerScope()
-  const status = useStore($voiceLiveStatus)
+  // This owner's status: the effect warms the engine THIS composer's next press starts.
+  const status = useVoiceLiveStatus()
 
   const prewarm = useCallback(() => {
     if (enabled) {

@@ -1,9 +1,11 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/media.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   - (2) the kind of a file in its link («Файл: …») goes through our catalog
+ * (no other edits)
  */
 import { fileUrlToNativePath, LOCAL_CONNECTION_ID } from '@hermes/shared'
 
@@ -19,9 +21,10 @@ import { translateNow } from '@/i18n'
 import { desktopFsCacheKey, type DesktopFsSessionScope, isReadFileErrorResult, readDesktopFileDataUrl } from '@/lib/desktop-fs'
 import { hostHas } from '@/lib/host-capabilities'
 import { LruCache } from '@/lib/lru-cache'
-import { capitalize } from '@/lib/text'
 import { notify, notifyError } from '@/store/notifications'
 import { $connection } from '@/store/session'
+
+import { aecLit } from '../../shared/i18n/donor-literals'
 
 export type MediaKind = 'audio' | 'image' | 'video' | 'file'
 
@@ -222,10 +225,29 @@ export function isFileMediaPath(path: string): boolean {
   return /^(?:file:|\/|~\/|[a-z]:[\\/]|\\\\)/i.test(path)
 }
 
+// Native previews can read local WSL files through the Windows bridge.
+export function deferNetworkPreview(target: string): boolean {
+  const localWsl = /^[\\/]{2}(?:wsl\$|wsl\.localhost)[\\/]/i.test(filePathFromMediaPath(target))
+
+  const localDrive = /^file:/i.test(target) && /^[a-z]:[\\/]/i.test(fileUrlToNativePath(target) ?? '')
+
+  return !localWsl && !localDrive && isBlockedRemoteFileMediaPath(target)
+}
+
 type NativeReadFileDataUrl = NonNullable<NonNullable<typeof window.hermesDesktop>['readFileDataUrl']>
 
-async function readNativeHostMediaDataUrl(readFileDataUrl: NativeReadFileDataUrl, path: string): Promise<string> {
-  const dataUrl = await readFileDataUrl(filePathFromMediaPath(path))
+export type MediaReadIntent = 'automatic' | 'open'
+
+async function readNativeHostMediaDataUrl(
+  readFileDataUrl: NativeReadFileDataUrl,
+  path: string,
+  intent: MediaReadIntent
+): Promise<string> {
+  if (intent === 'automatic' && deferNetworkPreview(path)) {
+    return ''
+  }
+
+  const dataUrl = await readFileDataUrl(filePathFromMediaPath(path), intent === 'open' ? undefined : 'automatic')
 
   if (isReadFileErrorResult(dataUrl)) {
     throw new Error(dataUrl.message || `Media file read failed: ${dataUrl.error}`)
@@ -248,7 +270,12 @@ async function readOwnerMediaDataUrl(path: string, via: OwnerScope, sessionId?: 
   return typeof result === 'string' ? result : result.dataUrl || ''
 }
 
-export async function resolveMediaDisplaySrc(path: string, owner?: OwnerScope, sessionId?: string): Promise<string> {
+export async function resolveMediaDisplaySrc(
+  path: string,
+  owner?: OwnerScope,
+  sessionId?: string,
+  intent: MediaReadIntent = 'automatic'
+): Promise<string> {
   if (isInlineMediaSrc(path) || !isFileMediaPath(path)) {
     return path
   }
@@ -275,7 +302,7 @@ export async function resolveMediaDisplaySrc(path: string, owner?: OwnerScope, s
   // the serving backend instead, whose bridge reads follow the foreground
   // profile; it takes the owner-pinned read below.
   if (via?.connectionId === LOCAL_CONNECTION_ID && hostHas('nativeHostFiles') && nativeReader) {
-    return readNativeHostMediaDataUrl(nativeReader, path)
+    return readNativeHostMediaDataUrl(nativeReader, path, intent)
   }
 
   // A tile can belong to a different gateway than the foreground. Pin both
@@ -292,7 +319,7 @@ export async function resolveMediaDisplaySrc(path: string, owner?: OwnerScope, s
     return mediaExternalUrl(path)
   }
 
-  return readNativeHostMediaDataUrl(nativeReader, path)
+  return readNativeHostMediaDataUrl(nativeReader, path, intent)
 }
 
 export interface MediaImageDimensions {
@@ -661,5 +688,7 @@ export function mediaDisplayLabel(path: string): string {
   const escaped = mediaName(path).replace(/[[\]\\]/g, '\\$&')
   const kind = mediaKind(path)
 
-  return `${capitalize(kind)}: ${escaped}`
+  const label = { audio: aecLit('Audio'), file: aecLit('File'), image: aecLit('Image'), video: aecLit('Video') }[kind]
+
+  return `${label}: ${escaped}`
 }

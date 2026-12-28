@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/composer-status-durable.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -33,7 +33,7 @@ import {
 } from './live-work-roster'
 import { $portalProjectSessions } from './portal-projects'
 import { $sessions, lineageAliases } from './session'
-import { $sessionStates } from './session-states'
+import { $storedIdByRuntime, type RuntimeBindings } from './stored-id-by-runtime'
 
 interface AliasRows {
   aliases: string[]
@@ -41,34 +41,6 @@ interface AliasRows {
 }
 
 type LineageRows = Parameters<typeof lineageAliases>[1]
-
-/** Runtime id → the stored conversation it is bound to. */
-type RuntimeBindings = Readonly<Record<string, string>>
-
-let previousBindings: RuntimeBindings = {}
-
-/** `$sessionStates` republishes on every streaming delta, but the projection
- *  reads only each runtime's stored binding. Republish only when a binding
- *  moves, so a token in any chat never recomputes the projection. */
-const $storedIdByRuntime = computed($sessionStates, states => {
-  const next: Record<string, string> = {}
-  let unchanged = true
-  let count = 0
-
-  for (const [runtimeId, state] of Object.entries(states)) {
-    const storedId = state?.storedSessionId
-
-    if (storedId) {
-      next[runtimeId] = storedId
-      count += 1
-      unchanged &&= previousBindings[runtimeId] === storedId
-    }
-  }
-
-  unchanged &&= count === Object.keys(previousBindings).length
-
-  return (previousBindings = unchanged ? previousBindings : next)
-})
 
 let previousProjection: Record<string, ComposerStatusItem[]> = {}
 

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/model-visibility-dialog.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -92,8 +92,14 @@ export function ModelVisibilityDialog({
 
   const modelOptions = useQuery({
     queryKey: modelOptionsQueryKey(profile, sessionId, ownerConnectionId),
-    queryFn: (): Promise<ModelOptionsResult> =>
-      requestModelOptions({ gateway: gw, profile, request: ownerModelOptionsRequest(gw, sessionId), sessionId }),
+    queryFn: (catalog): Promise<ModelOptionsResult> =>
+      requestModelOptions({
+        catalog,
+        gateway: gw,
+        profile,
+        request: ownerModelOptionsRequest(gw, sessionId),
+        sessionId
+      }),
     enabled: open
   })
 
@@ -140,7 +146,7 @@ export function ModelVisibilityDialog({
   // pickers, minus the switch — and the new row lands visible. Only once the
   // query matches nothing, so a partial search isn't shadowed by the offer.
   const hasMatches = providers.some(provider =>
-    collapseModelFamilies(provider.models ?? []).some(family => matches(provider, family.id))
+    collapseModelFamilies(provider).some(family => matches(provider, family.id))
   )
 
   const customSlug = hasMatches ? null : customModelCandidate(search, providers)
@@ -171,13 +177,13 @@ export function ModelVisibilityDialog({
             </div>
           ) : (
             providers.map(provider => {
-              const models = collapseModelFamilies(provider.models ?? []).filter(family => matches(provider, family.id))
+              const models = collapseModelFamilies(provider).filter(family => matches(provider, family.id))
 
               if (models.length === 0) {
                 return null
               }
 
-              const allFamilies = collapseModelFamilies(provider.models ?? [])
+              const allFamilies = collapseModelFamilies(provider)
 
               const onCount = allFamilies.filter(family =>
                 visible.has(modelVisibilityKey(provider.slug, family.id))

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/terminal-font-setting.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -22,6 +22,7 @@ import type { HermesConfigRecord } from '@/types/hermes'
 import { setHermesConfigCache, useHermesConfigRecord } from '../hooks/use-config-record'
 import { useOnProfileSwitch } from '../hooks/use-on-profile-switch'
 import { useProfileSwitchLatch } from '../hooks/use-profile-switch-latch'
+import { useAutosaveTimer } from '../hooks/use-save-on-leave'
 
 import { ComboboxInput } from './combobox-input'
 import { getNested, setNested } from './helpers'
@@ -47,6 +48,7 @@ export function TerminalFontSetting() {
   const { arm: armProfileLatch, pending: profilePending } = useProfileSwitchLatch({ dataUpdatedAt })
   const [saveVersion, setSaveVersion] = useState(0)
   const saveVersionRef = useRef(0)
+  const armAutosave = useAutosaveTimer()
 
   // Lexically outside every useEffect so async save callbacks can cancel the
   // in-flight version without assigning to a ref inside an effect body.
@@ -93,7 +95,7 @@ export function TerminalFontSetting() {
     // rollback re-derives from there instead of mirroring into a ref.
     const rollback = fontFamilyFromConfig(loadedConfig)
 
-    const timeout = window.setTimeout(() => {
+    return armAutosave(() => {
       const next = setNested(loadedConfig, 'terminal.font_family', value)
 
       // Sparse patch: PUT /api/config deep-merges, and echoing the cached
@@ -122,9 +124,7 @@ export function TerminalFontSetting() {
           notifyError(error, t.settings.config.autosaveFailed)
         })
     }, AUTOSAVE_DELAY_MS)
-
-    return () => window.clearTimeout(timeout)
-  }, [draft, loadedConfig, saveVersion, t.settings.config.autosaveFailed, writeScope])
+  }, [armAutosave, draft, loadedConfig, saveVersion, t.settings.config.autosaveFailed, writeScope])
 
   const update = (value: string) => {
     saveVersionRef.current += 1

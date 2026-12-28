@@ -1,16 +1,17 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/browser-uploads.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
-import type { HermesApiRequest, HermesSelectPathsOptions, HermesStagedUpload } from '@/global'
+import type { HermesSelectPathsOptions, HermesStagedUpload } from '@/global'
 import { translateNow } from '@/i18n'
 import { blobToDataUrl } from '@/lib/base64'
-import { type BrowserBootstrap, browserFetch, endpointUrl } from '@/lib/browser-transport'
+import { browserApi, type BrowserBootstrap, browserFetch, endpointUrl } from '@/lib/browser-transport'
+import { bufferedClip, droppedMediaKind } from '@/lib/media-attachments'
 import { notify, readableError } from '@/store/notifications'
 import { aecLit } from '../../shared/i18n/donor-literals'
 
@@ -107,6 +108,7 @@ function sandboxedHtmlBlob(bytes: Uint8Array, assetsBasePath: string): Blob {
 
 interface StageResponse {
   detail?: unknown
+  mime_type?: string
   path?: string
   staged_upload?: HermesStagedUpload
 }
@@ -130,7 +132,36 @@ function uploadFailure(status: number, detail: unknown): string {
     : aecLit('File upload failed ({0})', status)
 }
 
-type OnStaged = (path: string, name: string, staged?: HermesStagedUpload) => void
+type OnStaged = (path: string, name: string, staged?: HermesStagedUpload, mediaMime?: string) => void
+
+/** A clip goes to /api/chat/media-upload (base64 JSON, as image-upload), not the 16 MiB file route. */
+async function stageBrowserMedia(
+  bootstrap: BrowserBootstrap,
+  file: File,
+  profile: null | string,
+  onStaged: OnStaged
+): Promise<string> {
+  const { filename } = bufferedClip(file)
+
+  const { response, text } = await browserFetch(bootstrap, {
+    body: JSON.stringify({ data_url: await blobToDataUrl(file), filename }),
+    headers: { 'Content-Type': 'application/json' },
+    method: 'POST',
+    path: '/api/chat/media-upload',
+    profile,
+    timeoutMs: 180_000
+  })
+
+  const payload = stageResponse(text)
+
+  if (!response.ok || !payload.path) {
+    throw new Error(uploadFailure(response.status, payload.detail))
+  }
+
+  onStaged(payload.path, filename, undefined, payload.mime_type)
+
+  return payload.path
+}
 
 async function stageBrowserFile(
   bootstrap: BrowserBootstrap,
@@ -138,6 +169,10 @@ async function stageBrowserFile(
   profile: null | string,
   onStaged: OnStaged
 ): Promise<string> {
+  if (droppedMediaKind(file, file.name)) {
+    return stageBrowserMedia(bootstrap, file, profile, onStaged)
+  }
+
   // The server refuses a larger file anyway, with a 413 that doesn't name the limit: say it here.
   // The reason leaves out the name, which a drop warning adds: a long name would push the reason
   // past readableError's length cap and lose the limit.
@@ -174,8 +209,6 @@ function selectBrowserFiles(
   fallbackProfile: null | string,
   onStaged: OnStaged
 ): Promise<string[]> {
-  if (options?.directories) {return Promise.resolve([])}
-
   const { promise, reject, resolve } = Promise.withResolvers<string[]>()
   const input = document.createElement('input')
   input.type = 'file'
@@ -252,12 +285,11 @@ function selectBrowserFiles(
 }
 
 interface BrowserUploadsOptions {
-  api: <T>(request: HermesApiRequest) => Promise<T>
-  bootstrap: BrowserBootstrap
   /** The serving gateway's base path. The preview wrapper runs on this origin, so its own scripts
-   *  come from here even when *bootstrap* is a relayed gateway's. */
+   *  come from here even when the upload goes to a relayed gateway. */
   assetsBasePath: string
-  currentProfile: () => string | null
+  /** Resolve both before a picker or encode can yield to a gateway switch. */
+  currentTarget: () => { bootstrap: BrowserBootstrap; profile: string | null }
   /** Blob URLs handed to the page; the installer revokes them on unload. */
   objectUrls: Set<string>
   /** Only sandbox-wrapped HTML is eligible for the preview opener. */
@@ -266,20 +298,25 @@ interface BrowserUploadsOptions {
 
 /** Browser bytes become server-side files the agent can read: images, drops, pastes, picks. */
 export function createBrowserUploadsBridge({
-  api,
-  bootstrap,
   assetsBasePath,
-  currentProfile,
+  currentTarget,
   objectUrls,
   previewUrls
 }: BrowserUploadsOptions): Pick<
   Window['hermesDesktop'],
-  'getStagedFileDisplayName' | 'getStagedFileForAttach' | 'saveImageBuffer' | 'savePastedText' | 'selectPaths' | 'stageFileForAttach'
+  'getStagedFileDisplayName' | 'getStagedFileForAttach' | 'getStagedMediaMime' | 'saveImageBuffer' | 'savePastedText' | 'selectPaths' | 'stageFileForAttach'
 > {
   const displayNames = new Map<string, string>()
   const stagedUploads = new Map<string, HermesStagedUpload>()
+  const stagedMediaMimes = new Map<string, string>()
 
-  const rememberStaged: OnStaged = (path, name, staged) => {
+  const rememberStaged: OnStaged = (path, name, staged, mediaMime) => {
+    // A clip staged by /api/chat/media-upload is already where the session reads it: the send
+    // admits it by path and MIME instead of reading it back through the 16 MiB file read.
+    if (mediaMime) {
+      rememberBounded(stagedMediaMimes, path, mediaMime)
+    }
+
     // Keep the existing string-path bridge for pickers and drops. Composer chips
     // carry this small source descriptor so draft cloning and retries retain it.
     if (staged?.path === path) {
@@ -287,6 +324,12 @@ export function createBrowserUploadsBridge({
     }
 
     rememberBounded(displayNames, path, name)
+  }
+
+  const stageFileForAttach = async (file: File) => {
+    const { bootstrap, profile } = currentTarget()
+
+    return stageBrowserFile(bootstrap, file, profile, rememberStaged)
   }
 
   const saveBuffer = async (data: ArrayBuffer | Uint8Array, ext: string) => {
@@ -310,11 +353,10 @@ export function createBrowserUploadsBridge({
     }
 
     if (imageMime) {
-      // Route by the profile active at the paste, not after the encode.
-      const profile = currentProfile()
+      const { bootstrap, profile } = currentTarget()
       const dataUrl = await blobToDataUrl(new Blob([bytes], { type: imageMime }))
 
-      const uploaded = await api<{ path?: string }>({
+      const uploaded = await browserApi<{ path?: string }>(bootstrap, {
         body: {
           data_url: dataUrl,
           filename: `desktop-upload${extension}`
@@ -343,12 +385,17 @@ export function createBrowserUploadsBridge({
 
   return {
     getStagedFileDisplayName: (path: string) => displayNames.get(path),
+    getStagedMediaMime: (path: string) => stagedMediaMimes.get(path),
     getStagedFileForAttach: (path: string) => stagedUploads.get(path),
     saveImageBuffer: saveBuffer,
-    savePastedText: (text: string) => stageBrowserFile(
-      bootstrap, new File([text], 'pasted.txt', { type: 'text/plain' }), currentProfile(), rememberStaged
-    ),
-    selectPaths: options => selectBrowserFiles(bootstrap, options, currentProfile(), rememberStaged),
-    stageFileForAttach: (file: File) => stageBrowserFile(bootstrap, file, currentProfile(), rememberStaged)
+    savePastedText: (text: string) => stageFileForAttach(new File([text], 'pasted.txt', { type: 'text/plain' })),
+    selectPaths: async options => {
+      if (options?.directories) {return []}
+
+      const { bootstrap, profile } = currentTarget()
+
+      return selectBrowserFiles(bootstrap, options, profile, rememberStaged)
+    },
+    stageFileForAttach
   }
 }

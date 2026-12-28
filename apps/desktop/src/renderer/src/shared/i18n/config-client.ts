@@ -5,15 +5,10 @@
 // instead, and their provider takes it as an injected `configClient`, so this
 // is a choice at the mount point — not an edit to their file.
 //
-// Two reasons for the split:
-//  1. The core's `display.language` supports en, zh, ja, de, es, fr, tr, uk and
-//     falls back to English for anything else — Russian included. Storing 'ru'
-//     there would set our UI language by way of a field that cannot represent
-//     it, and would silently move the core's own prompts to English-by-fallback
-//     as a side effect.
-//  2. SPEC G7 has three separate language levels (interface, agent, wiki). The
-//     interface one is the user's and local; wiring it to a project-scoped core
-//     setting would conflate two of the three. Task 5.14 settles the whole set.
+// PRODUCT G7 has three separate language levels (interface, agent, wiki). The interface one is the
+// person's and local, not the property of a project or a profile. The core only FOLLOWS it: the
+// main process writes the same language into `display.language` before the core starts
+// (`main/index.ts::applyCoreOptOuts`), so its own phrases arrive in the window's language.
 
 import type { Locale } from '../../donor/i18n/types'
 import { localeConfigValue, normalizeLocale } from '../../donor/i18n/languages'

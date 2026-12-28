@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/en_shared_metrics.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -14,8 +14,8 @@ export const enSharedMetrics: Translations['sharedMetrics'] = {
     'Hermes can count how you use it: session length, which models and tools run, and when something fails. It never records your messages, files, paths or error text.',
   whatIsCollected: 'What is counted',
   collectedActivity: 'Sessions: length, outcome, error type, active time per day',
-  collectedModels: 'Models: which ones, token totals',
-  collectedNames: 'Features: built-in tools, commands and app areas used, settings changed or turned off',
+  collectedModels: 'Models, token totals, Welcome or Portal routes, retries and fallbacks. Also: what triggered installs, interrupted tasks and metrics delivery status',
+  collectedNames: 'Features: built-in tools, commands and app areas used, settings changed or turned off. Daily layout: classic or redesigned interface, saved sidebar style, interface density and chat list density (including defaults). Feature tests: a new install that shares may get a new feature later than others, and which half it is in is counted',
   collectedMilestones: 'Setup: which steps finished, provider connections, how many skills, plugins and jobs',
   collectedReliability: 'App health: crashes, startup and reply speed, updates, messaging connections, how many gateways of each type you connect to, how they sign in and start up, and whether connecting works',
   collectedUsage: 'Agent quality: missed edits, broken tool calls, stuck loops, cost per task',

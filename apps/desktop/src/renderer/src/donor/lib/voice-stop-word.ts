@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/voice-stop-word.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -179,12 +179,35 @@ const STATUS_QUESTIONS: readonly string[] = [
 ]
 
 const STATUS_QUESTION = new RegExp(
-  `^(?:(?:so|and|um|uh|okay|ok|hey|hermes) )*(?:${STATUS_QUESTIONS.join('|')})(?: (?:yet|now|so far|there))?$`
+  // A leading reaction ("Okay.", "Thanks.") does not make a status question a request.
+  `^(?:(?:so|and|um|uh|okay|ok|hey|hermes|thanks|thank you|great|cool|nice|alright|all right|got it|perfect) )*(?:${STATUS_QUESTIONS.join('|')})(?: (?:yet|now|so far|there))?$`
 )
 
 /** True when the whole utterance asks how the running task is going ("how far along are you?"). */
 export function isVoiceStatusQuestion(transcript: string): boolean {
   return STATUS_QUESTION.test(normalize(transcript))
+}
+
+/** "Okay." / "Thanks!" is a reaction: fewer words than this never make a request. */
+const REQUEST_MIN_WORDS = 3
+
+/** The user said something that can be a request of its own: not a reaction, a stop phrase or a
+ *  status question. */
+export function isVoiceRequestWords(transcript: string): boolean {
+  const words = transcript.split(/\s+/).filter(Boolean).length
+
+  return words >= REQUEST_MIN_WORDS && !isVoiceStopCommand(transcript) && !isVoiceStatusQuestion(transcript)
+}
+
+/** `transcript` without its sentences that only ask how the task is going: "Actually swap Paris for
+ *  Rome. How's it going?" said in one breath is a change for Hermes and a status question for the
+ *  voice. */
+export function withoutStatusQuestions(transcript: string): string {
+  return transcript
+    .split(/(?<=[.?!])\s+/)
+    .filter(sentence => !isVoiceStatusQuestion(sentence))
+    .join(' ')
+    .trim()
 }
 
 /**

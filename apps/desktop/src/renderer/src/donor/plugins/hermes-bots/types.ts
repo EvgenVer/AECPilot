@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/types.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -53,6 +53,8 @@ export interface CanonicalSession {
   /** Compression-lineage tip — the live session a durable id currently maps to. */
   resolved_id?: string
   last_active?: number
+  message_count?: number
+  live_message_count?: ProfileSessionPreview['live_message_count']
   preview?: string
   root_title?: string
   title?: string
@@ -110,6 +112,7 @@ export interface RosterRow {
   connectionLabel?: string
   description?: string
   display_name?: string
+  display_name_from_machine?: boolean
   /** An offline twin of a selected bot, kept visible so the row doesn't vanish. */
   ghost?: boolean
   handle?: string
@@ -124,9 +127,13 @@ export interface RosterRow {
   installId?: string
   last_session?: SessionPreview | null
   remoteSource?: boolean
+  /** Live owner signal for the canonical chat, absent from the active socket's poll. */
+  remoteTurn?: 'needs-input' | 'unknown' | 'working'
   /** Kept from an earlier paint because its source did not answer this
    *  fetch: shown, but never evidence of what the backend holds now. */
   retained?: boolean
+  /** Renderer-local ordering, independent of the gateway's last_active precision. */
+  rosterRevision?: number
   route?: ProfileRoute
   sourceError?: null | string
   sourceMissing?: boolean
@@ -170,7 +177,11 @@ export type GroupMember = Pick<
   | 'sourceScoped'
   | 'targetProfile'
   | 'title'
->
+> & {
+  /** Copied in from another Desktop's room mirror: its connection fields are
+   *  that Desktop's names for its connections, never this one's. */
+  mirrored?: boolean
+}
 
 export type AttachmentKind = 'file' | 'image' | 'pdf'
 
@@ -295,8 +306,16 @@ interface GroupPromptBase {
 interface GroupApprovalPrompt extends GroupPromptBase {
   choices: string[]
   command?: string
+  /** A batched schedule card's jobs (1-based `index`): the room shows each and an allow keeps them all. */
+  jobs?: GroupApprovalJob[]
   kind: 'approval'
   question: string
+}
+
+export interface GroupApprovalJob {
+  index: number
+  name?: string
+  summary?: string
 }
 
 interface GroupClarifyPrompt extends GroupPromptBase {

@@ -8,6 +8,7 @@ import {
   checkRpcAction,
   checkRpcCall,
   classifyEnvWrite,
+  exportedReportPath,
   describeRpcFailure,
   explainProfileDeleteFailure,
   guardDelegationRouteKeys,
@@ -154,6 +155,14 @@ describe('checkRestCall', () => {
     )
   })
 
+  it('names the report whose export writes files beside it (review T146)', () => {
+    const body = { path: 'D:/Объект 7/Отчёт КР.md', formats: ['docx'] }
+    expect(exportedReportPath('POST', '/api/fs/export-report?profile=a', body)).toBe(body.path)
+    expect(exportedReportPath('POST', '/api/fs/export%2Dreport', body)).toBe(body.path)
+    expect(exportedReportPath('POST', '/api/fs/export-report', null)).toBe('')
+    expect(exportedReportPath('GET', '/api/fs/export-report/preflight', null)).toBeNull()
+  })
+
   it('refuses the excluded surfaces of core 1.0: cloud, update channel, their window plugins (T122)', () => {
     for (const [verb, route] of [
       ['GET', '/api/cloud/machines'],
@@ -161,11 +170,21 @@ describe('checkRestCall', () => {
       ['POST', '/api/cloud/agents/a1/connect'],
       ['POST', '/api/cloud/agents/a1/token'],
       ['GET', '/api/cloud/agents'],
-      ['POST', '/api/pool/claim'],
+      // Core 1.1: machines by name (HX41) are a row of this list with `agentExec`.
+      ['GET', '/api/gateway-connections'],
+      ['POST', '/api/gateway-connections'],
+      ['DELETE', '/api/gateway-connections/c1'],
+      ['POST', '/api/gateway-connections/c1/primary'],
       ['POST', '/api/hermes/update/channel'],
       ['POST', '/api/desktop-plugins/adopt'],
       ['POST', '/api/gateway/migrate/backends/apply'],
-      ['POST', '/api/gateway/migrate/backends/restore']
+      ['POST', '/api/gateway/migrate/backends/restore'],
+      // Core 1.1 (T146): agents moved to their cloud, feature tests for Nous.
+      ['POST', '/api/ops/transfer/pack'],
+      ['POST', '/api/ops/transfer/pack/discard'],
+      ['POST', '/api/ops/transfer/profiles'],
+      ['POST', '/api/ops/transfer/profiles/undo'],
+      ['POST', '/api/webapp/experiments/evaluate']
     ]) {
       expect(() => checkRestCall(verb, route), route).toThrow(/not available/)
       expect(() => checkRestCall(verb, route, { remoteCore: true }), route).toThrow(/not available/)

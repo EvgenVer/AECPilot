@@ -54,6 +54,23 @@ describe('MEDIA: with a space in the path (owner remark 2026-12-21)', () => {
     expect(mendedPath('D:/a/рамка.dwg', ' и лист 2.pdf')).toBeNull()
     expect(mendedPath('D:/a/x.dwg', ' и D:/b/y.dwg')).toBeNull()
     expect(mendedPath('D:/a/План', ' этажа.dwg')).toBe('D:/a/План этажа.dwg')
-    expect(mendedPath('out/План', ' этажа.dwg')).toBeNull()
+  })
+
+  it('a path from the project folder is mended as well (T159)', () => {
+    expect(mendedPath('out/План', ' этажа.dwg')).toBe('out/План этажа.dwg')
+    expect(mendedPath('Отчёт', ' КР/Записка КР.docx готова')).toBe('Отчёт КР/Записка КР.docx')
+    expect(mendedPath('Объекты/ул', '. Ленина, д. 5/смета.xlsx')).toBe(
+      'Объекты/ул. Ленина, д. 5/смета.xlsx'
+    )
+    expect(mendedPath('a/Том.КР', ' новый.вариант 2/Лист 1.pdf')).toBe(
+      'a/Том.КР новый.вариант 2/Лист 1.pdf'
+    )
+  })
+
+  it('a whole path takes nothing from the sentence after it (T159)', () => {
+    expect(mendedPath('out/a.docx', ' и ещё out/b.docx')).toBeNull()
+    expect(mendedPath('Отчёт', ' готов.docx')).toBeNull()
+    expect(mendedPath('out/a', ' MEDIA:out/b c.docx')).toBeNull()
+    expect(mendedPath('https://a.b/c', ' d/e.docx')).toBeNull()
   })
 })

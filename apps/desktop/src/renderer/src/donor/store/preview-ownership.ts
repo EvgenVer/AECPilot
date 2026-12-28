@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/preview-ownership.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -82,9 +82,14 @@ function tabVisibleTo(
  *  (no profile) is a request from the chat on screen: the viewed bucket's
  *  pins. */
 export type PreviewOwner =
-  null | string | { profile?: null | string; runtimeId: null | string; sessionId: null | string }
+  | null
+  | string
+  | { ownOnly?: boolean; profile?: null | string; runtimeId: null | string; sessionId: null | string }
 
 export interface OwnerIdentity {
+  /** Leave out the pins of other chats: a chat tab working in the background
+   *  must not reach a pinned page the user may be using in another chat. */
+  ownOnly?: boolean
   /** Normalized profile whose pins the owner shares; null = the view's. */
   profile: null | string
   runtimeId: null | string
@@ -97,6 +102,7 @@ export function ownerIdentity(owner: PreviewOwner): OwnerIdentity {
   }
 
   return {
+    ownOnly: owner.ownOnly,
     profile: owner.profile ? normalizeProfileKey(owner.profile) || 'default' : null,
     runtimeId: owner.runtimeId,
     sessionId: owner.sessionId
@@ -131,14 +137,14 @@ function ownsTab(tab: PreviewTab, who: OwnerIdentity, inView: boolean): boolean 
 }
 
 /** `who`'s tabs in bucket `key`: its own, plus the bucket's pins when it is
- *  `who`'s profile. `viewKey` is the bucket on screen. */
+ *  `who`'s profile (never under `ownOnly`). `viewKey` is the bucket on screen. */
 export function bucketTabsFor(
   tabs: readonly PreviewTab[],
   who: OwnerIdentity,
   key: string,
   viewKey: string
 ): PreviewTab[] {
-  const sharesPins = key === (who.profile ?? viewKey)
+  const sharesPins = !who.ownOnly && key === (who.profile ?? viewKey)
 
   return tabs.filter(tab => (tab.pinned && sharesPins) || ownsTab(tab, who, key === viewKey))
 }

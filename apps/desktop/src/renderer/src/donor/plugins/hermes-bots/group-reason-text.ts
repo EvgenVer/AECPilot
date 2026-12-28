@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/group-reason-text.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -10,6 +10,7 @@ import type { GroupReasonMessages } from './group-reason-locales'
 // The gateway's shared bot failure vocabulary plus group scheduling reasons.
 const REASON_LABELS = new Map<string, keyof GroupReasonMessages>([
   ['member_unavailable', 'reasonMemberUnavailable'],
+  ['member_not_reached', 'reasonMemberUnavailable'],
   ['runtime_offline', 'reasonRuntimeOffline'],
   ['queued_expired', 'reasonQueuedExpired'],
   ['delivery_timeout', 'reasonDeliveryTimeout'],

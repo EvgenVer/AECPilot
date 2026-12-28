@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/agent-settings/agent-settings.css
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -474,6 +474,7 @@
   font-family: var(--portal-font-body);
 }
 
+
 /* Hand the stage paddings to .agent-directory-scroll so bleeding PageCards are never clipped by
    the scroller's overflow box (matches .agent-management > .agent-page-scroll above). */
 :root[data-shell='portal']
@@ -502,6 +503,37 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable both-edges;
+}
+
+/* Compact page overlays open under their 48px navigation row, which owns the top band; placed after
+   the desktop scroll rules so padding-block-start: 0 wins and leading scrollbar reservation drops
+   to match the 16px compact menu glyph edge. */
+@media (max-width: 639.98px) {
+  :root[data-shell='portal']
+    [data-page-surface]
+    .management-panel.agent-directory.page-stage:has(> .agent-directory-scroll),
+  :root[data-shell='portal']
+    [data-page-surface]
+    .management-panel.agent-management.page-stage:has(> .agent-page-scroll) {
+    --page-stage-scrollbar: 0px;
+  }
+
+  [data-page-surface] .management-panel.agent-directory,
+  :root[data-shell='portal']
+    [data-page-surface]
+    .management-panel.agent-directory.page-stage
+    > .agent-directory-scroll,
+  :root[data-shell='portal']
+    [data-page-surface]
+    .management-panel.agent-management.page-stage
+    > .agent-page-scroll {
+    padding-block-start: 0;
+  }
+
+  :root[data-shell='portal'] .agent-directory-scroll,
+  :root[data-shell='portal'] .agent-page-scroll {
+    scrollbar-gutter: auto;
+  }
 }
 
 .agent-directory-sections {

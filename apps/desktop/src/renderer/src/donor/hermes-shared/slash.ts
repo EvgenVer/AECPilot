@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/shared/src/slash.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -116,6 +116,7 @@ export interface SkillCommandDispatchResponse {
 }
 
 export interface SendCommandDispatchResponse {
+  goalResume?: string
   /** Set for a skill-bundle send: see SkillCommandDispatchResponse.display. */
   display?: string
   message: string
@@ -161,7 +162,13 @@ export function parseCommandDispatch(raw: unknown): CommandDispatchResponse | nu
 
     case 'send':
       return typeof row.message === 'string'
-        ? { display: str(row.display), message: row.message, notice: str(row.notice), type: 'send' }
+        ? {
+            display: str(row.display),
+            ...(typeof row.goal_resume === 'string' && { goalResume: row.goal_resume }),
+            message: row.message,
+            notice: str(row.notice),
+            type: 'send'
+          }
         : null
 
     case 'skill':

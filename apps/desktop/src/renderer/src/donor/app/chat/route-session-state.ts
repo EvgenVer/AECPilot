@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/route-session-state.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -9,6 +9,11 @@ import { sessionMatchesStoredId } from '@/store/session'
 import type { SessionInfo } from '@/types/hermes'
 
 import { routeSessionId, sessionRouteOwner } from '../routes'
+
+export interface SessionRouteOwner {
+  connectionId: string
+  profile: string
+}
 
 interface ActiveTranscriptState {
   activeRuntimeId: null | string
@@ -28,7 +33,7 @@ export function routeOwnerForPrimarySession(
   isPrimary: boolean,
   storedSessionId: null | string,
   location: { pathname: string; search: string }
-): undefined | { connectionId: string; profile: string } {
+): SessionRouteOwner | undefined {
   if (!isPrimary || !storedSessionId || routeSessionId(location.pathname) !== storedSessionId) {
     return undefined
   }

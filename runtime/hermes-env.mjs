@@ -11,7 +11,7 @@ export const RUNTIME_DIR = path.dirname(fileURLToPath(import.meta.url));
 // 0.22.0 made Python 3.14 mandatory: every core dependency carries the marker
 // `python_version >= '3.14'` and `[tool.uv] environments` is >=3.14 — on 3.12 the
 // core installs with no dependencies at all. Owner permission 2026-10-15 (task T20.3).
-export const HERMES_VERSION = "1.0.3";
+export const HERMES_VERSION = "1.1.2";
 export const PYTHON_VERSION = "3.14.6";
 
 // The core is installed from git, not from PyPI: the author stopped publishing
@@ -63,6 +63,11 @@ export const PYTHON_VERSION = "3.14.6";
 //   be3ead9c1f29aa2236dfcc5f46f33122f15cb95a  refs/tags/v1.0.3     (tag object)
 //   0d1146454c1f98757ec420f14ab480c29dc8367e  refs/tags/v1.0.3^{}  (the commit)
 //
+// 1.1.2 (task T146, decision 0031; owner approval 2026-12-28). Python stays 3.14. The GitHub
+// API on 2026-12-28:
+//   e143806669d1f8ae13c5d965afc4959afe017f7a  refs/tags/v1.1.2     (tag object)
+//   d8778557d325ba4ad5c7da02ec9717c7e7b72e66  refs/tags/v1.1.2^{}  (the commit)
+//
 // Previous pins:
 //   v2026.8.3  = 0.20.0, commit 3c27eb6234bf91b8ceee9e9071591b31e9b148cb
 //   v2026.8.18 = 0.20.4, commit e624e9fde561e1add9388384012b295fde669ade (task 3.B0)
@@ -76,10 +81,11 @@ export const PYTHON_VERSION = "3.14.6";
 //                Python 3.14.6
 //   v0.23.0    = 0.23.0, commit 2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19 (task T51)
 //   v0.23.3    = 0.23.3, commit caafe5389ae585ef77387a962aee05b1bcf17029 (task T85)
+//   v1.0.3     = 1.0.3, commit 0d1146454c1f98757ec420f14ab480c29dc8367e (task T122)
 // --8<-- [start:core_pin]
 export const HERMES_REPO = "https://github.com/NousResearch/hermes-agent";
-export const HERMES_TAG = "v1.0.3";
-export const HERMES_SHA = "0d1146454c1f98757ec420f14ab480c29dc8367e";
+export const HERMES_TAG = "v1.1.2";
+export const HERMES_SHA = "d8778557d325ba4ad5c7da02ec9717c7e7b72e66";
 // --8<-- [end:core_pin]
 
 // Mem0 left the core in 0.22.0: `plugins/memory/mem0` and the `mem0` extra are gone,
@@ -98,19 +104,19 @@ export const MEM0_PLUGIN_VERSION = "1.3.0";
 
 // Official plugins shipped in the delivery and copied into every profile like Mem0, never
 // installed from the network (UR48, UR77). They live in one repository; the pin is the commit
-// the core's own catalog reviewed (`plugin-catalog/<name>.yaml` at the core pin): `google`
-// names b39209a8, `advanced-delegation` and `teams-pipeline` name a2cd37a6, and b39209a8
-// descends from a2cd37a6 with both of those trees unchanged (measured 2026-12-13, task T122)
-// — so one sparse checkout at b39209a8 holds all three at their catalog versions.
+// the core's own catalog reviewed (`plugin-catalog/<name>.yaml` at the core pin): efc918ec for
+// `advanced-delegation`, 035163eb for `google`, 29d4315d for `teams-pipeline`. The trees of the
+// last two are the same at efc918ec (compared 2026-12-28, task T146) — so one sparse checkout
+// at efc918ec holds all three at their catalog versions.
 //   - `advanced-delegation` — subagent routes (UR48, task T54);
 //   - `google` — Gemini, which left the core in 1.0 (UR77, decision 0029);
 //   - `teams-pipeline` — Teams meeting summaries, which left the core in 1.0 (UR77).
 export const OFFICIAL_PLUGINS_REPO = "https://github.com/NousResearch/hermes-official-plugins";
-export const OFFICIAL_PLUGINS_SHA = "b39209a8450d8c67adcc25a6f988574574681da1";
+export const OFFICIAL_PLUGINS_SHA = "efc918ec5612d89ed4ef1788556b5a130f1c10ae";
 export const OFFICIAL_PLUGINS = [
-  { id: "advanced-delegation", version: "1.2.1" },
-  { id: "google", version: "1.1.0" },
-  { id: "teams-pipeline", version: "0.2.2" },
+  { id: "advanced-delegation", version: "1.3.0" },
+  { id: "google", version: "1.2.0" },
+  { id: "teams-pipeline", version: "0.2.3" },
 ];
 
 /**
@@ -258,6 +264,31 @@ export function probeHomeRefusal(entry, home, ownerProfile) {
     : null;
 }
 
+/**
+ * Why the staged core must not run, or null (task T146, 2026-12-28): `setup.mjs --no-payload`
+ * moves the checkout to a new pin and leaves `runtime/core` at the old one, and a working copy
+ * runs the staged core when there is one. The window and the probes then passed on the old
+ * core while the pin named the new one. `core.prepared.json` is written next to the staged
+ * core by their assembler and is not part of the delivery.
+ */
+export function staleCoreRefusal(preparedFile, pin) {
+  let revision;
+  try {
+    revision = JSON.parse(fs.readFileSync(preparedFile, "utf-8")).revision;
+  } catch {
+    return null;
+  }
+  return !revision || revision === pin
+    ? null
+    : `refusing: the staged core ${path.dirname(preparedFile)} is ${revision}, the pin is ${pin}; ` +
+        "run 'node runtime/setup.mjs' without --no-payload";
+}
+
+export const STALE_CORE_REFUSAL =
+  IS_WORKING_COPY && IS_INSTALLED_LAYOUT
+    ? staleCoreRefusal(path.join(RUNTIME_DIR, "core.prepared.json"), HERMES_SHA)
+    : null;
+
 /** Entry points in runtime/ allowed on the owner's profile: setup and reset own it, the
  *  rest never read or write it. */
 const PROFILE_SAFE_ENTRIES = new Set([
@@ -279,6 +310,10 @@ const PROBE_REFUSAL = probeHomeRefusal(
 );
 if (PROBE_REFUSAL) {
   console.error(PROBE_REFUSAL);
+  process.exit(3);
+}
+if (STALE_CORE_REFUSAL && /-probe\.(mjs|py)$/i.test(process.argv[1] ?? "")) {
+  console.error(STALE_CORE_REFUSAL);
   process.exit(3);
 }
 

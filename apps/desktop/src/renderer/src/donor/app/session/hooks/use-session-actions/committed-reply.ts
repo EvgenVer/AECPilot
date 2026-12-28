@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/use-session-actions/committed-reply.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -89,6 +89,31 @@ export function committedReplyCovers(message: ChatMessage, snapshot: string): bo
   return (
     Boolean(replyAfterLastTool(message).trim()) &&
     isStrictAnswerTextExtension(spokenText(message), snapshot.replace(/\s+/g, ' '))
+  )
+}
+
+/**
+ * A settled live-tail reply the backend has not committed yet is the only
+ * copy of that reply and must survive a stale refreshed page (#121613).
+ * Stream-id rows already count as pending; this covers the settled rows that
+ * do not (an interim id the completion settled onto, or an appended
+ * `assistant-<ts>` bubble). Only the single newest row is guarded: anything
+ * with a newer local row after it (stale compression history, a superseded
+ * segment, the next turn's stream) belongs to the reconcile paths. Interim,
+ * hidden, and persisted rows stay out for the same reason: superseded
+ * interims, invisible rows, and fetchable rows are not the live tail.
+ */
+export function isSettledUnpersistedTail(messages: ChatMessage[], index: number): boolean {
+  const message = messages[index]
+
+  return (
+    index === messages.length - 1 &&
+    message.role === 'assistant' &&
+    message.pending !== true &&
+    message.interim !== true &&
+    message.hidden !== true &&
+    message.rowId === undefined &&
+    chatMessageText(message).trim() !== ''
   )
 }
 

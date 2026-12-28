@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/composer-utils.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -9,6 +9,7 @@ import type { Unstable_TriggerItem } from '@assistant-ui/core'
 import type { ConnectionState } from '@hermes/shared'
 
 import type { SlashChipKind } from '@/components/assistant-ui/directive-text'
+import { desktopSlashCommandPicksArgument } from '@/lib/desktop-slash-commands'
 import type { ComposerAttachment } from '@/store/composer'
 import { setSessionPickerOpen } from '@/store/session'
 
@@ -118,10 +119,20 @@ export function slashChipKindForItem(item: Unstable_TriggerItem): SlashChipKind 
 export const isSkillItem = (item: Unstable_TriggerItem) => slashChipKindForItem(item) === 'skill'
 
 /** A `/` query is at its arg stage once it's past the command name. */
-export const slashArgStage = (query: string) => query.includes(' ')
+export const slashArgStage = (query: string) => /\s/.test(query)
+
+/** Empty slash-argument results are never a reason to mount the popover. */
+export const isEmptySlashArgumentStage = (trigger: TriggerState | null, hasItems: boolean) =>
+  trigger?.kind === '/' && slashArgStage(trigger.query) && !hasItems
 
 /** The `/command` token of a slash query (`personality x` → `/personality`). */
 export const slashCommandToken = (query: string) => `/${query.split(/\s+/, 1)[0]?.toLowerCase() ?? ''}`
+
+/** The slash menu closes at the first whitespace after the command name. Only a
+ *  command whose argument is picked from a list keeps it, until a second space
+ *  or a line break. */
+export const slashMenuFinished = (query: string) =>
+  slashArgStage(query) && (/\n|\s{2}/.test(query) || !desktopSlashCommandPicksArgument(slashCommandToken(query)))
 
 /** Typed `/` query or completion text without the leading slash. */
 export const slashCompletionToken = (value: string) => value.replace(/^\//, '').trimEnd().toLowerCase()
@@ -209,8 +220,9 @@ export function acceptsTriggerCompletion({
   }
 
   // Space is slash-only (an `@` mention takes a literal space) and gated to a
-  // non-empty query so a bare `/ ` still types a space.
-  return key === ' ' && kind === '/' && Boolean(query.trim()) && !freeTextArgStage
+  // non-empty query so a bare `/ ` still types a space. A second space in a row
+  // dismisses the list, so it must not pick the highlighted row.
+  return key === ' ' && kind === '/' && /\S$/.test(query) && !freeTextArgStage
 }
 
 export interface QueueEditState {
@@ -255,4 +267,18 @@ export function isPendingDraftPersistCurrent(
  */
 export function liveComposerDraft(editor: HTMLElement | null | undefined, mirror: string): string {
   return editor ? composerPlainText(editor) : mirror
+}
+
+/** The Portal/Classic surface split (body, input a11y label, classic-only dictation banner).
+ *  `portal` is the simplified composer, not the HUD. */
+export function composerSurfaceMode(
+  redesigned: boolean,
+  hudMode: boolean,
+  labels: { classic: string; hermes: string }
+): { label: string; portal: boolean; showClassicVoiceActivity: boolean } {
+  if (redesigned && !hudMode) {
+    return { label: labels.hermes, portal: true, showClassicVoiceActivity: false }
+  }
+
+  return { label: labels.classic, portal: false, showClassicVoiceActivity: true }
 }

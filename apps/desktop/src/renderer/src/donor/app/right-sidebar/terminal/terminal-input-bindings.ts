@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/right-sidebar/terminal/terminal-input-bindings.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -9,7 +9,7 @@ import type { Terminal } from '@xterm/xterm'
 
 import { writeClipboardText } from '@/lib/clipboard'
 import { triggerHaptic } from '@/lib/haptics'
-import { keybindHandled } from '@/lib/keybinds/handled-keys'
+import { keybindHandled, keybindHandledAction } from '@/lib/keybinds/handled-keys'
 
 import { terminalClipboardIntent } from './clipboard'
 import { isMacPlatform } from './selection'
@@ -45,6 +45,18 @@ export function bindTerminalActivity(term: Terminal, host: HTMLElement, markActi
     host.removeEventListener('pointerdown', onPointerActivity)
     host.removeEventListener('wheel', onWheelActivity)
   }
+}
+
+// A handled chord that switches the tab or session on screen consumes its key:
+// the terminal may no longer be visible, so ⌃Tab must not also send Tab (or
+// ⌃⇧Tab Backtab) to the shell, nor a Ctrl+digit tab/session jump its control
+// byte (Ctrl+3 is ESC). Keyed to the action, so a rebound chord follows.
+const SWITCHING_ACTION = /^(?:session\.(?:next|prev|slot\.\d+)|view\.tabSlot\.\d+)$/
+
+function handledAsSwitch(event: KeyboardEvent): boolean {
+  const actionId = keybindHandledAction(event)
+
+  return actionId !== undefined && SWITCHING_ACTION.test(actionId)
 }
 
 // Right-click menu, the focus-routed Ctrl/Cmd+R, and copy/paste chords. Paste
@@ -94,9 +106,10 @@ export function bindTerminalClipboard(
   term.attachCustomKeyEventHandler(event => {
     // The window keybind dispatcher runs in capture, before xterm. A plain Alt
     // chord it ran as a Hermes action (a browser tab's Alt+T, Alt+[) must not
-    // also reach the shell as its Meta key (ESC t, ESC [). Ctrl chords stay
+    // also reach the shell as its Meta key (ESC t, ESC [), and neither may a
+    // tab/session switch (see SWITCHING_ACTION). Other Ctrl chords stay
     // shared, as natively: Ctrl+D is still EOF and Ctrl+B a tmux prefix.
-    if (keybindHandled(event) && event.altKey && !event.ctrlKey && !event.metaKey) {
+    if (keybindHandled(event) && ((event.altKey && !event.ctrlKey && !event.metaKey) || handledAsSwitch(event))) {
       return false
     }
 

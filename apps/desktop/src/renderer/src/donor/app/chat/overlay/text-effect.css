@@ -1,0 +1,24 @@
+/**
+ * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
+ * Source:  apps/desktop/src/app/chat/overlay/text-effect.css
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
+ * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
+ * Edits: none
+ */
+::highlight(hermes-text-effect-scatter) {
+  color: transparent;
+  text-shadow: none;
+}
+.chat-text-scatter {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+}
+::highlight(hermes-text-effect-crest) {
+  color: var(--ui-accent, currentColor);
+  text-decoration: underline wavy color-mix(in srgb, var(--ui-accent, currentColor) 55%, transparent);
+  text-shadow: 0 -1px 0 color-mix(in srgb, var(--ui-accent, currentColor) 30%, transparent);
+}
+::highlight(hermes-text-effect-wake) {
+  color: color-mix(in srgb, var(--ui-accent, currentColor) 55%, currentColor);
+}

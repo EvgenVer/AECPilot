@@ -1,11 +1,11 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/hooks/use-grab-scroll.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
-import { type MouseEvent as ReactMouseEvent, type RefObject, useState } from 'react'
+import { type MouseEvent as ReactMouseEvent, type RefObject, useEffect, useRef, useState } from 'react'
 
 // Grab-to-pan for overflow containers — the shared primitive behind "scrub the
 // board/timeline by dragging its background" (kanban lanes, trace waterfalls,
@@ -34,6 +34,11 @@ export interface GrabScroll {
 
 export function useGrabScroll(ref: RefObject<HTMLElement | null>): GrabScroll {
   const [grabbing, setGrabbing] = useState(false)
+  // The in-flight pan's teardown: a surface that closes mid-drag must not
+  // leave window listeners hijacking mousemove until the next click.
+  const stopRef = useRef<(() => void) | null>(null)
+
+  useEffect(() => () => stopRef.current?.(), [])
 
   const onMouseDown = (event: ReactMouseEvent) => {
     const el = ref.current
@@ -58,6 +63,7 @@ export function useGrabScroll(ref: RefObject<HTMLElement | null>): GrabScroll {
       return
     }
 
+    stopRef.current?.()
     const start = { left: el.scrollLeft, top: el.scrollTop, x: event.clientX, y: event.clientY }
     setGrabbing(true)
 
@@ -68,12 +74,14 @@ export function useGrabScroll(ref: RefObject<HTMLElement | null>): GrabScroll {
     }
 
     const stop = () => {
+      stopRef.current = null
       setGrabbing(false)
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', stop)
       window.removeEventListener('blur', stop)
     }
 
+    stopRef.current = stop
     window.addEventListener('mousemove', onMove)
     window.addEventListener('mouseup', stop, { once: true })
     window.addEventListener('blur', stop, { once: true })

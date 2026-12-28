@@ -107,7 +107,19 @@ export const aecLocales: PluginLocaleBundles = {
         task: 'Task',
         sort: 'By date',
         sortHint: 'Put the rows in the order of their dates',
-        resize: 'Drag to change the width; double-click to fit the longest name',
+        resize: 'Drag to change the width; double-click to fit the longest text',
+        carry: 'Drag to change the order of the columns; drag an edge to change the width',
+        rename: 'Rename (F2)',
+        assignee: 'Assignee',
+        duration: 'Days',
+        progress: 'Done, %',
+        resetView: 'Reset the view',
+        scaleHint: 'Ctrl + mouse wheel over the timeline scales it smoothly',
+        windowScale: 'Scale of the window',
+        windowScaleHint: 'Ctrl + Shift + mouse wheel scales the whole window',
+        windowScaleReset: 'Back to 100 %',
+        smaller: 'Smaller',
+        larger: 'Larger',
         today: 'Today',
         scaleLabel: 'Scale',
         scale: { day: 'Days', week: 'Weeks', month: 'Months' },
@@ -197,7 +209,7 @@ export const aecLocales: PluginLocaleBundles = {
     welcome: {
       tagline: 'An IDE for project documentation',
       create: 'New project',
-      createHint: 'A folder (it may be non-empty) → vault structure',
+      createHint: 'A folder (it may be non-empty) → project structure',
       open: 'Open project',
       openHint: 'A folder with .aecpilot/',
       recentTitle: 'Recent projects',
@@ -282,8 +294,8 @@ export const aecLocales: PluginLocaleBundles = {
       langConfirmReindex: 'Change and re-index'
     },
     explorer: {
-      title: 'Vault',
-      empty: 'The vault is empty — the agent and you will fill it.',
+      title: 'Project files',
+      empty: 'The project folder is empty — the agent and you will fill it.',
       newFile: 'New file',
       newDir: 'New folder',
       rename: 'Rename',
@@ -598,7 +610,7 @@ export const aecLocales: PluginLocaleBundles = {
         ancestor: {
           title: 'Checkpoints are taken for a different folder',
           detail: (dir: string) =>
-            `The core looks upward from the edited file for a project marker folder and found one above the vault: ${dir}. Snapshots are stored there, while this screen asks for the project root — that is why the list is empty.`
+            `The core looks upward from the edited file for a project marker folder and found one above the project folder: ${dir}. Snapshots are stored there, while this screen asks for the project root — that is why the list is empty.`
         },
         blocked: {
           title: 'No snapshots are taken at all',
@@ -714,7 +726,7 @@ export const aecLocales: PluginLocaleBundles = {
         conversation:
           'everything said in the sessions it serves — your questions and the agent’s answers, including quoted fragments of your documents',
         files:
-          'the agent’s access to the project: it reads and writes vault files while answering a message that arrived through the channel',
+          'the agent’s access to the project: it reads and writes project files while answering a message that arrived through the channel',
         remoteStart:
           'the ability to start it from outside — anyone who can write into that chat can set the agent to work',
         a2aPort:
@@ -1047,7 +1059,13 @@ export const aecLocales: PluginLocaleBundles = {
       targetCurrent: 'the current session',
       targetNew: 'a new session',
       sending: 'Sending…',
-      onTop: 'The window stays on top'
+      onTop: 'The window stays on top',
+      shot: 'Window picture',
+      shotPick: 'Which window to show the agent',
+      shotNone: 'No other windows are open',
+      shotBack: 'Back',
+      shotDrop: 'Remove the picture',
+      shotFailed: 'Could not take the picture: the window is minimised, closed or has changed.'
     },
     shim: {
       declinedChannel: 'The channel was not enabled — you cancelled.',
@@ -1060,6 +1078,14 @@ export const aecLocales: PluginLocaleBundles = {
       settingNotApplied: 'the setting was not applied',
       settingNotSaved: 'the setting was not saved',
       fileTooLarge: (limitMb: number) => `the file is larger than ${limitMb} MB`
+    },
+    userDevice: {
+      title: 'Run on your computer?',
+      allowOnce: 'Allow once',
+      allowSession: 'Allow for this chat',
+      deny: 'Deny',
+      sendFailed: 'Could not send the answer',
+      modes: { off: 'Off', ask: 'Ask every time', always: 'Always allow' }
     },
     modelKeys: {
       noKeyMark: 'no key',
@@ -1119,6 +1145,61 @@ export const aecLocales: PluginLocaleBundles = {
       languageLabel: 'Interface language',
       languageHint:
         'Screens are translated as they are built; anything not translated yet falls back to English.'
+    },
+    toolRules: {
+      title: 'Rules for tools',
+      description:
+        'What the agent may do without you. The strictest rule wins; a scheduled run cannot ask, so “Ask” stops that action there.',
+      allow: 'Allow',
+      ask: 'Ask',
+      deny: 'Deny',
+      tools: 'Tools of the agent',
+      servers: 'Connected servers',
+      other: 'Rules written by hand',
+      overruled: (rule: string, verb: string) =>
+        `The stricter rule “${rule}” decides here: ${verb}.`,
+      names: {
+        web_search: 'Search the web',
+        web_extract: 'Read web pages',
+        browser_exec: 'Work in the browser',
+        browser_cdp: 'Control the browser directly',
+        browser_dialog: 'Answer browser dialogs',
+        browser_vault: 'Fill in saved sign-ins',
+        terminal: 'Run commands',
+        process_manage: 'Manage running commands',
+        read_file: 'Read files',
+        search_files: 'Search in files',
+        write_file: 'Write files',
+        patch: 'Edit files',
+        execute_code: 'Run Python code',
+        vision_analyze: 'Look at pictures',
+        video_analyze: 'Watch videos',
+        image_generate: 'Create pictures',
+        x_search: 'Search X (Twitter)',
+        skills_list: 'List skills',
+        skill_view: 'Read a skill',
+        skill_manage: 'Create and change skills',
+        todo_list: 'Keep a plan of the work',
+        memory: 'Remember facts',
+        session_search: 'Search past chats',
+        manage_connections: 'Manage connections',
+        delegate_task: 'Hand work to helpers',
+        cronjob_manage: 'Create and change schedules',
+        computer_use: 'Control the mouse and keyboard',
+        a2a_call: 'Ask another agent',
+        a2a_discover: 'Find other agents',
+        a2a_history: 'Read talks with other agents',
+        a2a_list: 'List other agents',
+        a2a_orchestrate: 'Direct several agents'
+      },
+      serverNames: {
+        'aec-rag': 'Search in the project documents',
+        'aec-roster': 'Specialists of the project',
+        'aec-sources': 'Mail, Teams and OneDrive',
+        'aec-workbench': 'Project tasks',
+        'aec-lira': 'LIRA-SAPR',
+        'aec-revit': 'Revit model'
+      }
     },
     blocks: {
       clause: (number: string) => `Clause ${number}`,
@@ -1261,7 +1342,19 @@ export const aecLocales: PluginLocaleBundles = {
         task: 'Задача',
         sort: 'По датам',
         sortHint: 'Расставить строки по порядку дат',
-        resize: 'Потяните, чтобы изменить ширину; двойной щелчок — по самому длинному названию',
+        resize: 'Потяните, чтобы изменить ширину; двойной щелчок — по самому длинному тексту',
+        carry: 'Потяните, чтобы переставить колонку; потяните за границу, чтобы изменить ширину',
+        rename: 'Переименовать (F2)',
+        assignee: 'Исполнитель',
+        duration: 'Дней',
+        progress: 'Готово, %',
+        resetView: 'Вернуть исходный вид',
+        scaleHint: 'Ctrl + колесо мыши над шкалой меняет её масштаб плавно',
+        windowScale: 'Масштаб окна',
+        windowScaleHint: 'Ctrl + Shift + колесо мыши меняет масштаб всего окна',
+        windowScaleReset: 'Вернуть 100 %',
+        smaller: 'Мельче',
+        larger: 'Крупнее',
         today: 'Сегодня',
         scaleLabel: 'Масштаб',
         scale: { day: 'Дни', week: 'Недели', month: 'Месяцы' },
@@ -1347,7 +1440,7 @@ export const aecLocales: PluginLocaleBundles = {
     welcome: {
       tagline: 'IDE для проектной документации',
       create: 'Создать проект',
-      createHint: 'Папка (может быть непустой) → структура vault',
+      createHint: 'Папка (может быть непустой) → структура проекта',
       open: 'Открыть проект',
       openHint: 'Папка с .aecpilot/',
       recentTitle: 'Недавние проекты',
@@ -1422,8 +1515,8 @@ export const aecLocales: PluginLocaleBundles = {
       langConfirmReindex: 'Сменить и переиндексировать'
     },
     explorer: {
-      title: 'Vault',
-      empty: 'Vault пуст — его наполните вы и агент.',
+      title: 'Файлы проекта',
+      empty: 'Папка проекта пуста — её наполните вы и агент.',
       newFile: 'Новый файл',
       newDir: 'Новая папка',
       rename: 'Переименовать',
@@ -1850,7 +1943,7 @@ export const aecLocales: PluginLocaleBundles = {
         conversation:
           'всё сказанное в сессиях, которые он обслуживает, — ваши вопросы и ответы агента, включая процитированные куски ваших документов',
         files:
-          'доступ агента к проекту: отвечая на пришедшее по каналу сообщение, он читает и пишет файлы vault',
+          'доступ агента к проекту: отвечая на пришедшее по каналу сообщение, он читает и пишет файлы проекта',
         remoteStart:
           'возможность запустить его снаружи — любой, кто может писать в тот чат, может дать агенту работу',
         a2aPort:
@@ -2178,7 +2271,13 @@ export const aecLocales: PluginLocaleBundles = {
       targetCurrent: 'в текущую сессию',
       targetNew: 'в новую сессию',
       sending: 'Отправляю…',
-      onTop: 'Окно поверх остальных'
+      onTop: 'Окно поверх остальных',
+      shot: 'Снимок окна',
+      shotPick: 'Какое окно показать агенту',
+      shotNone: 'Других открытых окон нет',
+      shotBack: 'Назад',
+      shotDrop: 'Убрать снимок',
+      shotFailed: 'Снимок не получился: окно свёрнуто, закрыто или изменилось.'
     },
     shim: {
       declinedChannel: 'Канал не включён — вы отменили включение.',
@@ -2191,6 +2290,14 @@ export const aecLocales: PluginLocaleBundles = {
       settingNotApplied: 'настройка не применена',
       settingNotSaved: 'настройка не сохранена',
       fileTooLarge: (limitMb: number) => `файл больше ${limitMb} МБ`
+    },
+    userDevice: {
+      title: 'Выполнить на вашем компьютере?',
+      allowOnce: 'Разрешить один раз',
+      allowSession: 'Разрешить для этого чата',
+      deny: 'Запретить',
+      sendFailed: 'Не удалось отправить ответ',
+      modes: { off: 'Выкл.', ask: 'Спрашивать каждый раз', always: 'Всегда разрешать' }
     },
     modelKeys: {
       noKeyMark: 'нет ключа',
@@ -2248,6 +2355,61 @@ export const aecLocales: PluginLocaleBundles = {
       languageLabel: 'Язык интерфейса',
       languageHint:
         'Экраны переводятся по мере готовности; непереведённое показывается по-английски.'
+    },
+    toolRules: {
+      title: 'Правила для инструментов',
+      description:
+        'Что агент может делать без вас. Действует самое строгое правило. Запуск по расписанию спросить не может, поэтому «Спрашивать» там остановит действие.',
+      allow: 'Разрешить',
+      ask: 'Спрашивать',
+      deny: 'Запретить',
+      tools: 'Инструменты агента',
+      servers: 'Подключённые серверы',
+      other: 'Правила, записанные вручную',
+      overruled: (rule: string, verb: string) =>
+        `Здесь действует более строгое правило «${rule}»: ${verb}.`,
+      names: {
+        web_search: 'Искать в интернете',
+        web_extract: 'Читать веб-страницы',
+        browser_exec: 'Работать в браузере',
+        browser_cdp: 'Управлять браузером напрямую',
+        browser_dialog: 'Отвечать на окна браузера',
+        browser_vault: 'Подставлять сохранённые входы',
+        terminal: 'Выполнять команды',
+        process_manage: 'Управлять запущенными командами',
+        read_file: 'Читать файлы',
+        search_files: 'Искать в файлах',
+        write_file: 'Записывать файлы',
+        patch: 'Править файлы',
+        execute_code: 'Выполнять код Python',
+        vision_analyze: 'Смотреть изображения',
+        video_analyze: 'Смотреть видео',
+        image_generate: 'Создавать изображения',
+        x_search: 'Искать в X (Twitter)',
+        skills_list: 'Просматривать список навыков',
+        skill_view: 'Читать навык',
+        skill_manage: 'Создавать и менять навыки',
+        todo_list: 'Вести план работы',
+        memory: 'Запоминать факты',
+        session_search: 'Искать в прошлых чатах',
+        manage_connections: 'Управлять подключениями',
+        delegate_task: 'Поручать работу помощникам',
+        cronjob_manage: 'Создавать и менять расписания',
+        computer_use: 'Управлять мышью и клавиатурой',
+        a2a_call: 'Обращаться к другому агенту',
+        a2a_discover: 'Находить других агентов',
+        a2a_history: 'Читать переписку с другими агентами',
+        a2a_list: 'Просматривать список других агентов',
+        a2a_orchestrate: 'Руководить несколькими агентами'
+      },
+      serverNames: {
+        'aec-rag': 'Поиск по документам проекта',
+        'aec-roster': 'Специалисты проекта',
+        'aec-sources': 'Почта, Teams и OneDrive',
+        'aec-workbench': 'Задачи проекта',
+        'aec-lira': 'ЛИРА-САПР',
+        'aec-revit': 'Модель Revit'
+      }
     },
     blocks: {
       clause: (number: string) => `Пункт ${number}`,

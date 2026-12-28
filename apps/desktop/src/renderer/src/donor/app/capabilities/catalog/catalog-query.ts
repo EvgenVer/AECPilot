@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/catalog/catalog-query.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -49,6 +49,10 @@ export const catalogSources = memoArgs((entries: CatalogEntry[], kind: CatalogKi
 
   return kind === 'plugins' ? PLUGIN_TIER_ORDER.filter(tier => present.has(tier)) : [...present]
 })
+
+export function sourceFacetValues(entries: CatalogEntry[], kind: CatalogKind, sources: Record<string, string> = {}) {
+  return [...new Set([...catalogSources(entries, kind), ...Object.keys(sources)])]
+}
 
 /** Category facet rows with counts, A–Z with "Other" last. */
 export const catalogCategories = memoArgs((entries: CatalogEntry[]) => {

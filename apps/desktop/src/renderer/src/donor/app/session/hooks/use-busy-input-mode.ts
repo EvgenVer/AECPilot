@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/use-busy-input-mode.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -77,7 +77,16 @@ export function useBusyInputMode({
         })
         .catch(() => {
           // A failed read must not strand busy Enter on an otherwise healthy socket.
-          if (!cancelled && attempts < 3) {retryTimer = setTimeout(load, 1000 * attempts)}
+          if (cancelled) {
+            return
+          }
+
+          if (attempts < 3) {
+            retryTimer = setTimeout(load, 1000 * attempts)
+          } else {
+            // Still unreadable: queue neither interrupts the turn nor drops the words.
+            setLoaded({ owner, connection, sessionId, mode: 'queue' })
+          }
         })
     }
 

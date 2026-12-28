@@ -17,7 +17,7 @@
 // заводится первым тестом, окна открываются и закрываются по ходу.
 
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -1315,4 +1315,50 @@ test('33.7.2 после отправки окно ввода исчезло са
     timeout: 30000
   })
   expect(existsSync(SHOTS)).toBe(true)
+})
+
+test('33.7.3 снимок окна другой программы: виден до отправки и уходит вместе с вопросом', async () => {
+  test.skip(desktopLocked(), LOCKED_REASON)
+  const TITLE = 'Чертёж для снимка T150'
+  // The window of another program is the test's own, so nobody's real screen is captured.
+  const script = [
+    'Add-Type -AssemblyName System.Windows.Forms;',
+    '$f = New-Object System.Windows.Forms.Form;',
+    `$f.Text = '${TITLE}'; $f.BackColor = 'SteelBlue'; $f.Width = 640; $f.Height = 400;`,
+    '[System.Windows.Forms.Application]::Run($f)'
+  ].join(' ')
+  const other = spawn('powershell.exe', [
+    '-NoProfile',
+    '-EncodedCommand',
+    Buffer.from(script, 'utf16le').toString('base64')
+  ])
+  try {
+    const main = await ui()
+    if (!(await quickInfo())?.visible) await summonQuickEntry()
+    const quickPage = await pageByUrl('quick-entry')
+    const choice = quickPage.getByRole('button', { name: TITLE })
+    await expect(async () => {
+      const back = quickPage.getByRole('button', { name: 'Назад' })
+      if (await back.isVisible()) await back.click()
+      await quickPage.getByRole('button', { name: 'Снимок окна' }).click()
+      await expect(choice).toBeVisible({ timeout: 3000 })
+    }).toPass({ timeout: 30000 })
+    await quickPage.screenshot({ path: join(SHOTS, '33.7.3-windows.png') })
+    await choice.click()
+    const chip = quickPage.getByTestId('quick-shot')
+    await expect(chip).toContainText(TITLE, { timeout: 15000 })
+    await quickPage.screenshot({ path: join(SHOTS, '33.7.3-picture.png') })
+
+    await quickPage.getByRole('textbox', { name: 'Сообщение агенту' }).click()
+    await quickPage.keyboard.type('say: вижу чертёж')
+    await quickPage.keyboard.press('Enter')
+    const image = await stand.get().waitForMockLine(/^MOCK_IMAGE /)
+    expect(Number(/chars=(\d+)/.exec(image)?.[1])).toBeGreaterThan(1000)
+    await expect.poll(async () => (await quickInfo())?.visible, { timeout: 15000 }).toBe(false)
+    await expect(thread(main).getByText('вижу чертёж', { exact: true }).last()).toBeVisible({
+      timeout: 30000
+    })
+  } finally {
+    other.kill()
+  }
 })

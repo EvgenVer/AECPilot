@@ -1470,13 +1470,13 @@ test('«открыть содержащую папку» показывает ф
 
 // Task T73 (owner's remark 1): the vault tab is standing chrome — no ✕ on it.
 // (No right-click here: the zone menu left the next test without a composer.)
-test('вкладку Vault нельзя закрыть крестиком', async () => {
+test('вкладку «Файлы проекта» нельзя закрыть крестиком', async () => {
   const page = await mainWindow()
 
   await hideFirstRunSurfaces(page)
   await clearNotifications(page)
 
-  const tab = page.getByRole('tab', { name: /^Vault/ })
+  const tab = page.getByRole('tab', { name: /^Файлы проекта/ })
   await expect(tab, 'вкладка хранилища на полосе').toBeVisible({ timeout: 20000 })
   await expect(tab.getByRole('button', { name: /^(Закрыть|Close)$/ })).toHaveCount(0)
 })

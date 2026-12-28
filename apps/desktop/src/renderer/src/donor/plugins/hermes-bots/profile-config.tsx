@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/profile-config.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -112,6 +112,8 @@ interface AdvancedConfigState {
   dirtySoul: boolean
   dirtyToolsets: boolean
   loaded: boolean
+  /** SOUL.md as the editor loaded it; a save may only replace that. */
+  loadedSoul: string
   mcp: CapabilityEntry[]
   model: string
   provider: string
@@ -156,6 +158,7 @@ export function AdvancedProfileConfig({ bot, state, setState }: AdvancedProfileC
           provider: res.model?.provider || '',
           model: res.model?.default || '',
           soul: res.soul || '',
+          loadedSoul: res.soul || '',
           skills: res.skills || [],
           toolsets: res.toolsets || [],
           mcp: (res.mcp_servers || []).map(m => ({
@@ -454,6 +457,7 @@ export function AdvancedProfileConfig({ bot, state, setState }: AdvancedProfileC
 export function emptyAdvancedState(): AdvancedConfigState {
   return {
     loaded: false,
+    loadedSoul: '',
     provider: '',
     model: '',
     soul: '',
@@ -487,6 +491,19 @@ interface ProfileConfigureResult {
   applied?: Record<string, boolean>
   confirm_message?: string
   confirm_required?: boolean
+}
+
+/** SOUL.md's current text when it is no longer the one this editor loaded, else null. Asked before a save, so a
+ *  newer SOUL.md is never replaced unseen. */
+export async function newerSoul(bot: RosterRow, state: AdvancedConfigState): Promise<null | string> {
+  if (!state.loaded || !state.dirtySoul) {
+    return null
+  }
+
+  const res = (await requestForBot(bot, 'profiles.describe', { name: bot.name })) as ProfileDescribeResponse
+  const current = res.soul || ''
+
+  return current === state.loadedSoul || current === state.soul ? null : current
 }
 
 /** Persist only the dirty sections of the advanced editor. */

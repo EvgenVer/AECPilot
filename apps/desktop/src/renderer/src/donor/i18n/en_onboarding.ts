@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/en_onboarding.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -87,11 +87,42 @@ export const enOnboarding: Translations['onboarding'] = {
   reopenVerification: 'Re-open verification page',
   copy: 'Copy',
   defaultModel: 'Default model',
+  defaultReadyDesc: 'You can change your default model now or anytime from the composer.',
+  defaultUnchangedDesc: "Your default model wasn't changed. New models are ready in the model picker.",
   freeTier: 'Free tier',
   pro: 'Pro',
   free: 'Free',
   price: (input, output) => `${input} in / ${output} out per Mtok`,
   change: 'Change',
   startChatting: 'Begin',
-  docs: provider => `${provider} docs`
+  docs: provider => `${provider} docs`,
+  cliSignIn: {
+    intro: 'Your browser opens the sign-in page. Approve it there and Hermes finishes the rest.',
+    runYourself: 'Prefer the terminal? Run the command yourself',
+    starting: 'Opening the sign-in page…',
+    opened:
+      'The sign-in page is open in your browser. Approve it there and this finishes by itself. If the page shows a code instead, paste it below.',
+    startButton: 'Open sign-in page',
+    rowSubtitle: 'Sign in through your browser',
+    codeLabel: 'Code from the sign-in page',
+    codePlaceholder: 'Paste the code',
+    reopen: 'Re-open sign-in page',
+    waiting: 'Waiting for you to finish in the browser…',
+    accountAddedTitle: 'Account added',
+    signedInAgainTitle: 'Signed in',
+    accountAdded: provider =>
+      `Added another ${provider} account. Hermes switches to the next account when one reaches its plan limit.`,
+    signedInAgain: provider => `${provider} account signed in again.`,
+    accountsTitle: 'Accounts',
+    accountsIntro: 'Hermes uses one account at a time and moves to the next when it reaches its plan limit.',
+    addAccount: provider => `Add another ${provider} account`,
+    stateActive: 'In use',
+    stateReady: 'Ready',
+    stateSignedOut: 'Signed out',
+    stateRateLimited: time => `Plan limit reached · back at ${time}`,
+    signInAgain: 'Sign in again',
+    remove: label => `Remove ${label}`,
+    removeDetail:
+      'Hermes stops using this account and forgets its sign-in on this computer. The account itself is not changed.'
+  }
 }

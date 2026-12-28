@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/electron/updater/update-metrics.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -19,7 +19,7 @@ import path from 'node:path'
 import type { UpdaterApplyResultWire } from './index'
 
 export type UpdateRunOutcome = 'success' | 'failed' | 'noop' | 'refused'
-export type UpdateFailedStage = 'download' | 'verify' | 'apply' | 'restart' | 'other'
+export type UpdateFailedStage = 'download' | 'prepare' | 'verify' | 'apply' | 'restart' | 'other'
 
 export const PENDING_UPDATE_RUN_FILE = 'update-metric-pending.json'
 
@@ -27,9 +27,11 @@ const PENDING_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
 // The strategies throw plain Errors with human text; the last progress stage
 // they announced is the only message-free signal of where a run died.
+// `prepare` runs BEFORE the installer (signature/package checks on the
+// download), so it is its own pre-apply stage, never post-apply `verify`.
 const FAILED_STAGE_BY_PROGRESS: Readonly<Record<string, UpdateFailedStage>> = {
   fetch: 'download',
-  prepare: 'verify',
+  prepare: 'prepare',
   restart: 'apply'
 }
 

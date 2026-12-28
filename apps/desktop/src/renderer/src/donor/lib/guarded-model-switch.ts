@@ -1,13 +1,15 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/guarded-model-switch.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import type { ProfileScope } from '@/hermes'
 import { translateNow } from '@/i18n'
+import { notifyModelSwitchError } from '@/lib/model-switch-error'
 import { confirm } from '@/store/confirm'
-import { notify, notifyError } from '@/store/notifications'
+import { notify } from '@/store/notifications'
 
 /** The gateway's model-switch handshake shape — shared by `config.set model`
  *  and `profiles.configure` (Bots editor). `confirm_required: true` means the
@@ -32,6 +34,8 @@ export interface SurfaceModelSwitchConfirmOptions<T extends GuardedModelSwitchRe
   isStale?: () => boolean
   /** The model the switch targets — named in the dialog title when known. */
   model?: string
+  /** Keep any sign-in recovery on the gateway that refused the request. */
+  owner?: ProfileScope
   /** Optimistically repaint the pending selection before the resend. */
   repaint?: () => void
   /** Resend the switch WITH `confirm_expensive_model: true`. */
@@ -99,7 +103,7 @@ export async function surfaceModelSwitchConfirm<T extends GuardedModelSwitchResu
     return true
   } catch (err) {
     if (options.rollback?.(err) !== 'confirmed') {
-      notifyError(err, options.failureMessage)
+      notifyModelSwitchError(err, options.failureMessage, options.owner)
     }
 
     return false

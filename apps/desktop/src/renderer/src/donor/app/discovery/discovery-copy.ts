@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/discovery/discovery-copy.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
@@ -21,19 +21,28 @@ export interface DiscoveryCopy {
    *  ⌘K matches them in this language. */
   classicNames: Record<OldNameAlias['code'], string>
   tray: {
-    /** The bell's accessible name. */
+    /** The bell's accessible name and the tray's heading. */
     title: string
-    /** The tray's own heading. */
-    heading: string
     /** The bell's accessible description while something in the tray is new. */
     unseen: string
     empty: string
-    newBadge: string
-    /** Clears the New marks the tray opened with. */
+    /** Marks every listed notice read. */
     markAllRead: string
-    /** A row's ×: takes it out of the tray until it has news again. */
-    dismiss: string
-    footnote: string
+    /** A card's ×, in its tooltip. */
+    dismissNotification: string
+    /** The ×'s accessible name, which names the card it removes. */
+    dismissNamed: (headline: string) => string
+    /** The header's ×, in its tooltip and accessible name. */
+    closeTray: string
+    /** Exposed to assistive tech on a card the person has not read yet. */
+    unread: string
+    /** The footer's undismissed total. */
+    notifications: (count: number) => string
+    /** The tray's two section headings. */
+    appUpdates: string
+    fromHermes: string
+    /** Announced after an external action's label. */
+    opensInNewTab: string
     /** Reopens the welcome screen (the rename splash, or the first-time one for a newcomer). */
     openIntroduction: string
   }
@@ -41,6 +50,15 @@ export interface DiscoveryCopy {
   updateItem: { title: string; description: string; action: string }
   /** A routine finished with a result: the card's title is the routine's name, this its line. */
   routineResult: { description: (agent: string, when: string) => string; action: string }
+  /** Hermes Mobile is out. The Cloud lines show only to a person on a paid Nous Portal plan. */
+  mobileApp: {
+    title: string
+    description: string
+    action: string
+    cloudDescription: string
+    cloudAction: string
+    qrLabel: string
+  }
   newVersion: {
     eyebrow: string
     title: string
@@ -78,13 +96,17 @@ const en: DiscoveryCopy = {
   },
   tray: {
     title: 'Notifications',
-    heading: 'Notifications & updates',
     unseen: 'Something new',
     empty: 'Nothing new right now.',
-    newBadge: 'New',
     markAllRead: 'Mark all read',
-    dismiss: 'Dismiss',
-    footnote: 'Updates stay here until you clear them.',
+    dismissNotification: 'Dismiss notification',
+    dismissNamed: headline => `Dismiss notification: ${headline}`,
+    closeTray: 'Close tray',
+    unread: 'Unread',
+    notifications: count => `${count} ${count === 1 ? 'notification' : 'notifications'}`,
+    appUpdates: 'App updates',
+    fromHermes: 'From AECPilot',
+    opensInNewTab: 'opens in a new tab',
     openIntroduction: 'Open introduction'
   },
   renameItem: {
@@ -94,6 +116,14 @@ const en: DiscoveryCopy = {
   },
   updateItem: { title: 'Update available', description: 'Install when you’re ready', action: 'Update' },
   routineResult: { description: (agent, when) => `${agent} · finished ${when}`, action: 'Open' },
+  mobileApp: {
+    title: 'AECPilot on your phone',
+    description: 'Scan with your phone camera to get the app for iOS or Android.',
+    action: 'Get the app',
+    cloudDescription: 'Chat with your agents from your phone. Your plan includes AECPilot Cloud: copy your agents there and they’re always on, ready in the app.',
+    cloudAction: 'Transfer your agents to AECPilot Cloud',
+    qrLabel: 'QR code to download the AECPilot mobile app'
+  },
   newVersion: {
     eyebrow: 'Update ready',
     title: 'A new version of AECPilot is ready',
@@ -132,13 +162,17 @@ const fr: DiscoveryCopy = {
   },
   tray: {
     title: 'Notifications',
-    heading: 'Notifications et mises à jour',
     unseen: 'Du nouveau',
     empty: 'Rien de nouveau pour l’instant.',
-    newBadge: 'Nouveau',
     markAllRead: 'Tout marquer comme lu',
-    dismiss: 'Ignorer',
-    footnote: 'Les mises à jour restent ici jusqu’à ce que vous les effaciez.',
+    dismissNotification: 'Ignorer la notification',
+    dismissNamed: headline => `Ignorer la notification : ${headline}`,
+    closeTray: 'Fermer le panneau',
+    unread: 'Non lu',
+    notifications: count => `${count} notification${count === 1 ? '' : 's'}`,
+    appUpdates: 'Mises à jour de l’app',
+    fromHermes: 'De AECPilot',
+    opensInNewTab: 's’ouvre dans un nouvel onglet',
     openIntroduction: 'Ouvrir la présentation'
   },
   renameItem: {
@@ -148,6 +182,14 @@ const fr: DiscoveryCopy = {
   },
   updateItem: { title: 'Mise à jour disponible', description: 'Installez quand vous voulez', action: 'Mettre à jour' },
   routineResult: { description: (agent, when) => `${agent} · terminé ${when}`, action: 'Ouvrir' },
+  mobileApp: {
+    title: 'AECPilot sur votre téléphone',
+    description: 'Scannez avec l’appareil photo de votre téléphone pour obtenir l’app pour iOS ou Android.',
+    action: 'Obtenir l’app',
+    cloudDescription: 'Discutez avec vos agents depuis votre téléphone. Votre abonnement inclut AECPilot Cloud : copiez-y vos agents, ils restent toujours actifs, prêts dans l’app.',
+    cloudAction: 'Transférer vos agents vers AECPilot Cloud',
+    qrLabel: 'Code QR pour télécharger l’app mobile AECPilot'
+  },
   newVersion: {
     eyebrow: 'Mise à jour prête',
     title: 'Une nouvelle version de AECPilot est prête',
@@ -186,13 +228,17 @@ const de: DiscoveryCopy = {
   },
   tray: {
     title: 'Benachrichtigungen',
-    heading: 'Benachrichtigungen & Updates',
     unseen: 'Etwas Neues',
     empty: 'Gerade nichts Neues.',
-    newBadge: 'Neu',
     markAllRead: 'Alle als gelesen markieren',
-    dismiss: 'Ausblenden',
-    footnote: 'Updates bleiben hier, bis du sie entfernst.',
+    dismissNotification: 'Benachrichtigung verwerfen',
+    dismissNamed: headline => `Benachrichtigung verwerfen: ${headline}`,
+    closeTray: 'Benachrichtigungen schließen',
+    unread: 'Ungelesen',
+    notifications: count => `${count} Benachrichtigung${count === 1 ? '' : 'en'}`,
+    appUpdates: 'App-Updates',
+    fromHermes: 'Von AECPilot',
+    opensInNewTab: 'öffnet in einem neuen Tab',
     openIntroduction: 'Einführung öffnen'
   },
   renameItem: {
@@ -202,6 +248,14 @@ const de: DiscoveryCopy = {
   },
   updateItem: { title: 'Update verfügbar', description: 'Installier es, wann du willst', action: 'Aktualisieren' },
   routineResult: { description: (agent, when) => `${agent} · fertig ${when}`, action: 'Öffnen' },
+  mobileApp: {
+    title: 'AECPilot auf deinem Handy',
+    description: 'Scanne mit der Kamera deines Handys, um die App für iOS oder Android zu holen.',
+    action: 'App holen',
+    cloudDescription: 'Chatte mit deinen Agenten auf deinem Handy. Dein Tarif enthält AECPilot Cloud: Kopiere deine Agenten dorthin, dann sind sie immer an und in der App bereit.',
+    cloudAction: 'Agenten in die AECPilot Cloud übertragen',
+    qrLabel: 'QR-Code zum Herunterladen der AECPilot Mobile App'
+  },
   newVersion: {
     eyebrow: 'Update bereit',
     title: 'Eine neue Version von AECPilot ist bereit',
@@ -240,13 +294,17 @@ const es: DiscoveryCopy = {
   },
   tray: {
     title: 'Notificaciones',
-    heading: 'Notificaciones y actualizaciones',
     unseen: 'Hay novedades',
     empty: 'Nada nuevo por ahora.',
-    newBadge: 'Nuevo',
     markAllRead: 'Marcar todo como leído',
-    dismiss: 'Descartar',
-    footnote: 'Las actualizaciones se quedan aquí hasta que las borres.',
+    dismissNotification: 'Descartar notificación',
+    dismissNamed: headline => `Descartar notificación: ${headline}`,
+    closeTray: 'Cerrar el panel',
+    unread: 'No leído',
+    notifications: count => `${count} ${count === 1 ? 'notificación' : 'notificaciones'}`,
+    appUpdates: 'Actualizaciones de la app',
+    fromHermes: 'De AECPilot',
+    opensInNewTab: 'se abre en una pestaña nueva',
     openIntroduction: 'Abrir la presentación'
   },
   renameItem: {
@@ -256,6 +314,14 @@ const es: DiscoveryCopy = {
   },
   updateItem: { title: 'Actualización disponible', description: 'Instálala cuando quieras', action: 'Actualizar' },
   routineResult: { description: (agent, when) => `${agent} · terminado ${when}`, action: 'Abrir' },
+  mobileApp: {
+    title: 'AECPilot en tu teléfono',
+    description: 'Escanea con la cámara de tu teléfono para obtener la app para iOS o Android.',
+    action: 'Obtener la app',
+    cloudDescription: 'Chatea con tus agentes desde tu teléfono. Tu plan incluye AECPilot Cloud: copia allí tus agentes y estarán siempre activos, listos en la app.',
+    cloudAction: 'Transferir tus agentes a AECPilot Cloud',
+    qrLabel: 'Código QR para descargar la app móvil de AECPilot'
+  },
   newVersion: {
     eyebrow: 'Actualización lista',
     title: 'Hay una nueva versión de AECPilot lista',
@@ -294,13 +360,17 @@ const ja: DiscoveryCopy = {
   },
   tray: {
     title: '通知',
-    heading: '通知とアップデート',
     unseen: '新着あり',
     empty: '今は新しいお知らせはありません。',
-    newBadge: '新着',
     markAllRead: 'すべて既読にする',
-    dismiss: '閉じる',
-    footnote: 'アップデートは消去するまでここに残ります。',
+    dismissNotification: '通知を閉じる',
+    dismissNamed: headline => `通知を閉じる: ${headline}`,
+    closeTray: '通知パネルを閉じる',
+    unread: '未読',
+    notifications: count => `${count} 件の通知`,
+    appUpdates: 'アプリのアップデート',
+    fromHermes: 'AECPilot から',
+    opensInNewTab: '新しいタブで開きます',
     openIntroduction: '紹介を開く'
   },
   renameItem: {
@@ -310,6 +380,14 @@ const ja: DiscoveryCopy = {
   },
   updateItem: { title: 'アップデートあり', description: '準備ができたらインストール', action: 'アップデート' },
   routineResult: { description: (agent, when) => `${agent} · ${when} 完了`, action: '開く' },
+  mobileApp: {
+    title: 'AECPilot をスマートフォンで',
+    description: 'スマートフォンのカメラでスキャンして、iOS または Android 用のアプリを入手できます。',
+    action: 'アプリを入手',
+    cloudDescription: 'スマートフォンからエージェントとチャットできます。プランには AECPilot Cloud が含まれています。エージェントをコピーすれば常時稼働し、アプリですぐに使えます。',
+    cloudAction: 'エージェントを AECPilot Cloud に転送',
+    qrLabel: 'AECPilot モバイルアプリをダウンロードする QR コード'
+  },
   newVersion: {
     eyebrow: 'アップデート準備完了',
     title: 'AECPilot の新しいバージョンの準備ができました',
@@ -348,13 +426,17 @@ const zh: DiscoveryCopy = {
   },
   tray: {
     title: '通知',
-    heading: '通知与更新',
     unseen: '有新内容',
     empty: '暂时没有新内容。',
-    newBadge: '新',
     markAllRead: '全部标为已读',
-    dismiss: '忽略',
-    footnote: '更新会一直留在这里，直到你清除。',
+    dismissNotification: '忽略通知',
+    dismissNamed: headline => `忽略通知：${headline}`,
+    closeTray: '关闭通知面板',
+    unread: '未读',
+    notifications: count => `${count} 条通知`,
+    appUpdates: '应用更新',
+    fromHermes: '来自 AECPilot',
+    opensInNewTab: '在新标签页中打开',
     openIntroduction: '打开介绍'
   },
   renameItem: {
@@ -364,6 +446,14 @@ const zh: DiscoveryCopy = {
   },
   updateItem: { title: '有可用更新', description: '准备好时再安装', action: '更新' },
   routineResult: { description: (agent, when) => `${agent} · ${when} 完成`, action: '打开' },
+  mobileApp: {
+    title: 'AECPilot 就在你手机上',
+    description: '用手机相机扫描，获取 iOS 或 Android 应用。',
+    action: '获取应用',
+    cloudDescription: '在手机上与你的智能体聊天。你的套餐包含 AECPilot Cloud：把智能体复制过去，即可始终在线，在应用中随时可用。',
+    cloudAction: '将智能体转移到 AECPilot Cloud',
+    qrLabel: '下载 AECPilot 移动应用的二维码'
+  },
   newVersion: {
     eyebrow: '更新已就绪',
     title: 'AECPilot 新版本已就绪',
@@ -402,13 +492,17 @@ const zhHant: DiscoveryCopy = {
   },
   tray: {
     title: '通知',
-    heading: '通知與更新',
     unseen: '有新內容',
     empty: '目前沒有新內容。',
-    newBadge: '新',
     markAllRead: '全部標為已讀',
-    dismiss: '忽略',
-    footnote: '更新會一直留在這裡，直到你清除。',
+    dismissNotification: '忽略通知',
+    dismissNamed: headline => `忽略通知：${headline}`,
+    closeTray: '關閉通知面板',
+    unread: '未讀',
+    notifications: count => `${count} 則通知`,
+    appUpdates: '應用程式更新',
+    fromHermes: '來自 AECPilot',
+    opensInNewTab: '在新分頁中開啟',
     openIntroduction: '開啟介紹'
   },
   renameItem: {
@@ -418,6 +512,14 @@ const zhHant: DiscoveryCopy = {
   },
   updateItem: { title: '有可用更新', description: '準備好時再安裝', action: '更新' },
   routineResult: { description: (agent, when) => `${agent} · ${when} 完成`, action: '開啟' },
+  mobileApp: {
+    title: 'AECPilot 就在你手機上',
+    description: '用手機相機掃描，取得 iOS 或 Android 應用程式。',
+    action: '取得應用程式',
+    cloudDescription: '在手機上與你的代理程式聊天。你的方案包含 AECPilot Cloud：把代理程式複製過去，就能隨時在線，在應用程式中隨時可用。',
+    cloudAction: '將代理程式轉移到 AECPilot Cloud',
+    qrLabel: '下載 AECPilot 行動應用程式的 QR 碼'
+  },
   newVersion: {
     eyebrow: '更新已就緒',
     title: 'AECPilot 新版本已就緒',
@@ -456,13 +558,18 @@ const ru: DiscoveryCopy = {
   },
   tray: {
     title: 'Уведомления',
-    heading: 'Уведомления и обновления',
     unseen: 'Есть новое',
     empty: 'Пока ничего нового.',
-    newBadge: 'Новое',
     markAllRead: 'Отметить всё прочитанным',
-    dismiss: 'Скрыть',
-    footnote: 'Обновления остаются здесь, пока вы их не уберёте.',
+    dismissNotification: 'Скрыть уведомление',
+    dismissNamed: headline => `Скрыть уведомление: ${headline}`,
+    closeTray: 'Закрыть панель',
+    unread: 'Непрочитано',
+    notifications: count =>
+      `${count} ${count === 1 ? 'уведомление' : count >= 2 && count <= 4 ? 'уведомления' : 'уведомлений'}`,
+    appUpdates: 'Обновления приложения',
+    fromHermes: 'От AECPilot',
+    opensInNewTab: 'открывается в новой вкладке',
     openIntroduction: 'Открыть знакомство'
   },
   renameItem: {
@@ -472,6 +579,14 @@ const ru: DiscoveryCopy = {
   },
   updateItem: { title: 'Доступно обновление', description: 'Установите, когда будете готовы', action: 'Обновить' },
   routineResult: { description: (agent, when) => `${agent} · завершено ${when}`, action: 'Открыть' },
+  mobileApp: {
+    title: 'AECPilot на вашем телефоне',
+    description: 'Отсканируйте камерой телефона, чтобы получить приложение для iOS или Android.',
+    action: 'Скачать приложение',
+    cloudDescription: 'Общайтесь со своими агентами с телефона. Ваш тариф включает AECPilot Cloud: скопируйте туда агентов — они всегда будут на связи и готовы в приложении.',
+    cloudAction: 'Перенести агентов в AECPilot Cloud',
+    qrLabel: 'QR-код для загрузки мобильного приложения AECPilot'
+  },
   newVersion: {
     eyebrow: 'Обновление готово',
     title: 'Новая версия AECPilot готова',
@@ -510,13 +625,17 @@ const ar: DiscoveryCopy = {
   },
   tray: {
     title: 'الإشعارات',
-    heading: 'الإشعارات والتحديثات',
     unseen: 'يوجد جديد',
     empty: 'لا جديد الآن.',
-    newBadge: 'جديد',
     markAllRead: 'تعليم الكل كمقروء',
-    dismiss: 'تجاهل',
-    footnote: 'تبقى التحديثات هنا حتى تمسحها.',
+    dismissNotification: 'تجاهل الإشعار',
+    dismissNamed: headline => `تجاهل الإشعار: ${headline}`,
+    closeTray: 'إغلاق لوحة الإشعارات',
+    unread: 'غير مقروء',
+    notifications: count => (count === 1 ? 'إشعار واحد' : `${count} إشعارات`),
+    appUpdates: 'تحديثات التطبيق',
+    fromHermes: 'من AECPilot',
+    opensInNewTab: 'يفتح في علامة تبويب جديدة',
     openIntroduction: 'فتح التعريف'
   },
   renameItem: {
@@ -526,6 +645,14 @@ const ar: DiscoveryCopy = {
   },
   updateItem: { title: 'تحديث متاح', description: 'ثبّته عندما تكون جاهزًا', action: 'تحديث' },
   routineResult: { description: (agent, when) => `${agent} · اكتمل ${when}`, action: 'فتح' },
+  mobileApp: {
+    title: 'AECPilot على هاتفك',
+    description: 'امسح بالكاميرا في هاتفك للحصول على تطبيق iOS أو Android.',
+    action: 'احصل على التطبيق',
+    cloudDescription: 'تحدث مع وكلائك من هاتفك. خطتك تتضمن AECPilot Cloud: انسخ وكلاءك إليه ليبقوا يعملون دائمًا وجاهزين في التطبيق.',
+    cloudAction: 'انقل وكلاءك إلى AECPilot Cloud',
+    qrLabel: 'رمز QR لتنزيل تطبيق AECPilot للجوال'
+  },
   newVersion: {
     eyebrow: 'التحديث جاهز',
     title: 'إصدار جديد من AECPilot جاهز',

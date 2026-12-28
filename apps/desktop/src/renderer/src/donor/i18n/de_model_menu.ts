@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/de_model_menu.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -39,12 +39,16 @@ export const deModelMenu = {
   allowanceRemaining: (percent: string) => `${percent} % übrig`,
   modelShares: 'Nutzungsanteil je Modell',
   usageUnavailable: 'Nutzung vorübergehend nicht verfügbar',
+  usageLastKnown: (percent: number, ago: string) => `${percent}% übrig, Stand ${ago}`,
   usageLeft: (percent: number, time: null | string) =>
     time ? `${percent} % übrig · zurückgesetzt ${time}` : `${percent} % übrig`,
   poolAccounts: (count: number) => `${count} ${count === 1 ? 'Konto' : 'Konten'}`,
   poolLimited: (limited: number, total: number) => `${limited}/${total} Konten limitiert`,
   poolAccount: (number: number) => `Konto ${number}`,
   poolUnknown: 'Nutzung nicht verfügbar',
+  sessionExpired: 'Sitzung abgelaufen',
+  sessionExpiredDetail: 'Deine Sitzung ist abgelaufen. Verbinde dich erneut, um fortzufahren.',
+  signInExpired: (provider: string) => (provider ? `Anmeldung bei ${provider} abgelaufen` : 'Anmeldung abgelaufen'),
   poolUnavailable: 'Erneut anmelden',
   usageTip: (provider: string) => `${provider} ist fast am Nutzungslimit.`,
   usageWindow: (label: string, percent: number, time: null | string) =>

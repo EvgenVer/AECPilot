@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/right-rail/preview-popout-bridge.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -23,7 +23,7 @@
  */
 
 import type { PreviewActAction, PreviewActResult } from '@/lib/preview-act/act-in-page'
-import { previewTabIdsVisibleTo } from '@/store/preview'
+import { $poppedBrowserTabIds, previewTabIdsVisibleTo } from '@/store/preview'
 import type { PreviewOwner } from '@/store/preview-ownership'
 import { isBrowserWindow, windowBrowserTabId } from '@/store/windows'
 
@@ -43,6 +43,9 @@ const CHANNEL = 'hermes:preview-popout'
 const ACT_TIMEOUT_MS = 20_000
 const READ_TIMEOUT_MS = 8_000
 const VAULT_TIMEOUT_MS = 20_000
+
+/** How often a waiting call looks for its page in this window. */
+const PAGE_POLL_MS = 25
 
 type ActPayload = Omit<PreviewActAction, 'kind'> & { kind: string }
 
@@ -227,22 +230,60 @@ function askPopout<T>(
   })
 }
 
+/** Ask the pop-out until `owner`'s page turns up in this window. A page opened a
+ *  moment ago mounts a few frames after the agent's next call; waiting out a
+ *  pop-out that does not exist would cost that call, since the backend gives up
+ *  first. A tab known to be popped out is only ever the pop-out's. */
+async function askPopoutUntilHere<T>(
+  owner: PreviewOwner | undefined,
+  request: BridgeRequest,
+  timeoutMs: number,
+  pick: (response: BridgeResponse) => T | undefined
+): Promise<T | null> {
+  const popped = $poppedBrowserTabIds.get()
+
+  if (request.tabIds?.some(id => popped.has(id))) {
+    return askPopout(request, timeoutMs, pick)
+  }
+
+  const here = new AbortController()
+
+  const watch = window.setInterval(() => {
+    if (hasLivePreviewSurface(owner)) {
+      here.abort()
+    }
+  }, PAGE_POLL_MS)
+
+  try {
+    return await askPopout(request, timeoutMs, pick, here.signal)
+  } finally {
+    window.clearInterval(watch)
+  }
+}
+
 /** Ask the browser pop-out to run drive_preview for `owner` (the requesting
- *  session's stored id). Null when no pop-out showing one of its tabs answers. */
+ *  session's stored id). Null = run it here: no pop-out showing one of its tabs
+ *  answers, or its page is live in this window by now. */
 export function requestPopoutPreviewAct(payload: ActPayload, owner?: PreviewOwner): Promise<PreviewActResult | null> {
-  return askPopout({ id: nextId('act'), kind: 'act', payload, ...scopeFor(owner) }, ACT_TIMEOUT_MS, response =>
-    response.kind === 'act' ? response.result : undefined
+  return askPopoutUntilHere(
+    owner,
+    { id: nextId('act'), kind: 'act', payload, ...scopeFor(owner) },
+    ACT_TIMEOUT_MS,
+    response => (response.kind === 'act' ? response.result : undefined)
   )
 }
 
-/** Ask the browser pop-out to run read_preview for `owner`. Null when no
- *  pop-out showing one of its tabs answers. */
+/** Ask the browser pop-out to run read_preview for `owner`. Null = read it here,
+ *  as for `requestPopoutPreviewAct`. */
 export function requestPopoutPreviewRead(
   payload: PreviewReadOptions = {},
   owner?: PreviewOwner
 ): Promise<PreviewReadResult | null> {
-  return askPopout({ id: nextId('read'), kind: 'read', payload, ...scopeFor(owner) }, READ_TIMEOUT_MS, response =>
-    response.kind === 'read' ? response.result : undefined
+  return askPopoutUntilHere(
+    owner,
+    { id: nextId('read'), kind: 'read', payload, ...scopeFor(owner) },
+    READ_TIMEOUT_MS,
+    response => (response.kind === 'read' ? response.result : undefined)
   )
 }
 

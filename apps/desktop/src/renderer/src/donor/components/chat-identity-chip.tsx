@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/chat-identity-chip.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
@@ -10,7 +10,7 @@
 import './chat-identity-chip.css'
 
 import { useStore } from '@nanostores/react'
-import { useLayoutEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
@@ -29,7 +29,8 @@ import { useI18n } from '@/i18n'
 import { chatAgentCount, resolveChatAgent } from '@/lib/chat-agent-identity'
 import type { ChatHeaderIdentity } from '@/lib/chat-header-identity'
 import { NEW_SESSION_TITLE, sessionTitle } from '@/lib/chat-runtime'
-import { simpleChatChipHostId } from '@/lib/simple-chat-chip-host'
+import { $simpleChatChipHosts, simpleChatChipHostId } from '@/lib/simple-chat-chip-host'
+import { useStoreSelector } from '@/lib/use-session-slice'
 import { $chatAgentChipCompact } from '@/store/chat-agent-chip'
 import { $activeConnectionId } from '@/store/connections'
 import { $fleetRoster } from '@/store/fleet-roster'
@@ -90,30 +91,15 @@ function useChatIdentityChipInput({
  *
  *  The band is not always on screen when the chip mounts: it stands down on a full page (Library,
  *  Market) and comes back with the chat, after the chip is already up. A one-shot lookup kept
- *  that chip inline in the transcript (#168433), so follow the host's DOM presence instead. */
+ *  that chip inline in the transcript (#168433), so follow the slot the band publishes while it is
+ *  mounted. (Watching the document for it ran this hook on every DOM change in the app.) */
 function useChatChipBandHost() {
   const simple = !useStore($showsAdvancedChrome)
   const paneVisible = usePaneVisible()
   const hostId = simpleChatChipHostId(usePaneGroup())
-  const [host, setHost] = useState<HTMLElement | null>(() =>
-    simple && paneVisible ? document.getElementById(hostId) : null
+  const host = useStoreSelector($simpleChatChipHosts, hosts =>
+    simple && paneVisible ? (hosts[hostId] ?? null) : null
   )
-
-  useLayoutEffect(() => {
-    const watching = simple && paneVisible
-    const sync = () => setHost(watching ? document.getElementById(hostId) : null)
-
-    sync()
-
-    if (!watching) {
-      return
-    }
-
-    const observer = new MutationObserver(sync)
-    observer.observe(document.body, { childList: true, subtree: true })
-
-    return () => observer.disconnect()
-  }, [hostId, paneVisible, simple])
 
   return { host, paneVisible, simple }
 }

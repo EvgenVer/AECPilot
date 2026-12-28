@@ -34,11 +34,15 @@ export function documentTargetFromHref(href: string | undefined): string | null 
   else if (SCHEME.test(href)) return null
   else target = href
   if (/^file:/i.test(target)) target = filePathFromMediaPath(target)
-  // `%20` и кириллица в markdown-ссылке приходят закодированными.
-  try {
-    target = decodeURIComponent(target)
-  } catch {
-    // Нераскодируемый путь берётся как есть.
+  // `%20` и кириллица в markdown-ссылке приходят закодированными. Обёртка донора уже
+  // раскрыта: `%20` внутри неё может быть частью имени файла, и решает это диск (T159,
+  // `main/named-file.ts`).
+  if (wrapped === null) {
+    try {
+      target = decodeURIComponent(target)
+    } catch {
+      // Нераскодируемый путь берётся как есть.
+    }
   }
   // T138: in a name like «Лист #1.pdf» the `#` is part of the name.
   if (DOCUMENT.test(target)) return target

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/ui/pane-tab.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { OverflowTip, Tip } from '@/components/ui/tooltip'
 import { translateNow } from '@/i18n'
+import { subscribeRuntimeI18nLocale } from '@/i18n/runtime'
 import { isMetaClose, middleClickHandlers } from '@/lib/middle-click'
 import { cn } from '@/lib/utils'
 import { aecLit } from '../../../shared/i18n/donor-literals'
@@ -108,6 +109,8 @@ export const PaneTab = React.forwardRef<HTMLDivElement, PaneTabProps>(function P
   // that rule, and a per-tab border stacked a second translucent line over it.
   const edge = vertical ? (side === 'right' ? 'border-l' : 'border-r') : undefined
   const middle = middleClickHandlers(onClose)
+  // Subscribed: a background tab does not draw again on its own when the language changes.
+  const closeLabel = React.useSyncExternalStore(subscribeRuntimeI18nLocale, () => translateNow('common.close'))
 
   return (
     <div
@@ -218,7 +221,7 @@ export const PaneTab = React.forwardRef<HTMLDivElement, PaneTabProps>(function P
           data-slot="pane-tab-close"
         >
           <button
-            aria-label={translateNow('common.close')}
+            aria-label={closeLabel}
             className="grid w-(--pane-tab-close-width) cursor-pointer place-items-center bg-transparent text-(--ui-text-tertiary) outline-none hover:text-foreground"
             onClick={event => {
               event.preventDefault()
@@ -371,8 +374,22 @@ function assignRef<T>(ref: React.Ref<T> | undefined, value: T | null): void {
 
 const OVERFLOW_EPSILON = 2
 
+/** The strip's direction, with the document `dir` it was read under. */
+function readStripDirection(el: HTMLElement): { dir: string; rtl: boolean } {
+  return {
+    dir: typeof document === 'undefined' ? '' : document.documentElement.dir,
+    rtl: getComputedStyle(el).direction === 'rtl'
+  }
+}
+
 function useTabStripOverflow(scrollerRef: React.RefObject<HTMLDivElement | null>) {
   const [overflow, setOverflow] = React.useState({ left: false, right: false })
+  // Direction changes with the document's `dir` (or a restyle that comes with a resize), so it is
+  // cached: `getComputedStyle` on every scroll tick and mutation forced style resolution on each
+  // one (HADESK-1008). Refreshed on mount, on a resize, and when the document dir attribute moved.
+  const direction = React.useRef({ dir: '', rtl: false })
+  const directionDirty = React.useRef(false)
+  const frame = React.useRef(0)
 
   const measure = React.useCallback(() => {
     const el = scrollerRef.current
@@ -381,9 +398,16 @@ function useTabStripOverflow(scrollerRef: React.RefObject<HTMLDivElement | null>
       return
     }
 
+    const dir = typeof document === 'undefined' ? '' : document.documentElement.dir
+
+    if (directionDirty.current || dir !== direction.current.dir) {
+      direction.current = readStripDirection(el)
+      directionDirty.current = false
+    }
+
     // Chromium's RTL origin is the right edge: `scrollLeft` starts at 0 there
     // and runs negative toward the leftmost end, so the edges flip.
-    const rtl = getComputedStyle(el).direction === 'rtl'
+    const { rtl } = direction.current
     const max = Math.max(0, el.scrollWidth - el.clientWidth)
     const offset = Math.abs(el.scrollLeft)
     const left = rtl ? offset < max - OVERFLOW_EPSILON : el.scrollLeft > OVERFLOW_EPSILON
@@ -392,12 +416,34 @@ function useTabStripOverflow(scrollerRef: React.RefObject<HTMLDivElement | null>
     setOverflow(current => (current.left === left && current.right === right ? current : { left, right }))
   }, [scrollerRef])
 
+  // Scroll, resize and mutation bursts (a drag reorders tabs one node at a time) collapse into one
+  // read per frame instead of one forced layout per event.
+  const scheduleMeasure = React.useCallback(() => {
+    if (frame.current !== 0) {
+      return
+    }
+
+    if (typeof requestAnimationFrame !== 'function') {
+      measure()
+
+      return
+    }
+
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0
+      measure()
+    })
+  }, [measure])
+
   React.useLayoutEffect(() => {
     const el = scrollerRef.current
 
     if (!el) {
       return
     }
+
+    direction.current = readStripDirection(el)
+
     const onWheel = (event: WheelEvent) => {
       if (el.scrollWidth <= el.clientWidth + OVERFLOW_EPSILON) {
         return
@@ -406,37 +452,50 @@ function useTabStripOverflow(scrollerRef: React.RefObject<HTMLDivElement | null>
       if (event.deltaY !== 0 && Math.abs(event.deltaY) >= Math.abs(event.deltaX)) {
         event.preventDefault()
         el.scrollLeft += event.deltaY
-        measure()
+        scheduleMeasure()
       }
     }
 
+    const onScroll = () => scheduleMeasure()
+
+    // The initial paint needs the edges now; everything after it can wait for the frame.
     measure()
-    el.addEventListener('scroll', measure, { passive: true })
+    el.addEventListener('scroll', onScroll, { passive: true })
     el.addEventListener('wheel', onWheel, { passive: false })
 
-    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
+    const onResize = () => {
+      directionDirty.current = true
+      scheduleMeasure()
+    }
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null
     ro?.observe(el)
 
-    const mo = typeof MutationObserver === 'function' ? new MutationObserver(measure) : null
+    const mo =
+      typeof MutationObserver === 'function' ? new MutationObserver(() => scheduleMeasure()) : null
     mo?.observe(el, { childList: true, subtree: true })
 
     return () => {
-      el.removeEventListener('scroll', measure)
+      if (frame.current !== 0) {
+        cancelAnimationFrame(frame.current)
+        frame.current = 0
+      }
+
+      el.removeEventListener('scroll', onScroll)
       el.removeEventListener('wheel', onWheel)
       ro?.disconnect()
       mo?.disconnect()
     }
-  }, [measure, scrollerRef])
+  }, [measure, scheduleMeasure, scrollerRef])
 
   const scrollByDirection = React.useCallback(
-    (direction: -1 | 1) => {
+    (stepDirection: -1 | 1) => {
       const el = scrollerRef.current
 
       if (!el) {
         return
       }
 
-      const step = Math.max(120, Math.round(el.clientWidth * 0.65)) * direction
+      const step = Math.max(120, Math.round(el.clientWidth * 0.65)) * stepDirection
 
       if (typeof el.scrollBy === 'function') {
         el.scrollBy({ behavior: 'smooth', left: step })
@@ -444,9 +503,9 @@ function useTabStripOverflow(scrollerRef: React.RefObject<HTMLDivElement | null>
         el.scrollLeft += step
       }
 
-      measure()
+      scheduleMeasure()
     },
-    [measure, scrollerRef]
+    [scheduleMeasure, scrollerRef]
   )
 
   return { overflow, scrollByDirection }

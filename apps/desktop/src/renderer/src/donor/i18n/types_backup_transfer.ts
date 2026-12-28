@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/types_backup_transfer.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -25,6 +25,10 @@ export interface BackupTransferTranslations {
   signInTitle: string
   signInHelp: string
   signIn: string
+  /** Signed in to Nous Portal, but the login predates the Hermes Cloud scope: one re-consent. */
+  allowAccessTitle: string
+  allowAccessHelp: string
+  allowAccess: string
   /** The Webapp has no portal window: sign-in happens in Settings ▸ Providers. */
   signInWebappHelp: string
   openProviders: string
@@ -36,28 +40,35 @@ export interface BackupTransferTranslations {
   noAgentsHelp: string
   openPortal: string
   newAgentTitle: string
+  machinesNotListed: string
   newAgentHelp: string
-  confirmTitle: (agent: string) => string
-  replacesTitle: string
-  replaces: string[]
-  keepsTitle: string
-  keeps: string[]
+  /** The card above the transfer: why move to Hermes Cloud. */
+  pitchTitle: string
+  pitchPoints: string[]
+  /** The pick step: this computer's agents, each ticked, with a rename field on a collision. */
+  agentsTitle: string
+  /** A local agent whose name the cloud machine already uses. */
+  collision: (cloud: string, name: string) => string
+  invalidName: string
+  duplicateName: string
+  /** Label of an agent's rename field. */
+  renameLabel: (agent: string) => string
+  copyAgents: (count: number, cloud: string) => string
   botNote: (agent: string) => string
-  undoNote: (agent: string) => string
-  acknowledge: (agent: string) => string
-  replace: (agent: string) => string
   cancel: string
   stepBackup: string
   stepUpload: string
   stepRestore: (agent: string) => string
   doneTitle: string
-  doneHelp: (agent: string) => string
+  doneAgents: (count: number, cloud: string) => string
+  /** `providers`: the sign-ins the agents had here, already joined for the locale; they never travel. */
+  signInsAgain: (providers: string, cloud: string) => string
+  /** An agent the cloud machine refused (its name was taken meanwhile); nothing was written for it. */
+  notAdded: (name: string, error: string) => string
   /** `bots`: the platforms the transfer switched off, already joined for the locale ("Telegram and Discord"). */
   botsOff: (bots: string, agent: string) => string
   /** `count`: how many scheduled jobs the transfer brought over paused (at least 1). */
   routinesPaused: (count: number, agent: string) => string
-  /** The restore finished but the cloud agent's gateway did not start again. */
-  gatewayDown: (agent: string) => string
   undo: string
   undoing: string
   openAgent: string
@@ -65,6 +76,7 @@ export interface BackupTransferTranslations {
   undoneHelp: (agent: string) => string
   startAgain: string
   errorTitle: string
+  sourceChanged: string
   partialHelp: (agent: string) => string
   retry: string
 }

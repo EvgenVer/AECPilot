@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/agent-settings/agent-page-route.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -104,7 +104,8 @@ export function agentSettingsPage(params: URLSearchParams): AgentPageRoute {
 function sectionRoute(params: URLSearchParams, section: AgentSettingsSection): AgentPageRoute {
   const tab = params.get('tab') ?? ''
   const deepLink = ['page', 'field', 'aux'].some(key => params.get(key))
-  const legacyAgentTab = tab.startsWith('agent:')
+  // `tab=keys` is the full Tools editor's legacy link, never the Tools collection sheet.
+  const legacyAgentTab = tab.startsWith('agent:') || tab === 'keys'
   const choice = CHOICE_SECTIONS[section]
 
   // The sheets' "More settings" escape hatch: the same section link with `full=1` (or `view=full`)
@@ -119,7 +120,7 @@ function sectionRoute(params: URLSearchParams, section: AgentSettingsSection): A
 
   const collection = COLLECTION_SECTIONS[section]
 
-  if (collection && !deepLink) {
+  if (collection && !deepLink && !legacyAgentTab) {
     return { kind: 'collection', collection }
   }
 

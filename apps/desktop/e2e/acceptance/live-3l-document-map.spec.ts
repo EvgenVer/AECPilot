@@ -293,7 +293,7 @@ function fileRow(page: Page, rel: string): { button: Locator; row: Locator } {
 }
 
 async function openSourceTree(page: Page): Promise<void> {
-  const vaultTab = page.getByRole('tab', { name: /Vault/ })
+  const vaultTab = page.getByRole('tab', { name: /Файлы проекта/ })
   await expect(vaultTab).toBeVisible({ timeout: 30000 })
   if ((await vaultTab.getAttribute('aria-selected')) !== 'true') await vaultTab.click()
   const { button } = fileRow(page, IGI)

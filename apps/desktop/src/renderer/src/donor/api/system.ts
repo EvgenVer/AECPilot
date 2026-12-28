@@ -1,9 +1,12 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/api/system.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [1] the update check of the core reads its version from `/api/status` and never offers an
+ *       update: the core moves only with our installer (SPEC HX4), and the check calls GitHub
+ * (no other edits)
  */
 import type {
   ActionResponse,
@@ -20,6 +23,9 @@ import type {
   MemoryProviderConfig,
   MemoryProviderOAuthStatus,
   MemoryStatusResponse,
+  PendingMemoryApproveResponse,
+  PendingMemoryDiscardResponse,
+  PendingMemoryResponse,
   UpdateActiveWorkResponse
 } from '@/types/hermes'
 
@@ -114,6 +120,66 @@ export function getMemoryStatus(profile?: ProfileScope): Promise<MemoryStatusRes
   return hermesApi<MemoryStatusResponse>({
     ...capabilityScoped(profile),
     path: '/api/memory'
+  })
+}
+
+function pendingMemoryApi<T>(
+  profile: ProfileScope | undefined,
+  request: { body?: unknown; method?: 'GET' | 'POST'; path: string }
+): Promise<T> {
+  if (profile && typeof profile === 'object') {
+    // Explicit OwnerScope (including frozen untagged `{ connectionId: null, profile }`):
+    // route via `hermesApiAs` so an untagged half never inherits a newly switched ambient connection.
+    return hermesApiAs<T>(
+      {
+        connectionId: (profile.connectionId ?? '').trim() || null,
+        profile: (profile.profile ?? '').trim() || null
+      },
+      {
+        ...(profile.authHost ? { authHost: true as const } : {}),
+        priority: 'foreground',
+        ...request
+      }
+    )
+  }
+
+  return hermesApi<T>({
+    ...capabilityScoped(profile),
+    ...request
+  })
+}
+
+export function getPendingMemoryWrites(profile?: ProfileScope): Promise<PendingMemoryResponse> {
+  return pendingMemoryApi<PendingMemoryResponse>(profile, {
+    path: '/api/memory/pending'
+  })
+}
+
+/** `pendingId` is an 8-hex record id or `all`; `ids` narrows an `all` batch to
+ *  the exact records the user reviewed. */
+export function approvePendingMemoryWrite(
+  pendingId: string,
+  profile?: ProfileScope,
+  ids?: string[]
+): Promise<PendingMemoryApproveResponse> {
+  return pendingMemoryApi<PendingMemoryApproveResponse>(profile, {
+    body: ids ? { ids } : {},
+    method: 'POST',
+    path: `/api/memory/pending/${encodeURIComponent(pendingId)}/approve`
+  })
+}
+
+/** `pendingId` is an 8-hex record id or `all`; `ids` narrows an `all` batch to
+ *  the exact records the user reviewed. */
+export function discardPendingMemoryWrite(
+  pendingId: string,
+  profile?: ProfileScope,
+  ids?: string[]
+): Promise<PendingMemoryDiscardResponse> {
+  return pendingMemoryApi<PendingMemoryDiscardResponse>(profile, {
+    body: ids ? { ids } : {},
+    method: 'POST',
+    path: `/api/memory/pending/${encodeURIComponent(pendingId)}/discard`
   })
 }
 
@@ -216,13 +282,35 @@ export function cancelHermesUpdate(
 
 /** Query the connected backend's own update state. In remote mode this is the
  *  authoritative source for the backend's behind-count + "what's changed",
- *  distinct from the Electron client clone's git state. */
-export function checkHermesUpdate(force = false, owner?: ResolvedOwner): Promise<BackendUpdateCheckResponse> {
-  const request = { path: `/api/hermes/update/check${force ? '?force=true' : ''}` }
+ *  distinct from the Electron client clone's git state. `passive` asks only an
+ *  already-warm backend (main never dials, bootstraps or spawns for it);
+ *  `timeoutMs` bounds the request for a caller the user is waiting on. */
+export function checkHermesUpdate(
+  force = false,
+  owner?: ResolvedOwner,
+  { passive, timeoutMs }: { passive?: boolean; timeoutMs?: number } = {}
+): Promise<BackendUpdateCheckResponse> {
+  // EDIT [1]: only the version the core reports about itself — their check asks GitHub.
+  void force
+  const request = {
+    path: '/api/status',
+    ...(passive ? { passive: true } : {}),
+    ...(timeoutMs ? { timeoutMs } : {})
+  }
 
-  return owner
-    ? hermesApiAs<BackendUpdateCheckResponse>(owner, request)
-    : hermesApi<BackendUpdateCheckResponse>({ ...profileScoped(), ...request })
+  return (
+    owner
+      ? hermesApiAs<{ version: string }>(owner, request)
+      : hermesApi<{ version: string }>({ ...profileScoped(), ...request })
+  ).then(({ version }) => ({
+    install_method: 'unknown',
+    current_version: version,
+    behind: 0,
+    update_available: false,
+    can_apply: false,
+    update_command: null,
+    message: null
+  }))
 }
 
 /** Persist the connected source backend's update channel (`stable` | `canary` | `main`)
@@ -308,14 +396,18 @@ export const AUDIO_TTS_LEASE_REQUEST_TIMEOUT_MS = 180_000
  * (`active: true`) or release it once no surface needs it (`active: false`).
  * `lease` names the toggle — `desktop:read-aloud`, `desktop:conversation`.
  */
-export function setTtsLease(lease: string, active: boolean): Promise<AudioTtsLeaseResponse> {
-  return hermesApi<AudioTtsLeaseResponse>({
-    ...profileScoped(),
+/** `owner`: the agent whose engine the lease warms (a call's pinned agent); omitted, the active route. */
+export function setTtsLease(lease: string, active: boolean, owner?: ResolvedOwner): Promise<AudioTtsLeaseResponse> {
+  const request = {
     path: '/api/audio/tts-lease',
     method: 'POST',
     body: { active, lease },
     timeoutMs: AUDIO_TTS_LEASE_REQUEST_TIMEOUT_MS
-  })
+  }
+
+  return owner
+    ? hermesApiAs<AudioTtsLeaseResponse>(owner, request)
+    : hermesApi<AudioTtsLeaseResponse>({ ...profileScoped(), ...request })
 }
 
 // Same cold-start class as TTS: acquiring a lease pre-loads the local STT

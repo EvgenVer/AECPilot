@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session-switcher.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -49,6 +49,7 @@ export function SessionSwitcher() {
       {/* Transparent click-catcher: click-away closes, but no dim/blur. */}
       <div
         className="fixed inset-0 z-(--z-switcher-backdrop)"
+        data-modal-inert=""
         onMouseDown={e => {
           e.preventDefault()
           closeSwitcher()
@@ -60,6 +61,7 @@ export function SessionSwitcher() {
           HUD_SURFACE,
           'dt-portal-scrollbar z-(--z-switcher) max-h-[min(22rem,64vh)] w-[min(19rem,calc(100vw-2rem))] select-none overflow-y-auto p-1'
         )}
+        data-modal-inert=""
       >
         {sessions.map((session, i) => {
           const selected = i === index

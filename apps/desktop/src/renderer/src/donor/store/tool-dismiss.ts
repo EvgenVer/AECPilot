@@ -1,11 +1,11 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/tool-dismiss.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
-import { atom, computed, type ReadableAtom } from 'nanostores'
+import { atom, computed, onStop, type ReadableAtom } from 'nanostores'
 
 type DismissedToolRows = Record<string, true>
 
@@ -28,8 +28,15 @@ export function $toolRowDismissed(id: string): ReadableAtom<boolean> {
   let cached = dismissedCache.get(id)
 
   if (!cached) {
-    cached = computed($dismissedToolRows, rows => Boolean(rows[id]))
-    dismissedCache.set(id, cached)
+    const store = computed($dismissedToolRows, rows => Boolean(rows[id]))
+    // Evict once the row unmounts so every tool call ever rendered does not pin a store.
+    onStop(store, () => {
+      if (dismissedCache.get(id) === store) {
+        dismissedCache.delete(id)
+      }
+    })
+    dismissedCache.set(id, store)
+    cached = store
   }
 
   return cached

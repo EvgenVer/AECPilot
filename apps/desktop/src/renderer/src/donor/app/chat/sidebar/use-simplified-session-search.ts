@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/use-simplified-session-search.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -54,12 +54,43 @@ export function useSimplifiedSessionSearch(query: string) {
     }
   }
 
-  for (const p of profiles) {
-    addScope(owner ?? undefined, p.name)
+  // Skip offline, signed-out, and connect-on-demand sources (sleeping Cloud machines, undialed
+  // SSH hosts, deferred local backends): querying them wakes sleeping machines or rejects every
+  // keystroke while working scopes still return results.
+  const skippedSources = new Set(
+    (roster?.sources ?? [])
+      .filter(
+        source =>
+          source.reachable === false || source.needsSignIn === true || source.error === 'connect-on-demand'
+      )
+      .map(source => source.connectionId)
+  )
+
+  const ownerConnection = (owner ?? '').trim() || ambientConnection || ''
+  const rosterAgentsForOwner = new Map(
+    (roster?.agents ?? [])
+      .filter(agent => agent.connectionId === ownerConnection)
+      .map(agent => [agent.profile, agent])
+  )
+
+  if (!ownerConnection || !skippedSources.has(ownerConnection)) {
+    for (const p of profiles) {
+      const rosterAgent = rosterAgentsForOwner.get(p.name)
+
+      if (rosterAgent?.reachable === false) {
+        continue
+      }
+
+      addScope(owner ?? undefined, rosterAgent?.targetProfile || p.name)
+    }
   }
 
   for (const agent of roster?.agents ?? []) {
-    addScope(agent.connectionId, agent.profile)
+    if (agent.reachable === false || skippedSources.has(agent.connectionId)) {
+      continue
+    }
+
+    addScope(agent.connectionId, agent.targetProfile || agent.profile)
   }
 
   const scopeKey = JSON.stringify([...scopes.values()])
@@ -129,7 +160,7 @@ export function useSimplifiedSessionSearch(query: string) {
           rows: [...rows.values()],
           reportedActivity,
           pending: false,
-          failed: results.some(result => result.status === 'rejected')
+          failed: results.length > 0 && results.every(result => result.status === 'rejected')
         })
       }
     }, 200)
@@ -140,5 +171,15 @@ export function useSimplifiedSessionSearch(query: string) {
     }
   }, [ambientConnection, query, scopeKey])
 
-  return state
+  // A recents refresh does not replace a search-only hit for an unchanged query.
+  function saveUnread(row: SessionInfo, unread: boolean) {
+    const key = sessionRowKey(row)
+    setState(current => {
+      const index = current.rows.findIndex(hit => sessionRowKey(hit) === key)
+
+      return index < 0 ? current : { ...current, rows: current.rows.with(index, { ...current.rows[index], unread }) }
+    })
+  }
+
+  return { ...state, saveUnread }
 }

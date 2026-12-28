@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/avatar.face-clock.test.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -16,9 +16,8 @@
  * render re-entering `startFaceClock`, and a face scrolling into view.
  *
  * Newer desktops delegate scheduling to the SDK's `createBudgetedLoop`
- * (15fps budget, hidden/minimized pause, dormancy, teardown); older shells
- * fall back to the hand-rolled rAF path. Both are exercised here, because the
- * fallback is what every un-upgraded install runs.
+ * (15fps budget, hidden/minimized pause, dormancy, teardown). The hand-rolled
+ * rAF path is only a harness here for the scan and teardown both paths share.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -143,50 +142,6 @@ afterEach(() => {
 })
 
 describe('the hand-rolled rAF path (older shells)', () => {
-  it('parks itself when no faces are mounted', async () => {
-    const { startFaceClock } = await loadClock()
-
-    startFaceClock()
-    expect(frames.size).toBe(1)
-
-    pump()
-    expect(frames.size).toBe(0)
-  })
-
-  it('wakes a parked clock when a face mounts', async () => {
-    const { startFaceClock } = await loadClock()
-
-    startFaceClock()
-    pump()
-    expect(frames.size).toBe(0)
-
-    mountFace()
-    // The BotFace render path — re-entry is the wake signal.
-    startFaceClock()
-    expect(frames.size).toBe(1)
-  })
-
-  it('parks when every face scrolls out and the observer wakes it back', async () => {
-    const { startFaceClock } = await loadClock()
-    const face = mountFace()
-
-    startFaceClock()
-    pump()
-    // Observed but not yet intersecting: nothing visible, so park.
-    expect(frames.size).toBe(0)
-
-    observer!.emit([{ isIntersecting: true, target: face }])
-    expect(frames.size).toBe(1)
-
-    pump()
-    expect(frames.size).toBe(1)
-
-    observer!.emit([{ isIntersecting: false, target: face }])
-    pump()
-    pump()
-    expect(frames.size).toBe(0)
-  })
-
   it('stops cleanly and can be restarted', async () => {
     const { startFaceClock, stopFaceClock } = await loadClock()
     const face = mountFace()

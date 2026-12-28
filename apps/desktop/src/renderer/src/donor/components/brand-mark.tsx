@@ -1,14 +1,13 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/brand-mark.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [4] their two brand pictures → our mark, drawn by `aec/appearance/portal-brand.css`
+ * (no other edits)
  */
 import { cn } from '@/lib/utils'
-import { useTheme } from '@/themes'
-
-const assetPath = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, '')}`
 
 // Brand badge: the nous-girl mark in the app-icon squircle, theme-aware —
 // light mode shows the black girl on the white squircle, dark mode the white
@@ -17,12 +16,9 @@ const assetPath = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/
 // scripts/generate_icons.py from the girl SVGs + squircle backgrounds; size
 // via className (default size-14).
 export function BrandMark({ className, ...props }: React.ComponentProps<'span'>) {
-  const { renderedMode } = useTheme()
-  const dark = renderedMode === 'dark'
-
   return (
     <span className={cn('inline-flex size-14 shrink-0 items-center justify-center', className)} {...props}>
-      <img alt="" className="size-full object-contain" src={assetPath(dark ? 'nous-girl-dark.png' : 'nous-girl.png')} />
+      <span aria-hidden className="aec-brand-mark size-full" />
     </span>
   )
 }

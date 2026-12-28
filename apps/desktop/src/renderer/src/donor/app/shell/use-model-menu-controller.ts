@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/shell/use-model-menu-controller.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] the Daybreak switch is not offered (`daybreak: undefined`) — SPEC HX35
@@ -18,6 +18,7 @@ import { useSessionView } from '@/app/chat/session-view'
 import {
   bumpModelPickEpoch,
   currentModelPickEpoch,
+  modelPickFamilyId,
   modelPickKey,
   readReconciledPickRoute
 } from '@/app/session/hooks/model-pick-ledger'
@@ -25,7 +26,7 @@ import type { HermesGateway } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { modelOptionsQueryKey, requestModelOptions } from '@/lib/model-options'
 import { currentPickerSelection } from '@/lib/model-status-label'
-import { $daybreakByProfile, daybreakKey, setDaybreak, syncDaybreak } from '@/store/daybreak'
+import { $daybreakByProfile, daybreakKey, syncDaybreak } from '@/store/daybreak'
 import {
   $modelPresets,
   applyModelPreset,
@@ -106,8 +107,8 @@ export function useModelMenuController({
   // never repaint that fallback once the catalog resolved.
   const modelOptions = useQuery({
     queryKey: modelOptionsQueryKey(profile, activeSessionId, ownerConnectionId),
-    queryFn: (): Promise<ModelOptionsResult> =>
-      requestModelOptions({ gateway, profile, request: requestGateway, sessionId: activeSessionId })
+    queryFn: (catalog): Promise<ModelOptionsResult> =>
+      requestModelOptions({ catalog, gateway, profile, request: requestGateway, sessionId: activeSessionId })
   })
 
   const { model: optionsModel, provider: optionsProvider } = currentPickerSelection(
@@ -153,7 +154,7 @@ export function useModelMenuController({
   const matchesSurface = (route: { model: string; provider: string }) =>
     latestHostScope.current === hostScope &&
     view.$runtimeId.get() === activeSessionId &&
-    (!view.$model.get() || view.$model.get().replace(/-fast$/, '') === route.model.replace(/-fast$/, '')) &&
+    (!view.$model.get() || modelPickFamilyId(view.$model.get()) === modelPickFamilyId(route.model)) &&
     (!view.$provider.get() || view.$provider.get() === route.provider)
 
   const resolvedSurfaceRoute = (row: { model: string; provider: string }) =>
@@ -284,7 +285,10 @@ export function useModelMenuController({
       fast: currentFastMode,
       serviceTier: currentServiceTier,
       model: optionsModel,
-      provider: optionsProvider
+      provider: optionsProvider,
+      standIn: Boolean(
+        currentModel && currentProvider && (currentModel !== optionsModel || currentProvider !== optionsProvider)
+      )
     },
 
     presetFor: (provider, model) => modelPresets[modelPresetKey(provider, model)] ?? {},

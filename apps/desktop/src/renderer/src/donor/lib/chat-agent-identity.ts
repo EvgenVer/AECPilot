@@ -1,11 +1,12 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/chat-agent-identity.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
-import type { DesktopAgentRoster } from '@/global'
+import type { DesktopAgentRoster, DesktopConnectionsRegistry } from '@/global'
+import { connectionMachineName, isMachineDisplayName } from '@/lib/machine-label'
 import { defaultAgentDisplayName, profileLabel } from '@/store/profile'
 import { sessionMatchesStoredId } from '@/store/session'
 import type { ProfileInfo, SessionInfo } from '@/types/hermes'
@@ -49,20 +50,26 @@ function profileTitle(
   roster: DesktopAgentRoster | null | undefined,
   activeConnectionId: null | string
 ) {
+  // The machine a row lives on names its untitled default agent ("Spark"), when its roster
+  // source carries a real name; "This device" and raw addresses keep the generic "Hermes".
+  const machineLabel = roster?.sources.find(
+    source => source.connectionId === (connectionId ?? activeConnectionId)
+  )?.label
+
   // A row from another gateway: only that machine's agent names it. Every
   // machine has a `default` profile, so a bare profile-name match would hand
   // back an identically-named agent from the active gateway instead.
   if (connectionId && connectionId !== activeConnectionId) {
     const remote = roster?.agents.find(agent => agent.connectionId === connectionId && agent.profile === profile)
 
-    return rosterTitle(remote) || defaultAgentDisplayName(profile)
+    return rosterTitle(remote) || defaultAgentDisplayName(profile, machineLabel)
   }
 
   // This machine's own row: its profile list is the name source of truth.
   const local = profiles.find(candidate => candidate.name === profile)
 
   if (local) {
-    return (local.bot_title || '').trim() || profileLabel(local)
+    return (local.bot_title || '').trim() || profileLabel(local, machineLabel)
   }
 
   const rosterConnectionId = connectionId ?? activeConnectionId
@@ -70,7 +77,47 @@ function profileTitle(
     agent => agent.profile === profile && (!rosterConnectionId || agent.connectionId === rosterConnectionId)
   )
 
-  return rosterTitle(fallback || roster?.agents.find(agent => agent.profile === profile)) || defaultAgentDisplayName(profile)
+  return (
+    rosterTitle(fallback || roster?.agents.find(agent => agent.profile === profile)) ||
+    defaultAgentDisplayName(profile, machineLabel)
+  )
+}
+
+/** An agent as "name (machine)", or its name alone on a machine with no real name. An untitled
+ *  default agent keeps "Hermes" here, since the machine it would otherwise be named after follows.
+ *  *ownerLabel* is the name Bot Mode published, which a relayed roster row can lack. */
+export function agentNameWithMachine(input: {
+  activeConnectionId: null | string
+  browserHost: string
+  connectionId: null | string
+  ownerLabel?: string
+  profile: string
+  profiles: readonly ProfileInfo[]
+  registry: DesktopConnectionsRegistry | null
+  roster: DesktopAgentRoster | null
+}): string {
+  const { activeConnectionId, browserHost, connectionId, ownerLabel, profile, profiles, registry, roster } = input
+
+  const profileName = profileTitle(
+    profile,
+    connectionId,
+    profiles.map(row => (row.display_name_from_machine ? { ...row, display_name: '' } : row)),
+    roster && { ...roster, sources: [] },
+    activeConnectionId
+  )
+
+  const machine = connectionMachineName({
+    browserHost,
+    connectionId,
+    connections: registry?.connections,
+    isActiveConnection: connectionId === activeConnectionId,
+    sources: roster?.sources
+  })
+
+  const machineName = isMachineDisplayName(machine) ? machine!.trim() : ''
+  const name = ownerLabel && ownerLabel !== machineName ? ownerLabel : profileName
+
+  return machineName ? `${name} (${machineName})` : name
 }
 
 /**

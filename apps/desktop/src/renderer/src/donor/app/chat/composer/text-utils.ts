@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/text-utils.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -91,7 +91,9 @@ export function blobDedupeKey(blob: Blob): string {
   return `blob:${blob.size}:${blob.type}`
 }
 
-export function extractClipboardImageBlobs(clipboard: DataTransfer): Blob[] {
+/** `plainText` is the clipboard's text when the caller already read it: every
+ *  `getData` copies the whole payload out of the clipboard again. */
+export function extractClipboardImageBlobs(clipboard: DataTransfer, plainText?: string): Blob[] {
   const blobs: Blob[] = []
   const seen = new Set<string>()
 
@@ -133,7 +135,7 @@ export function extractClipboardImageBlobs(clipboard: DataTransfer): Blob[] {
     return blobs
   }
 
-  const text = clipboard.getData('text/plain').trim()
+  const text = (plainText ?? clipboard.getData('text/plain')).trim()
 
   if (DATA_IMAGE_URL_RE.test(text)) {
     push(dataUrlToBlob(text))

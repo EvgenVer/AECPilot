@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/plugins/plugins-tab.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
@@ -1062,6 +1062,13 @@ export const PluginsTab = memo(function PluginsTab({
   // re-filtering and re-sorting the entire catalog on every keystroke, click, or busy-state tick.
   const isInstalled = useCallback((entry: CatalogEntry) => packageById.has(entry.id), [packageById])
 
+  // Filter after matching the feed against this profile. Removing a default makes it
+  // discoverable again; the installed page always keeps its controls and updates.
+  const isPreinstalled = useCallback(
+    (entry: CatalogEntry) => packageById.get(entry.id)?.agent?.catalog_default === true,
+    [packageById]
+  )
+
   const handleAgentRemove = useCallback(
     (row: AgentPluginRow, desktop: null | PluginRecord) =>
       void runAgentPluginUninstall(requestGateway, row, desktop, { owner, scope, scopeLabel: label }, p),
@@ -1428,6 +1435,7 @@ export const PluginsTab = memo(function PluginsTab({
       installedOnly={installedOnly}
       installedPending={status !== 'ready' || !ownsList}
       isInstalled={isInstalled}
+      isSuperseded={installedOnly ? undefined : isPreinstalled}
       kind="plugins"
       matchInstalled={matchInstalled}
       notice={notice}

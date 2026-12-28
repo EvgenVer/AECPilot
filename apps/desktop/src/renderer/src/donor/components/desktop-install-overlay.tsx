@@ -1,9 +1,11 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/desktop-install-overlay.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [4] the welcome screen of Hermes Light, a build without a core, is dropped (PRODUCT HX4)
+ * (no other edits)
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -59,6 +61,12 @@ interface DesktopInstallOverlayProps {
   /** When false, the overlay never renders -- useful for dev when we want
    * to suppress it entirely. */
   enabled?: boolean
+}
+
+interface LocalStartState {
+  root: string | null
+  starting: boolean
+  error: string | null
 }
 
 interface StageRowProps {
@@ -300,6 +308,27 @@ function applyEvent(state: DesktopBootstrapState, ev: DesktopBootstrapEvent): De
   return state
 }
 
+function installProgress(state: DesktopBootstrapState, now: number) {
+  const stages = state.manifest?.stages || []
+  const currentStage = stages.find(s => state.stages[s.name]?.state === 'running')?.name
+
+  const completedCount = stages.filter(
+    s => state.stages[s.name]?.state === 'succeeded' || state.stages[s.name]?.state === 'skipped'
+  ).length
+
+  const totalCount = stages.length
+  const failed = Boolean(state.error)
+  // Count the running stage as half-done so the bar advances *during* a long
+  // stage instead of sitting frozen at the last completed step while its logs
+  // stream (e.g. "0 of 2" pinned at 0% for the whole first stage).
+  const progressUnits = completedCount + (!failed && currentStage ? 0.5 : 0)
+  const progressPct = totalCount > 0 ? Math.round((progressUnits / totalCount) * 100) : 0
+  const currentStartedAt = currentStage ? state.stages[currentStage]?.startedAt : null
+  const currentElapsed = typeof currentStartedAt === 'number' ? formatElapsed(now - currentStartedAt) : ''
+
+  return { stages, currentStage, completedCount, totalCount, failed, progressPct, currentElapsed }
+}
+
 export function DesktopInstallOverlay({ enabled = true }: DesktopInstallOverlayProps) {
   const { t } = useI18n()
   const copy = t.install
@@ -402,11 +431,7 @@ export function DesktopInstallOverlay({ enabled = true }: DesktopInstallOverlayP
   // same root. Deriving it beats clearing it in an effect: the choice paints
   // as soon as the first snapshot commits, and a click landing before such an
   // effect flushed would have its error wiped before it ever rendered.
-  const [localStart, setLocalStart] = useState<{
-    root: string | null
-    starting: boolean
-    error: string | null
-  }>({ root: null, starting: false, error: null })
+  const [localStart, setLocalStart] = useState<LocalStartState>({ root: null, starting: false, error: null })
 
   const activeRoot = state.setupChoice?.activeRoot ?? null
   const forActiveRoot = localStart.root === activeRoot
@@ -416,29 +441,7 @@ export function DesktopInstallOverlay({ enabled = true }: DesktopInstallOverlayP
   // Mount logic: show whenever a bootstrap is in flight, completed-with-error,
   // or actively running with a manifest. Hide entirely after a successful
   // completion so the rest of the UI can take over.
-  const shouldShow = useMemo(() => {
-    if (!enabled) {
-      return false
-    }
-
-    if (state.active) {
-      return true
-    }
-
-    if (state.error) {
-      return true
-    }
-
-    if (state.unsupportedPlatform) {
-      return true
-    }
-
-    if (state.setupChoice) {
-      return true
-    }
-
-    return false
-  }, [enabled, state.active, state.error, state.setupChoice, state.unsupportedPlatform])
+  const shouldShow = enabled && Boolean(state.active || state.error || state.unsupportedPlatform || state.setupChoice)
 
   if (!shouldShow) {
     return null
@@ -588,25 +591,10 @@ export function DesktopInstallOverlay({ enabled = true }: DesktopInstallOverlayP
     )
   }
 
-  const stages = state.manifest?.stages || []
-  const currentStage = stages.find(s => state.stages[s.name]?.state === 'running')?.name
-
-  const completedCount = stages.filter(
-    s => state.stages[s.name]?.state === 'succeeded' || state.stages[s.name]?.state === 'skipped'
-  ).length
-
-  const totalCount = stages.length
-  const failed = Boolean(state.error)
+  const { stages, currentStage, completedCount, totalCount, failed, progressPct, currentElapsed } = installProgress(state, now)
   // Main writes a plain lead sentence and keeps the raw installer error after
   // "Details:" (electron/bootstrap-failure-copy.ts); show them as two lines.
   const [failureLead, failureDetail] = splitFailureDetails(state.error)
-  // Count the running stage as half-done so the bar advances *during* a long
-  // stage instead of sitting frozen at the last completed step while its logs
-  // stream (e.g. "0 of 2" pinned at 0% for the whole first stage).
-  const progressUnits = completedCount + (!failed && currentStage ? 0.5 : 0)
-  const progressPct = totalCount > 0 ? Math.round((progressUnits / totalCount) * 100) : 0
-  const currentStartedAt = currentStage ? state.stages[currentStage]?.startedAt : null
-  const currentElapsed = typeof currentStartedAt === 'number' ? formatElapsed(now - currentStartedAt) : ''
 
   return (
     <div className="fixed inset-0 z-(--z-setup) flex items-center justify-center bg-background/90 backdrop-blur-md p-4">

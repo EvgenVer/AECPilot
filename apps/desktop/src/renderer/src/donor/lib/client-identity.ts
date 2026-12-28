@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/client-identity.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -20,9 +20,16 @@ const NO_VERSION = new Set(['0.0.0', 'unknown', 'v0.0.0'])
 const VERSION_WAIT_MS = 1000
 
 let reading: Promise<string> | null = null
+let cachedVersion = ''
 
 function usable(candidate: unknown): candidate is string {
   return typeof candidate === 'string' && VERSION.test(candidate) && !NO_VERSION.has(candidate)
+}
+
+function baseClientIdentity(): CanonicalClientIdentity {
+  return isBrowserHostedDesktop()
+    ? { kind: 'webapp', name: 'hermes-webapp' }
+    : { kind: 'desktop', name: 'hermes-desktop' }
 }
 
 function readVersion(): Promise<string> {
@@ -30,7 +37,12 @@ function readVersion(): Promise<string> {
   // hold spaces a label may not, and on a source install it names the backend. Behind the browser bridge it
   // is the only one, and it is the serving checkout's version.
   reading ??= Promise.resolve(window.hermesDesktop?.getVersion?.())
-    .then(info => [info?.clientVersion, info?.baseVersion, info?.appVersion].find(usable) ?? '')
+    .then(info => {
+      const version = [info?.clientVersion, info?.baseVersion, info?.appVersion].find(usable) ?? ''
+      cachedVersion = version
+
+      return version
+    })
     .catch(() => '')
 
   return reading
@@ -49,13 +61,21 @@ function versionWithin(ms: number): Promise<string> {
 }
 
 /**
+ * Synchronously known client identity (`kind` and `name`, plus `version` once cached).
+ * Used to populate `client.hello.capabilities.client` without waiting on `getVersion()`.
+ */
+export function desktopClientIdentitySync(): CanonicalClientIdentity {
+  const client = baseClientIdentity()
+
+  return cachedVersion ? { ...client, version: cachedVersion } : client
+}
+
+/**
  * Which client this window is, for the per-connection hello (`client.capabilities {client}`): the Electron
  * app or the same renderer behind the browser bridge. A label for attribution only; it grants nothing.
  */
 export async function desktopClientIdentity(): Promise<CanonicalClientIdentity> {
-  const client: CanonicalClientIdentity = isBrowserHostedDesktop()
-    ? { kind: 'webapp', name: 'hermes-webapp' }
-    : { kind: 'desktop', name: 'hermes-desktop' }
+  const client = baseClientIdentity()
 
   const version = await versionWithin(VERSION_WAIT_MS)
 

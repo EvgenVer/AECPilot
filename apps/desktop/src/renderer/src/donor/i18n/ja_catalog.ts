@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ja_catalog.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -76,6 +76,31 @@ export const jaCatalog = {
   installHint: 'インストール前にソースを確認してください。変更は新しいセッションに適用されます。',
   results: (count: number) => `${count.toLocaleString('ja')}件の結果`,
   back: '結果に戻る'
+,
+  provider: {
+    review: (action: string) => `${action}を確認`,
+    confirm: (action: string) => `${action}を確定`,
+    actions: { install: 'インストール', update: '更新', uninstall: 'アンインストール' },
+    managed: 'このソースからインストールされています。更新と削除は先に確認されます。ローカルでの変更の扱いはソースが決めます。',
+    loading: 'ソースを読み込み中…',
+    empty: 'このソースに一致するスキルはありません。',
+    signIn: 'このソースを閲覧するには、提供元プラグインでサインインしてください。',
+    unavailable: 'このソースは利用できません。ローカルのスキルは変更されていません。',
+    incomplete: '確認が不完全か、提供元のポリシーにより確定できません。',
+    changed: 'この確認内容は最新ではありません。閉じてから新しい確認を要求してください。',
+    unknown: '結果はまだ不明です。別の操作を始める前に、元の確定を復旧してください。',
+    recover: '元の操作を復旧',
+    setup: 'セットアップの案内のみです。確定してもこれらの手順は実行されません。',
+    more: (source: string) => `${source}をさらに読み込む`,
+    scanVerdict: 'スキャン判定',
+    verdicts: { safe: '安全', caution: '注意', dangerous: '危険', unknown: '不明' },
+    preview: 'スキルのプレビュー',
+    status: {
+      not_installed: '未インストール', installed: 'インストール済み', removed: 'このソース外で削除済み',
+      unmanaged_local: '管理対象外のローカルコピー', pending: '操作を保留中', unavailable: 'ソースを利用できません',
+      unknown: '結果不明', completed: '完了', failed: '操作が拒否されました'
+    }
+  }
 } satisfies TranslationOverrides['catalog']
 
 export const jaSkillDeepLink = {

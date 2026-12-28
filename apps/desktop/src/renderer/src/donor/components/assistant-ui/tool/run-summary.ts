@@ -3,7 +3,9 @@
  * Source:  apps/desktop/src/components/assistant-ui/tool/run-summary.ts
  * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   - (2) the clause of a run and its verb come from our Russian wording (`shared/i18n/run-clause-ru`)
+ * (no other edits)
  */
 import { translateNow } from '@/i18n'
 import { summarizeShellCommand } from '@/lib/summarize-command'
@@ -18,6 +20,7 @@ import {
   parseMaybeObject,
   toolCallFailed
 } from './fallback-model'
+import { aecRunClause, aecRunVerb } from '../../../../shared/i18n/run-clause-ru'
 import { skillActivityTitle } from './skill-activity'
 
 /**
@@ -123,7 +126,7 @@ export function toolPresentVerb(toolName: string): string {
     return translateNow('assistant.tool.skillActivity.loading')
   }
 
-  return CATEGORY_COPY[toolCategory(toolName)].present
+  return aecRunVerb(toolCategory(toolName)) ?? CATEGORY_COPY[toolCategory(toolName)].present
 }
 
 /** The thing a tool acted on, as the header should name it. */
@@ -169,6 +172,11 @@ function clause(category: RunCategory, tools: ToolCallLike[], live: boolean): st
   const verb = live ? copy.present : copy.past
   const count = tools.reduce((sum, tool) => sum + unitCount(tool), 0)
   const target = count === 1 && category !== 'interact' ? toolTarget(tools[0]) : ''
+  const ours = aecRunClause(category, live, target, count)
+
+  if (ours) {
+    return ours
+  }
 
   if (target && (live || category !== 'run')) {
     return `${verb} ${target}`

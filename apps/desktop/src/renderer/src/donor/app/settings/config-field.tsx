@@ -1,13 +1,13 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/config-field.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] the core's ready-made personalities are named in the window's language
  * (no other edits)
  */
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { aecPersonalityLabel } from '../../../aec/personalities/labels'
 
@@ -293,6 +293,21 @@ function ListField({
     setDraft(parsed.join(', '))
     onChange(parsed)
   }
+
+  // Leaving by keyboard never blurs the field: hand over what was typed.
+  const leaveRef = useRef<() => void>(() => {})
+
+  useLayoutEffect(() => {
+    leaveRef.current = () => {
+      if (focusedRef.current && draft !== normalizedValue) {
+        commitDraft()
+      }
+    }
+  })
+
+  // A layout cleanup, so the edit reaches the page before the page's own save-on-leave
+  // (use-save-on-leave.ts, a passive cleanup) runs.
+  useLayoutEffect(() => () => leaveRef.current(), [])
 
   return (
     <Input

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/redesign/ru.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -66,8 +66,6 @@ export const ruRedesign: RedesignOverlay = {
     }
   },
   notifications: {
-    sharedProfileWarning:
-      'Другая установка Hermes использует этого агента. Обе установки используют общие настройки и данные, поэтому изменения могут конфликтовать. Можно продолжить работу или закрыть другую установку перед внесением изменений.',
     errors: {
       gatewayAuthFailed: 'Аутентификация на компьютере не удалась — проверьте API_SERVER_KEY.'
     },
@@ -567,6 +565,8 @@ export const ruRedesign: RedesignOverlay = {
       grouping: 'Компьютер и агент',
       aliasHint: 'Меняется только отображаемое имя; имена компьютера и агента остаются прежними.'
     },
+    hidePinnedDetails: 'Скрыть агента и компьютер',
+    showPinnedDetails: 'Показать агента и компьютер',
     profileRail: 'Панель агентов',
     nav: {
       cron: 'Регулярные задачи',
@@ -790,6 +790,20 @@ export const ruRedesign: RedesignOverlay = {
       reloadFailed: 'Сервер сохранён, но перезагрузка MCP-инструментов не удалась — они загрузятся в следующем чате'
     },
     tool: {
+      cronRow: {
+        running: 'Настраиваю регулярную задачу',
+        leftOutUnnamed: 'Регулярная задача не выбрана',
+        done: {
+          create: name => `Настроено: «${name}»`
+        },
+        unnamed: {
+          create: 'Регулярная задача настроена',
+          update: 'Регулярная задача обновлена',
+          remove: 'Регулярная задача удалена',
+          pause: 'Регулярная задача приостановлена',
+          resume: 'Регулярная задача возобновлена'
+        }
+      },
       titles: {
         cronjob: {
           done: 'Регулярная задача',
@@ -833,7 +847,8 @@ export const ruRedesign: RedesignOverlay = {
     cwdStagedMessage: 'Перезапустите бэкенд desktop, чтобы применить изменения cwd к этому активному чату.',
     sessionExported: 'Чат экспортирован',
     sessionExportFailed: 'Не удалось экспортировать чат',
-    sessionOpenFailed: 'Не удалось открыть этот чат'
+    sessionOpenFailed: 'Не удалось открыть этот чат',
+    sessionReconnectFailed: 'Не удалось переподключиться к этому чату'
   },
   catalog: {
     installDescription: 'Навык будет доступен в новых чатах. Устанавливайте только из источников, которым доверяете.',

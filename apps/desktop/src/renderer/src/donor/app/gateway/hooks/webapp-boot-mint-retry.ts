@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/gateway/hooks/webapp-boot-mint-retry.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -17,6 +17,19 @@ import {
 import { resolveDesktopGatewayWsUrl } from '@/lib/gateway-ws-url'
 import { hasBrowserHostBootstrap, isBrowserHostedDesktop } from '@/lib/platform'
 import { RECONNECT_ATTEMPT_TIMEOUT_MS, withTimeout } from '@/lib/with-timeout'
+
+// Bounded self-heal for a failed REMOTE boot (#82679): main classifies every
+// fault it can see (via getBootProgress().retryable); the renderer adds the one
+// it cannot — a valid remote WebSocket dial that fails before becoming usable.
+// The renderer re-attempts the whole boot with the same full-jitter backoff the
+// post-boot reconnect loop uses, up to this many attempts. Retries are bounded
+// and end in the real recovery affordance (the boot-failure overlay with
+// Retry / Settings), never an infinite spinner. Local failures and confirmed
+// reauth rejections never enter this loop.
+const BOOT_RETRY_MAX_ATTEMPTS = 5
+// Base delay for boot retries. Deliberately slower than the socket reconnect
+// loop's 300ms: each attempt may rebuild an SSH master + remote dashboard.
+const BOOT_RETRY_BASE_DELAY_MS = 2_000
 
 export const WEBAPP_BOOT_RETRY_BASE_DELAY_MS = 500
 export const WEBAPP_BOOT_RETRY_CAP_MS = 4_000
@@ -73,9 +86,9 @@ export interface BootRetryDecisionInput {
   attempt: number
   bootFailureIsRetryable: () => Promise<boolean>
   connection: Pick<HermesConnection, 'connectionId' | 'registryScoped'> | null
-  defaultBaseDelayMs: number
+  defaultBaseDelayMs?: number
   error: unknown
-  maxAttempts: number
+  maxAttempts?: number
   now?: number
   signal?: AbortSignal
   stage: BootStage
@@ -85,7 +98,7 @@ export interface BootRetryDecisionInput {
 export type BootRetryDecision = { delayMs: number; retry: true } | { retry: false }
 
 export async function decideBootRetry(input: BootRetryDecisionInput): Promise<BootRetryDecision> {
-  if (input.signal?.aborted || input.attempt >= input.maxAttempts) {
+  if (input.signal?.aborted || input.attempt >= (input.maxAttempts ?? BOOT_RETRY_MAX_ATTEMPTS)) {
     return { retry: false }
   }
 
@@ -114,7 +127,7 @@ export async function decideBootRetry(input: BootRetryDecisionInput): Promise<Bo
 
   if (input.stage === 'dialing' || (await input.bootFailureIsRetryable())) {
     return {
-      delayMs: reconnectBackoffDelayMs(input.attempt, { baseDelayMs: input.defaultBaseDelayMs }),
+      delayMs: reconnectBackoffDelayMs(input.attempt, { baseDelayMs: input.defaultBaseDelayMs ?? BOOT_RETRY_BASE_DELAY_MS }),
       retry: true
     }
   }

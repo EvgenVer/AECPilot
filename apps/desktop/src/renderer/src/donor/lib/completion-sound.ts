@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/completion-sound.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -14,8 +14,10 @@ import { isBrowserHostedDesktop } from '@/lib/platform'
 import { ownsAmbientCue } from '@/store/ambient'
 import {
   $completionSoundVariantId,
+  $completionSoundVolume,
   NO_COMPLETION_SOUND_VARIANT_ID,
-  resolveCompletionSoundVariantId
+  resolveCompletionSoundVariantId,
+  resolveCompletionSoundVolume
 } from '@/store/completion-sound'
 import { $hapticsMuted } from '@/store/haptics'
 
@@ -400,9 +402,20 @@ export const COMPLETION_SOUND_VARIANTS: readonly CompletionSoundVariant[] = [
   }
 ] as const
 
+/** Maps 0..100 volume to master WebAudio gain (50% = 0.48 legacy level, 100% = 0.96 clean headroom). */
+export function completionSoundMasterGain(volume: number): number {
+  return (resolveCompletionSoundVolume(volume) / 100) * 0.96
+}
+
 function playVariant(variantId: number) {
-  // "None": bail before any WebAudio scheduling so silence costs nothing.
+  // "None" or 0% volume: bail before any WebAudio scheduling so silence costs nothing.
   if (variantId === NO_COMPLETION_SOUND_VARIANT_ID) {
+    return
+  }
+
+  const gain = completionSoundMasterGain($completionSoundVolume.get())
+
+  if (gain <= 0) {
     return
   }
 
@@ -424,9 +437,8 @@ function playVariant(variantId: number) {
   tone.type = 'lowpass'
   tone.frequency.setValueAtTime(3800, ac.currentTime)
   tone.Q.setValueAtTime(0.32, ac.currentTime)
-  master.gain.setValueAtTime(0.48, ac.currentTime)
+  master.gain.setValueAtTime(gain, ac.currentTime)
   master.connect(tone)
-
   const dry = ac.createGain()
   dry.gain.setValueAtTime(0.88, ac.currentTime)
   tone.connect(dry)
@@ -504,10 +516,9 @@ export function playCompletionSound(dedupeKey?: string) {
 
   // "None" bails here — before the ownsAmbientCue claim — for the same reason
   // as the mute check above: a silent window must not steal the cue.
-  if ($completionSoundVariantId.get() === NO_COMPLETION_SOUND_VARIANT_ID) {
+  if ($completionSoundVariantId.get() === NO_COMPLETION_SOUND_VARIANT_ID || $completionSoundVolume.get() <= 0) {
     return
   }
-
   const play = () => playVariant($completionSoundVariantId.get())
 
   if (!dedupeKey) {

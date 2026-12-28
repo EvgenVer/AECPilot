@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/session-drag.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -41,6 +41,7 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
 
 import { queryAllVisible } from '@/components/pane-shell/pane-visibility'
+import { findGroupOfPane } from '@/components/pane-shell/tree/model'
 import {
   rectContains,
   slotBefore,
@@ -51,9 +52,11 @@ import {
   subZonePosition
 } from '@/components/pane-shell/tree/renderer/drag-session'
 import {
+  $layoutTree,
   $treeDragging,
   closeTreePane,
   type DropHint,
+  noteActiveTreeGroup,
   revealTreePane,
   SESSION_TILE_DRAG
 } from '@/components/pane-shell/tree/store'
@@ -65,6 +68,7 @@ import { requestFreshSession } from '@/store/profile'
 import { moveSessionToProject, projectIdForCwd } from '@/store/projects'
 import { $selectedStoredSessionId, $sessions, sessionMatchesStoredId, sessionPinId } from '@/store/session'
 import { $sessionTiles, nextSessionTileForWorkspace, openSessionTile, type TileDock } from '@/store/session-states'
+import { $portalShell } from '@/store/shell-variant'
 
 import { requestComposerInsertRefs } from './composer/focus'
 import { type SessionDragPayload, sessionInlineRef, sessionLabel } from './composer/inline-refs'
@@ -362,7 +366,17 @@ export function startSessionDrag(
         // A tile for this session may already exist (openSessionTile is
         // idempotent — e.g. persisted from an earlier run): a drop must never
         // feel dead, so front/unhide/un-dismiss it either way.
-        revealTreePane(`session-tile:${payload.id}`)
+        const pane = `session-tile:${payload.id}`
+        revealTreePane(pane)
+
+        // Pointerdown targeted the drag source. The new split is now the
+        // user's chat target, even before a click inside its transcript.
+        const tree = $layoutTree.get()
+        const dropped = tree && $portalShell.get() && findGroupOfPane(tree, pane)
+
+        if (dropped) {
+          noteActiveTreeGroup(dropped.id)
+        }
 
         // Dragging MAIN's own tab out is a MOVE. A session lives in exactly one
         // surface (two panes on one runtime would fight over it), so once the

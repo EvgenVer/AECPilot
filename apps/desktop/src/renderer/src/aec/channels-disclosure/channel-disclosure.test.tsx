@@ -67,7 +67,7 @@ describe('раскрытие перед включением канала', () =
     expect(screen.getByText(/telegram/i)).toBeTruthy()
     // Диалог, файлы проекта, запуск снаружи — по одному пункту на каждое.
     expect(screen.getByText(/ответы агента/i)).toBeTruthy()
-    expect(screen.getByText(/файлы vault/i)).toBeTruthy()
+    expect(screen.getByText(/файлы проекта/i)).toBeTruthy()
     expect(screen.getByText(/запустить его снаружи/i)).toBeTruthy()
   })
 

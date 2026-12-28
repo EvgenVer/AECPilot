@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/redesign/portal-gateway-menu-panel.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -9,6 +9,7 @@ import { LOCAL_CONNECTION_ID } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
 import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
+import { CopyButton } from '@/components/ui/copy-button'
 import { useI18n } from '@/i18n'
 import {
   Activity,
@@ -392,10 +393,16 @@ function DetailRow({
   return (
     <div className="portal-device-detail">
       <span className="portal-device-detail-label">{label}</span>
-      <span className={cn('portal-device-detail-value', mono && 'portal-device-address')} data-tone={tone}>
-        {dot && <span aria-hidden className="portal-device-connection-dot" />}
-        {value}
-      </span>
+      {mono ? (
+        <CopyButton appearance="inline" className="portal-device-address" iconClassName="shrink-0" text={value} title={value}>
+          <span className="truncate">{value}</span>
+        </CopyButton>
+      ) : (
+        <span className="portal-device-detail-value" data-tone={tone}>
+          {dot && <span aria-hidden className="portal-device-connection-dot" />}
+          {value}
+        </span>
+      )}
     </div>
   )
 }

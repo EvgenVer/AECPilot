@@ -1,10 +1,11 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/use-prompt-actions/queue-if-busy.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import type { ComposerAttachment } from '@/store/composer'
 import { enqueueQueuedPrompt, serverOwnsComposerQueue } from '@/store/composer-queue'
 import { isReplyPaused } from '@/store/paused-replies'
 import { $sessions, resolveComposerSessionKey } from '@/store/session'
@@ -23,6 +24,9 @@ export interface QueueIfBusyInput {
   foregroundBusy?: boolean
   text: string
   displayText?: string
+  goalResume?: string
+  /** The slash invocation's attachments: they ride the parked entry and send on its drain. */
+  attachments?: readonly ComposerAttachment[]
 }
 
 /**
@@ -40,8 +44,10 @@ export interface QueueIfBusyInput {
  * the continuation. It waits in the chat's local queue, which the pause holds.
  */
 export function queueKickoffIfSessionBusy({
+  attachments = [],
   displayText,
   foregroundBusy = false,
+  goalResume,
   id,
   sessionId,
   storedSessionId,
@@ -58,5 +64,7 @@ export function queueKickoffIfSessionBusy({
     return 'idle'
   }
 
-  return enqueueQueuedPrompt(queueKey, { attachments: [], displayText, id, text }) ? 'queued' : 'busy'
+  const entry = enqueueQueuedPrompt(queueKey, { attachments: [...attachments], displayText, goalResume, id, text })
+
+  return entry ? 'queued' : 'busy'
 }

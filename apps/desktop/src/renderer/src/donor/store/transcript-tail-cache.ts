@@ -1,12 +1,12 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/transcript-tail-cache.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import type { ChatMessage } from '@/lib/chat-messages'
-import { withUniqueToolCallIdsWithinMessage } from '@/lib/chat-messages'
+import { withStringText, withUniqueToolCallIdsWithinMessage } from '@/lib/chat-messages'
 
 // ── Durable transcript-tail cache (#89206 "feels instant" layer) ────────────
 // The in-memory warm cache (sessionStateByRuntimeIdRef) makes same-window
@@ -281,7 +281,13 @@ export function loadTranscriptTail(storedSessionId: string, scope?: TranscriptTa
     // poisoned entry is re-read identically on every launch — the "one pane
     // permanently broken" shape of #87857. Renaming at read keeps already-
     // affected installs from crash-looping forever on upgraded builds.
-    return parsed.messages.map(withUniqueToolCallIdsWithinMessage)
+    // The same read makes every text and reasoning part's `text` a string.
+    return parsed.messages.map(message => {
+      const unique = withUniqueToolCallIdsWithinMessage(message)
+      const parts = withStringText(unique.parts)
+
+      return parts === unique.parts ? unique : { ...unique, parts }
+    })
   } catch {
     try {
       store.removeItem(PREFIX + entrySuffix(id, scope))

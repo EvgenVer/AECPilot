@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/redesign/ar.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -55,8 +55,6 @@ export const arRedesign: RedesignOverlay = {
     }
   },
   notifications: {
-    sharedProfileWarning:
-      'تستخدم نسخة أخرى من Hermes هذا الوكيل. تتشارك النسختان إعداداته وبياناته، لذا قد تتعارض التغييرات. يمكنك المتابعة أو إغلاق النسخة الأخرى قبل إجراء تغييرات.',
     voice: {
       couldNotStartSession: 'تعذر بدء محادثة صوتية'
     },
@@ -489,6 +487,8 @@ export const arRedesign: RedesignOverlay = {
       grouping: 'الجهاز والوكيل',
       aliasHint: 'يتغير اسم العرض فقط؛ تبقى أسماء الجهاز والوكيل دون تغيير.'
     },
+    hidePinnedDetails: 'إخفاء الوكيل والجهاز',
+    showPinnedDetails: 'إظهار الوكيل والجهاز',
     profileRail: 'شريط الوكلاء',
     nav: {
       cron: 'المهام الروتينية',
@@ -652,6 +652,21 @@ export const arRedesign: RedesignOverlay = {
       targetProfile: profile => `يُثبَّت للوكيل ${profile}`
     },
     tool: {
+      cronRow: {
+        running: 'جار إعداد مهمة روتينية',
+        leftOutUnnamed: 'مهمة روتينية مستبعدة',
+        done: {
+          create: name => `تم إعداد "${name}"`,
+          remove: name => `تم حذف "${name}"`
+        },
+        unnamed: {
+          create: 'تم إعداد مهمة روتينية',
+          update: 'تم تحديث مهمة روتينية',
+          remove: 'تم حذف مهمة روتينية',
+          pause: 'تم إيقاف مهمة روتينية مؤقتًا',
+          resume: 'تم استئناف مهمة روتينية'
+        }
+      },
       titles: {
         cronjob: {
           done: 'تم إعداد المهمة الروتينية',
@@ -703,7 +718,8 @@ export const arRedesign: RedesignOverlay = {
     sessionBusy: 'المحادثة مشغولة',
     sessionExported: 'تم تصدير المحادثة',
     sessionExportFailed: 'فشل تصدير المحادثة',
-    sessionOpenFailed: 'تعذّر فتح هذه المحادثة'
+    sessionOpenFailed: 'تعذّر فتح هذه المحادثة',
+    sessionReconnectFailed: 'تعذّر إعادة الاتصال بهذه المحادثة'
   },
   tips: {
     items: {

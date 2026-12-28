@@ -184,9 +184,13 @@ test('T142.3 every word follows the language of the interface', async () => {
       return texts.map((text) => text.trim()).filter(Boolean)
     })
   // The names the person gave stay as they are in any language.
+  // So do the names of the keys.
+  const KEYS = /Ctrl|Shift/g
   const OWN = /КР|КЖ|Экспертиза|анкеровк|Узел|Иван|Ольга|AECPilot|PDF|Excalidraw/
   for (const target of Object.values(windows)) {
-    const latin = (await words(target)).filter((one) => /[A-Za-z]{3,}/.test(one) && !OWN.test(one))
+    const latin = (await words(target)).filter(
+      (one) => /[A-Za-z]{3,}/.test(one.replace(KEYS, '')) && !OWN.test(one)
+    )
     expect(latin).toEqual([])
   }
   await page.evaluate(() => window.localStorage.setItem('aecpilot.ui-language', 'en'))

@@ -64,6 +64,9 @@ export const EN_OVERRIDES: Record<string, string> = {
   'promptNotices.desktopCommands.importRemote':
     '/import installs an agent on the machine its core runs on, which is not this computer. Run it there.',
 
+  'boot.crashNotice.nextSteps':
+    'If this happens again, open the logs: they show what happened. Remove private details before sharing them. This notice sends nothing.',
+
   'sessionImport.action': 'Continue a Claude Code or Codex chat',
 
   // Запуск вместе с Windows (T129, UR74): у нас это программа в трее, а не служба ядра.
@@ -101,10 +104,20 @@ const cron: Translations['cron'] = {
 // limit. An emptied field is saved as 0, which the core reads as «no limit».
 const settings: Translations['settings'] = {
   ...donorEn.settings,
+  fieldLabels: {
+    ...donorEn.settings.fieldLabels,
+    'display.promptSuggestions': 'Suggest the Next Message',
+    'goals.maxTurns': 'Goal Step Limit'
+  },
   fieldDescriptions: {
     ...donorEn.settings.fieldDescriptions,
     'delegation.maxIterations':
-      'Tool-calling turns a subagent takes before it stops. 250 by default; 0 means no limit.'
+      'Tool-calling turns a subagent takes before it stops. 250 by default; 0 means no limit.',
+    // Owner decision 2026-12-28 (0.4): both differ from the core's own defaults.
+    'display.promptSuggestions':
+      'After a reply, show a likely next question in the empty message box; Tab inserts it. Each suggestion is one more paid request to the chat model.',
+    'goals.maxTurns':
+      'How many turns the agent takes towards a goal on its own before it stops and waits for you. Each turn is paid.'
   }
 }
 

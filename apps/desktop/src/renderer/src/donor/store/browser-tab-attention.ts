@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/browser-tab-attention.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -48,8 +48,8 @@ function badgeFavicon(): void {
   const image = new Image()
 
   image.onload = () => {
-    // The flash may have ended while the icon loaded.
-    if (!originalIconHrefs.size) {
+    // The flash may have ended, or the icon changed, while this one loaded.
+    if (originalIconHrefs.get(links[0]) !== source) {
       return
     }
 
@@ -83,6 +83,18 @@ function badgeFavicon(): void {
 function restoreFavicon(): void {
   originalIconHrefs.forEach((href, link) => (link.href = href))
   originalIconHrefs.clear()
+}
+
+/** Change the icon the tab rests on. A badge already up moves onto the new one. */
+export function setTabIcon(href: string): void {
+  const badged = originalIconHrefs.size > 0
+
+  restoreFavicon()
+  iconLinks().forEach(link => (link.href = href))
+
+  if (badged) {
+    badgeFavicon()
+  }
 }
 
 function stop(): void {

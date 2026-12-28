@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/de_projects.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -33,6 +33,7 @@ export const deProjects: NonNullable<TranslationOverrides['sidebar']>['projects'
   menuRename: 'Umbenennen…',
   menuAppearance: 'Aussehen',
   noColor: 'Keine Farbe',
+  defaultIcon: 'Standardsymbol',
   menuAddFolder: 'Ordner hinzufügen',
   menuSetActive: 'Als aktiv festlegen',
   menuClearActive: 'Nicht mehr aktiv',
@@ -65,6 +66,14 @@ export const deProjects: NonNullable<TranslationOverrides['sidebar']>['projects'
   startWorkFailed: 'Worktree konnte nicht erstellt werden',
   worktreeStaleBackend:
     'Aktualisieren Sie das Hermes-Backend, um Worktrees über diese Remote-Verbindung zu erstellen – es ist älter als die Git-Worktree-API.',
+  lowDiskTitle: 'Nicht genug Speicherplatz für einen neuen Worktree',
+  lowDiskBody: (free, need) =>
+    `Ein neuer Worktree braucht ${need} freien Speicher auf diesem Datenträger, frei sind nur ${free}. Geben Sie Speicher mit \`hermes worktree prune --emergency\` frei, oder setzen Sie \`worktree_min_free_gb: 0\` in config.yaml, um diese Prüfung abzuschalten.`,
+  lowDiskFree: 'Frei',
+  lowDiskNeeded: 'Benötigt',
+  lowDiskRepo: 'Repository',
+  lowDiskCreateAnyway: 'Trotzdem erstellen',
+  lowDiskCreating: 'Wird erstellt…',
   worktreeProjectLabel: 'Projekt',
   worktreeProjectPlaceholder: 'Projekte durchsuchen…',
   worktreeProjectNone: 'Keine Projekte mit Ordner',
@@ -90,5 +99,18 @@ export const deProjects: NonNullable<TranslationOverrides['sidebar']>['projects'
   reorder: label => `${label} neu anordnen`,
   toggle: (label, open) => `${open ? 'Anzeigen' : 'Ausblenden'} ${label} Sessions`,
   showAllCount: (count: number) => `Alle ${count} Sessions anzeigen`,
-  back: 'Alle Projekte'
+  back: 'Alle Projekte',
+  shareAgents: 'Mit Agenten teilen…',
+  shareAgentsTitle: name => `„${name}“ teilen`,
+  shareAgentsHint: 'Wähle, welche Agenten auf diesem Rechner das Projekt sehen dürfen.',
+  shareAgentsRequired: 'Mindestens ein Agent muss angehängt bleiben.',
+  shareAgentsSave: 'Speichern',
+  sharedWith: agents => `Geteilt mit ${agents}`,
+  deleteSharedTitle: name => `„${name}“ löschen?`,
+  deleteSharedBody:
+    'Dieses Projekt ist mit mehreren Agenten geteilt. Entferne es nur von diesem Agenten oder lösche es für alle Agenten.',
+  removeFromAgent: agent => `Von ${agent} entfernen`,
+  deleteForAllAgents: 'Für alle Agenten löschen',
+  createShareAgents: 'Mit Agenten teilen',
+  createShareHint: 'Optional — markierte Agenten sehen dieses Projekt ebenfalls.'
 }

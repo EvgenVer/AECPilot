@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/agent-settings/index.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -56,7 +56,11 @@ import {
 import type { EditorCopy } from './settings-copy'
 import { useAgentSettingsEditorCopy } from './settings-copy'
 import { AgentSettingsEditor, useAgentSettingsLabels } from './settings-editor'
-import { AgentInstructionsDraftContext, AgentInstructionsSettings } from './settings-general'
+import {
+  AgentInstructionsDraftContext,
+  AgentInstructionsSettings,
+  EMPTY_AGENT_INSTRUCTIONS_DRAFT
+} from './settings-general'
 import { agentConnectorsHref, isAgentConnectorsLink } from './settings-routes'
 
 interface AgentSettingsViewProps extends SettingsPageProps {
@@ -259,7 +263,7 @@ function AgentSettingsContent({
   }
 
   function discardAndGo() {
-    instructions?.[1](current => ({ ...current, error: '', revision: current.revision, saving: false, text: null }))
+    instructions?.[1](current => ({ ...EMPTY_AGENT_INSTRUCTIONS_DRAFT, revision: current.revision }))
 
     // Replay the blocked navigation first: it owns its own native history call and must run before
     // any state update tears the guarded entry down. Only a pure breadcrumb falls through here.

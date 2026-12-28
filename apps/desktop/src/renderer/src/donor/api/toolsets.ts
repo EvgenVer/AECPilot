@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/api/toolsets.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -13,6 +13,7 @@ import type {
   ToolsetInfo,
   ToolsetModelsResponse
 } from '@/types/hermes'
+import type { RealProfileCandidates } from '@/types/real-profile'
 
 import { capabilityScoped, type ProfileScope } from './client'
 
@@ -134,6 +135,16 @@ export function selectTerminalBackend(
     path: '/api/tools/terminal/backend',
     method: 'PUT',
     body: { backend }
+  })
+}
+
+/** Read-only discovery for the real-profile browser/profile picker. Capability-scoped
+ *  like the other Capabilities fetchers, so it reports the browser and profile THAT
+ *  profile's config resolves to — on the gateway that actually launches the browser. */
+export function getBrowserRealProfile(profile?: ProfileScope): Promise<RealProfileCandidates> {
+  return window.hermesDesktop.api<RealProfileCandidates>({
+    ...capabilityScoped(profile),
+    path: '/api/tools/browser/real-profile'
   })
 }
 

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/library/library-collections.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
@@ -13,7 +13,7 @@ import { CopyButton } from '@/components/ui/copy-button'
 import { PathText } from '@/components/ui/path-text'
 import { PixelIcon } from '@/components/ui/pixel-icon'
 import { ExternalLink, hostPathLabel, urlSlugTitleLabel, useLinkTitle } from '@/lib/external-link'
-import { resolveMediaDisplaySrc } from '@/lib/media'
+import { type MediaReadIntent, resolveMediaDisplaySrc } from '@/lib/media'
 import { fmtDayTime } from '@/lib/time'
 
 import { type ArtifactFilter, type ArtifactRecord, paginationItems } from '../artifacts/artifact-utils'
@@ -23,6 +23,7 @@ import { PageCard } from '../redesign/page-section'
 import { chatOfItem, itemOwner } from './library-actions'
 import { type LibraryCopy, useLibraryCopy } from './library-copy'
 import { aecLit } from '../../../shared/i18n/donor-literals'
+import { ShowItemInFolder } from './show-item-in-folder'
 
 export const formatItemTime = (timestamp: number) => fmtDayTime.format(new Date(timestamp))
 
@@ -39,7 +40,11 @@ export function itemTypeTag(item: ArtifactRecord): string {
 }
 
 /** The image's displayable source, resolved on the machine that owns its chat. */
-export function useItemImageSrc(item: ArtifactRecord, chat: IndexedChat | undefined): { failed: boolean; src: string } {
+export function useItemImageSrc(
+  item: ArtifactRecord,
+  chat: IndexedChat | undefined,
+  intent: MediaReadIntent = 'automatic'
+): { failed: boolean; src: string } {
   const [state, setState] = useState({ failed: false, src: '' })
   const connectionId = itemOwner(chat)?.connectionId
   const profile = chat?.profile ?? item.profile
@@ -48,7 +53,8 @@ export function useItemImageSrc(item: ArtifactRecord, chat: IndexedChat | undefi
     let live = true
 
     setState({ failed: false, src: '' })
-    resolveMediaDisplaySrc(item.value, connectionId ? { connectionId, profile } : undefined).then(
+    const owner = connectionId ? { connectionId, profile } : undefined
+    resolveMediaDisplaySrc(item.value, owner, undefined, intent).then(
       src => live && setState({ failed: !src, src }),
       () => live && setState({ failed: true, src: '' })
     )
@@ -56,7 +62,7 @@ export function useItemImageSrc(item: ArtifactRecord, chat: IndexedChat | undefi
     return () => {
       live = false
     }
-  }, [connectionId, item.value, profile])
+  }, [connectionId, intent, item.value, profile])
 
   return state
 }
@@ -191,6 +197,7 @@ const ItemTableRow = memo(function ItemTableRow({ chat, copyPathLabel, item, onO
             text={item.value}
             title={link ? aecLit('Copy URL') : copyPathLabel}
           />
+          {!link && <ShowItemInFolder chat={chat} item={item} />}
         </div>
       </td>
       <td className="library-col-chat">

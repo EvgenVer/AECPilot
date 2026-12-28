@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/gateway-groups.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -38,7 +38,7 @@ import { $sessionProfilesUsage } from '@/store/session'
 import { $sidebarSessionRankIds } from '@/store/sidebar-sort'
 
 import { SidebarGroupRow, SidebarRowGrab, SidebarRowLink, SidebarRowStack } from './chrome'
-import { gatewayLabel, showsProfileTotals } from './gateway-group-model'
+import { gatewayLabel, localMachineTitle, showsProfileTotals } from './gateway-group-model'
 import {
   $gatewayGroupAliases,
   $gatewayGroupCollapsed,
@@ -100,7 +100,7 @@ export function GatewayProfileGroups({
       sections.push({
         id,
         connectionId: owner,
-        label: gatewayLabel(owner, registry, t.settings.gateway.webappHostTitle),
+        label: gatewayLabel(owner, registry, localMachineTitle(t)),
         mode: 'profile',
         path: null,
         sessions: []

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/fleet-gateway-menu-group.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils'
 import { $profileColors } from '@/store/profile'
 
 import { ConnectionGlyph } from './connection-glyph'
-import type { FleetAgent, FleetGroup } from './fleet-rail'
+import { type FleetAgent, fleetAgentLabel, fleetAgentName, type FleetGroup } from './fleet-rail'
 
 interface FleetGatewayMenuGroupProps {
   group: FleetGroup
@@ -51,7 +51,8 @@ export function FleetGatewayMenuGroup({ group, onSelect, slot, wrapRow }: FleetG
       </DropdownMenuLabel>
       {[group.defaultAgent, ...group.named].map(agent => {
         const localDefault = agent.connectionKind === 'local' && agent.isDefault
-        const label = localDefault ? p.fleet.localDevice : p.fleet.onGateway(agent.profile, group.label)
+        const name = fleetAgentName(agent)
+        const label = localDefault ? p.fleet.localDevice : fleetAgentLabel(agent)
 
         const row = (
           <DropdownMenuItem aria-label={label} className="min-w-0" key={agent.profile} onSelect={() => onSelect(agent)}>
@@ -66,7 +67,7 @@ export function FleetGatewayMenuGroup({ group, onSelect, slot, wrapRow }: FleetG
                   name={agent.profile}
                 />
               )}
-              <span className="truncate">{agent.profile}</span>
+              <span className="truncate">{name}</span>
             </span>
           </DropdownMenuItem>
         )

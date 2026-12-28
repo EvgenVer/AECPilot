@@ -15,7 +15,9 @@ const runBackup = vi.fn()
 const notifyError = vi.fn()
 
 vi.mock('../donor/lib/agent-transfer', () => ({
-  runBackup: (...args: unknown[]) => runBackup(...args)
+  runBackup: (...args: unknown[]) => runBackup(...args),
+  // Since v1.1.2 the store of the same card extends this class at import.
+  TransferTargetChanged: class extends Error {}
 }))
 vi.mock('../donor/store/notifications', () => ({
   notifyError: (...args: unknown[]) => notifyError(...args)

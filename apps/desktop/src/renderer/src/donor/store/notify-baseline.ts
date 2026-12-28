@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/notify-baseline.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -30,6 +30,11 @@ export function markNativeNotifyBaseline(): void {
 /** True while replayed post-connect state should not raise an OS notification. */
 export function withinNativeNotifyBaseline(): boolean {
   return Date.now() < quietUntil
+}
+
+/** Remaining ms in the post-connect quiet window, or 0 once it has elapsed. */
+export function nativeNotifyBaselineRemainingMs(): number {
+  return Math.max(0, quietUntil - Date.now())
 }
 
 export function __resetNativeNotifyBaselineForTests(): void {

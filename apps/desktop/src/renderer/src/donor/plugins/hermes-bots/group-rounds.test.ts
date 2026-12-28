@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/group-rounds.test.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -1289,14 +1289,8 @@ describe('member holds (#93129)', () => {
     }
   })
 
-  it('still holds on the plain directive forms once masking is active', async () => {
+  it('still holds when pasted content sits between the stop word and the mention', async () => {
     const { rounds } = await loadRoom()
-
-    for (const text of ['stop @impl', '@impl stop', '@impl please halt', '@all stop']) {
-      const action = rounds.classifyGroupHoldDirective(text, ['impl'], text.startsWith('@all'))
-
-      expect([...action.hold]).toEqual(['impl'])
-    }
 
     // A masked span collapses to one word, so a genuine directive with pasted
     // content between the stop word and the mention keeps its proximity.
@@ -1352,30 +1346,8 @@ describe('member holds (#93129)', () => {
     ).toBeUndefined()
   })
 
-  it('releases a held member on a direct non-stop mention', async () => {
+  it('sets every hold on @all stop', async () => {
     const { rounds } = await loadRoom()
-
-    const next = rounds.applyGroupHoldDirective(
-      { impl: { at: 1, byMessageId: null, thread: null } },
-      { everyone: false, mentioned: ['impl'] },
-      '@impl what is your status?',
-      {}
-    )
-
-    expect(next.impl).toBeUndefined()
-  })
-
-  it('releases every hold on @all resume and sets every hold on @all stop', async () => {
-    const { rounds } = await loadRoom()
-
-    expect(
-      rounds.applyGroupHoldDirective(
-        { docs: { at: 2 }, impl: { at: 1 } },
-        { everyone: true, mentioned: [] },
-        '@all resume',
-        {}
-      )
-    ).toEqual({})
 
     const held = rounds.applyGroupHoldDirective({}, { everyone: true, mentioned: [] }, '@all stop', { at: 5 }, [
       'impl',
@@ -1385,15 +1357,6 @@ describe('member holds (#93129)', () => {
     expect(held.impl).toBeTruthy()
     expect(held.docs).toBeTruthy()
     expect(held.impl.at).toBe(5)
-  })
-
-  it('leaves holds untouched on an unrelated room message', async () => {
-    const { rounds } = await loadRoom()
-    const held = { impl: { at: 1 } }
-
-    expect(rounds.applyGroupHoldDirective(held, { everyone: false, mentioned: [] }, 'receipt round complete', {})).toBe(
-      held
-    )
   })
 
   it("does not disturb another member's hold", async () => {
@@ -1527,19 +1490,6 @@ describe('stopGroupThread (#91868/#94569)', () => {
     expect(room.chat.$groupChats.get().Room.running).toBe(false)
   })
 
-  it('interrupts the member ON TURN via its live session', async () => {
-    const room = await loadRoom()
-    seedRoom(room)
-
-    await room.rounds.stopGroupThread('Room', 't1', STOP_MEMBERS)
-
-    const interrupts = room.gateway.rpcFor('session.interrupt')
-
-    // Exactly one — the serial loop has one member in flight.
-    expect(interrupts).toHaveLength(1)
-    expect(interrupts[0].params.session_id).toBe('live-alpha-sid')
-  })
-
   it('stops a room with nobody on turn without any interrupt RPC', async () => {
     const room = await loadRoom()
     seedRoom(room, null)
@@ -1563,11 +1513,6 @@ describe('stopGroupThread (#91868/#94569)', () => {
     expect(stopped).toBeTruthy()
     expect(stopped?.member).toBe('You')
     expect(stopped?.thread).toBe('t1')
-    // The label comes from the shared activity label map and stays plain
-    // English — no hardcoded localized text (the #94570 shell shipped a 停止).
-    expect(room.activity.groupActivityLabel(stopped!)).toBeTruthy()
-    expect(room.activity.groupActivityLabel(stopped!)).not.toMatch(/[\u4e00-\u9fff]/)
-    expect(room.activity.GROUP_ACTIVITY_GLYPHS.stopped).toBeTruthy()
   })
 
   it('falls back to the durable room roster when called without members', async () => {

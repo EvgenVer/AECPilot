@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/redesign/en.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -115,8 +115,6 @@ export const enRedesign: RedesignOverlay = {
     }
   },
   notifications: {
-    sharedProfileWarning:
-      'Another Hermes installation is using this agent. Both installations share its settings and data, so changes can conflict. You can continue, or close the other installation before making changes.',
     errors: {
       gatewayAuthFailed:
         'This Hermes no longer accepts your saved sign-in. Open Machines and sign in again (or paste a new access token), then retry.'
@@ -232,13 +230,18 @@ export const enRedesign: RedesignOverlay = {
       }
     },
     backup: {
+      pitchPoints: [
+        'Always on: your agents keep working, answering and running routines when this computer is asleep or off.',
+        'Seamless on the mobile app: chat with the same agents, history included, from your phone.',
+        'Same agents everywhere: Desktop, web and mobile all talk to one place.',
+        "Your computer stays as it is: this copies your agents, it doesn't move them away."
+      ],
+      botNote: agent =>
+        `Messaging bots (Telegram, Discord…) arrive switched off on ${agent} and routines arrive paused, so this computer keeps answering. Sign-ins stay here: sign in again there.`,
       backupHelp:
         'One file with everything: every agent, settings, memory, skills, routines, chat history and keys. Keep it private.',
-      replaces: ['Memory', 'Persona', 'Skills', 'Conversations', 'Routines', 'Settings', 'API keys and logins'],
-      gatewayDown: agent =>
-        `The files arrived, but ${agent} did not start again, so its bots and routines are not running. Restart it from the Hermes Cloud portal, or run \`hermes gateway start\` on it.`,
       routinesPaused: (count, agent) =>
-        `${count} ${count === 1 ? 'routine' : 'routines'} came over paused on ${agent}, so each still runs only here. When you're ready, move them on the Routines page: pause here, resume there.`
+        `${count} ${count === 1 ? 'routine' : 'routines'} arrived paused on ${agent}, so each still runs only here. When you're ready, move them on the Routines page: pause here, resume there.`
     },
     vault: {
       otpHint:
@@ -428,11 +431,11 @@ export const enRedesign: RedesignOverlay = {
     toolsets: {
       browserRealProfile: {
         prompt: {
-          body: 'Let the agent browse with a snapshot of your default browser profile, so sites open already signed in, both for the agent and in the in-app Browser tab.'
+          body: 'Let the agent browse with a snapshot of your browser profile, so sites open already signed in, both for the agent and in the in-app Browser tab.'
         },
         description:
-          "Copies your default browser's logins and cookies into a managed snapshot the agent browses with, and signs the in-app Browser tab in with them too. Your live profile is never opened directly. Applies to new chats.",
-        enabledMessage: 'New chats will browse with a snapshot of your default browser profile.',
+          "Copies your browser's logins and cookies into a managed snapshot the agent browses with, and signs the in-app Browser tab in with them too. Your live profile is never opened directly. Applies to new chats.",
+        enabledMessage: 'New chats will browse with a snapshot of your browser profile.',
         disabledMessage:
           'The profile snapshot will be deleted and the in-app browser signed out of it; new chats use a clean browser.'
       },
@@ -701,6 +704,8 @@ export const enRedesign: RedesignOverlay = {
       grouping: 'Machine & agent',
       aliasHint: 'Display name only; machine and agent names stay unchanged.'
     },
+    hidePinnedDetails: 'Hide agent and machine',
+    showPinnedDetails: 'Show agent and machine',
     profileRail: 'Agent rail',
     nav: {
       cron: 'Routines',
@@ -927,6 +932,20 @@ export const enRedesign: RedesignOverlay = {
       targetProfile: profile => `Installs for your ${profile} agent`
     },
     tool: {
+      cronRow: {
+        running: 'Setting up a routine',
+        leftOutUnnamed: 'Left out a routine',
+        done: {
+          create: name => `Set up "${name}"`
+        },
+        unnamed: {
+          create: 'Set up a routine',
+          update: 'Updated a routine',
+          remove: 'Removed a routine',
+          pause: 'Paused a routine',
+          resume: 'Resumed a routine'
+        }
+      },
       titles: {
         cronjob: {
           done: 'Routine',
@@ -975,7 +994,8 @@ export const enRedesign: RedesignOverlay = {
     cwdStagedMessage: 'Restart the desktop backend to apply cwd changes to this active chat.',
     sessionExported: 'Chat exported',
     sessionExportFailed: 'Could not export chat',
-    sessionOpenFailed: "Couldn't open this chat"
+    sessionOpenFailed: "Couldn't open this chat",
+    sessionReconnectFailed: "Couldn't reconnect to this chat"
   },
   tips: {
     items: {

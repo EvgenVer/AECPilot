@@ -171,6 +171,11 @@ const ru = {
   'serverKeys.badKey': 'Ключ — одна строка без управляющих символов, не длиннее 8192 знаков.',
   'serverKeys.noEncryption':
     'Шифрование на этой машине недоступно — ключ не сохранён (в открытом виде не пишем).',
+  'crash.message': 'Окно AECPilot остановилось',
+  'crash.detail':
+    'Перезагрузка не помогла или невозможна. Сохранённые чаты на месте. Загрузите окно ещё раз или закройте его; что произошло, видно в журнале.',
+  'crash.reload': 'Загрузить ещё раз',
+  'crash.close': 'Закрыть окно',
   'quit.buttonQuit': 'Выйти',
   'quit.buttonStay': 'Остаться',
   'quit.andMore': (remaining: number) => `• и ещё ${remaining}`,
@@ -208,6 +213,7 @@ const ru = {
   'device.other': (tool: string) => `Действие инструмента «${tool}»`,
   'chat.emptyMessage': 'пустое сообщение',
   'chat.unknownTarget': 'неизвестная цель отправки',
+  'chat.windowShotGone': 'Снимок окна устарел. Уберите его или сделайте новый.',
   'chat.projectNotOpen': 'проект не открыт',
   'window.sessionMissing': 'номер сессии не указан',
   'window.sessionBroken': 'номер сессии испорчен',
@@ -232,6 +238,8 @@ const ru = {
   'reveal.outside':
     'Показать в папке можно только файл внутри проекта или в подключённой папке источников',
   'document.outside': 'Файл вне проекта и его папок источников — программа его не откроет',
+  'report.exportOutside':
+    'Отчёт выгружается рядом с исходным файлом, поэтому исходный файл должен лежать в папке проекта. Папки источников программа не меняет',
   'artifact.pathMissing': 'путь не указан',
   'artifact.isLink': 'это ссылка, а не файл',
   'artifact.controlChars': 'путь содержит управляющие символы',
@@ -280,7 +288,7 @@ const ru = {
   'vault.serviceFolder': 'Доступ к служебной папке .aecpilot запрещён',
   'vault.projectChanged':
     'Проект, из которого открыт файл, в этом запуске не открывался — правка не записана',
-  'vault.rootOperation': 'Операция над корнем vault недопустима',
+  'vault.rootOperation': 'Операция над самой папкой проекта недопустима',
   'vault.isProjectFolder': 'Это папка проекта, а не документ',
   'vault.nameEmpty': 'Имя не может быть пустым',
   'vault.nameForbiddenChars': 'Имя содержит запрещённые символы: < > : " / \\ | ? *',
@@ -730,6 +738,11 @@ const en: Catalog = {
     'A key is one line without control characters, at most 8192 characters long.',
   'serverKeys.noEncryption':
     'Encryption is not available on this machine — the key was not saved (we never write it in plain text).',
+  'crash.message': 'The AECPilot window stopped',
+  'crash.detail':
+    'Reloading did not help or is not possible. Saved chats are kept. Load the window again or close it; the log shows what happened.',
+  'crash.reload': 'Load again',
+  'crash.close': 'Close the window',
   'quit.buttonQuit': 'Quit',
   'quit.buttonStay': 'Stay',
   'quit.andMore': (remaining) => `• and ${remaining} more`,
@@ -765,6 +778,7 @@ const en: Catalog = {
   'device.other': (tool) => `Action of the tool “${tool}”`,
   'chat.emptyMessage': 'empty message',
   'chat.unknownTarget': 'unknown send target',
+  'chat.windowShotGone': 'The window picture has expired. Remove it or take a new one.',
   'chat.projectNotOpen': 'no project is open',
   'window.sessionMissing': 'session id is not specified',
   'window.sessionBroken': 'session id is malformed',
@@ -791,6 +805,8 @@ const en: Catalog = {
     'Only a file inside the project or a connected source folder can be shown in its folder',
   'document.outside':
     'The file is outside the project and its source folders, so the program does not open it',
+  'report.exportOutside':
+    'The export is written beside the report, so the report must be in the project folder. The program does not change source folders',
   'artifact.pathMissing': 'no path specified',
   'artifact.isLink': 'this is a link, not a file',
   'artifact.controlChars': 'the path contains control characters',
@@ -838,7 +854,7 @@ const en: Catalog = {
   'vault.serviceFolder': 'Access to the .aecpilot service folder is forbidden',
   'vault.projectChanged':
     'The project this file was opened from was not opened in this run — the edit was not written',
-  'vault.rootOperation': 'This operation on the vault root is not allowed',
+  'vault.rootOperation': 'This operation on the project folder itself is not allowed',
   'vault.isProjectFolder': 'This is a project folder, not a document',
   'vault.nameEmpty': 'The name cannot be empty',
   'vault.nameForbiddenChars': 'The name contains forbidden characters: < > : " / \\ | ? *',
@@ -854,7 +870,7 @@ const en: Catalog = {
   'source.notConnected': (id) => `Source “${id}” is not connected`,
 
   'project.agentsExists':
-    'The folder already has its own AGENTS.md — it will stay unchanged, and only the missing vault structure will be added',
+    'The folder already has its own AGENTS.md — it will stay unchanged, and only the missing project structure will be added',
   'project.aecpilotForeign':
     'The folder already contains a folder or file “.aecpilot” that does not belong to this project — it will stay unchanged',
   'project.pathIsFile': 'The given path is a file, not a folder',

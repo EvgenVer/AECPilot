@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/messaging/telegram-qr-setup.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
@@ -435,15 +435,15 @@ function TelegramQrPanel({ deepLink, expiresIn, onCancel, phase, qrDataUrl }: Te
         {expiresIn ? q.expiresIn(expiresIn) : q.expired}
       </Badge>
       <div className="flex flex-wrap justify-center gap-2">
-        <Button onClick={() => openExternalLink(deepLink)} size="sm" variant="secondary">
-          <ExternalLink />
-          {q.openTelegram}
-        </Button>
         {phase === 'waiting' && (
           <Button onClick={onCancel} size="sm" variant="ghost">
             {t.common.cancel}
           </Button>
         )}
+        <Button onClick={() => openExternalLink(deepLink)} size="sm" variant="secondary">
+          <ExternalLink />
+          {q.openTelegram}
+        </Button>
       </div>
     </div>
   )

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/ia-metrics-contract.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -93,6 +93,10 @@ export const IA_ACTIONS = {
   // The developer-view offer in a chat about code: offered, previewed (hover or focus), turned on, or
   // put away.
   developer_view: ['offered', 'previewed', 'accepted', 'declined'],
+  // The host's in-chat catalog card for plugins: a card for a plugin shown in a session, Install
+  // pressed (row, Advanced or Try again), or Not now / Skip remaining. Once per session per counter;
+  // skill-only cards do not count. Never the plugin's name or the session id.
+  chat_plugin_card: ['offered', 'install_clicked', 'declined'],
   // A ⌘K query that is one of the classic words, by word (never the query itself).
   alias_search: ['sessions', 'profiles', 'artifacts', 'cron', 'gateways'],
   // The free tier's sign-in dialog: shown, how it was started (the backend's timed offer, or a Sign in

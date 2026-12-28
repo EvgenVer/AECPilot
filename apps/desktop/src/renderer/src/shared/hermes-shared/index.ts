@@ -122,6 +122,12 @@ export {
 } from '../../donor/hermes-shared/fuzzy'
 export * from '../../donor/hermes-shared/gateway-events'
 export {
+  type GatewayFailureKind,
+  gatewayFailureKind,
+  GatewayTransportError,
+  requestTimedOutText
+} from '../../donor/hermes-shared/gateway-failure'
+export {
   decideLivenessForceClose,
   LIVENESS_PROBE_FAILURE_STREAK,
   LIVENESS_PROBE_TIMEOUT_MS,
@@ -179,6 +185,20 @@ export {
 } from '../../donor/hermes-shared/plan-usage'
 export { pluginSocketPathFor, pluginWsPath } from '../../donor/hermes-shared/plugin-ws-path'
 export { PORTAL_SHELL_RELEASE_ENABLED } from '../../donor/hermes-shared/portal-shell-flag'
+export {
+  applyProviderAuthEvent,
+  clearProviderAuthConnection,
+  dismissProviderAuthBanner,
+  EMPTY_PROVIDER_AUTH_HEALTH_STATE,
+  hydrateProviderAuthState,
+  isProviderAuthPayload,
+  providerAuthBannerKey,
+  providerAuthEntryKey,
+  type ProviderAuthHealthEntry,
+  type ProviderAuthHealthState,
+  type ProviderAuthStatus,
+  visibleStaleProviders
+} from '../../donor/hermes-shared/provider-auth-health'
 export {
   DEFAULT_REASONING_EFFORT,
   isReasoningEffort,
@@ -276,13 +296,6 @@ export {
   type UsageTickPayload
 } from '../../donor/hermes-shared/usage-tick'
 export * from '../../donor/hermes-shared/user-device'
-// Ours in place of three of theirs (task T132, UR73): an agent nobody set is Off, not Ask, and
-// main answers with the table of the one core this window is connected to.
-export {
-  agentUserDeviceMode,
-  DEFAULT_USER_DEVICE_MODE,
-  withAgentUserDeviceMode
-} from '../../../../shared/user-device'
 export {
   BROWSER_NATIVE_DIAL,
   buildHermesWebSocketUrl,
@@ -310,7 +323,7 @@ export {
 export { JsonRpcGatewayError } from '../../donor/hermes-shared/json-rpc-channel'
 
 // Kind 3: pure members of their `json-rpc-gateway.ts`, copied verbatim
-// (commit 0d1146454c1f98757ec420f14ab480c29dc8367e, v1.0.3).
+// (commit d8778557d325ba4ad5c7da02ec9717c7e7b72e66, v1.1.2).
 
 /** Standalone `hermes serve` relay could not reach the gateway for this home/profile. */
 export const WS_CLOSE_GATEWAY_UNAVAILABLE = 4513

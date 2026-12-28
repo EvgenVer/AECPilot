@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/contrib/wiring-effects.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -13,13 +13,19 @@ import { syncBrowserNewChatUrl } from '@/lib/browser-session-url'
 import { warnIfConfigIssues } from '@/store/config-issues-warning'
 import { $committedDraftOwner, $freshSessionServed, clearPendingDraftPick } from '@/store/draft-url-sync'
 import {
+  $activeGatewayProfile,
   $freshSessionRequest,
   $freshSessionRequestOptions,
   currentNewChatIntent,
   markFreshSessionServed,
   refreshActiveProfile
 } from '@/store/profile'
-import { $activeSessionId, $selectedStoredSessionId } from '@/store/session'
+import {
+  $activeSessionId,
+  $bareComposerWriteSeq,
+  $selectedStoredSessionId,
+  getComposerSelectionScope
+} from '@/store/session'
 
 import { resetProjectTreeState } from '../right-sidebar/files/use-project-tree'
 import { isNewChatRoute, NEW_CHAT_ROUTE, SETTINGS_ROUTE } from '../routes'
@@ -164,28 +170,72 @@ export function useFreshSessionSync(
 export function useGatewayScopeRefresh(
   activeConnectionId: null | string,
   activeGatewayProfile: string,
-  refreshCurrentModel: (force: boolean) => Promise<unknown>,
+  refreshCurrentModel: (force: boolean, invalidateInFlight?: boolean) => Promise<unknown>,
   refreshHermesConfig: (force: boolean) => Promise<unknown>
 ) {
   const gatewayScope = `${activeConnectionId ?? ''}\0${activeGatewayProfile}`
-  const lastGatewayScopeRef = useRef(gatewayScope)
+  const lastGatewayScopeRef = useRef({
+    composerScope: getComposerSelectionScope(),
+    connectionId: activeConnectionId,
+    profile: activeGatewayProfile,
+    scope: gatewayScope
+  })
+  const barePickOwnerRef = useRef<null | string>(
+    getComposerSelectionScope() === '' && activeConnectionId ? activeGatewayProfile : null
+  )
+
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- subscribes to write-sequence events, not mirroring reactive state into a ref
+  useEffect(() => {
+    // Record whichever local profile actually saved a model/source into the shared
+    // bare scope (''), not merely the last profile visited while a refresh was pending.
+    return $bareComposerWriteSeq?.listen?.(() => {
+      barePickOwnerRef.current = $activeGatewayProfile.get()
+    })
+  }, [])
 
   // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
-    if (gatewayScope === lastGatewayScopeRef.current) {
+    const prev = lastGatewayScopeRef.current
+
+    if (gatewayScope === prev.scope) {
       return
     }
 
-    lastGatewayScopeRef.current = gatewayScope
-    // Force: the new source/profile pair has its own defaults, so reseed the
-    // selector even if the composer already shows values from the previous
-    // backend. These refreshes carry intent tokens so an in-flight picker
-    // click still wins.
-    void refreshCurrentModel(true)
+    const nextComposerScope = getComposerSelectionScope()
+
+    lastGatewayScopeRef.current = {
+      composerScope: nextComposerScope,
+      connectionId: activeConnectionId,
+      profile: activeGatewayProfile,
+      scope: gatewayScope
+    }
+
+    // Initial cold-boot connection hydration (null -> resolved connection id, for
+    // either default or remembered non-default local profiles) is not a backend swap.
+    // Per-owner scoped storage (.registry.<conn>.<profile> / .remote.*) owns its own
+    // sticky pick, while the shared bare scope ('') belongs to whichever local profile
+    // saved the current pick: returning to that owner keeps its pick (even if another
+    // profile was visited with an unfinished refresh), whereas entering bare '' for a
+    // different local profile force-reseeds its Settings default.
+    const isInitialConnectionHydration = !prev.connectionId && Boolean(activeConnectionId)
+
+    if (isInitialConnectionHydration && nextComposerScope === '') {
+      barePickOwnerRef.current = activeGatewayProfile
+    }
+
+    const bareProfileChanged =
+      barePickOwnerRef.current !== null
+        ? barePickOwnerRef.current !== activeGatewayProfile
+        : !isInitialConnectionHydration && (prev.composerScope === '' || prev.connectionId === activeConnectionId)
+    const forceModelReseed = !isInitialConnectionHydration && nextComposerScope === '' && bareProfileChanged
+
+    // Always advance the model-refresh epoch on every scope change so slow in-flight
+    // responses from an earlier profile/owner stand down even when force is false.
+    void refreshCurrentModel(forceModelReseed, true)
     void refreshHermesConfig(true)
     void refreshActiveProfile()
     // Boot checks only the first agent; each pick has its own config.yaml.
     void warnIfConfigIssues()
     resetProjectTreeState()
-  }, [gatewayScope, refreshCurrentModel, refreshHermesConfig])
+  }, [activeConnectionId, activeGatewayProfile, gatewayScope, refreshCurrentModel, refreshHermesConfig])
 }

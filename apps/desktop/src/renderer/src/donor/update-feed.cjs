@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/update-feed.cjs
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -30,11 +30,11 @@ function darwinFeed(channel, light = false) {
 
 // electron-updater names Linux feeds <channel>-linux.yml on x64 and adds the arch elsewhere
 // (Provider.getChannelFilePrefix); electron-builder writes the same names (getArchPrefixForUpdateFile).
-/** @param {string} channel @param {string} arch */
-function linuxFeed(channel, arch) {
+/** @param {string} channel @param {string} arch @param {boolean} light */
+function linuxFeed(channel, arch, light = false) {
   channelName(channel)
   return {
-    directory: `releases/linux/${channel}`,
+    directory: `releases/linux/${light ? 'light/' : ''}${channel}`,
     channel,
     fileName: `${channel}-linux${arch === 'x64' ? '' : `-${arch}`}.yml`,
     allowPrerelease: channel !== 'stable'

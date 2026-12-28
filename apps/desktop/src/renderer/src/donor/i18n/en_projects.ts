@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/en_projects.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -33,6 +33,7 @@ export const enProjects: Translations['sidebar']['projects'] = {
   menuRename: 'Rename…',
   menuAppearance: 'Appearance',
   noColor: 'No color',
+  defaultIcon: 'Default icon',
   menuAddFolder: 'Add folder',
   menuSetActive: 'Set active',
   menuClearActive: 'Clear active',
@@ -64,6 +65,14 @@ export const enProjects: Translations['sidebar']['projects'] = {
   startWorkFailed: 'Could not create worktree',
   worktreeStaleBackend:
     'Update the Hermes backend to create worktrees over this remote connection — it predates the git worktree API.',
+  lowDiskTitle: 'Not enough disk space for a new worktree',
+  lowDiskBody: (free, need) =>
+    `A new worktree needs ${need} free on this disk and only ${free} is left. Free space with \`hermes worktree prune --emergency\`, or set \`worktree_min_free_gb: 0\` in config.yaml to turn this check off.`,
+  lowDiskFree: 'Free',
+  lowDiskNeeded: 'Needed',
+  lowDiskRepo: 'Repository',
+  lowDiskCreateAnyway: 'Create anyway',
+  lowDiskCreating: 'Creating…',
   worktreeProjectLabel: 'Project',
   worktreeProjectPlaceholder: 'Search projects…',
   worktreeProjectNone: 'No projects with a folder',
@@ -89,5 +98,18 @@ export const enProjects: Translations['sidebar']['projects'] = {
   reorder: label => `Reorder ${label}`,
   toggle: (label, open) => `${open ? 'Show' : 'Hide'} ${label} sessions`,
   showAllCount: count => `Show all ${count} sessions`,
-  back: 'All projects'
+  back: 'All projects',
+  shareAgents: 'Share with agents…',
+  shareAgentsTitle: name => `Share “${name}”`,
+  shareAgentsHint: 'Choose which agents here can see this project.',
+  shareAgentsRequired: 'Keep at least one agent attached.',
+  shareAgentsSave: 'Save',
+  sharedWith: agents => `Shared with ${agents}`,
+  deleteSharedTitle: name => `Delete “${name}”?`,
+  deleteSharedBody:
+    'This project is shared with more than one agent. Remove it from this agent only, or delete it for every agent.',
+  removeFromAgent: agent => `Remove from ${agent}`,
+  deleteForAllAgents: 'Delete for all agents',
+  createShareAgents: 'Share with agents',
+  createShareHint: 'Optional — checked agents see this project too.'
 }

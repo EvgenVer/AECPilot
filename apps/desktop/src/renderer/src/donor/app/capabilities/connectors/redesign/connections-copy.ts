@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/connectors/redesign/connections-copy.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
@@ -51,9 +51,20 @@ export interface ConnectionsCopy {
   }
   categories: Record<ConnectionCategoryId, { name: string; subtitle: string }>
   disconnect: {
+    /** The accounts an app-level disconnect signs out, by name. */
+    accounts: (names: string) => string
     body: (name: string) => string
     cancel: string
+    /** The accounts changed under an open confirmation: it shows the new set and asks again. */
+    changed: string
+    chooseOne: string
+    /** The accounts are still loading; nothing can be confirmed yet. */
+    loading: string
+    /** A connected app whose account list could not be read: nothing was disconnected. */
+    unavailable: (app: string) => string
     confirm: string
+    /** What disconnecting leaves behind: nothing in Hermes is deleted, and the app's own grant list. */
+    keeps: (name: string) => string
     title: (name: string) => string
   }
   errors: {
@@ -132,6 +143,8 @@ export interface ConnectionsCopy {
     close: string
     connected: string
     connectedOn: (date: string) => string
+    /** An account name several accounts share, numbered in list order. */
+    numberedAccount: (name: string, n: number) => string
     disconnectFailed: (app: string) => string
     facetDescriptions: Record<ToolFacet, string>
     finishSignIn: string
@@ -275,9 +288,16 @@ export const en: ConnectionsCopy = {
     }
   },
   disconnect: {
+    accounts: names => `Accounts that stop working: ${names}.`,
     body: name => `Every agent loses access to ${name}. You can connect again anytime.`,
     cancel: 'Cancel',
+    chooseOne: 'Remove one account instead',
+    changed: 'The accounts changed since you opened this. Check the list, then confirm again.',
+    loading: 'Loading the accounts this disconnect signs out…',
+    unavailable: app => `Couldn’t load the ${app} accounts, so nothing was disconnected.`,
     confirm: 'Disconnect',
+    keeps: name =>
+      `Disconnecting deletes nothing in AECPilot: chats and files that already used ${name} stay until you delete them. To make sure ${name} no longer lists AECPilot, check the security settings of your ${name} account.`,
     title: name => `Disconnect ${name}?`
   },
   errors: {
@@ -356,13 +376,14 @@ export const en: ConnectionsCopy = {
     addAnotherAccount: '+ Add another account',
     availableLocalSubtitle: "When off, this agent stops seeing the server's tools. It stays installed and configured.",
     availableLocalTitle: 'Available to this agent',
-    availableSubtitle: "When off, agents signed into this account stop seeing the app's tools. The account stays connected.",
-    availableToAgents: 'Available to agents',
+    availableSubtitle: "When off, this agent stops seeing and using the app's tools. The account stays connected and other agents keep it.",
+    availableToAgents: 'Available to this agent',
     cancelConnection: 'Cancel connection',
     changeAfterConnect: 'You can change these after you connect.',
     close: 'Close',
     connected: 'Connected',
     connectedOn: date => `Connected ${date}`,
+    numberedAccount: (name, n) => `${name} (${n})`,
     disconnectFailed: app => `Couldn’t disconnect ${app}. Check your connection and `,
     facetDescriptions: {
       destructive: 'Permanent deletion',
@@ -389,7 +410,7 @@ export const en: ConnectionsCopy = {
     startsOn: 'Starts on',
     toolPermissions: 'Tool permissions',
     tools: 'Tools',
-    toolsCount: count => `${count} tools`,
+    toolsCount: count => `${count} ${count === 1 ? 'tool' : 'tools'}`,
     waiting: 'Waiting for sign-in',
     waitingFor: app => `Waiting for ${app}…`
   },
@@ -454,12 +475,12 @@ export const en: ConnectionsCopy = {
     off: 'Off',
     on: 'On',
     pageSummary: (on, total, app) =>
-      `${on} of ${total} tools on. Changes apply to every agent that uses ${app}.`,
+      `${on} of ${total} ${total === 1 ? 'tool' : 'tools'} on. Changes apply to every agent that uses ${app}.`,
     pageTitle: app => `${app} Tools`,
     permissionChipLabel: 'Permission',
     searchAppTools: app => `Search ${app} tools`,
     searchPlaceholder: 'Search tools',
-    showTools: count => `Show ${count} tools`,
+    showTools: count => `Show ${count} ${count === 1 ? 'tool' : 'tools'}`,
     subtitle: name => `Choose what ${name} can do.`,
     summary: (on, total) => `${on} of ${total} on`,
     title: 'All tools',

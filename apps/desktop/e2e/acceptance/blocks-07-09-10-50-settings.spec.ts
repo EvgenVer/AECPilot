@@ -124,7 +124,7 @@ function withoutData(text: string): string {
  *  имена продукта и форматов, клавиши, идентификаторы. */
 function foreignLatinWords(text: string): string[] {
   const allowed =
-    /^(Vault|AECPilot|e2e|SOUL|OneDrive|Ctrl|Shift|Alt|Enter|Esc|Del|Tab|Space|PDF|DOCX|XLSX|CSV|TXT|MD|JSON|YAML|API|MCP|RAG|LightRAG|Mem0|URL|ID|HUD|F\d{1,2}|[A-Z])$/i
+    /^(AECPilot|e2e|SOUL|OneDrive|Ctrl|Shift|Alt|Enter|Esc|Del|Tab|Space|PDF|DOCX|XLSX|CSV|TXT|MD|JSON|YAML|API|MCP|RAG|LightRAG|Mem0|URL|ID|HUD|F\d{1,2}|[A-Z])$/i
   const words = withoutData(text).match(/[A-Za-z][A-Za-z'-]+/g) ?? []
   return [...new Set(words.filter((word) => !allowed.test(word)))]
 }
@@ -167,7 +167,7 @@ async function ourScreensText(page: Page): Promise<string> {
   // Вкладка Vault правой полосы: проводник и под ним источники. Их общий
   // контейнер — ближайший предок кнопки «Новый файл», в котором есть и кнопка
   // подключения папки; вкладки колонки (их «sessions», «Bots») в него не входят.
-  const vaultTab = page.getByRole('tab', { name: /Vault/ })
+  const vaultTab = page.getByRole('tab', { name: /Файлы проекта|Project files/ })
   await expect(vaultTab).toBeVisible({ timeout: 30000 })
   await vaultTab.click()
   const newFile = page.getByRole('button', { name: /^(Новый файл|New file)$/ })
@@ -580,7 +580,8 @@ test('10.3.1 две сессии: переключение, история ка�
     .getByRole('button', { name: /^Новый (сеанс|чат)/ })
     .first()
     .click()
-  await expect(page.getByText('один', { exact: true })).toHaveCount(0)
+  // The other chat stays mounted behind the tab since v1.1.2: only what is seen counts.
+  await expect(page.getByText('один', { exact: true }).filter({ visible: true })).toHaveCount(0)
   await send(page, 'say: два')
   await expect(page.getByText('два', { exact: true }).last()).toBeVisible({ timeout: 30000 })
 
@@ -594,10 +595,11 @@ test('10.3.1 две сессии: переключение, история ка�
   await expect(rowTwo).toBeVisible()
   await rowOne.click()
   await expect(page.getByText('один', { exact: true }).last()).toBeVisible({ timeout: 30000 })
-  await expect(page.getByText('два', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('два', { exact: true }).filter({ visible: true })).toHaveCount(0)
   await rowTwo.click()
   await expect(page.getByText('два', { exact: true }).last()).toBeVisible({ timeout: 30000 })
-  await expect(page.getByText('один', { exact: true })).toHaveCount(0)
+  // The other chat stays mounted behind the tab since v1.1.2: only what is seen counts.
+  await expect(page.getByText('один', { exact: true }).filter({ visible: true })).toHaveCount(0)
 })
 
 /** Строка Ctrl+K по её подписи. Щелчок по строке cmdk перехватывает корень
@@ -811,19 +813,23 @@ test('10.5.2 длинный список моделей прокручивает
   await closeProviders(page, dialog)
 })
 
-// D-182: окна донора закрываются по Escape, наши не закрывались. Наше окно лежит
-// над их «Настройками» — первый Escape закрывает его, второй — сами «Настройки».
-test('10.5.3 Escape закрывает «Индекс и память», затем «Настройки» под ним', async () => {
+// D-182: окна донора закрываются по Escape, наши не закрывались. Первый Escape закрывает наше
+// окно и не доходит до страницы под ним. Сами «Настройки» с ядра v1.1.2 — страница боковой
+// панели: на её корне Escape ничего не закрывает (`onBack: null`, `donor/app/settings/index.tsx`),
+// а из раздела возвращает на этот корень.
+test('10.5.3 Escape закрывает «Индекс и память», «Настройки» под ним остаются', async () => {
   const page = await ui()
   const dialog = await openProviders(page)
-  const backArrow = page.locator('[data-slot="overlay-back"]')
+  const home = page.getByTestId('settings-home')
 
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
-  await expect(backArrow).toBeVisible()
+  await expect(home).toBeVisible()
 
+  await openSettings(page, 'tab=config:appearance')
+  await expect(home).toBeHidden()
   await page.keyboard.press('Escape')
-  await expect(backArrow).toBeHidden()
+  await expect(home).toBeVisible()
   await closeSettings(page)
 })
 

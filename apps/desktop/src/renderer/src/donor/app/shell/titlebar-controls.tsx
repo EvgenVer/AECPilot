@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/shell/titlebar-controls.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -32,6 +32,7 @@ import { Slot } from '@/contrib/react/slot'
 import { useContributions } from '@/contrib/react/use-contributions'
 import { registry } from '@/contrib/registry'
 import { useI18n } from '@/i18n'
+import { handleExternalAnchorAuxClick, handleExternalAnchorClick } from '@/lib/external-open'
 import { triggerHaptic } from '@/lib/haptics'
 import { hostHas } from '@/lib/host-capabilities'
 import { formatModifierToken } from '@/lib/keybinds/combo'
@@ -729,6 +730,8 @@ function TitlebarToolButton({ navigate, portal, tool }: TitlebarToolButtonProps)
             aria-label={tool.label}
             data-tour={tool.tour}
             href={tool.href}
+            onAuxClick={event => handleExternalAnchorAuxClick(event, tool.href)}
+            onClick={event => handleExternalAnchorClick(event, tool.href)}
             onPointerDown={event => event.stopPropagation()}
             rel="noreferrer"
             target="_blank"

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/gateway/hooks/use-connections-registry.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -12,6 +12,8 @@ import { $desktopBoot } from '@/store/boot'
 import { initializeConnectionsRegistry, refreshConnectionsRegistry } from '@/store/connections'
 import { keepGatewaysConnected } from '@/store/gateway-persistence'
 import { isAuxiliaryWindow, isPeerInstanceWindow } from '@/store/windows'
+
+import { followSavedGateways } from './follow-saved-gateways'
 
 const RETRY_DELAYS_MS = [1_000, 2_000]
 
@@ -70,6 +72,7 @@ export function useConnectionsRegistry(): void {
     }
 
     const off = window.hermesDesktop?.connections?.onChanged?.(() => void refresh())
+    const unfollow = followSavedGateways()
     window.addEventListener('focus', onFocus)
     void refresh()
 
@@ -78,6 +81,7 @@ export function useConnectionsRegistry(): void {
       clearTimeout(timer)
       window.removeEventListener('focus', onFocus)
       off?.()
+      unfollow()
     }
   }, [])
 

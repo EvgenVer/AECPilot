@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/portal/portal-more-menu.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] the wake-word row, the spoken-replies row and the voice settings link are
@@ -29,6 +29,7 @@ import { setModelPickerOpen } from '@/store/session'
 
 import { GHOST_ICON_BTN } from '../control-classes'
 import type { ChatBarState } from '../types'
+import { usePaneGatedMenu } from '../use-pane-gated-menu'
 
 import { PORTAL_TIP_DELAY } from './tip'
 
@@ -42,9 +43,10 @@ interface PortalMoreMenuProps {
 export function PortalMoreMenu({ disabled, model }: PortalMoreMenuProps) {
   const { t } = useI18n()
   const c = t.composer
+  const menu = usePaneGatedMenu()
 
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={menu.setOpen} open={menu.open}>
       <Tip delayDuration={PORTAL_TIP_DELAY} hoverable label={c.moreOptions} placement="control">
         <DropdownMenuTrigger asChild>
           <Button
@@ -59,7 +61,15 @@ export function PortalMoreMenu({ disabled, model }: PortalMoreMenuProps) {
           </Button>
         </DropdownMenuTrigger>
       </Tip>
-      <DropdownMenuContent align="end" className="min-w-56">
+      <DropdownMenuContent
+        align="end"
+        className="min-w-56"
+        onCloseAutoFocus={event => {
+          if (!menu.paneVisible) {
+            event.preventDefault()
+          }
+        }}
+      >
         <DropdownMenuItem className={dropdownMenuRow} onSelect={() => setModelPickerOpen(true)}>
           <Codicon name="chip" size="0.875rem" />
           <span>{c.changeModel}</span>

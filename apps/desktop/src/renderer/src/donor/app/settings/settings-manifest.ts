@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/settings-manifest.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] registration table: dropped the pet setting (HX1)
@@ -18,7 +18,7 @@ import { isBrowserHostedDesktop } from '@/lib/platform'
 import { NATIVE_NOTIFICATION_KINDS } from '@/store/native-notifications'
 import { canUseQuickEntry } from '@/store/quick-entry'
 import { $connection } from '@/store/session'
-import { $portalShell, PORTAL_SHELL_RELEASE_ENABLED } from '@/store/shell-variant'
+import { $portalShell } from '@/store/shell-variant'
 import { TRANSLUCENCY_SUPPORTED } from '@/store/translucency'
 
 import { appearanceAdvancedCopy, type AppearanceAdvancedCopy } from './appearance-advanced-copy'
@@ -267,6 +267,56 @@ export const SETTINGS_MANIFEST = {
       ['file browser', 'files', 'file tree', 'explorer', 'right sidebar', 'panel', 'startup'],
       'fileBrowser'
     ),
+    edgeHoverReveal: {
+      subpage: 'window-layout',
+      keywords: [
+        'edge',
+        'hover',
+        'reveal',
+        'sidebar',
+        'sidebars',
+        'hidden',
+        'pane',
+        'panes',
+        'overlay',
+        'files',
+        'file browser',
+        'mouse',
+        'pointer'
+      ],
+      copy: t => ({
+        label: t.settings.appearance.edgeHoverRevealTitle,
+        description: t.settings.appearance.edgeHoverRevealDesc
+      })
+    },
+    composerAutopredict: appearanceSetting(
+      'chat-display',
+      [
+        'autopredict',
+        'auto predict',
+        'autocomplete',
+        'auto complete',
+        'autosuggest',
+        'auto suggest',
+        'ghost',
+        'ghost text',
+        'predict',
+        'prediction',
+        'suggest',
+        'suggestion',
+        'suggestions',
+        'history',
+        'prompt history',
+        'composer',
+        'inline',
+        'typeahead',
+        'prompt',
+        'next message',
+        'tab',
+        'right arrow'
+      ],
+      'composerAutopredict'
+    ),
     composerPopout: appearanceSetting(
       'window-layout',
       ['composer', 'floating', 'drag', 'popout', 'pop out', 'dock', 'lock', 'peel', 'input'],
@@ -457,6 +507,14 @@ export const SETTINGS_MANIFEST = {
       copy: t => ({
         label: t.settings.notifications.completionSoundTitle,
         description: t.settings.notifications.completionSoundDesc
+      })
+    },
+    completionSoundVolume: {
+      subpage: 'sounds',
+      keywords: ['volume', 'loudness', 'quiet', 'sound', 'audio', 'chime', 'notification'],
+      copy: t => ({
+        label: t.settings.notifications.completionSoundVolumeTitle,
+        description: t.settings.notifications.completionSoundVolumeDesc
       })
     }
   },

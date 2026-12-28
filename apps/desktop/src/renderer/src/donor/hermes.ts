@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/hermes.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -104,6 +104,11 @@ export type {
   PaginatedSessions,
   PairingResponse,
   PairingUser,
+  PendingMemoryApproveResponse,
+  PendingMemoryDiscardResponse,
+  PendingMemoryItem,
+  PendingMemoryOperation,
+  PendingMemoryResponse,
   ProfileCreatePayload,
   ProfileDesktopOverlay,
   ProfileInfo,
@@ -126,13 +131,6 @@ export type {
   SessionRuntimeInfo,
   SessionSearchResponse,
   SessionSearchResult,
-  SkillHubInstalledEntry,
-  SkillHubPreview,
-  SkillHubResult,
-  SkillHubScanResult,
-  SkillHubSearchResponse,
-  SkillHubSource,
-  SkillHubSourcesResponse,
   SkillInfo,
   StaleAuxAssignment,
   StarmapGraph,
@@ -147,6 +145,15 @@ export type {
   UpdateActiveWorkResponse,
   UpdateActiveWorkUnit
 } from '@/types/hermes'
+export type {
+  SkillHubInstalledEntry,
+  SkillHubPreview,
+  SkillHubResult,
+  SkillHubScanResult,
+  SkillHubSearchResponse,
+  SkillHubSource,
+  SkillHubSourcesResponse
+} from '@/types/skill-hub'
 export type {
   WebhookCreatePayload,
   WebhookCreateResponse,

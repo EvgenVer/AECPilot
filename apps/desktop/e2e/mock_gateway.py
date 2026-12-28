@@ -247,6 +247,7 @@ NOT_MODELLED = frozenset(
         "mcp.servers.status",
         "process.list",
         "profiles.list",
+        "prompt.history.list",
         "reload.mcp",
         "session.control.read",
         "setup.runtime_check",
@@ -1185,6 +1186,37 @@ async def handle(connection: ServerConnection) -> None:
                     await checked_result(connection, request_id, method, marked)
             elif method == "groups.list":
                 await checked_result(connection, request_id, method, {"rooms": []})
+            # Core v1.1.2 (task T148): the rooms of every profile, and providers whose sign-in
+            # went stale. A fresh profile has neither.
+            elif method == "groups.list_all":
+                await checked_result(
+                    connection, request_id, method, {"rooms": [], "next_offset": None}
+                )
+            # Core v1.1.2: every prompt sent from the window goes to the profile's own history, and
+            # a window's picture for the quick question is attached as bytes.
+            elif method == "prompt.history.add":
+                await checked_result(
+                    connection, request_id, method, {"ok": True, "remembered": True}
+                )
+            elif method == "image.attach_bytes":
+                params = request.get("params") or {}
+                size = len(params.get("content_base64") or "")
+                print(f"MOCK_IMAGE {params.get('session_id')} chars={size}", flush=True)
+                await checked_result(
+                    connection,
+                    request_id,
+                    method,
+                    {
+                        "attached": True,
+                        "path": "mock/window.png",
+                        "count": 1,
+                        "mime": "image/png",
+                    },
+                )
+            elif method == "image.detach":
+                await checked_result(connection, request_id, method, {"detached": True, "count": 0})
+            elif method == "provider.auth.status":
+                await checked_result(connection, request_id, method, {"providers": []})
             elif method == "display.status":
                 await checked_result(
                     connection,

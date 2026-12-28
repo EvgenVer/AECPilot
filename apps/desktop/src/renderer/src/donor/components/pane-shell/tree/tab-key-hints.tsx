@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/pane-shell/tree/tab-key-hints.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -11,8 +11,11 @@ import { type ReactNode } from 'react'
 import { $registryVersion } from '@/contrib/registry'
 import { $comboIndex } from '@/store/keybinds'
 
-import { $activeTreeGroup, $hiddenTreePanes, $hoveredTreeGroup, $layoutTree, treeTabSlotTarget } from './store'
+import { $layoutEditMode } from '../edit-mode'
+
+import { $activeTreeGroup, $collapsedTreeSides, $hiddenTreePanes, $hoveredTreeGroup, $layoutTree } from './store'
 import { $heldTabModifier } from './tab-key-hint-state'
+import { treeTabSlotTarget } from './tab-zone-target'
 
 /** Subscribe in the tiny lead, not the pane/transcript subtree. */
 export function TabKeyHint({ children, groupId, slot }: { children: ReactNode; groupId: string; slot: number }) {
@@ -31,6 +34,8 @@ function HeldTabKeyHint({ groupId, slot }: { groupId: string; slot: number }) {
   useStore($hoveredTreeGroup)
   useStore($layoutTree)
   useStore($hiddenTreePanes)
+  useStore($collapsedTreeSides)
+  useStore($layoutEditMode)
   useStore($registryVersion)
   const bindings = useStore($comboIndex)
 

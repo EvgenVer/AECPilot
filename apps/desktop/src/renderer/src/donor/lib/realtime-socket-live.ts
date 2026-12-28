@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/realtime-socket-live.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -214,6 +214,8 @@ export class RealtimeSocketLiveSession implements VoiceLiveTransport {
         return
       }
 
+      this.handlers.onMicStream?.(this.mic.stream)
+
       if (!minted.token || !minted.url || !minted.session_update) {
         throw new Error(`${this.vendor.label} session creation failed`)
       }
@@ -325,6 +327,12 @@ export class RealtimeSocketLiveSession implements VoiceLiveTransport {
 
   private readonly eventHandlers: Readonly<Record<string, (event: RealtimeServerEvent) => void>> = {
     'conversation.item.input_audio_transcription.completed': event => this.onUserTranscript(event),
+    // xAI's cumulative live hypothesis (grok-transcribe); display only, the `completed` text is the words.
+    'conversation.item.input_audio_transcription.updated': event => {
+      if (typeof event.transcript === 'string') {
+        this.handlers.onUserHearing?.(event.transcript)
+      }
+    },
     error: event => this.handlers.onError(errorText(event, this.vendor.label), false),
     'input_audio_buffer.speech_started': () => this.onUserSpeechStarted(),
     'input_audio_buffer.speech_stopped': () => this.onUserSpeechStopped(),
@@ -353,7 +361,11 @@ export class RealtimeSocketLiveSession implements VoiceLiveTransport {
       return
     }
 
-    this.eventHandlers[String(event.type ?? '')]?.(event)
+    const type = event?.type
+
+    if (typeof type === 'string' && Object.hasOwn(this.eventHandlers, type)) {
+      this.eventHandlers[type]?.(event)
+    }
   }
 
   private onConfigured(): void {
@@ -581,6 +593,10 @@ export class RealtimeSocketLiveSession implements VoiceLiveTransport {
     for (const chunk of chunkForCommentary(content)) {
       this.turns.speak(chunk, true)
     }
+  }
+
+  dropQueuedSpeech(): void {
+    this.turns.dropRelayed()
   }
 
   progress(_delegationId: null | string, note: null | string): void {

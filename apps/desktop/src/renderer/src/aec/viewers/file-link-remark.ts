@@ -26,12 +26,16 @@ const RAW_LINK = /(!?)\[([^\]\n]*)\]\(<?((?:[^()<>\n]|\([^()\n]*\))+)>?(?:\s+"[^
 export interface MdNode {
   alt?: string | null
   children?: MdNode[]
+  /** Where the node stands in the text of the answer. */
+  position?: { end: { offset?: number }; start: { offset?: number } }
   type: string
   url?: string
   value?: string
 }
 
+/** An encoded address has no spaces; in one that has them `%20` belongs to the name (T159). */
 function decoded(target: string): string {
+  if (/\s/.test(target)) return target
   try {
     return decodeURIComponent(target)
   } catch {
@@ -97,10 +101,82 @@ function mendCutMedia(children: MdNode[]): void {
   }
 }
 
+/** The donor's preprocessing puts `\\` before a lone `~`; the path has none. */
+const asWritten = (source: string): string => source.replace(/\\~/g, '~')
+
+function mediaLink(path: string): MdNode {
+  return {
+    type: 'link',
+    url: mediaMarkdownHref(path),
+    children: [{ type: 'text', value: mediaDisplayLabel(path).replace(/\\(.)/g, '$1') }]
+  }
+}
+
+/** T159: the same mending from the text of the answer itself. A folder name may hold what
+ *  markdown reads as marks («Папка_с_чертой_», «Том [1]», `Узлы\(2)`), and then the rest of the
+ *  path is spread over several nodes. Also a tag the donor left as text: its path starts with
+ *  a word that alone names nothing («MEDIA:Отчёт КР/Записка.docx»). */
+function mendFromSource(children: MdNode[], source: string): void {
+  for (let at = 0; at < children.length; at += 1) {
+    const node = children[at]
+    const from = node.position?.start.offset
+    const to = node.position?.end.offset
+    if (from === undefined || to === undefined) continue
+
+    let start: string
+    let after: number
+    let before: MdNode[] = []
+    if (node.type === 'link') {
+      const path = mediaPathFromMarkdownHref(node.url)
+      if (!path) continue
+      start = path
+      after = to
+    } else if (node.type === 'text') {
+      const tag = /MEDIA:[^\S\n]*([^\s`"']['\p{L}\p{N}]*[^\s`"]*)/u.exec(source.slice(from, to))
+      if (!tag) continue
+      start = tag[1]
+      after = from + tag.index + tag[0].length
+      const lead = node.value?.slice(0, node.value.indexOf('MEDIA:')) ?? ''
+      if (lead) before = [{ type: 'text', value: lead }]
+    } else continue
+
+    const last = children.at(-1)?.position?.end.offset ?? to
+    const rest = source.slice(after, last)
+    const full = mendedPath(start, asWritten(rest))
+    if (!full) continue
+    // The end of the path in the source, where every `\~` is one character longer.
+    let left = full.length - start.length
+    let end = after
+    while (left > 0) {
+      end += source.startsWith('\\~', end) ? 2 : 1
+      left -= 1
+    }
+    const covered = children.findIndex((one) => (one.position?.end.offset ?? 0) >= end)
+    if (covered < 0) continue
+    const tail = children[covered]
+    const tailEnd = tail.position?.end.offset ?? end
+    const remains = asWritten(source.slice(end, tailEnd))
+    const later: MdNode[] =
+      remains === ''
+        ? []
+        : [
+            {
+              type: 'text',
+              value: remains,
+              position: { start: { offset: end }, end: { offset: tailEnd } }
+            }
+          ]
+    children.splice(at, covered - at + 1, ...before, mediaLink(full), ...later)
+    at += before.length
+  }
+}
+
 export function remarkProjectFiles() {
-  return (tree: MdNode): void => {
+  return (tree: MdNode, file?: { value?: unknown }): void => {
+    const source = typeof file?.value === 'string' ? file.value : ''
     const visit = (node: MdNode): void => {
       if (!node.children) return
+      if (source) mendFromSource(node.children, source)
       mendCutMedia(node.children)
       node.children = node.children.flatMap((child): MdNode[] => {
         if (child.type === 'text' && child.value?.includes('](')) {

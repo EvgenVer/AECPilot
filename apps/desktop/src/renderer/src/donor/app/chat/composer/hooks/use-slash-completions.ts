@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/hooks/use-slash-completions.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -65,6 +65,49 @@ function commandText(value: string): string {
 
 /** How many recent sessions to surface inline before the "Browse all…" entry. */
 const SESSION_INLINE_LIMIT = 7
+
+/** Recent chats matching a `/resume` search, then the "Browse all" row. */
+function sessionCompletions(search: string): CompletionEntry[] {
+  const needle = normalize(search)
+
+  const matches = (
+    needle
+      ? $sessions
+          .get()
+          .filter(
+            session =>
+              sessionTitle(session).toLowerCase().includes(needle) ||
+              (session.preview ?? '').toLowerCase().includes(needle) ||
+              session.id.toLowerCase().includes(needle)
+          )
+      : $sessions.get()
+  ).slice(0, SESSION_INLINE_LIMIT)
+
+  // Nothing matches: close the menu rather than hold it open on "Browse all".
+  if (needle && !matches.length) {
+    return []
+  }
+
+  const items: CompletionEntry[] = matches.map(session => ({
+    text: `/resume ${session.id}`,
+    display: sessionTitle(session),
+    meta: (session.preview ?? '').trim(),
+    group: translateNow('sidebar.sessions')
+  }))
+
+  // Trailing "more" affordance (Cursor-style): picking it opens the full
+  // session picker overlay directly. `text` stays a bare `/resume` so that
+  // submitting it (Enter) still opens the overlay if the action is skipped.
+  items.push({
+    text: '/resume',
+    display: translateNow('composer.browseAllSessions'),
+    meta: '',
+    group: translateNow('sidebar.sessions'),
+    action: 'session-picker'
+  })
+
+  return items
+}
 
 export interface SlashCompletions {
   /** Null while this session offers no `/` menu: the onboarding chat before its setup ends. */
@@ -156,40 +199,7 @@ export function useSlashCompletions(options: {
       const sessionArg = /^\/(?:resume|sessions|switch)\s+(.*)$/is.exec(text)
 
       if (sessionArg) {
-        const needle = normalize(sessionArg[1])
-
-        const matches = (
-          needle
-            ? $sessions
-                .get()
-                .filter(
-                  session =>
-                    sessionTitle(session).toLowerCase().includes(needle) ||
-                    (session.preview ?? '').toLowerCase().includes(needle) ||
-                    session.id.toLowerCase().includes(needle)
-                )
-            : $sessions.get()
-        ).slice(0, SESSION_INLINE_LIMIT)
-
-        const items: CompletionEntry[] = matches.map(session => ({
-          text: `/resume ${session.id}`,
-          display: sessionTitle(session),
-          meta: (session.preview ?? '').trim(),
-          group: translateNow('sidebar.sessions')
-        }))
-
-        // Trailing "more" affordance (Cursor-style): picking it opens the full
-        // session picker overlay directly. `text` stays a bare `/resume` so that
-        // submitting it (Enter) still opens the overlay if the action is skipped.
-        items.push({
-          text: '/resume',
-          display: translateNow('composer.browseAllSessions'),
-          meta: '',
-          group: translateNow('sidebar.sessions'),
-          action: 'session-picker'
-        })
-
-        return { items, query }
+        return { items: sessionCompletions(sessionArg[1] ?? ''), query }
       }
 
       const { catalogKey, owner, scopeKey } = keysFor()

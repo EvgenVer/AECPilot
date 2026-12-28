@@ -8,6 +8,7 @@
 import { Button } from '../../donor/components/ui/button'
 import { useAecT } from '../../shared/i18n'
 
+import { FileActions } from './FileActions'
 import { closeDocument } from './viewer-store'
 
 export function ViewerHeader({
@@ -27,6 +28,7 @@ export function ViewerHeader({
       </span>
       <div className="ml-auto flex items-center gap-1">
         {children}
+        <FileActions relPath={relPath} />
         <Button aria-label={t('viewer.close')} onClick={closeDocument} size="sm" variant="ghost">
           ✕
         </Button>

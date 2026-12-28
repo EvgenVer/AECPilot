@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/path-compare.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -36,3 +36,10 @@ export const isUnderPath = (parent: string, child: string): boolean => {
 
   return c === p || c.startsWith(`${p}/`)
 }
+
+/** isUnderPath for an unnormalized `child`: a `.` or `..` segment counts as
+ *  outside, since the prefix test cannot tell where it ends up. A POSIX root
+ *  `parent` holds every absolute POSIX child. */
+export const isContainedPath = (parent: string, child: string): boolean =>
+  !/(?:^|[\\/])\.\.?(?:[\\/]|$)/.test(child) &&
+  (cleanPath(parent) === '/' ? cleanPath(child).startsWith('/') : isUnderPath(parent, child))

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/en_gateway_host.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -14,6 +14,8 @@ export const enGatewayHost: GatewayHostTranslations = {
   webappHostTitle: 'Hermes host',
   webappHostDesc:
     'The Webapp always runs on the Hermes host that serves it. The saved connections below are this machine\'s list, shared with the Hermes Desktop app; other gateways are reached through this host.',
+  useTokenInstead: 'Use a session token instead',
+  signInInstead: 'Sign in instead',
   webappOauthPaste: {
     title: 'Finish signing in',
     description:
@@ -71,13 +73,14 @@ export const enGatewayHost: GatewayHostTranslations = {
     section: 'This computer',
     title: 'Remote execution',
     description:
-      'Let remote and Cloud agents run commands, edit files, and use apps on this computer. Command approvals still apply.',
-    modes: { off: 'Off', ask: 'Ask every time', always: 'Always allow' },
+      'Let remote and Cloud agents run commands, edit files, and use apps on this computer, through the same command approvals as anywhere else.',
+    overviewDescription: 'Run commands, edit files and use apps on this computer',
     status: (os, shell) => `${os} · ${shell}`,
     noGitBash:
       'Git for Windows is needed to run commands here. Install it from git-scm.com, then restart Hermes.',
     computerUseOn: 'Computer use available',
     computerUseOff: 'Computer use unavailable',
-    failed: 'Could not change this setting'
+    failed: 'Could not change this setting',
+    notAsked: 'Not asked yet: Hermes asks the first time this agent reaches for this computer.'
   }
 }

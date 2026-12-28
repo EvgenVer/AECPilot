@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/catalog/catalog-filter-bar.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
@@ -38,6 +38,7 @@ import { aecCatalogLabel } from '../../../../shared/i18n/donor-literals'
 interface CatalogFilterBarProps {
   kind: CatalogKind
   sources: string[]
+  sourceLabels?: Record<string, string>
   categories: ReadonlyArray<readonly [string, { label: string; count: number }]>
   tags: FacetRow[]
   facets: CatalogFacets
@@ -56,6 +57,9 @@ interface CatalogFilterBarProps {
 
 /** Chips shown before the rest collapse behind "+N"; a selected chip always shows. */
 const VISIBLE_CHIPS = 3
+
+const sourceFacetLabel = (value: string, tierLabel: string | undefined, sourceLabels?: Record<string, string>) =>
+  tierLabel ?? sourceLabels?.[value] ?? aecCatalogLabel(value, catalogLabel(value))
 
 /** The popover's "Sort by" field. The redesigned toolbar hides it because Sort owns its own icon
  *  control (HADESK-624). */
@@ -79,6 +83,7 @@ interface CatalogFacetFieldsProps {
   onTag: CatalogFilterBarProps['onTag']
   resultCount: number
   showInstalledToggle?: boolean
+  sourceLabels?: Record<string, string>
   sources: string[]
   tags: FacetRow[]
 }
@@ -96,6 +101,7 @@ function CatalogFacetFields({
   onTag,
   resultCount,
   showInstalledToggle = true,
+  sourceLabels,
   sources,
   tags
 }: CatalogFacetFieldsProps) {
@@ -123,7 +129,7 @@ function CatalogFacetFields({
   }, [grouping, categories])
   const sourceRows = sources.map(value => ({
     value,
-    label: tierLabel(value) ?? aecCatalogLabel(value, catalogLabel(value)),
+    label: sourceFacetLabel(value, tierLabel(value), sourceLabels),
     values: [value] as readonly string[]
   }))
 
@@ -224,7 +230,7 @@ export function CatalogFilterBar(props: CatalogFilterBarProps) {
   }, [grouping, props.categories])
   const sourceRows = props.sources.map(value => ({
     value,
-    label: tierLabel(value) ?? aecCatalogLabel(value, catalogLabel(value)),
+    label: sourceFacetLabel(value, tierLabel(value), props.sourceLabels),
     values: [value] as readonly string[]
   }))
   const rows = mode === 'categories' ? categoryRows : sourceRows
@@ -372,6 +378,7 @@ export function CatalogFilterBar(props: CatalogFilterBarProps) {
                   onSource={props.onSource}
                   onTag={props.onTag}
                   resultCount={props.resultCount}
+                  sourceLabels={props.sourceLabels}
                   sources={props.sources}
                   tags={props.tags}
                 />
@@ -468,6 +475,7 @@ interface CatalogToolbarProps {
   sortActive: boolean
   sortLabel: string
   sortMenu: ReactNode
+  sourceLabels?: Record<string, string>
   sources: string[]
   tags: FacetRow[]
   updateAllRunning?: boolean
@@ -500,6 +508,7 @@ export function CatalogToolbar({
   sortActive,
   sortLabel,
   sortMenu,
+  sourceLabels,
   sources,
   tags,
   updateAllRunning,
@@ -510,9 +519,7 @@ export function CatalogToolbar({
   const [filtersOpen, setFiltersOpen] = useState(false)
   const tiers = kind === 'plugins'
   const facetLabel = (value: string) =>
-    tiers
-      ? (c.tierLabels[value as keyof typeof c.tierLabels] ?? aecCatalogLabel(value, catalogLabel(value)))
-      : aecCatalogLabel(value, catalogLabel(value))
+    sourceFacetLabel(value, tiers ? c.tierLabels[value as keyof typeof c.tierLabels] : undefined, sourceLabels)
 
   // A merged skills category folds several raw keys; the badge counts the points the user picked,
   // not the keys behind them (the same rule as the classic bar's).
@@ -640,6 +647,7 @@ export function CatalogToolbar({
                   onTag={onTag}
                   resultCount={resultCount}
                   showInstalledToggle={false}
+                  sourceLabels={sourceLabels}
                   sources={sources}
                   tags={tags}
                 />

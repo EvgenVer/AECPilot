@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/zh_plugin_update.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -14,6 +14,7 @@ export const zhPluginUpdate = {
   pinInspectionMismatch: pin => `尚未检查提交 ${pin}。请重新检查后再安装。`,
   updateToPin: (sha: string) => `更新到 ${sha}`,
   updateFailed: (name: string) => `无法更新 ${name}`,
+  updateDesktopHalfFailed: (name: string, reason: string) => `${name} 已在 Hermes 中更新，但此应用中的页面未更新：${reason}`,
   updated: (name: string) => `${name} 已更新到当前目录固定提交。重启网关后生效。`,
   folderAccess: {
     title: '文件夹访问',

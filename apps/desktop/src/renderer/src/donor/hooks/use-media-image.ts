@@ -1,15 +1,17 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/hooks/use-media-image.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import { LOCAL_CONNECTION_ID } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, type CSSProperties, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { useComposerScope } from '@/app/chat/composer/scope'
 import { useSessionView } from '@/app/chat/session-view'
+import { isUserDeviceFile, userDevicePath } from '@/lib/local-file'
 import {
   gatewayImageProxyDataUrl,
   getMediaImageDimensions,
@@ -22,6 +24,16 @@ import {
   resolveMediaDisplaySrc
 } from '@/lib/media'
 import { $connection } from '@/store/session'
+
+import { useTranscriptOrigin } from './use-local-file'
+
+// Only committed reservations cross a renderer-id replacement. The incoming
+// image reads the outgoing frame during render, before layout cleanup removes it.
+// History may regroup the turn around a tool call, so the list owns the frames
+// and each bubble supplies its own ledger key, independent of its renderer id.
+export type ImageFrames = Map<string, { style: CSSProperties; users: number }>
+export const ImageFramesContext = createContext<ImageFrames | null>(null)
+export const ImageBubbleContext = createContext<string | null>(null)
 
 /** Keep a frame for one source/owner for its mounted lifetime. Hints are not
  * intrinsic dimensions: a cold image is contained in that frame, not allowed
@@ -39,6 +51,7 @@ export function useMediaImage(
 ) {
   const connection = useStore($connection)
   const scope = useComposerScope()
+  const origin = useTranscriptOrigin()
   const { $runtimeId, $storedId } = useSessionView()
   const storedId = useStore($storedId)
   const runtimeId = useStore($runtimeId)
@@ -54,6 +67,10 @@ export function useMediaImage(
   const key = mediaImageKey(path, connection, owner, sessionId)
   const ownerKey = mediaImageKey('', connection, owner, sessionId)
 
+  const frames = use(ImageFramesContext)
+  const bubble = use(ImageBubbleContext)
+  const reservations = preservePendingFrame || intrinsic || !bubble ? null : frames
+  const frameKey = reservations ? JSON.stringify([bubble, key]) : ''
   const initialState = () => {
     const dimensions = intrinsic ?? getMediaImageDimensions(key)
     const ratio = dimensions ? dimensions.width / dimensions.height : fallbackRatio
@@ -67,10 +84,11 @@ export function useMediaImage(
       frameStyle:
         !dimensions && !preservePendingFrame && isKnownBrokenMediaImage(key)
           ? undefined
-          : ({
+          : (reservations?.get(frameKey)?.style ??
+            ({
               aspectRatio: ratio,
               width: `min(calc(var(--image-preview-height) * ${ratio}), var(--image-preview-max-width), 100%${dimensions ? `, ${dimensions.width}px` : ''})`
-            } satisfies CSSProperties),
+            } satisfies CSSProperties)),
       src: path && isInlineMediaSrc(path) ? path : '',
       loaded: false,
       failed: false
@@ -78,6 +96,25 @@ export function useMediaImage(
   }
 
   const [state, setState] = useState(initialState)
+
+  useLayoutEffect(() => {
+    const frameStyle = state.frameStyle
+
+    if (!reservations || !frameStyle || state.failed) {
+      return
+    }
+
+    // A repeated URL shares one frame until the last copy leaves the bubble.
+    const frame = reservations.get(frameKey) ?? { style: frameStyle, users: 0 }
+    frame.users += 1
+    reservations.set(frameKey, frame)
+    return () => {
+      frame.users -= 1
+      if (frame.users === 0) {
+        reservations.delete(frameKey)
+      }
+    }
+  }, [reservations, frameKey, state.frameStyle, state.failed])
 
   // Source changes must not paint the previous image/geometry even for one
   // commit. React retries this component before committing its children.
@@ -123,7 +160,15 @@ export function useMediaImage(
     let cancelled = false
 
     if (path && !isInlineMediaSrc(path)) {
-      void resolveMediaDisplaySrc(path, owner, sessionId).then(
+      const read = isUserDeviceFile(path, origin)
+        ? userDevicePath(path, origin).then(here =>
+            here
+              ? resolveMediaDisplaySrc(here, { connectionId: LOCAL_CONNECTION_ID })
+              : resolveMediaDisplaySrc(path, owner, sessionId)
+          )
+        : resolveMediaDisplaySrc(path, owner, sessionId)
+
+      void read.then(
         src => {
           if (!cancelled) {
             if (!src) {
@@ -145,7 +190,7 @@ export function useMediaImage(
     return () => {
       cancelled = true
     }
-  }, [key, path, owner, sessionId])
+  }, [key, origin, path, owner, sessionId])
 
   const onLoad = (image: HTMLImageElement) => {
     rememberMediaImageDimensions(key, image.naturalWidth, image.naturalHeight)

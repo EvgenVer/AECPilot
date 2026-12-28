@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/cron.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -123,6 +123,46 @@ export function invalidateCronJobsRequests(): void {
   cronJobsScopeGeneration += 1
 }
 
+function sameCronValue(prev: unknown, next: unknown): boolean {
+  if (prev === next) {
+    return true
+  }
+
+  if (typeof prev !== 'object' || typeof next !== 'object' || prev === null || next === null) {
+    return false
+  }
+
+  if (Array.isArray(prev)) {
+    if (!Array.isArray(next) || prev.length !== next.length) {
+      return false
+    }
+
+    for (let i = 0; i < prev.length; i += 1) {
+      if (!sameCronValue(prev[i], next[i])) {
+        return false
+      }
+    }
+
+    return true
+  }
+
+  if (Array.isArray(next)) {
+    return false
+  }
+
+  const prevKeys = Object.keys(prev)
+  const nextKeys = Object.keys(next)
+
+  return (
+    prevKeys.length === nextKeys.length &&
+    prevKeys.every(
+      key =>
+        Object.hasOwn(next, key) &&
+        sameCronValue((prev as Record<string, unknown>)[key], (next as Record<string, unknown>)[key])
+    )
+  )
+}
+
 export function commitCronJobsRequest(request: CronJobsRequest, jobs: CronJob[]): boolean {
   if (!isCronJobsRequestCurrent(request)) {
     return false
@@ -134,7 +174,17 @@ export function commitCronJobsRequest(request: CronJobsRequest, jobs: CronJob[])
   $cronJobsFailedScope.set('')
   $cronJobsLoadFailure.set(null)
   $cronJobsSnapshotScope.set(request.scope)
-  $cronJobs.set(jobs)
+
+  // An idle poll that answers the same jobs must not notify $cronJobs: the
+  // sidebar, splash triggers and routines view subscribe to it, and publishing a
+  // fresh array for identical rows re-rendered all of them every poll.
+  const previous = $cronJobs.get()
+  const unchanged =
+    previous === jobs || (previous.length === jobs.length && previous.every((job, i) => sameCronValue(job, jobs[i])))
+
+  if (!unchanged) {
+    $cronJobs.set(jobs)
+  }
 
   return true
 }

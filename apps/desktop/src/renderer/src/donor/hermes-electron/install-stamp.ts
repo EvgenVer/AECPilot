@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/electron/install-stamp.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -122,6 +122,16 @@ function freezeStamp(stamp: InstallStamp): Readonly<InstallStamp> {
 /** The baked stamp of this artifact, or null on dev bundles. */
 export const INSTALL_STAMP: Readonly<InstallStamp> | null =
   typeof __HERMES_INSTALL_STAMP__ === 'undefined' ? null : freezeStamp(__HERMES_INSTALL_STAMP__)
+
+export function isLightVariant(): boolean {
+  return INSTALL_STAMP?.payload === 'light'
+}
+
+export function assertLocalBackendAllowed(): void {
+  if (isLightVariant()) {
+    throw new Error('Hermes Light is remote-only. Connect to an existing Hermes gateway.')
+  }
+}
 
 /**
  * The install shape this process runs as — THE single split every

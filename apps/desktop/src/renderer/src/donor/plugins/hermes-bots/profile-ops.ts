@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/profile-ops.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
@@ -17,17 +17,10 @@
  * surface.
  */
 
-import { forgetSessionUnread, host, queryClient } from '@hermes/plugin-sdk'
+import { forgetBotChatUnread, forgetSessionUnread, host, queryClient } from '@hermes/plugin-sdk'
 
 import { isBackfilledFacePng } from './avatar-image'
-import {
-  $focusedBotOwner,
-  $openBotChat,
-  $selectedBot,
-  clearSelectedRosterBot,
-  focusedRosterOwner,
-  rosterWatermarks
-} from './bot-state'
+import { $focusedBotOwner, $openBotChat, $selectedBot, clearSelectedRosterBot, focusedRosterOwner } from './bot-state'
 import { ensureBotProfile } from './canonical-chat'
 import {
   $botMeta,
@@ -44,6 +37,7 @@ import {
   ROSTER_KEY,
   saveBotMeta
 } from './data'
+import { botUnreadConnection, botUnreadKey, botUnreadProfile, rosterWatermarks } from './remote-roster'
 import { aliasMetaFor, botConnectionRoute, botRouteKey, requestForBot } from './routing'
 import { getPluginCtx } from './shared'
 import type { BotMeta, RosterRow } from './types'
@@ -552,6 +546,22 @@ interface CliExecResult {
   output?: string
 }
 
+function forgetBotUnread(bot: RosterRow) {
+  // The marker may be filed under either end of the compression lineage.
+  const ids = [bot.canonical_session?.id, bot.canonical_session?.resolved_id]
+  const profile = botUnreadProfile(bot)
+  const connection = botUnreadConnection(bot)
+
+  if (connection) {
+    forgetBotChatUnread(profile, connection)
+  }
+
+  // Only the active gateway can own a raw live-edge marker.
+  if (!bot.remoteSource) {
+    forgetSessionUnread(ids, profile)
+  }
+}
+
 /** Permanently delete a bot's Hermes profile, then remove plugin-local state
  * that would otherwise leave stale appearance/unread data behind.
  *
@@ -608,10 +618,8 @@ export async function deleteBot(bot: RosterRow) {
     /* profile is deleted; stale local appearance is harmless if storage fails */
   }
 
-  // Both ids: the marker may have been filed under either tip of the chat's
-  // compression lineage.
-  forgetSessionUnread([bot.canonical_session?.id, bot.canonical_session?.resolved_id], bot.name)
-  rosterWatermarks.delete(botSelectionKey(bot))
+  forgetBotUnread(bot)
+  rosterWatermarks.delete(botUnreadKey(bot))
   avatarFetchInflight.delete(botMetaKey(bot))
   avatarFaceOnly.delete(botMetaKey(bot))
   avatarValidated.delete(botMetaKey(bot))

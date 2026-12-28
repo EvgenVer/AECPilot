@@ -1390,7 +1390,16 @@ export interface AecpilotApi {
   resolvePreviewTarget(
     target: string,
     baseDir?: string
-  ): Promise<{ ok: true; absPath: string } | { ok: false; error: string }>
+  ): Promise<
+    | {
+        ok: true
+        absPath: string
+        /** What is on disk there; `unchecked` — not looked at (another machine, a foreign
+         * network path). */
+        kind: 'directory' | 'file' | 'missing' | 'unchecked'
+      }
+    | { ok: false; error: string }
+  >
   /** Множитель зума этого окна (1 = 100 %), СИНХРОННО — задача 3E.24.
    *
    * Зачем отдельно от `getZoom()`: множитель нужен в момент отправки нажатия
@@ -1621,6 +1630,13 @@ export interface AecpilotApi {
   /** Последние строки журнала: их экран восстановления после неудачного старта
    * показывает хвост, чтобы человеку было что переслать. */
   getRecentLogs(): Promise<{ path: string; lines: string[] }>
+  /** What the program recovered from since the window last asked; told once (UR81). */
+  takeCrashRecoveryNotices(): Promise<
+    (
+      | { kind: 'renderer-recovered'; reason: string; at: number }
+      | { kind: 'previous-run-unclean'; startedAt: number | null; version: string | null }
+    )[]
+  >
   /** Падение рендерера — в файл, который переживёт окно. Без ответа (`send`):
    * их контракт объявляет этот член `=> void`, и промис на его месте убил бы
    * приложение так же, как это сделал `setNativeTheme` (см. D-42). */

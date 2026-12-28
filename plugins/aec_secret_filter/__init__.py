@@ -35,7 +35,16 @@ import json
 import logging
 from typing import Any
 
-from . import full_speed, key_source, memory_facts, personalities, shipped_skills, sources_guard
+from . import (
+    documents_env,
+    full_speed,
+    key_source,
+    memory_facts,
+    personalities,
+    shipped_skills,
+    sources_guard,
+    tool_rule_card,
+)
 from .mem0_shared import install_mem0_backend
 from .secrets import find_secrets, redact_secrets, refusal_message
 
@@ -88,6 +97,7 @@ def _on_pre_tool_call(
     if tool_name == _VAULT_TOOL or tool_name.startswith(_VAULT_PREFIX):
         return {"action": "block", "message": _VAULT_REFUSAL}
 
+    tool_rule_card.note_call(tool_name, args, task_id)
     # Задача T78 (UR52): папки источников — только для чтения (`sources_guard.py`).
     if tool_name in ("write_file", "patch"):
         return sources_guard.before_file_write(
@@ -324,6 +334,10 @@ def register(ctx) -> None:
     full_speed.ask_full_speed()
     # Задача T128 (UR72): личность — только манера ответа, шуточных заготовок нет.
     personalities.install()
+    # Задача T151 (UR80): экспорт отчёта — на библиотеках документов из поставки.
+    documents_env.install()
+    # Задача T149 (UR78): карточка правила «спрашивать» показывает правку, а не аргументы.
+    tool_rule_card.install()
     # Задачи 3G.4 (D-157), T20.6: ключ памяти по имени переменной — см. `mem0_shared.py`;
     # один клиент Mem0 на папку (D-111) с плагина 1.3.0 держат они сами.
     install_mem0_backend()

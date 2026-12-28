@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/es_gateway_host.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -15,6 +15,8 @@ export const esGatewayHost: GatewayHostTranslations = {
   webappHostTitle: 'Host de Hermes',
   webappHostDesc:
     'La Webapp siempre se ejecuta en el host de Hermes que la sirve. Las conexiones guardadas de abajo son la lista de esta máquina, compartida con la app Hermes Desktop; los demás gateways se alcanzan a través de este host.',
+  useTokenInstead: 'Usar un token de sesión',
+  signInInstead: 'Iniciar sesión en su lugar',
   webappOauthPaste: {
     title: 'Terminar de iniciar sesión',
     description:
@@ -75,12 +77,13 @@ export const esGatewayHost: GatewayHostTranslations = {
     title: 'Ejecución en este ordenador',
     description:
       'Permite que este agente, que se ejecuta en otra máquina, ejecute comandos, lea y edite archivos y use apps en este ordenador. Cada agente tiene su propio ajuste. Las aprobaciones de comandos de Hermes siguen aplicándose.',
-    modes: { off: 'Desactivado', ask: 'Preguntar siempre', always: 'Permitir siempre' },
+    overviewDescription: 'Ejecutar comandos, editar archivos y usar apps en este ordenador',
     status: (os, shell) => `${os} · ${shell}`,
     noGitBash:
       'Se necesita Git for Windows para ejecutar comandos aquí. Instálalo desde git-scm.com y reinicia Hermes.',
     computerUseOn: 'El uso del ordenador está disponible.',
     computerUseOff: 'El uso del ordenador no está instalado en este ordenador.',
-    failed: 'No se pudo cambiar este ajuste'
+    failed: 'No se pudo cambiar este ajuste',
+    notAsked: 'Aún sin preguntar: Hermes te pregunta la primera vez que este agente intenta usar este ordenador.'
   }
 }

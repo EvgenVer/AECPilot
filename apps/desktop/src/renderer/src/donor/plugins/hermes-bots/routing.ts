@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/routing.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -492,11 +492,19 @@ export function botRosterMeta(bot: RosterRow, metaByName: Record<string, BotMeta
 type TranscriptEntry = { from?: GroupMessageAuthor } | null | undefined
 
 function speaksAs(from: GroupMessageAuthor, bot: Partial<RosterRow>): boolean {
-  return (
-    bot.name === from.name &&
-    (from.source ? (bot.connectionLabel || bot.connectionId) === from.source : !bot.remoteSource)
-  )
+  if (bot.name !== from.name) {
+    return false
+  }
+
+  // install_id names the same gateway on every Desktop; `source` is only the
+  // writer's label for it. Decisive when both sides carry it.
+  if (from.gateway && bot.installId) {
+    return from.gateway === bot.installId
+  }
+
+  return from.source ? (bot.connectionLabel || bot.connectionId) === from.source : !bot.remoteSource
 }
+
 
 /** The row a transcript line's speaker is named from. Seated members first; a
  *  former member (or a seat whose source has not painted yet) resolves against

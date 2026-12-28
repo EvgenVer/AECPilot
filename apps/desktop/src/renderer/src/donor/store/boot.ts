@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/boot.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -71,6 +71,9 @@ export function markDesktopBootSessionsLoaded() {
     logBootTiming('sessions.first-load')
   }
 }
+
+/** This launch is still bringing Hermes up. Nothing was connected yet, so nothing is reconnecting. */
+export const $hermesStarting = computed($desktopBoot, boot => boot.running && !boot.error)
 
 /** A Webapp tab whose sign-in ended: the sign-in view covers it until it signs in again. */
 export const $webappSignedOut = computed($desktopBoot, boot => Boolean(boot.error?.includes(WEBAPP_LAUNCH_REQUIRED)))

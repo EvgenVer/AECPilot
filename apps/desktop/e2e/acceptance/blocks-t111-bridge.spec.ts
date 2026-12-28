@@ -19,6 +19,16 @@ test('T111.1 текст из окна ложится в буфер обмена 
   const text = `T111 ${Date.now()}`
   // The person's own clipboard is put back afterwards.
   const before = await stand.get().app.evaluate(({ clipboard }) => clipboard.readText())
+  // A process started by an agent has no access to the Windows clipboard at all.
+  const reachable = await stand.get().app.evaluate(async ({ clipboard }) => {
+    try {
+      await clipboard.writeText('aecpilot-clipboard-check')
+      return (await clipboard.readText()) === 'aecpilot-clipboard-check'
+    } catch {
+      return false
+    }
+  })
+  test.skip(!reachable, 'the OS clipboard is closed to this process')
   try {
     const written = await page.evaluate(
       (value) =>

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/keybinds/combo.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] dropped 'composer.voice' from the input-safe set — the action itself
@@ -277,6 +277,59 @@ export function isFocusWithin(selector: string): boolean {
 // user has inside it, are the overlay's own.
 export const OVERLAY_SURFACE =
   '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper],[data-overlay-surface]:not([data-in-tile])'
+
+/** The outermost overlay around `el`: what it does decides for every layer inside it. */
+function outermostOverlay(el: Element | null | undefined): HTMLElement | null {
+  let found: HTMLElement | null = null
+
+  for (
+    let overlay = el?.closest<HTMLElement>(OVERLAY_SURFACE);
+    overlay;
+    overlay = overlay.parentElement?.closest<HTMLElement>(OVERLAY_SURFACE)
+  ) {
+    found = overlay
+  }
+
+  return found
+}
+
+/** An overlay animating closed is still in the DOM but has let go of the keyboard. Radix's popper
+ *  wrapper carries no state of its own: the menu, select or popover inside it does. */
+function isClosing(overlay: HTMLElement): boolean {
+  const layer = overlay.matches('[data-radix-popper-content-wrapper]') ? overlay.firstElementChild : overlay
+
+  return layer?.getAttribute('data-state') === 'closed'
+}
+
+/** A dropdown menu fading out: the one overlay that leaves focus in a text field when it is gone
+ *  (DropdownMenuContent). Any other would take it back to its opener in the middle of a word. */
+function isClosingMenu(overlay: HTMLElement): boolean {
+  return isClosing(overlay) && Boolean(overlay.firstElementChild?.getAttribute('data-slot')?.startsWith('dropdown-menu-'))
+}
+
+/** True while any overlay keeps letters from the message: not a dropdown menu fading out, and not a
+ *  tooltip (the button a closed menu hands focus to shows its own). */
+export function overlayIsOpen(): boolean {
+  return [...window.document.querySelectorAll(OVERLAY_SURFACE)].some(el => {
+    const overlay = outermostOverlay(el)
+
+    return (
+      overlay !== null &&
+      !isClosingMenu(overlay) &&
+      overlay.firstElementChild?.getAttribute('data-slot') !== 'tooltip-content'
+    )
+  })
+}
+
+/** True while an open overlay that does not contain `el` has focus: only the user may move it to `el`.
+ *  An overlay's focus trap takes stolen focus back by selecting its box's text, so the next letter
+ *  would replace what is typed there. */
+export function overlayHoldsFocusFrom(el: Element): boolean {
+  const overlay = outermostOverlay(window.document.activeElement)
+
+  return overlay !== null && !overlay.contains(el) && !isClosing(overlay)
+}
+
 // True when focus is in a text-entry surface, so bare-key shortcuts don't fire
 // while the user is typing.
 export function isEditableTarget(target: EventTarget | null): boolean {

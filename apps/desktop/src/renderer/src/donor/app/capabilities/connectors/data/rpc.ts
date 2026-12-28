@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/connectors/data/rpc.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -15,7 +15,7 @@ import type {
 } from '@hermes/shared'
 import { JsonRpcGatewayError } from '@hermes/shared'
 
-import type { ProfileScope } from '@/hermes'
+import { getApiRequestConnection, type ProfileScope } from '@/hermes'
 import { requestGatewayForAgent } from '@/store/gateway'
 
 export type { ConnectorErrorReason }
@@ -85,8 +85,15 @@ function routeOf(scope: ProfileScope): GatewayRoute {
     }
   }
 
-  return { connectionId: null, profile: (scope ?? '').trim() }
+  // A bare profile is the active agent's: it lives on the machine the window's requests go to, as the
+  // REST reads beside these calls resolve it. Null here meant This device, so a remote agent was asked
+  // for on this machine ("Profile does not exist") and the page failed to load.
+  return { connectionId: getApiRequestConnection(), profile: (scope ?? '').trim() }
 }
+
+/** The machine and profile a call made now reaches. A sign-in keeps it, so its later calls (status, wake,
+ *  cancel) stay with the backend holding the operation after the window moves to another machine. */
+export const connectorOwner = (scope: ProfileScope): ProfileScope => routeOf(scope)
 
 type Urgency = 'background' | 'foreground'
 

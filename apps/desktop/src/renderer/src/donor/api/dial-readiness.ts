@@ -1,17 +1,19 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/api/dial-readiness.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
+ *   [5] their product name in user-visible strings → ours (SPEC C12); the failure is
+ *       recognised by the rest of the sentence (`hermes-shared/gateway-failure.ts`)
  * (no other edits)
  */
 // Session-wire readiness for HermesGateway's dials. A native dial is canonical by provenance and
 // ready at once; a public dial is ready at the first `gateway.ready` its own socket delivers. The
 // gate owns each dial's settle, its timeout, the `open` it holds back from state subscribers, and
 // a request's cancellable wait; HermesGateway connects it to its transport events.
-import type { ConnectionState } from '@hermes/shared'
+import { type ConnectionState, GatewayTransportError } from '@hermes/shared'
 
 import { TimeoutError } from '@/lib/with-timeout'
 
@@ -62,7 +64,7 @@ export function remainingRequestBudget(deadline: number, signal?: AbortSignal): 
   if (deadline === Number.POSITIVE_INFINITY) { return 0 }
   const remaining = deadline - Date.now()
 
-  if (remaining <= 0) { throw new Error('AECPilot gateway request timed out') }
+  if (remaining <= 0) { throw new GatewayTransportError('no_reply', 'AECPilot gateway request timed out') }
 
   return remaining
 }
@@ -118,9 +120,12 @@ export class DialReadiness {
    *  connection, as the transport does. */
   fail(closeDetail?: string): void {
     const dial = this.dial
-    const base = dial.opened ? 'AECPilot gateway connection closed before protocol readiness' : GATEWAY_NOT_CONNECTED_MESSAGE
 
-    this.settle(dial, new Error(closeDetail ? `${base} (${closeDetail})` : base))
+    const [kind, base] = dial.opened
+      ? (['unreachable', 'AECPilot gateway connection closed before protocol readiness'] as const)
+      : (['not_connected', GATEWAY_NOT_CONNECTED_MESSAGE] as const)
+
+    this.settle(dial, new GatewayTransportError(kind, closeDetail ? `${base} (${closeDetail})` : base))
   }
 
   /** Fail the dial `promise` belongs to (a connect() whose transport rejected). */

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/redesign/zh-hant.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -55,8 +55,6 @@ export const zhHantRedesign: RedesignOverlay = {
     }
   },
   notifications: {
-    sharedProfileWarning:
-      '另一個 Hermes 安裝實例正在使用此智慧體。兩個實例共用此智慧體的設定和資料，因此變更可能發生衝突。你可以繼續使用，也可以在變更前關閉另一個實例。',
     errors: {
       gatewayAuthFailed:
         '此 Hermes 不再接受你儲存的登入資訊。請開啟「機器」並重新登入（或貼上新的存取權杖），然後重試。'
@@ -345,11 +343,11 @@ export const zhHantRedesign: RedesignOverlay = {
     toolsets: {
       browserRealProfile: {
         description:
-          '將預設瀏覽器的登入資訊與 Cookie 複製到受管理的快照中，智慧體使用該快照進行瀏覽，應用程式內瀏覽器也會用它們登入。絕不會直接開啟你的真實設定檔。將套用於新對話。',
+          '將你瀏覽器的登入資訊與 Cookie 複製到受管理的快照中，智慧體使用該快照進行瀏覽，應用程式內瀏覽器也會用它們登入。絕不會直接開啟你的真實設定檔。將套用於新對話。',
         prompt: {
-          body: '讓智慧體使用預設瀏覽器設定檔的快照進行瀏覽，這樣網站開啟時即已登入，智慧體和應用程式內瀏覽器分頁皆然。'
+          body: '讓智慧體使用你的瀏覽器設定檔的快照進行瀏覽，這樣網站開啟時即已登入，智慧體和應用程式內瀏覽器分頁皆然。'
         },
-        enabledMessage: '新對話將使用預設瀏覽器設定檔的快照進行瀏覽。',
+        enabledMessage: '新對話將使用你的瀏覽器設定檔的快照進行瀏覽。',
         disabledMessage: '設定檔快照將被刪除，應用程式內瀏覽器也會登出這些登入；新對話使用乾淨的瀏覽器。'
       },
       terminalBackend: {
@@ -367,7 +365,7 @@ export const zhHantRedesign: RedesignOverlay = {
       'delegation.maxConcurrentChildren': '平行子智慧體',
       'delegation.childTimeoutSeconds': '子智慧體逾時',
       'delegation.reasoningEffort': '子智慧體推理強度',
-      'voice.voiceChatMode': '語音對話模式'
+      'voice.voiceChatMode': '通話類型'
     },
     fieldDescriptions: {
       'browser.useRealProfile':
@@ -607,6 +605,8 @@ export const zhHantRedesign: RedesignOverlay = {
       grouping: '機器與智慧體',
       aliasHint: '僅變更顯示名稱；機器和智慧體名稱維持不變。'
     },
+    hidePinnedDetails: '隱藏智慧體與機器',
+    showPinnedDetails: '顯示智慧體與機器',
     profileRail: '智慧體列',
     nav: {
       cron: '例行任務',
@@ -862,6 +862,21 @@ export const zhHantRedesign: RedesignOverlay = {
       targetProfile: profile => `安裝到你的智慧體 ${profile}`
     },
     tool: {
+      cronRow: {
+        running: '正在設定例行任務',
+        leftOutUnnamed: '未選取例行任務',
+        done: {
+          create: name => `已設定「${name}」`,
+          remove: name => `已刪除「${name}」`
+        },
+        unnamed: {
+          create: '例行任務已設定',
+          update: '例行任務已更新',
+          remove: '例行任務已刪除',
+          pause: '例行任務已暫停',
+          resume: '例行任務已恢復'
+        }
+      },
       titles: {
         cronjob: {
           done: '已設定例行任務',
@@ -916,7 +931,8 @@ export const zhHantRedesign: RedesignOverlay = {
     cwdStagedMessage: '重新啟動桌面後端後，工作目錄變更才會套用至此作用中對話。',
     sessionExported: '對話已匯出',
     sessionExportFailed: '無法匯出對話',
-    sessionOpenFailed: '無法開啟此對話'
+    sessionOpenFailed: '無法開啟此對話',
+    sessionReconnectFailed: '無法重新連線至此對話'
   },
   tips: {
     items: {

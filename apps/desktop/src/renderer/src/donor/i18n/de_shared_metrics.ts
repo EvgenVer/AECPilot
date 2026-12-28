@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/de_shared_metrics.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -12,9 +12,9 @@ export const deSharedMetrics = {
     'Hermes kann zählen, wie Sie es nutzen: Sitzungsdauer, welche Modelle und Tools laufen und wann etwas fehlschlägt. Ihre Nachrichten, Dateien, Pfade oder Fehlertexte werden nie aufgezeichnet.',
   whatIsCollected: 'Was gezählt wird',
   collectedActivity: 'Sitzungen: Dauer, Ergebnis, Fehlertyp, aktive Zeit pro Tag',
-  collectedModels: 'Modelle: welche, Token-Summen',
+  collectedModels: 'Modelle, Token-Summen, Welcome- oder Portal-Routen, erneute Versuche und Ausweichrouten. Außerdem: Auslöser von Installationen, unterbrochene Aufgaben und Übertragungsstatus der Metriken',
   collectedNames:
-    'Funktionen: genutzte integrierte Tools, Befehle und App-Bereiche sowie geänderte oder abgeschaltete Einstellungen',
+    'Funktionen: genutzte integrierte Tools, Befehle und App-Bereiche sowie geänderte oder abgeschaltete Einstellungen. Tägliches Layout: klassische oder neue Oberfläche, gespeicherter Seitenleistenstil sowie Dichte der Oberfläche und der Sitzungsliste (einschließlich Standardwerten). Funktionstests: Eine neue Installation, die teilt, erhält eine neue Funktion eventuell später als andere; gezählt wird, zu welcher Hälfte sie gehört',
   collectedMilestones:
     'Einrichtung: welche Schritte abgeschlossen sind, Anbieterverbindungen, wie viele Skills, Plugins und Jobs',
   collectedReliability: 'App-Zustand: Abstürze, Start- und Antwortgeschwindigkeit, Updates, Messaging-Verbindungen, wie viele Gateways welcher Art du verbindest, wie sie sich anmelden und starten und ob die Verbindung klappt',

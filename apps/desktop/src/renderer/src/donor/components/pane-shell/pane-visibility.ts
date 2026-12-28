@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/pane-shell/pane-visibility.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -36,6 +36,14 @@ export const hiddenPaneProps = (hidden: boolean): Record<string, string> => (hid
 export const PaneVisibleContext = createContext(true)
 
 export const usePaneVisible = (): boolean => useContext(PaneVisibleContext)
+
+/** Whether the enclosing `TreeSplit` track is expanded (not collapsed).
+ *  Separate from `PaneVisibleContext` so collapsing a split pauses decorative
+ *  animations (`GlyphSpinner`, `PortalStatusGlyph`) without unmounting pane
+ *  content such as `OverviewPane` or discarding its local state. Default TRUE. */
+export const SplitVisibleContext = createContext(true)
+
+export const useSplitVisible = (): boolean => useContext(SplitVisibleContext)
 
 /** Lifecycle face for expensive descendants. Outside a pane tree the surface is
  * visible; hot-hidden panes stay mounted but can lower their render budget. */

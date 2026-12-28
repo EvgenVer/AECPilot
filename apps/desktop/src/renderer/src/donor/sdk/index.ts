@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/sdk/index.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [4] dropped the two `blobatar` re-exports (`blobatarSvg`, `Blobatar`) — the
@@ -55,8 +55,10 @@ import {
 import { onGatewayEvent } from '@/contrib/events'
 import type { PluginWorkspaceOptions, WorkspaceMode } from '@/contrib/types'
 import { deleteProfile, getLogs, getStatus, hermesApi, type HermesGateway } from '@/hermes'
+import { servedByHermesCloud } from '@/lib/hermes-cloud-host'
 import { traceIdentityChange } from '@/lib/identity-trace'
 import { completeMcpOAuth as completeMcpOAuthForHost } from '@/lib/mcp-oauth-host'
+import { stableRecord } from '@/lib/stable-array'
 import { $focusedAgentOwner, $focusedAgentProfile, type FocusedAgentOwner } from '@/store/focused-agent'
 import {
   $gateway,
@@ -172,7 +174,10 @@ const $focusedAwaitingResponse = focusedTurnFlag(
  *  (`@/store/focused-agent`, ENGINEERING.md § Plugin scoping). */
 export type PluginFocusedSessionOwner = FocusedAgentOwner
 
-/** Runtime session id → mid-turn. Not gateway socket state. */
+/** Runtime session id → mid-turn. Not gateway socket state. `$sessionStates` republishes per
+ *  streamed delta, so keep the reference until a flag flips. */
+let busyBySession: Readonly<Record<string, boolean>> = {}
+
 const $busyBySession = computed($sessionStates, states => {
   const map: Record<string, boolean> = {}
 
@@ -180,7 +185,7 @@ const $busyBySession = computed($sessionStates, states => {
     map[id] = Boolean(state.busy)
   }
 
-  return map
+  return (busyBySession = stableRecord(busyBySession, map))
 })
 
 /** Live usage of the FOCUSED session, projected out of the streamed session
@@ -705,6 +710,11 @@ export const host = {
    *  active gateway is a registered remote. Re-read per use — it changes on
    *  profile/agent swaps. */
   activeConnectionId: (): null | string => activeGatewayConnectionId(),
+
+  /** True when this is a browser-hosted Webapp tab served BY a Hermes Cloud agent: its own
+   *  (`local`) agents are then Hermes Cloud machines the platform manages, even though the
+   *  roster tags them `local`. False in native Desktop and on a self-hosted Webapp. */
+  servedByHermesCloud: (): boolean => servedByHermesCloud(),
 
   /** The registered connection list (labels, kinds, primary) — token bytes
    *  never included. Rejects on Desktop builds without the registry. */
@@ -1252,6 +1262,11 @@ export const host = {
   /** One-shot system status snapshot (platforms, versions, …). */
   status: async () => getStatus(),
 
+  /** This installation's bot-relay identity (a scoped hash, never the installation id), or "" on a shell
+   *  that predates the door: the gateway tells apart Desktops that each call their machine `local`. */
+  relayOwnerId: async (): Promise<string> =>
+    String((await window.hermesDesktop?.relayOwnerId?.().catch(() => '')) || ''),
+
   /** Credential-free routes, optionally limited to one captured connection.
    *  Identity is (connectionId, profile); endpoint/auth details stay in Electron. */
   profileRoutes: pluginProfileRoutes,
@@ -1595,6 +1610,8 @@ export type { TitlebarTool } from '@/app/shell/titlebar-controls'
 export { MessageTextContent } from '@/components/assistant-ui/markdown-text'
 export { type ToolRecord, ToolRecordRows } from '@/components/assistant-ui/tool/record-rows'
 export { composerInputBacking, composerSurfaceRing } from '@/components/chat/composer-dock'
+/** "File changed on disk": Overwrite or Discard & reload, for a save that found newer text. */
+export { DiskChangedNotice } from '@/components/chat/disk-changed-notice'
 /** The oversized Collapse lettering an empty chat is titled with — core writes
  *  "HERMES AGENT" with it, a `chat.empty` contribution writes its own name. */
 export { Wordmark } from '@/components/chat/wordmark'
@@ -1878,7 +1895,14 @@ export { $botChatScopes, $botChatSessionIds, type SessionTileWorkspaceScope } fr
  *  the user opens the session, `forgetSessionUnread` drops it when the session
  *  is gone. Pass the owning profile — a hidden session has no row to read it
  *  from, and the persisted half is bucketed per profile. */
-export { ackStoredSessionId, forgetSessionUnread, markSessionUnreadFinished } from '@/store/session-unread'
+export {
+  ackStoredSessionId,
+  forgetBotChatUnread,
+  forgetSessionUnread,
+  markSessionUnreadFinished,
+  setBotChatUnreadOwners,
+  waitForBotChatReply
+} from '@/store/session-unread'
 export { usePortalShell } from '@/store/shell-variant'
 /** `sidebarNav.prefs`: hide / re-order the sidebar's nav rows by CONTRIBUTING a
  *  preference (union of hides, `capabilities` never hidden; the first order

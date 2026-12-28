@@ -88,7 +88,6 @@ const UNBRIDGED = [
   // `writeClipboard` сняты задачей T111: донор проверяет их наличие — два проброшены
   // (`probeConnectionConfig`, `writeClipboard`), остальные объявлены отсутствующими.
   'cancelBootstrap',
-  'getRemoteDisplayReason',
   'onClosePreviewRequested',
   'onFoundInPage',
   'onOpenFindBarRequested',
@@ -99,7 +98,7 @@ const UNBRIDGED = [
   // `watchPreviewFile`, `stopPreviewFileWatch`, `onPreviewFileChanged` — сняты
   // отсюда задачей 3E.25: мост их отдаёт (решение владельца 2026-09-08 по
   // замечанию D-75).
-  'openDir',
+  // `openDir` снят задачей T159: карточка папки в чате открывает её через `shell:reveal-path`.
   'readClipboard',
   'resetBootstrap',
   // `revealPath` снят задачей T72: мост его отдаёт (`shell:reveal-path`).

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/items/chat-items-pane.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -15,6 +15,7 @@ import type { ArtifactRecord as IndexedItem } from '@/app/artifacts/artifact-uti
 import type { IndexedChat } from '@/app/artifacts/item-index-snapshot'
 import { ArtifactPreview } from '@/app/chat/right-rail/preview-artifact'
 import { formatItemTime, ItemThumb, itemTypeTag } from '@/app/library/library-collections'
+import { ShowItemInFolder } from '@/app/library/show-item-in-folder'
 import { Button } from '@/components/ui/button'
 import { PixelIcon } from '@/components/ui/pixel-icon'
 import type { CronJob } from '@/hermes'
@@ -106,19 +107,22 @@ function FileRow({ chat, item }: { chat: IndexedChat | undefined; item: IndexedI
   }
 
   return (
-    <ItemRow
-      icon={
-        item.kind === 'image' ? (
-          <ItemThumb chat={chat} className="chat-items-thumb" item={item} />
-        ) : (
-          <PixelIcon name="file" />
-        )
-      }
-      meta={`${itemTypeTag(item).toUpperCase()} · ${formatItemTime(item.timestamp)}`}
-      onOpen={open}
-      title={item.label}
-      trailing={<PixelIcon name="chevron-right" />}
-    />
+    <div className="flex items-center [&>.chat-items-row]:min-w-0 [&>.chat-items-row]:flex-1">
+      <ItemRow
+        icon={
+          item.kind === 'image' ? (
+            <ItemThumb chat={chat} className="chat-items-thumb" item={item} />
+          ) : (
+            <PixelIcon name="file" />
+          )
+        }
+        meta={`${itemTypeTag(item).toUpperCase()} · ${formatItemTime(item.timestamp)}`}
+        onOpen={open}
+        title={item.label}
+        trailing={<PixelIcon name="chevron-right" />}
+      />
+      <ShowItemInFolder chat={chat} item={item} />
+    </div>
   )
 }
 

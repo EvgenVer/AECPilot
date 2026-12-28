@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/local-models-model-rows.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -51,7 +51,11 @@ function runningActivation(jobs: readonly LocalRuntimeJob[], modelId: null | str
   )
 }
 
-function anyActivationRunning(jobs: readonly LocalRuntimeJob[]): boolean {
+function activationDisabled(status: LocalModelsStatus, jobs: readonly LocalRuntimeJob[]): boolean {
+  if (!status.runtime_installed && !status.server_running) {
+    return true
+  }
+
   return jobs.some((job: LocalRuntimeJob): boolean => job.kind === 'model-activate' && job.status === 'running')
 }
 
@@ -171,7 +175,7 @@ export function CatalogModelRow({ model, status, jobs }: CatalogModelRowProps): 
             ) : (
               <Button
                 className={cn(activating && '[&_svg]:animate-spin')}
-                disabled={anyActivationRunning(jobs)}
+                disabled={activationDisabled(status, jobs)}
                 onClick={() => void activateModel(scope, activateTarget ?? null, model.display_name)}
                 size="sm"
               >
@@ -318,7 +322,7 @@ export function SideloadedModelRow({ model: m, status, jobs }: SideloadedModelRo
           ) : (
             <Button
               className={cn(activating && '[&_svg]:animate-spin')}
-              disabled={anyActivationRunning(jobs)}
+              disabled={activationDisabled(status, jobs)}
               onClick={() => void activateModel(scope, m.id, m.id)}
               size="sm"
             >

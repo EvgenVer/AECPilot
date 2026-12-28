@@ -245,7 +245,12 @@ export const CORE_OPT_OUTS: readonly CoreOptOut[] = [
   // (`skills.index_desc_limit`, 60..1024). Описания встроенных навыков ядра короче 60, наши —
   // до 429 (`aec-lira`): с пределом 60 модель выбирала бы навык по обрывку фразы. 450 — длина
   // наших описаний с запасом; рост запроса — около тысячи символов (замер T122).
-  { path: ['skills', 'index_desc_limit'], value: 450, what: 'the skill description width' }
+  { path: ['skills', 'index_desc_limit'], value: 450, what: 'the skill description width' },
+  // Core 1.1 (task T146, decision 0031): a suggested next message is one more paid request
+  // after every reply. Off until the person turns the switch on.
+  { path: ['display', 'prompt_suggestions'], value: false, what: 'the next-message suggestion' },
+  // Core 1.1 raised a goal's limit from 20 turns to 250; each turn is paid, so ours stays 20.
+  { path: ['goals', 'max_turns'], value: 20, what: 'the goal turn limit' }
 ]
 
 /** UR5 (решение владельца 2026-10-15, интервью вопрос 12): навык ответа по

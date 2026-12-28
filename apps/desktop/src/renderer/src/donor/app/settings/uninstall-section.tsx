@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/uninstall-section.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -176,13 +176,13 @@ export function UninstallSection(): ReactElement | null {
               </p>
             )}
             {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
-            <div className="mt-3 flex flex-wrap items-center gap-3">
+            <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
+              <Button disabled={running} onClick={(): void => setPending(null)} size="sm" variant="text">
+                {t.common.cancel}
+              </Button>
               <Button disabled={running} onClick={(): void => void handleConfirm()} size="sm" variant="destructive">
                 {running && <Loader2 className="size-3 animate-spin" />}
                 {running ? u.uninstalling : u.yesUninstall}
-              </Button>
-              <Button disabled={running} onClick={(): void => setPending(null)} size="sm" variant="text">
-                {t.common.cancel}
               </Button>
             </div>
           </div>

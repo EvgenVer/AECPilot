@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/statusbar.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -48,22 +48,36 @@ export function contextBar(percent: number | undefined, width = 10): string {
   return `${'█'.repeat(filled)}${'░'.repeat(width - filled)}`
 }
 
-export function usageContextLabel(usage: UsageStats): string {
-  if (usage.context_max) {
-    return `${usage.context_estimated ? '~' : ''}${compactNumber(usage.context_used ?? 0)}/${compactNumber(usage.context_max)}`
-  }
-
-  return usage.total > 0 ? `${compactNumber(usage.total)} tok` : ''
-}
-
-export function contextBarLabel(usage: UsageStats): string {
-  if (!usage.context_max) {
+// `total` accumulates over every call; it never measures the current prompt.
+export function usageContextLabel(
+  usage: UsageStats,
+  tokenSummary: (used: string, max: string) => string = (used, max) => `${used}/${max}`
+): string {
+  if (usage.context_used == null) {
     return ''
   }
 
-  const pct = Math.max(0, Math.min(100, Math.round(usage.context_percent ?? 0)))
+  const used = `${usage.context_estimated ? '~' : ''}${compactNumber(usage.context_used)}`
 
-  return `[${contextBar(usage.context_percent)}] ${usage.context_estimated ? '~' : ''}${pct}%`
+  if (usage.context_max) {
+    return tokenSummary(used, compactNumber(usage.context_max))
+  }
+
+  return usage.context_used > 0 ? `${used} tok` : ''
+}
+
+export function contextUsagePercent(usage: UsageStats): number | null {
+  if (!usage.context_max || usage.context_used == null || usage.context_percent == null) {
+    return null
+  }
+
+  return Math.max(0, Math.min(100, Math.round(usage.context_percent)))
+}
+
+export function contextBarLabel(usage: UsageStats): string {
+  const pct = contextUsagePercent(usage)
+
+  return pct === null ? '' : `[${contextBar(usage.context_percent)}] ${usage.context_estimated ? '~' : ''}${pct}%`
 }
 
 /** `87%` for a reported hit rate; '' when the backend omitted it (no cache

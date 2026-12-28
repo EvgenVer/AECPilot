@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/electron/cloud-machines-types.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -75,6 +75,21 @@ export function cloudMachineLink(
   const machineId = typeof row?.cloudMachineId === 'string' ? row.cloudMachineId.trim() : ''
 
   return accountId && machineId ? { accountId, machineId } : null
+}
+
+/** Server-owned auto-label provenance carried on the `local` row only (absent when malformed). */
+export function cloudSelfFields(
+  kind: unknown,
+  row: null | undefined | { cloudSelfAccountId?: unknown; cloudSelfLabel?: unknown }
+): { cloudSelfAccountId?: string; cloudSelfLabel?: string } {
+  if (kind !== 'local') {
+    return {}
+  }
+
+  const accountId = typeof row?.cloudSelfAccountId === 'string' ? row.cloudSelfAccountId.trim() : ''
+  const label = typeof row?.cloudSelfLabel === 'string' ? row.cloudSelfLabel.trim() : ''
+
+  return accountId && label ? { cloudSelfAccountId: accountId, cloudSelfLabel: label } : {}
 }
 
 export interface CloudOrg {

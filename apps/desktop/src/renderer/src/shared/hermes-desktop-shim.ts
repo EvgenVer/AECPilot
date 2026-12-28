@@ -52,7 +52,6 @@ import { isLocalFileTarget, openLocalFile } from '../aec/viewers/open-local-file
 import { MAX_ATTACHMENT_BYTES } from '../../../shared/attachment-limits'
 import { isDesktopFsRemoteMode } from '../donor/lib/desktop-fs'
 import { localPreviewTarget } from '../donor/lib/local-preview'
-import type { UserDeviceBridge } from '../donor/hermes-electron/user-device/bridge-types'
 import type { PreviewTarget } from '../donor/store/preview'
 
 import { gatewayBridge } from './gateway-bridge'
@@ -194,12 +193,6 @@ function runtimeConnection(
     remoteHost: hostOf(view.remoteUrl)
   }
 }
-
-const DEVICE_ANSWERED_BY_MAIN = {
-  code: 4403,
-  message: 'Commands on this computer are run by the main process.',
-  ok: false
-} as const
 
 /** Имя машины из адреса — для строки состояния. Разбор без исключений: адрес
  * уже проверен главным процессом, но строка состояния не то место, где стоит
@@ -619,8 +612,8 @@ const IMPLEMENTED: Record<string, unknown> = {
   //
   // `logsRoot` — их карточка ошибки показывает кнопку «открыть логи» по одному
   // лишь НАЛИЧИЮ члена (`window.hermesDesktop?.logsRoot && <button…>`), а сам
-  // путь потом открывает через `openDir`, который у нас тоже не проброшен. На
-  // заглушке кнопка появилась бы и падала. Журнал приложения у нас есть — он
+  // путь потом открывает через `openDir`, а наш `openDir` (T159) показывает только
+  // папки проекта и источников: кнопка появилась бы и отказывала. Журнал приложения у нас есть — он
   // открывается своей поверхностью (задача 3.29), а не их кнопкой.
   logsRoot: undefined,
   // `getProfileRoutes` — маршруты профилей их реестра ядер. Их же строка —
@@ -702,23 +695,9 @@ const IMPLEMENTED: Record<string, unknown> = {
   requestCloudSignIn: undefined,
   cloudSignInDone: undefined,
   presence: undefined,
-  // Этот компьютер для агента на другой машине (UR73, задача T132). Судит и выполняет main:
-  // команды (`exec`, `cancel`, `release`) он принимает от ядра сам, и до окна они не доходят —
-  // оно показывает настройку и вопрос человеку. Какая это машина, main знает без окна, поэтому
-  // от агента берётся только профиль.
-  userDevice: {
-    state: () => window.aecpilot.userDevice.state(),
-    setMode: (agent, mode) => window.aecpilot.userDevice.setMode(agent.profile || 'default', mode),
-    forgetAgent: (agent, renamedTo) =>
-      window.aecpilot.userDevice.forgetAgent(agent.profile || 'default', renamedTo),
-    authorize: (params) => window.aecpilot.userDevice.authorize(params),
-    grant: (agent, sessionId, scope) =>
-      window.aecpilot.userDevice.grant(agent.profile ?? null, sessionId, scope),
-    exec: () => Promise.resolve(DEVICE_ANSWERED_BY_MAIN),
-    cancel: () => Promise.resolve(DEVICE_ANSWERED_BY_MAIN),
-    release: () => Promise.resolve(DEVICE_ANSWERED_BY_MAIN),
-    onChanged: (callback) => window.aecpilot.userDevice.onChanged(callback)
-  } satisfies UserDeviceBridge,
+  //   `userDevice` — доступ агента с другой машины к этому компьютеру (UR73). У Hermes с 1.1 это
+  //     «вкл/выкл», у нас три режима и свой мост: `aec/user-device/` → `window.aecpilot.userDevice`.
+  userDevice: undefined,
   launchId: undefined,
   //   `setProfileBackend`, `clearProfileBackend` и их `confirm…` — выбор бэкенда профиля
   //     через их плагин (`sdk/profile-backend.ts`): профиль у нас живёт на одном ядре,
@@ -810,6 +789,37 @@ const IMPLEMENTED: Record<string, unknown> = {
   reconcileDesktopPluginsReport: undefined,
   spellcheckDictionary: undefined,
   uiPreferences: undefined,
+  // Приехали с ядром v1.1.2 (T147). Каждый необязателен у них, и место вызова само
+  // проверяет наличие, поэтому отсутствие — их же ветка:
+  //   `followDesktopHalf` — их плагины внутри окна (SPEC HX5);
+  //   `remoteOnlyBackend`, `remoteLaunch`, `onRemoteLogout`, `relayOwnerId`,
+  //     `getConnectionTarget`, `onAgentRosterChanged` — их сборка без своего ядра, облако и
+  //     список чужих компьютеров (SPEC HX3, HX4): у нас одно соединение, его держит main;
+  //   `transferSource` — перенос агентов в их облако (SPEC HX3);
+  //   `localProfile` — какой профиль показать до ответа ядра: без него берётся активный;
+  //   `getStagedMediaMime`, `uploadLocalFile` — загрузка из вкладки браузера (SPEC HX33):
+  //     окно приложения передаёт сам файл;
+  //   `setArchiveUndoShortcutActive`, `onUndoShortcut`, `setPreviewSelectAllActive`,
+  //     `onPreviewSelectAll` — пункты меню «Правка» macOS: на Windows Ctrl+Z и Ctrl+A
+  //     ловит сама страница;
+  //   `getRemoteDisplayReason` — программная отрисовка в сеансе удалённого рабочего
+  //     стола: наш main её не включает, сообщать не о чем.
+  followDesktopHalf: undefined,
+  getConnectionTarget: undefined,
+  getRemoteDisplayReason: undefined,
+  getStagedMediaMime: undefined,
+  localProfile: undefined,
+  onAgentRosterChanged: undefined,
+  onPreviewSelectAll: undefined,
+  onRemoteLogout: undefined,
+  onUndoShortcut: undefined,
+  relayOwnerId: undefined,
+  remoteLaunch: undefined,
+  remoteOnlyBackend: undefined,
+  setArchiveUndoShortcutActive: undefined,
+  setPreviewSelectAllActive: undefined,
+  transferSource: undefined,
+  uploadLocalFile: undefined,
 
   // Owner's remark 2026-12-21: a dropped `.txt` or `.docx` was refused with «Could not
   // attach». Their composer asks this member for a path of a dropped file that is not a
@@ -1201,6 +1211,12 @@ const IMPLEMENTED: Record<string, unknown> = {
     return true
   },
 
+  // T159: a card of a FOLDER has one action — show it. The same fence as `revealPath`; the
+  // folder is shown selected in the file manager, nothing is launched.
+  async openDir(dirPath: string): Promise<{ ok: boolean; error?: string }> {
+    return window.aecpilot.revealPath(dirPath)
+  },
+
   // Дефект D-208. Их дерево файлов проекта в правой панели читает папку этим
   // членом и без него показывало «Недоступно». Правило — как у `readFileText`;
   // отказ приходит полем `error`, как у их главного процесса, и дерево
@@ -1277,7 +1293,14 @@ const IMPLEMENTED: Record<string, unknown> = {
 
     // `source` — то, что назвал человек или агент: их панель показывает его как
     // подпись, и подменять его абсолютным путём значило бы потерять написанное.
-    return classified ? { ...classified, source: raw } : null
+    if (!classified) return null
+    // T159: a folder and a missing file are typed answers of their contract — the card
+    // offers the folder, or says there is no such file.
+    const previewKind =
+      resolved.kind === 'directory' || resolved.kind === 'missing'
+        ? resolved.kind
+        : classified.previewKind
+    return { ...classified, previewKind, source: raw }
   },
 
   onBrowserPopoutClosed(callback: (tabId: string) => void): () => void {
@@ -1445,6 +1468,15 @@ const IMPLEMENTED: Record<string, unknown> = {
 
   getRecentLogs(): Promise<{ path: string; lines: string[] }> {
     return window.aecpilot.getRecentLogs()
+  },
+
+  takeCrashRecoveryNotices(): Promise<
+    (
+      | { kind: 'renderer-recovered'; reason: string; at: number }
+      | { kind: 'previous-run-unclean'; startedAt: number | null; version: string | null }
+    )[]
+  > {
+    return window.aecpilot.takeCrashRecoveryNotices()
   },
 
   // Задача 3.28 — работа, пока на приложение никто не смотрит.

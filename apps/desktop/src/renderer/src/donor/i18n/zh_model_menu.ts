@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/zh_model_menu.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -38,11 +38,15 @@ export const zhModelMenu = {
   allowanceRemaining: (percent: string) => `${percent}% 剩余`,
   modelShares: '各模型用量占比',
   usageUnavailable: '暂时无法获取用量',
+  usageLastKnown: (percent: number, ago: string) => `剩余 ${percent}%（${ago}的数据）`,
   usageLeft: (percent: number, time: null | string) => (time ? `剩余 ${percent}% · ${time} 重置` : `剩余 ${percent}%`),
   poolAccounts: (count: number) => `${count} 个账户`,
   poolLimited: (limited: number, total: number) => `${limited}/${total} 个账户已限额`,
   poolAccount: (number: number) => `账户 ${number}`,
   poolUnknown: '用量暂不可用',
+  sessionExpired: '会话已过期',
+  sessionExpiredDetail: '你的会话已过期。请重新连接以继续。',
+  signInExpired: (provider: string) => (provider ? `${provider} 登录已过期` : '登录已过期'),
   poolUnavailable: '请重新登录',
   usageTip: (provider: string) => `${provider} 即将达到用量上限。`,
   usageWindow: (label: string, percent: number, time: null | string) =>

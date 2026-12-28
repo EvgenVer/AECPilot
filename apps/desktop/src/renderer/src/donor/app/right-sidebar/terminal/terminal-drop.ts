@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/right-sidebar/terminal/terminal-drop.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -198,15 +198,14 @@ function quotePathForShell(path: string, shellName: string): null | string {
     return `'${path.replace(/[\\']/g, '\\$&')}'`
   }
 
-  const quoted = `'${path.replace(/'/g, "'\\''")}'`
-
   if (name === 'csh' || name === 'tcsh') {
-    // csh and tcsh expand !-history even inside single quotes; \! is the escape there.
-    return quoted.replace(/!/g, '\\!')
+    // History needs \! even in single quotes. Escape literal backslashes outside the quotes
+    // like apostrophes: inside, tcsh's backslash_quote setting changes how \\ is read.
+    return `'${path.replace(/[\\'!]/g, char => (char === '!' ? '\\!' : `'\\${char}'`))}'`
   }
 
   if (POSIX_SHELLS.has(name)) {
-    return quoted
+    return `'${path.replace(/'/g, "'\\''")}'`
   }
 
   return PLAIN_PATH.test(path) ? path : null

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/connection-scoped.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -147,6 +147,16 @@ function suffixFor(entry: Pick<ScopedEntry<unknown>, 'includeProfile'>): string 
 /** The suffix for the connection the window is currently on. */
 export function activeConnectionScopeSuffix(): string {
   return activeSuffix
+}
+
+/** The gateway-wide suffix (no profile) the window is on: the scope pin-style atoms load from. */
+export function activeGatewayScopeSuffix(): string {
+  return activeGatewaySuffix
+}
+
+/** Whether `$atom`'s current write is a rescope loading the new scope's stored value (not an edit). */
+export function isLoadingScopedValue($atom: WritableAtom<unknown>): boolean {
+  return registry.some(entry => entry.$value === $atom && entry.applying)
 }
 
 /** Observe gateway-identity changes (fires BEFORE scoped atoms that

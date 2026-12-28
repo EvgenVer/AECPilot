@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/gateway-socket-states.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -21,10 +21,8 @@ function socketStatesAtom() {
   return atom<number>(0)
 }
 
-/** Bumped whenever any gateway socket, primary or pooled, reports a state. `$gatewayState` follows
- *  only the window's active route, so a surface describing ANOTHER route subscribes here and
- *  re-reads `gatewayRouteState()` for its own. store/gateway.ts's reportGatewayState is the only
- *  writer. */
+/** Bumped on socket reports and changes to which profiles share the primary. `$gatewayState`
+ *  follows only the active route; passive readers re-check their own `gatewayRouteState()` here. */
 export const $gatewaySocketStates = socketStatesAtom()
 
 export function noteGatewaySocketState(): void {

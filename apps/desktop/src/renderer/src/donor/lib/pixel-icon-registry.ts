@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/pixel-icon-registry.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -111,6 +111,7 @@ import { Joystick as PxJoystick } from 'pixelarticons/react/Joystick.js'
 import { Key as PxKey } from 'pixelarticons/react/Key.js'
 import { Keyboard as PxKeyboard } from 'pixelarticons/react/Keyboard.js'
 import { Layout as PxLayout } from 'pixelarticons/react/Layout.js'
+import { Leaf as PxLeaf } from 'pixelarticons/react/Leaf.js'
 import { LetterACircle as PxLetterACircle } from 'pixelarticons/react/LetterACircle.js'
 import { Library as PxLibrary } from 'pixelarticons/react/Library.js'
 import { Lightbulb as PxLightbulb } from 'pixelarticons/react/Lightbulb.js'
@@ -420,6 +421,7 @@ export const PIXEL_ICONS = {
   key: PxKey,
   keyboard: PxKeyboard,
   layout: PxLayout,
+  leaf: PxLeaf,
   'letter-a-circle': PxLetterACircle,
   library: PxLibrary,
   lightbulb: PxLightbulb,

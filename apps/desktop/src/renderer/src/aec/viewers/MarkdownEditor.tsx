@@ -22,6 +22,7 @@ import { useAecT } from '../../shared/i18n'
 import { aecT } from '../../shared/i18n/aec-translate'
 
 import { gfmTableInputPlugin } from './gfm-table-input'
+import { ReportExport } from './FileActions'
 import { decodeText } from './text-decode'
 import { splitFrontmatter } from './frontmatter-pure'
 import { citationLinkPlugin } from './citation-link-plugin'
@@ -59,6 +60,8 @@ export function MarkdownEditor(): React.JSX.Element | null {
   const [state, setState] = useState<{ error?: string; token: number }>({ token: 0 })
   const [saving, setSaving] = useState<Saving>('clean')
   const [conflict, setConflict] = useState<Conflict>(null)
+  /** T151: the text on screen without its YAML header — what «Export» writes to Word. */
+  const [report, setReport] = useState('')
 
   // Правка, ещё не доехавшая до диска, и путь, которому она принадлежит.
   // Вместе, одним объектом: разъехавшись, они запишут текст одного файла в
@@ -262,6 +265,7 @@ export function MarkdownEditor(): React.JSX.Element | null {
             // Текст совпал с диском — поставлен с диска (T74) или правку
             // отменили (Ctrl+Z): записывать нечего, и прежняя запись отменяется.
             const text = header + unescapeWikiLinks(markdown)
+            setReport(text.slice(header.length))
             if (text === onDisk) {
               pending.current = null
               if (timer) clearTimeout(timer)
@@ -303,7 +307,9 @@ export function MarkdownEditor(): React.JSX.Element | null {
         header = split.header
         live.action(replaceAll(split.body))
         onDisk = readLive?.() ?? text
+        setReport(onDisk.slice(header.length))
       }
+      setReport(onDisk.slice(header.length))
       setState({ token: request.token })
     })()
 
@@ -349,6 +355,7 @@ export function MarkdownEditor(): React.JSX.Element | null {
                 ? t('viewer.saved')
                 : ''}
         </span>
+        {settled && !state.error ? <ReportExport relPath={request.relPath} text={report} /> : null}
       </ViewerHeader>
 
       {conflict ? (

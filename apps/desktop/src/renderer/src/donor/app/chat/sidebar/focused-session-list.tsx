@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/focused-session-list.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -9,6 +9,7 @@ import { type ComponentProps, useMemo } from 'react'
 
 import type { SessionInfo } from '@/hermes'
 import { useStoreSelector } from '@/lib/use-session-slice'
+import { sessionMatchesStoredId } from '@/store/session'
 import { $focusedStoredSessionId } from '@/store/session-focus'
 
 import { groupPortalBranches } from './portal/portal-branch-groups'
@@ -17,7 +18,7 @@ import { FOCUSED_ELSEWHERE, SimplifiedSessionList } from './simplified-session-l
 type FocusedSessionListProps = Omit<ComponentProps<typeof SimplifiedSessionList>, 'activeSessionId'>
 
 function holds(rows: readonly SessionInfo[] | undefined, id: string): boolean {
-  return Boolean(rows?.some(row => row.id === id))
+  return Boolean(rows?.some(row => sessionMatchesStoredId(row, id)))
 }
 
 /** A session list that reads the focused chat itself, narrowed to its own rows: a click re-renders

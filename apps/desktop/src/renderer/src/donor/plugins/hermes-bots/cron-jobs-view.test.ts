@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/cron-jobs-view.test.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -45,17 +45,6 @@ describe('selecting the jobs for the active bot', () => {
     expect(view.jobs.map(job => job.job_id)).toEqual(['legacy', 'routine'])
   })
 
-  it('keeps tag filtering for an unmarked list (older gateways)', () => {
-    const profileJobs: RoutineJob[] = [
-      { job_id: 'legacy', name: 'ordinary launch-profile cronjob' },
-      { job_id: 'routine', name: '[bot:ops] Bot Mode routine' }
-    ]
-
-    const view = selectRoutineJobs({ jobs: profileJobs }, null, [], 'ops')
-
-    expect(view.jobs.map(job => job.job_id)).toEqual(['routine'])
-  })
-
   it('cannot leak another profile\u2019s jobs through a stale scope marker', () => {
     const profileJobs: RoutineJob[] = [
       { job_id: 'research', name: 'ordinary research cronjob' },
@@ -88,13 +77,6 @@ describe('a failed refresh keeps the last good list', () => {
     const view = selectRoutineJobs({ jobs: [] }, null, jobs, 'ops')
 
     expect(view.live).toBeTruthy()
-    expect(view.jobs).toHaveLength(0)
-  })
-
-  it('has nothing to show when the FIRST load fails', () => {
-    const view = selectRoutineJobs(undefined, new Error('down'), [], 'ops')
-
-    expect(view.all).toHaveLength(0)
     expect(view.jobs).toHaveLength(0)
   })
 })

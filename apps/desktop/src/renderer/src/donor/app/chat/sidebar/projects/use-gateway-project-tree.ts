@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/projects/use-gateway-project-tree.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -20,7 +20,7 @@ import {
 import type { AgentProfileRoute } from '@/store/profile'
 import type { SessionInfo } from '@/types/hermes'
 
-import { gatewayLabel } from '../gateway-group-model'
+import { gatewayLabel, localMachineTitle } from '../gateway-group-model'
 
 import { projectOwnerRoute, withGatewayProjectRows } from './gateway-project-rows'
 import type { SessionOwnerKey, SidebarProjectTree } from './workspace-groups'
@@ -64,7 +64,7 @@ export function useGatewayProjectTree(
   const { t } = useI18n()
   const registry = useStore($connectionsRegistry)
   const owners = useSessionOwners()
-  const localLabel = t.settings.gateway.webappHostTitle
+  const localLabel = localMachineTitle(t)
 
   const looks = useStore($gatewayProjectLooks)
 

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/contrib/hooks/use-quick-entry-bridge.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
@@ -9,12 +9,16 @@
  */
 import { useEffect, useRef } from 'react'
 
+import { useI18n } from '@/i18n'
+import { attachmentId } from '@/lib/chat-runtime'
+import { type ComposerAttachment, createComposerAttachmentOccurrenceId } from '@/store/composer'
 import {
   initQuickEntryBridge,
   QUICK_TARGET_CURRENT,
   QUICK_TARGET_NEW,
   type QuickEntrySessionOption,
   type QuickEntrySubmitResult,
+  type QuickEntryWindowImage,
   setQuickEntrySubmitHandler
 } from '@/store/quick-entry'
 import { $gatewayState, $sessions } from '@/store/session'
@@ -25,7 +29,11 @@ import { aecLit } from '../../../../shared/i18n/donor-literals'
 interface QuickEntryBridgeParams {
   submitText: (
     text: string,
-    options?: { onAccepted?: (identity: QuickEntryAcceptedIdentity) => void }
+    options?: {
+      attachments?: ComposerAttachment[]
+      onDeliveryUnknown?: () => void
+      onAccepted?: (identity: QuickEntryAcceptedIdentity) => void
+    }
   ) => Promise<boolean> | boolean
   submitTextToNewSession: (text: string, owner?: string) => Promise<{ runtimeSessionId: string; sessionId: string }>
 }
@@ -66,6 +74,19 @@ export function quickEntrySubmitAck(
     : { ok: true }
 }
 
+/** The reviewed window capture as an explicit image attachment of this one
+ *  send, never added to (or swept up with) the main composer's own chips. */
+export function quickEntryWindowAttachment(image: QuickEntryWindowImage): ComposerAttachment {
+  return {
+    detail: image.path,
+    id: attachmentId('image', image.path),
+    kind: 'image',
+    label: 'window.png',
+    occurrenceId: createComposerAttachmentOccurrenceId(),
+    path: image.path
+  }
+}
+
 function sessionOptions(): QuickEntrySessionOption[] {
   return $sessions
     .get()
@@ -81,7 +102,7 @@ function sessionOptions(): QuickEntrySessionOption[] {
  * Wires the global-hotkey Quick Entry window back into the app, both ways:
  *
  * - **Inbound:** text captured there is routed by target and submitted through
- *   THIS window's normal prompt machinery — current chat rides `submitText`, a
+ *   THIS window's normal prompt machinery — current chat rides `submitText` (aimed at the tab in front, front-chat.ts), a
  *   picked stored session rides the session-tile delegate (resume + submit,
  *   background, without touching the primary view — the same path tiled
  *   sessions use), and "new session" is a fresh draft + submit, exactly what
@@ -97,6 +118,7 @@ function sessionOptions(): QuickEntrySessionOption[] {
  * one keystroke would send N prompts.
  */
 export function useQuickEntryBridge({ submitText, submitTextToNewSession }: QuickEntryBridgeParams): void {
+  const { locale } = useI18n()
   const submitTextRef = useRef(submitText)
   submitTextRef.current = submitText
   const submitNewRef = useRef(submitTextToNewSession)
@@ -107,7 +129,7 @@ export function useQuickEntryBridge({ submitText, submitTextToNewSession }: Quic
       return
     }
 
-    setQuickEntrySubmitHandler(async ({ correlationId, target, text }) => {
+    setQuickEntrySubmitHandler(async ({ correlationId, image, target, text }) => {
       let acknowledged = false
 
       const ack = (result: QuickEntrySubmitResult) => {
@@ -200,22 +222,38 @@ export function useQuickEntryBridge({ submitText, submitTextToNewSession }: Quic
       }
 
       let acceptedIdentity: null | QuickEntryAcceptedIdentity = null
+      let uncertain = false
+      const unknown: QuickEntrySubmitResult = {
+        code: 'delivery-unknown',
+        message: aecLit('Delivery unconfirmed. Check the chat before sending again.'),
+        ok: false,
+        retryable: false
+      }
 
       try {
         const submitted = await submitTextRef.current(text, {
+          // Omission would inherit the primary composer’s staged files.
+          attachments: image ? [quickEntryWindowAttachment(image)] : [],
+          onDeliveryUnknown: () => {
+            uncertain = true
+          },
           onAccepted: identity => {
             acceptedIdentity = identity
           }
         })
 
-        ack(quickEntrySubmitAck(submitted, acceptedIdentity))
+        ack(!submitted && uncertain ? unknown : quickEntrySubmitAck(submitted, acceptedIdentity))
       } catch (error) {
-        ack({
-          code: 'submit-failed',
-          message: error instanceof Error ? error.message : String(error),
-          ok: false,
-          retryable: true
-        })
+        ack(
+          uncertain
+            ? unknown
+            : {
+                code: 'submit-failed',
+                message: error instanceof Error ? error.message : String(error),
+                ok: false,
+                retryable: true
+              }
+        )
       }
     })
 
@@ -241,7 +279,7 @@ export function useQuickEntryBridge({ submitText, submitTextToNewSession }: Quic
     }
 
     const push = () => {
-      api.pushState({ connected: $gatewayState.get() === 'open', sessions: sessionOptions() })
+      api.pushState({ connected: $gatewayState.get() === 'open', locale, sessions: sessionOptions() })
     }
 
     push()
@@ -253,5 +291,5 @@ export function useQuickEntryBridge({ submitText, submitTextToNewSession }: Quic
       offGateway()
       offSessions()
     }
-  }, [])
+  }, [locale])
 }

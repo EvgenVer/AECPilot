@@ -1,14 +1,13 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/bot-state.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 /**
  * The window-local state Bot Mode's surfaces share: which roster row is
- * selected, which owner's chat is on screen, and the per-bot activity
- * watermarks the unread poll compares against.
+ * selected, which owner's chat is on screen, and the last preview toasted.
  *
  * A leaf by design. The roster, the routines tile, the create dialog and the
  * delete path all read and write this, and it reads none of them — so no
@@ -20,10 +19,6 @@ import { atom, host } from '@hermes/plugin-sdk'
 import { botRosterKey, botSelectionKey } from './data'
 import { getPluginCtx } from './shared'
 import type { RosterRow } from './types'
-
-// last_active watermark per source-qualified bot, seeded on first poll so a
-// fresh mount doesn't mark ancient history unread.
-export const rosterWatermarks = new Map<string, number>()
 
 // Last preview text we actually surfaced (toasted) per bot, used to suppress
 // duplicate activity toasts when last_active keeps advancing (a busy bridge
@@ -58,7 +53,12 @@ export const $botsPaneVisible = atom(false)
  *  that came back to the bot's already-open tabs (only openedSessionId set — no
  *  canonical chat was resolved). This transient view observation is never an
  *  identity preference. */
-export const $openBotChat = atom<{ key: string; openedRegistryId: string; openedSessionId?: string } | null>(null)
+export const $openBotChat = atom<{
+  key: string
+  unreadKey?: string
+  openedRegistryId: string
+  openedSessionId?: string
+} | null>(null)
 export { $pendingBotOpen } from './shared'
 /** A session owns the main workspace. The roster highlight and the Cronjobs
  *  lifecycle both key off this rather than reading host.state conditionally

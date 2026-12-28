@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/row-helpers.test.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -22,7 +22,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import {
-  ACTIVE_WINDOW_S,
   activeBots,
   botCanonicalSessionId,
   botRowOwnsWorkspace,
@@ -140,12 +139,6 @@ describe('which bots are working right now', () => {
     expect(roster).toHaveLength(3)
   })
 
-  it('returns an empty list when nothing is active, and tolerates no roster', () => {
-    expect(activeBots(roster.slice(1), null, false, NOW)).toEqual([])
-    expect(activeBots(null, null, false, NOW)).toEqual([])
-    expect(activeBots([], null, false, NOW)).toEqual([])
-  })
-
   it('counts Bot Chat activity that last_session cannot see', () => {
     const bots = [
       row({
@@ -181,7 +174,6 @@ describe('which bots are working right now', () => {
     // Workers get a wider window than chat activity to bridge one missed
     // heartbeat — but not an hour's worth.
     expect(workerActiveAt(finished, NOW)).toBe(false)
-    expect(ACTIVE_WINDOW_S).toBeGreaterThan(0)
   })
 })
 

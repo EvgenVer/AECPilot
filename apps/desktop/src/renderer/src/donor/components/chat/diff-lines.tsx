@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/chat/diff-lines.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -143,10 +143,14 @@ export function stripDiffFileHeaders(diff: string): string {
 function parseHunks(diff: string): ParsedHunk[] {
   const hunks: ParsedHunk[] = []
   let active: null | ParsedHunk = null
+  // Lines the hunk header still promises on each side. Within them the first character is the marker, so a
+  // removed `---` rule is a removal, not a file header.
+  let oldLeft = 0
+  let newLeft = 0
 
   for (const line of stripDiffFileHeaders(diff).split('\n')) {
     if (line.startsWith('@@')) {
-      const match = /@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line)
+      const match = /@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line)
 
       if (!match) {
         active = null
@@ -154,7 +158,9 @@ function parseHunks(diff: string): ParsedHunk[] {
         continue
       }
 
-      active = { oldStart: Number(match[1]), newStart: Number(match[2]), lines: [] }
+      active = { oldStart: Number(match[1]), newStart: Number(match[3]), lines: [] }
+      oldLeft = Number(match[2] ?? 1)
+      newLeft = Number(match[4] ?? 1)
       hunks.push(active)
 
       continue
@@ -164,7 +170,17 @@ function parseHunks(diff: string): ParsedHunk[] {
       continue
     }
 
-    active.lines.push({ kind: diffKind(line), text: stripDiffMarker(line) })
+    if (line.startsWith('-') && oldLeft > 0) {
+      active.lines.push({ kind: 'remove', text: line.slice(1) })
+      oldLeft -= 1
+    } else if (line.startsWith('+') && newLeft > 0) {
+      active.lines.push({ kind: 'add', text: line.slice(1) })
+      newLeft -= 1
+    } else {
+      active.lines.push({ kind: diffKind(line), text: stripDiffMarker(line) })
+      oldLeft -= 1
+      newLeft -= 1
+    }
   }
 
   return hunks
@@ -290,6 +306,7 @@ export function DiffBody({ lines, syntax }: { lines: DiffLine[]; syntax?: boolea
       {lines.map((line, index) => (
         <span
           className={cn(DIFF_LINE_BASE, DIFF_KIND_TINT[line.kind], !syntax && DIFF_KIND_TEXT[line.kind])}
+          data-find-row={index}
           key={`${index}-${line.text}`}
         >
           {line.text || ' '}
@@ -350,7 +367,11 @@ function PreviewDiffRows({
             const rowTokens = tokens?.[index] ?? []
 
             return (
-              <span className={cn(PREVIEW_DIFF_LINE_BASE, DIFF_KIND_TINT[line.kind])} key={`${index}-${line.text}`}>
+              <span
+                className={cn(PREVIEW_DIFF_LINE_BASE, DIFF_KIND_TINT[line.kind])}
+                data-find-row={index}
+                key={`${index}-${line.text}`}
+              >
                 {rowTokens.length > 0
                   ? rowTokens.map((token, tokenIndex) => (
                       <span key={`${tokenIndex}-${token.offset}`} style={tokenStyle(token)}>
@@ -447,7 +468,11 @@ function TokenizedDiffBody({
         const rowTokens = tokens[index] ?? []
 
         return (
-          <span className={cn(PREVIEW_DIFF_LINE_BASE, DIFF_KIND_TINT[line.kind])} key={`${index}-${line.text}`}>
+          <span
+            className={cn(PREVIEW_DIFF_LINE_BASE, DIFF_KIND_TINT[line.kind])}
+            data-find-row={index}
+            key={`${index}-${line.text}`}
+          >
             {rowTokens.length > 0
               ? rowTokens.map((token, tokenIndex) => (
                   <span key={`${tokenIndex}-${token.offset}`} style={tokenStyle(token)}>
@@ -597,8 +622,15 @@ export function FileDiffPanel({
   )
 
   const lineChunks = React.useMemo(() => chunkLines(lines, PREVIEW_CHUNK_LINES), [lines])
+  // Find-in-page searches every row of the full-file preview diff, not just the
+  // mounted window. Same text each row renders (an empty row shows a space).
+  const findRows = React.useMemo(
+    () => (showLineNumbers ? lines.map(line => line.text || ' ') : undefined),
+    [lines, showLineNumbers]
+  )
 
   const { afterRows, beforeRows, endChunk, onScroll, scrollerRef, startChunk } = useFixedRowWindow({
+    findRows,
     overscanRows: PREVIEW_OVERSCAN_LINES,
     rowPx: PREVIEW_LINE_PX,
     rowsPerChunk: PREVIEW_CHUNK_LINES,

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/portal-project-folder-match.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -61,27 +61,56 @@ function segmentsUnder(folderSegs: readonly string[], targetSegs: readonly strin
   return folderSegs.every((segment, index) => targetSegs[index] === segment)
 }
 
-function bestFolderMatchForTarget(
-  projects: readonly FolderMatchProject[],
-  targetSegs: readonly string[]
-): { depth: number; projectId: null | string } {
-  let projectId: null | string = null
-  let depth = -1
+interface FolderRoot {
+  projectId: string
+  segs: readonly string[]
+}
+
+// Every session is matched against the same project list, and normalizing a folder costs far more
+// than comparing it. Project lists are replaced wholesale (never mutated), so the list's reference
+// is the cache key: an edited, archived or re-synced project arrives in a new list.
+const folderRootsByProjects = new WeakMap<readonly FolderMatchProject[], readonly FolderRoot[]>()
+
+/** Active projects' comparable folder roots, in project then folder order (ties keep the first). */
+function folderRoots(projects: readonly FolderMatchProject[]): readonly FolderRoot[] {
+  const cached = folderRootsByProjects.get(projects)
+
+  if (cached) {
+    return cached
+  }
+
+  const roots: FolderRoot[] = []
 
   for (const project of projects) {
     if (project.archived) {
       continue
     }
 
-    const roots = project.folders?.length ? project.folders : project.path ? [project.path] : []
+    for (const root of project.folders?.length ? project.folders : project.path ? [project.path] : []) {
+      const segs = comparisonSegments(root)
 
-    for (const root of roots) {
-      const rootSegs = comparisonSegments(root)
-
-      if (rootSegs.length > depth && segmentsUnder(rootSegs, targetSegs)) {
-        projectId = project.id
-        depth = rootSegs.length
+      if (segs.length) {
+        roots.push({ projectId: project.id, segs })
       }
+    }
+  }
+
+  folderRootsByProjects.set(projects, roots)
+
+  return roots
+}
+
+function bestFolderMatchForTarget(
+  roots: readonly FolderRoot[],
+  targetSegs: readonly string[]
+): { depth: number; projectId: null | string } {
+  let projectId: null | string = null
+  let depth = -1
+
+  for (const root of roots) {
+    if (root.segs.length > depth && segmentsUnder(root.segs, targetSegs)) {
+      projectId = root.projectId
+      depth = root.segs.length
     }
   }
 
@@ -94,6 +123,7 @@ export function matchActiveFolderPortalProject(
   projects: readonly FolderMatchProject[],
   targets: readonly (null | string | undefined)[]
 ): null | string {
+  const roots = folderRoots(projects)
   let bestId: null | string = null
   let bestDepth = -1
 
@@ -104,7 +134,7 @@ export function matchActiveFolderPortalProject(
       continue
     }
 
-    const hit = bestFolderMatchForTarget(projects, targetSegs)
+    const hit = bestFolderMatchForTarget(roots, targetSegs)
 
     if (hit.projectId && hit.depth > bestDepth) {
       bestId = hit.projectId

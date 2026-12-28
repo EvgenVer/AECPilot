@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/focused-agent.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -122,6 +122,18 @@ export const $focusedAgentProfile = computed(
   [$focusedAgentOwner, $focusedStoredSessionId, $sessions, $activeGatewayProfile],
   (owner, focused, sessions, activeProfile) =>
     owner?.profile || rememberedSessionProfile(sessions, focused, activeProfile)
+)
+
+// A chat on another gateway must not select a namesake profile for this window's theme or pet.
+export const $focusedWindowProfile = computed(
+  [$focusedAgentOwner, $focusedAgentProfile, $activeGatewayProfile, $connection],
+  (owner, focusedProfile, activeProfile, connection): string => {
+    const windowConnection = String(connection?.connectionId || (connection?.mode === 'local' ? 'local' : '')).trim()
+    const ownerConnection = (owner?.connectionId ?? '').trim()
+    const foreign = Boolean(ownerConnection && windowConnection && ownerConnection !== windowConnection)
+
+    return normalizeProfileKey(foreign ? activeProfile : focusedProfile)
+  }
 )
 
 // A plugin's `ctx.rest` / `ctx.socket` go to the same agent `host.state.profile` names.

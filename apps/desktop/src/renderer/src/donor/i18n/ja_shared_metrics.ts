@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ja_shared_metrics.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -12,8 +12,8 @@ export const jaSharedMetrics = {
     'Hermes は使われ方を集計できます：セッションの長さ、実行されたモデルとツール、何かが失敗したタイミング。メッセージ、ファイル、パス、エラーテキストは一切記録しません。',
   whatIsCollected: '集計される内容',
   collectedActivity: 'セッション：長さ、結果、エラーの種類、1 日あたりのアクティブ時間',
-  collectedModels: 'モデル：使用したモデル、トークン合計',
-  collectedNames: '機能：使用した組み込みツール、コマンド、アプリの領域、変更またはオフにした設定',
+  collectedModels: '使用モデル、トークン合計、Welcome または Portal の経路、再試行と代替経路。インストールのきっかけ、中断したタスク、メトリクスの送信状況も含みます',
+  collectedNames: '機能：使用した組み込みツール、コマンド、アプリの領域、変更またはオフにした設定。毎日のレイアウト：従来版または新版の画面、保存されたサイドバーのスタイル、画面とセッション一覧の表示密度（初期値を含む）。機能テスト：共有する新規インストールでは、新機能の提供がほかより遅れることがあり、どちらのグループに入ったかを集計します',
   collectedMilestones: 'セットアップ：完了したステップ、プロバイダーの接続、スキル・プラグイン・ジョブの数',
   collectedReliability: 'アプリの状態：クラッシュ、起動と応答の速さ、アップデート、メッセージングの接続、種類ごとの接続先ゲートウェイの数、そのサインインと起動の方法、接続できたかどうか',
   collectedUsage: 'エージェントの品質：失敗した編集、壊れたツール呼び出し、抜け出せないループ、タスクごとのコスト',

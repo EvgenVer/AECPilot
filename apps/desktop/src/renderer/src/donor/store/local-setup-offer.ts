@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/local-setup-offer.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -10,8 +10,8 @@
  * once per backend connection from the local-models status + catalog.
  *
  * Two surfaces read it: the "Run locally" row at the top of the model menu
- * (until setup is done) and the handoff tour's model-pill step. A machine with
- * a runtime and a staged model no longer qualifies, so both hide.
+ * (until setup is done) and the handoff tour's model-pill step. A staged
+ * model needs no recommendation, even if its runtime needs reinstalling.
  */
 
 import { atom, computed } from 'nanostores'
@@ -61,8 +61,8 @@ function pickLocalSetupFit(
     return { checkedAt: at, fit: null, reason: 'no local-models status or catalog' }
   }
 
-  if (status.runtime_installed && status.models.length > 0) {
-    return { checkedAt: at, fit: null, reason: 'local models already set up' }
+  if (status.models.length > 0) {
+    return { checkedAt: at, fit: null, reason: 'local models already downloaded' }
   }
 
   // The offer names the model the catalog recommends. A machine without a recommendation does not

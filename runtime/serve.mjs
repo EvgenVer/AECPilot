@@ -37,6 +37,7 @@ import { ensureOurSoul } from "./default-soul.mjs";
 import {
   gatewayLockDir,
   HERMES_BIN,
+  STALE_CORE_REFUSAL,
   HERMES_HOME_DIR,
   HERMES_SRC_DIR,
   PYTHON_ARGS,
@@ -99,6 +100,7 @@ export async function startServe({ port = SERVE_PORT, host = SERVE_HOST, extraEn
   if (!fs.existsSync(HERMES_BIN)) {
     throw new Error(`hermes binary not found at ${HERMES_BIN} — run 'node runtime/setup.mjs' first`);
   }
+  if (STALE_CORE_REFUSAL) throw new Error(STALE_CORE_REFUSAL);
 
   if (!(await isPortFree(port, host))) {
     throw new Error(`port ${port} on ${host} is already in use — refusing to start serve`);
@@ -493,6 +495,7 @@ export async function ensureGateway({ extraEnv = {}, timeoutMs = GATEWAY_ENSURE_
   if (!fs.existsSync(HERMES_BIN)) {
     throw new Error(`hermes binary not found at ${HERMES_BIN} — run 'node runtime/setup.mjs' first`);
   }
+  if (STALE_CORE_REFUSAL) throw new Error(STALE_CORE_REFUSAL);
   fs.mkdirSync(HERMES_HOME_DIR, { recursive: true });
   ensureOurSoul(HERMES_HOME_DIR);
   warnIfToolsetsNarrowed(HERMES_HOME_DIR);

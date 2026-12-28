@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/catalog/catalog-featured-slider.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -20,8 +20,9 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
 
 /** The featured hero as a slider once there is more than one pick: native
  *  scroll-snap slides (swipe/trackpad work as-is), prev/next and dots. It
- *  advances every SLIDE_MS unless the pointer or focus is inside, the window
- *  is hidden, or the user prefers reduced motion. One pick renders bare. */
+ *  advances every SLIDE_MS unless the pointer or focus is inside, it is
+ *  scrolled out of view, the window is hidden, or the user prefers reduced
+ *  motion. One pick renders bare. */
 export function CatalogFeaturedSlider({ slides }: { slides: ReactNode[] }) {
   const { t } = useI18n()
   const visible = usePaneVisible()
@@ -29,6 +30,7 @@ export function CatalogFeaturedSlider({ slides }: { slides: ReactNode[] }) {
   const track = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
   const [held, setHeld] = useState(false)
+  const [inView, setInView] = useState(true)
   const count = slides.length
 
   const go = (next: number) => {
@@ -48,15 +50,27 @@ export function CatalogFeaturedSlider({ slides }: { slides: ReactNode[] }) {
     if (node && node.clientWidth) {setIndex(Math.round(node.scrollLeft / node.clientWidth))}
   }
 
+  // A slide out of view is redrawn like any other: up to a third of a core on the page below it.
   useEffect(() => {
-    if (!visible || count < 2 || held || reducedMotion()) {return}
+    const node = track.current
+
+    if (!node) {return}
+
+    const observer = new IntersectionObserver(entries => setInView(entries.at(-1)!.isIntersecting))
+    observer.observe(node)
+
+    return () => observer.disconnect()
+  }, [count])
+
+  useEffect(() => {
+    if (!visible || !inView || count < 2 || held || reducedMotion()) {return}
 
     const timer = window.setInterval(() => {
       if (!document.hidden) {go(index + 1)}
     }, SLIDE_MS)
 
     return () => window.clearInterval(timer)
-  }, [count, held, index, visible])
+  }, [count, held, inView, index, visible])
 
   if (count < 2) {return <>{slides[0]}</>}
 

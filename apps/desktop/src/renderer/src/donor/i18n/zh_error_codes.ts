@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/zh_error_codes.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -112,7 +112,7 @@ export const zhErrorCodes: Partial<ThreadCopy['errorCodes']> = {
     title: '无法连接本地模型服务器',
     body: '本地模型服务器尚未运行：它可能仍在启动。请稍后重试，或切换到其他模型。',
     bodyNoRetry:
-      '本地模型服务器已关闭。请在 Hermes 桌面应用或终端中的 `hermes model` 启动它，或切换到其他模型。'
+      '在 Hermes 桌面应用中选择“安装运行时”，如果已安装，请选择“开启”。也可以在终端中运行 `hermes model` 或切换模型。'
   },
   data_policy_denied: {
     title: '此聊天需要不使用你的数据训练的模型',

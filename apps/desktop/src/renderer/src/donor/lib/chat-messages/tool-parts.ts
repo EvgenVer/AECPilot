@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/chat-messages/tool-parts.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -13,8 +13,10 @@ import { isTodoToolName, parseTodos } from '@/lib/todos'
 import { effectiveToolCall } from '@/lib/tool-media-renderers'
 import { isCardToolName } from '@/lib/tool-render-class'
 import type { ToolResultMetadata } from '@/lib/tool-result-metadata'
+import { untrustedToolPayload } from '@/lib/untrusted-tool-result'
 import type { SessionMessage, StoredToolCallLabels } from '@/types/hermes'
 
+import { textFromUnknown } from './text-coerce'
 import type { ChatMessage, ChatMessagePart, GatewayEventPayload } from './types'
 
 function toolId(payload: GatewayEventPayload | undefined): string {
@@ -559,6 +561,9 @@ export function toolEventOwnerMessageId(
     : toolCallOwnerMessageId(messages, payload, phase, turnAnchorId)
 }
 
+// Background cards render as system messages but start a turn just like a user prompt.
+export const isTurnPrompt = (message: ChatMessage) => message.role === 'user' || Boolean(message.asyncResultKind)
+
 const isQueuedPromptRow = (message: ChatMessage) => message.role === 'user' && message.id.startsWith('user-queued-')
 
 /**
@@ -634,7 +639,7 @@ export function isRedeliveredToolEvent(
   for (let messageIndex = messages.length - 1; messageIndex >= 0; messageIndex -= 1) {
     const message = messages[messageIndex]
 
-    if (message.id === ownerId || (message.role === 'user' && !(queuedIsNextTurn && isQueuedPromptRow(message)))) {
+    if (message.id === ownerId || (isTurnPrompt(message) && !(queuedIsNextTurn && isQueuedPromptRow(message)))) {
       return false
     }
 
@@ -1068,42 +1073,6 @@ export function rearmRunningToolTail(messages: ChatMessage[]): ChatMessage[] {
 
 // ── Stored-tool conversion (hydration path) ────────────────────────────────
 
-export function textFromUnknown(value: unknown, depth = 0): string {
-  if (typeof value === 'string') {
-    return value
-  }
-
-  if (value === null || value === undefined) {
-    return ''
-  }
-
-  if (depth > 2) {
-    return ''
-  }
-
-  if (Array.isArray(value)) {
-    return value.map(item => textFromUnknown(item, depth + 1)).join('')
-  }
-
-  if (typeof value === 'object') {
-    const row = value as Record<string, unknown>
-    const textValue = row.text ?? row.output_text ?? row.content ?? row.message
-    const nestedText = textFromUnknown(textValue, depth + 1)
-
-    if (nestedText) {
-      return nestedText
-    }
-
-    try {
-      return JSON.stringify(value)
-    } catch {
-      return ''
-    }
-  }
-
-  return String(value)
-}
-
 export function parseStoredToolResult(content: unknown): unknown {
   if (content === null) {
     return null
@@ -1113,7 +1082,8 @@ export function parseStoredToolResult(content: unknown): unknown {
     return content
   }
 
-  const textContent = textFromUnknown(content)
+  const storedText = textFromUnknown(content)
+  const textContent = untrustedToolPayload(storedText) ?? storedText
 
   if (!textContent.trim()) {
     return ''

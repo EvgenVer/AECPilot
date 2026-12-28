@@ -23,12 +23,19 @@ import { readStoredLocale } from '../shared/i18n/config-client'
 // into a window that must open in the time it takes to press a chord.
 
 type Target = 'current' | 'new'
+type Shot = { shotId: string; name: string; preview: string }
+
+const SMALL =
+  'rounded-[4px] bg-(--ui-bg-quaternary) px-1.5 py-1 text-(--ui-text-primary) outline-none hover:bg-(--ui-bg-tertiary) focus-visible:ring-[0.1875rem] focus-visible:ring-ring/50'
 
 function QuickEntry(): React.JSX.Element {
   const [text, setText] = useState('')
   const [target, setTarget] = useState<Target>('current')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | undefined>(undefined)
+  const [shot, setShot] = useState<Shot | null>(null)
+  /** The windows to choose from, while the person is choosing. */
+  const [windows, setWindows] = useState<{ id: string; name: string }[] | null>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const [locale, setLocale] = useState(() => readStoredLocale(window.localStorage))
   const t = (key: string): string => translateAec(locale, key)
@@ -56,18 +63,72 @@ function QuickEntry(): React.JSX.Element {
     setSending(true)
     setError(undefined)
     try {
-      const result = await window.quickEntry.submit(value, target)
+      const result = await window.quickEntry.submit(value, target, shot?.shotId)
       if (!result.ok) {
         setError(result.error)
         return
       }
       setText('')
+      setShot(null)
       window.quickEntry.hide()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
       setSending(false)
     }
+  }
+
+  async function pickWindow(): Promise<void> {
+    setError(undefined)
+    setWindows(await window.quickEntry.windows())
+  }
+
+  async function takeShot(id: string): Promise<void> {
+    const result = await window.quickEntry.captureWindow(id)
+    setWindows(null)
+    if (result.ok) setShot(result)
+    else setError(t('quickEntry.shotFailed'))
+  }
+
+  function dropShot(): void {
+    if (shot) void window.quickEntry.dropShot(shot.shotId)
+    setShot(null)
+    input.current?.focus()
+  }
+
+  // Back at the text once the choice is over.
+  useEffect(() => {
+    if (!windows) input.current?.focus()
+  }, [windows])
+
+  if (windows) {
+    return (
+      <div
+        className="flex h-screen flex-col gap-2 bg-(--ui-bg-secondary) p-3 text-(--ui-text-primary)"
+        onKeyDown={(event) => event.key === 'Escape' && setWindows(null)}
+      >
+        <div className="flex items-center justify-between text-xs text-(--ui-text-secondary)">
+          {t(windows.length ? 'quickEntry.shotPick' : 'quickEntry.shotNone')}
+          <button autoFocus className={SMALL} onClick={() => setWindows(null)} type="button">
+            {t('quickEntry.shotBack')}
+          </button>
+        </div>
+        <ul className="min-h-0 flex-1 overflow-y-auto">
+          {windows.map((item) => (
+            <li key={item.id}>
+              <button
+                className="w-full truncate rounded-[4px] px-2 py-1 text-left text-sm outline-none hover:bg-(--ui-bg-quaternary) focus-visible:bg-(--ui-bg-quaternary)"
+                onClick={() => void takeShot(item.id)}
+                title={item.name}
+                type="button"
+              >
+                {item.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
   }
 
   return (
@@ -109,12 +170,42 @@ function QuickEntry(): React.JSX.Element {
           </select>
         </label>
 
+        {shot ? (
+          <span className="flex min-w-0 items-center gap-1.5" data-testid="quick-shot">
+            <img alt="" className="h-6 rounded-[2px]" src={shot.preview} />
+            <span className="max-w-40 truncate" title={shot.name}>
+              {shot.name}
+            </span>
+            <button
+              aria-label={t('quickEntry.shotDrop')}
+              className={SMALL}
+              disabled={sending}
+              onClick={dropShot}
+              title={t('quickEntry.shotDrop')}
+              type="button"
+            >
+              ✕
+            </button>
+          </span>
+        ) : (
+          <button
+            className={SMALL}
+            disabled={sending}
+            onClick={() => void pickWindow()}
+            type="button"
+          >
+            {t('quickEntry.shot')}
+          </button>
+        )}
+
         {error ? (
           <span className="truncate text-(--ui-error)" title={error}>
             {error}
           </span>
         ) : (
-          <span>{sending ? t('quickEntry.sending') : t('quickEntry.onTop')}</span>
+          <span className="truncate">
+            {sending ? t('quickEntry.sending') : t('quickEntry.onTop')}
+          </span>
         )}
       </div>
     </div>

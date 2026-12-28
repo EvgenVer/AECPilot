@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/use-plugin-probe.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -40,11 +40,23 @@ export function usePluginProbe(unavailableMessage: string, gatewayProbe?: Gatewa
 
       const run: Promise<ProbeResult> = nativeRun
         ? nativeRun.then(async native => {
+            if (!native.ok) {
+              if (!native.unavailable || !viaGateway) {
+                return native
+              }
+
+              const host = await viaGateway(repo, ...(ref ? [ref] : []))
+
+              // Desktop code runs here, so the gateway may not choose its commit: it must have read the
+              // one that was asked for. An agent plugin runs on that gateway and goes on its word.
+              return host.unavailable || (host.desktop && host.sha !== ref?.toLowerCase()) ? native : host
+            }
+
             // Host authority, not the client binary, decides which powers exist. A manifest that declares
             // none has nothing for the host to decide, so that inspection stands on its own as it always
             // did; an unknown declaration asks. Older hosts (no disclosure) and hosts that cannot inspect
             // keep the native inspection and install pending, never with inferred grants.
-            if (!native.ok || !native.agent || !viaGateway || native.declaredCapabilities?.length === 0) {
+            if (!native.agent || !viaGateway || native.declaredCapabilities?.length === 0) {
               return native
             }
 

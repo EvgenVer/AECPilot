@@ -115,7 +115,19 @@ const DEAD_SURFACE_FILES = new Set([
   join('test', 'reset-worker-state.ts'),
   // Ход их установщика ядра: оверлей ждёт `onBootstrapEvent`, а у нас этого члена моста нет
   // (`hermes-desktop-shim.ts`) — ядро ставит наш установщик (задача T124).
-  join('components', 'desktop-install-overlay.tsx')
+  join('components', 'desktop-install-overlay.tsx'),
+  // v1.1.2 (задача T147): перенос агентов в Hermes Cloud (SPEC HX3). Из `store/agent-transfer.ts`
+  // живут только `transferOwner` и `updateTransferOwner` — вопрос «идёт ли перенос», на который
+  // ответ всегда «нет»; тексты переноса до человека не доходят.
+  join('lib', 'agent-transfer-profiles.ts'),
+  join('lib', 'hermes-cloud-agents.ts'),
+  join('store', 'agent-transfer.ts'),
+  // Файлы ИХ главного процесса, в зоне ради типов.
+  join('hermes-electron', 'install-stamp.ts'),
+  join('hermes-electron', 'window-below.ts'),
+  // QR-код для карточек уведомлений: карточка их телефонного приложения снята правкой [3]
+  // (`tray-items.tsx`), других карточек с кодом нет; здесь — список разрешённых адресов.
+  join('app', 'discovery', 'tray-qr.tsx')
 ])
 
 /** Их каталоги, разрезанные по разделам (0.22.2, T20.7): `ar_boot.ts`,
@@ -253,7 +265,21 @@ const TECHNICAL = new RegExp(
     "^'hermes market'$", // слово для поиска в палитре, как `'hermes'`
     // тексты ошибок ядра, с которыми СРАВНИВАЕТСЯ ответ (их надо узнать, а не показать)
     'hermes gateway (protocol readiness|connection closed|is not connected|request timed out)',
-    'connect to hermes gateway'
+    'connect to hermes gateway',
+    // v1.1.2 (задача T147)
+    'hermes\\.userStop', // ключ локального хранилища
+    'hermes-text-effect-', // CSS-классы
+    'from-hermes', // имя раздела списка уведомлений в коде
+    'hermesSessionVisit', // поле состояния адреса
+    'hermesagent\\.com', // адрес, с которым сравнивается ссылка заметки
+    'hermesIpc', // имя поля ошибки моста
+    'hermes plugins update', // команда их CLI, как `hermes update`
+    '@/lib/hermes-cloud-agents', // путь их модуля
+    "^'hermes (host|machine)'$", // слова, с которыми СРАВНИВАЕТСЯ имя компьютера
+    // имена полей, значения которых вырезаются из журнала
+    "^'(hermessession|hermes_dashboard_session_token|hermes-session|hermesdashboardsessiontoken|xhermessessiontoken)'$",
+    // текст ошибки их страницы артефактов, с которым СРАВНИВАЕТСЯ ответ
+    'Timed out connecting to Hermes backend after'
   ].join('|')
 )
 

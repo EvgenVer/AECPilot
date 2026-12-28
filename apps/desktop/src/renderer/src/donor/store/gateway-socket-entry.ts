@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/gateway-socket-entry.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -122,6 +122,8 @@ export interface Secondary {
    * see retainGatewayForRelay.
    */
   relayRetainCount: number
+  /** A one-off request on this dial went unanswered: its close line is never skipped (`noteOneOff`). */
+  unansweredRequest?: boolean
   // While true the entry auto-reconnects on drop; pruning flips it off so a
   // deliberate close doesn't trigger the backoff loop.
   wantOpen: boolean
@@ -266,3 +268,12 @@ export function routeOpened(entry: Pick<Secondary, 'connectionId' | 'profile'>):
  *  profile route's descriptor may name a registry connection the app does not judge them as). */
 export const secondaryDialTarget = (entry: Pick<Secondary, 'connection' | 'connectionId'>): GatewayDialTarget | null =>
   entry.connection && { ...entry.connection, connectionId: entry.connectionId ?? undefined }
+
+let readFocusedRuntimeId: () => string | null | undefined = () => null
+
+/** Called by the renderer boot owner so secondary gateways read focus without a gateway -> session-states cycle. */
+export function setFocusedRuntimeIdReader(reader: () => string | null | undefined): void {
+  readFocusedRuntimeId = reader
+}
+
+export const getFocusedRuntimeId = (): string | null | undefined => readFocusedRuntimeId()

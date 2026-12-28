@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/contrib/wiring.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] removed the pet surface (HX1): floating sprite, generator overlay, gateway bridge
@@ -18,6 +18,8 @@
  *       since the owner decision 2026-10-07
  *   [4] their usage telemetry hook (`useDesktopMetrics`) is not wired — SPEC HX31
  *   [3] the real-profile preview sign-in sync is not mounted — SPEC HX36 (owner decision 2026-11-23)
+ *   [3] the command palette is mounted through our host (`aec/command-palette`):
+ *       mounted while closed, it swallows the first opening after a start
  *   The onboarding overlays (ours, D-174/D-188) are registered in
  *   `main-window-overlays.tsx`, where v1.0.3 moved them.
  * (no other edits)
@@ -42,6 +44,7 @@ import { StartupOverlay } from '@/components/boot-failure-overlay'
 import { ExternalOpenFailedDialog } from '@/components/external-open-failed-dialog'
 import { FindBar } from '@/components/find-bar'
 import { GatewayConnectingOverlay } from '@/components/gateway-connecting-overlay'
+import { PendingMemoryDialog } from '@/components/memory/pending-memory-dialog'
 import { NotificationStack } from '@/components/notifications'
 import { $newSessionTabAction, registerPaneCloser } from '@/components/pane-shell/tree/store'
 import { setWorkspaceScope } from '@/components/pane-shell/workspace-scope'
@@ -99,6 +102,8 @@ import {
   setBusy,
   setMessages
 } from '@/store/session'
+import { $focusedStoredSessionId } from '@/store/session-focus'
+import { noteUserSessionOpen } from '@/store/session-open-intent'
 import { $sessionTiles, sessionOwnerOpenable } from '@/store/session-states'
 import { reportPendingUpdateRun } from '@/store/shared-metrics'
 import { usePortalShell } from '@/store/shell-variant'
@@ -107,18 +112,17 @@ import { isAuxiliaryWindow, isBrowserWindow, isHudWindow } from '@/store/windows
 import { useSkinCommand } from '@/themes/use-skin-command'
 import type { SessionInfo } from '@/types/hermes'
 
+import { CommandPaletteHost } from '../../../aec/command-palette/CommandPaletteHost'
 import { closeWorkspaceTab } from '../chat/close-tab'
 import { requestComposerInsert } from '../chat/composer/focus'
 import { useComposerActions } from '../chat/hooks/use-composer-actions'
-import { openNewSessionTab as openNewSessionTabAction } from '../chat/new-session-tab'
-import { CommandPalette } from '../command-palette'
+import { openNewSessionTab as openNewSessionTabAction, openNewSessionTabFor } from '../chat/new-session-tab'
 import { triggerAndRefreshCronJobs } from '../cron/cron-actions'
 import { useHeldPromptRun } from '../discovery/held-prompt-run'
 import { NewVersionNotice } from '../discovery/new-version-notice'
 import { NotificationBell } from '../discovery/notification-tray'
 import { useGatewayBoot } from '../gateway/hooks/use-gateway-boot'
 import { useGatewayRequest } from '../gateway/hooks/use-gateway-request'
-import { useHermesConfigRecord } from '../hooks/use-config-record'
 import { useKeybinds } from '../hooks/use-keybinds'
 import { useHudHandoff } from '../hud/handoff'
 import { ModelPickerOverlay } from '../model-picker-overlay'
@@ -146,18 +150,11 @@ import { FileActionDialogs } from '../right-sidebar/file-actions'
 import { RemoteFolderPicker } from '../right-sidebar/files/remote-picker'
 import { resetProjectTreeState } from '../right-sidebar/files/use-project-tree'
 import { closeAllTerminals } from '../right-sidebar/terminal/terminals'
-import {
-  CRON_ROUTE,
-  routeSessionId,
-  sessionRoute,
-  SETTINGS_ROUTE,
-  syncWorkspaceRoute
-} from '../routes'
+import { CRON_ROUTE, routeSessionId, SETTINGS_ROUTE, syncWorkspaceRoute } from '../routes'
 import { SessionImportView } from '../session-import'
 import { SessionPickerOverlay } from '../session-picker-overlay'
 import { SessionSwitcher } from '../session-switcher'
 import { useBackgroundQueueDrain } from '../session/hooks/use-background-queue-drain'
-import { useContextSuggestions } from '../session/hooks/use-context-suggestions'
 import { useCwdActions } from '../session/hooks/use-cwd-actions'
 import { useHermesConfig } from '../session/hooks/use-hermes-config'
 import { useMessageStream } from '../session/hooks/use-message-stream'
@@ -166,6 +163,7 @@ import { useOwnerQueueReconcile } from '../session/hooks/use-owner-queue-reconci
 import { usePreviewRouting } from '../session/hooks/use-preview-routing'
 import { usePromptActions } from '../session/hooks/use-prompt-actions'
 import { retryManualRouteResume, useRouteResume } from '../session/hooks/use-route-resume'
+import { useSavedChatPreview } from '../session/hooks/use-saved-chat-preview'
 import { useSessionActions } from '../session/hooks/use-session-actions'
 import type { BranchTarget } from '../session/hooks/use-session-actions/options'
 import { transcriptRestScope } from '../session/hooks/use-session-actions/provisional-transcript'
@@ -179,6 +177,7 @@ import { PluginInstallModal } from '../settings/plugin-install-modal'
 import { useTitlebarClusterCounts } from '../shell/band-tools'
 import { useOverlayRouting } from '../shell/hooks/use-overlay-routing'
 import { useWindowControlsOverlayWidth } from '../shell/hooks/use-window-controls-overlay-width'
+import { useSessionHistoryReplay } from '../shell/session-history'
 import {
   bandEndsAtWindow,
   TITLEBAR_CHROME_CHANGED_EVENT,
@@ -194,7 +193,9 @@ import { WindowControls } from '../shell/window-controls'
 import { StableNavigateContext, useStableNavigateSource } from '../stable-navigate'
 import { UpdatesOverlay } from '../updates-overlay'
 
+import { archiveSessionActions } from './archive-session-actions'
 import { ContribWiringContext } from './context'
+import { submitToFrontChat } from './front-chat'
 import {
   hydrateStoredSessionTranscript,
   profileScopeForTranscriptSession,
@@ -205,15 +206,18 @@ import {
 import { useDesktopIntegrations } from './hooks/use-desktop-integrations'
 // EDIT [4]: their `useDesktopMetrics` (usage telemetry for Nous) is not wired —
 // SPEC HX31; without its requester every `recordAction` stays local and inert.
+import { useFollowDesktopHalves } from './hooks/use-follow-desktop-halves'
 import { useNewProjectSessionRequest } from './hooks/use-new-project-session-request'
 // EDIT [3]: the pet (floating sprite, generator overlay, its gateway bridge)
 // is HX1.
 // EDIT [3] SPEC HX36 (owner decision 2026-11-23): the real-profile sign-in sync on launch is not mounted.
 import { useQuickEntryBridge } from './hooks/use-quick-entry-bridge'
+import { useResumeLastSession } from './hooks/use-resume-last-session'
 import { useSessionTileDelegate } from './hooks/use-session-tile-delegate'
 import { MainWindowOverlays } from './main-window-overlays'
 import { McpInstallDeepLinkDialog } from './mcp-install-deeplink-dialog'
 import { useTitlebarToolContributions } from './panes'
+import { ScopedTitlebarBody } from './scoped-titlebar-body'
 import { type AmbientGatewayRequest, createSessionRpcDispatcher } from './session-rpc-dispatcher'
 import { SimplifiedNavigationSurface } from './simplified-navigation-surface'
 import { ChatRoutesSurface, SidebarSurface, StatusbarSurface, TerminalSurface } from './surfaces'
@@ -421,7 +425,8 @@ function openStoredSessionFromWiring(
   sessionId: string,
   session: SessionInfo | undefined,
   navigate: OpenSessionNavigate,
-  runtimeIdByStoredSessionId: Map<string, string>
+  runtimeIdByStoredSessionId: Map<string, string>,
+  intent: 'in-place' | 'sidebar' = 'in-place'
 ): void {
   // An omitted row still has durable metadata in the unified list; resolve it
   // before deciding the owner and whether a speculative read is safe.
@@ -457,7 +462,7 @@ function openStoredSessionFromWiring(
   openSession(
     sessionId,
     navigate,
-    'in-place',
+    intent,
     ownerRoute ? { ownerRoute, workspaceMode: 'sessions' } : { workspaceMode: 'sessions' }
   )
 }
@@ -471,6 +476,19 @@ function useFirstRunOnboarding(): void {
   useEffect(() => {
     markOnboardingDecided()
   }, [])
+}
+// Mounted once per window (shared across main, HUD, and popped-out shells).
+function SharedWindowDialogs() {
+  return (
+    <>
+      <SessionSwitcher />
+      <FileActionDialogs />
+      <McpInstallDeepLinkDialog />
+      <PendingMemoryDialog />
+      <RemoteFolderPicker />
+      <FindBar />
+    </>
+  )
 }
 
 export function ContribWiring({ children }: { children: ReactNode }) {
@@ -489,7 +507,6 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   const gatewayState = useStore($gatewayState)
   const activeSessionId = useStore($activeSessionId)
   const currentCwd = useStore($currentCwd)
-
   useRouteRequestNavigation(navigate)
   useRecoveryRequestToasts()
   useEffect(() => preloadRailPagesInRedesign(), [])
@@ -529,6 +546,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   useEffect(() => {
     syncWorkspaceRoute(location.pathname)
   }, [location.pathname])
+  useSessionHistoryReplay(navigate)
 
   const {
     agentsOpen,
@@ -684,15 +702,6 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     requestGateway
   })
 
-  // Composer @-mention context suggestions (files/dirs under the cwd).
-  useContextSuggestions({
-    activeSessionId,
-    activeSessionIdRef,
-    currentCwd,
-    gatewayState,
-    requestGateway
-  })
-
   usePublishRestartPreviewServer(restartPreviewServer)
 
   const {
@@ -792,6 +801,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   }, [startSessionInWorkspace, startWorkSessionRequest])
 
   useFirstRunOnboarding()
+  useFollowDesktopHalves()
   // EDIT [3]: the onboarding-chat opener (`adoptSessionRoute`) is gone with the
   // onboarding chat (HX26), and the wake word is never armed (`useWakeWordAutoArm`)
   // — all voice is SPEC HX19 since the owner decision 2026-10-07.
@@ -872,7 +882,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   // The Quick Entry window's captured text, and a message held until sign up (held-prompt-run.ts),
   // ride the SAME submit machinery the normal composer uses (current chat / picked session / new
   // session), hearing gateway truth from this window.
-  useQuickEntryBridge({ submitText, submitTextToNewSession })
+  useQuickEntryBridge({ submitText: submitToFrontChat(submitText), submitTextToNewSession })
   useHeldPromptRun(submitTextToNewSession)
 
   // Leaving HUD mode hands this window the session back (see hud/handoff).
@@ -916,6 +926,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     [activeSessionIdRef, updateSessionState]
   )
 
+  useSavedChatPreview(gatewayState, routedSessionId, selectedStoredSessionIdRef)
   useRouteResume({
     activeSessionId,
     activeSessionIdRef,
@@ -952,7 +963,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
 
       handleDesktopGatewayEvent(event)
     },
-    [handleDesktopGatewayEvent, startFreshSessionDraft]
+    [handleDesktopGatewayEvent]
   )
 
   useGatewayBoot({
@@ -1026,13 +1037,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   // remembered-session restore, and cross-window session-list sync.
   const previewTarget = useStore($previewTarget)
 
-  // display.resume_last_session gates the cold-start restore. `undefined` while
-  // the record is still loading holds the restore latch open; a failed fetch
-  // falls back to the historical behavior (resume).
-  const configRecord = useHermesConfigRecord()
-  const resumeLastSession = configRecord.isPending
-    ? undefined
-    : (configRecord.data?.display as { resume_last_session?: unknown } | undefined)?.resume_last_session !== false
+  const resumeLastSession = useResumeLastSession(normalizeProfileKey(activeGatewayProfile))
 
   useDesktopIntegrations({
     activeProfile: normalizeProfileKey(activeGatewayProfile),
@@ -1050,11 +1055,9 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     sessions
   })
 
-  // Pin/unpin the selected session (statusbar keybind + chat header) — pinned
-  // on the durable lineage-root id so it survives auto-compression.
-  const toggleSelectedPin = useCallback(() => {
-    const sessionId = $selectedStoredSessionId.get()
-
+  // Pin/unpin a session (keybind: the chat in front; chat header: main's own) —
+  // pinned on the durable lineage-root id so it survives auto-compression.
+  const togglePin = useCallback((sessionId: null | string) => {
     if (!sessionId) {
       return
     }
@@ -1072,26 +1075,15 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   // The tab-strip "+" and ⌘T share one action (see `openNewSessionTab`).
   const openNewSessionTab = useCallback(() => openNewSessionTabAction(openNewSessionTile), [openNewSessionTile])
 
-  // Archive the selected session (rebindable `session.archive` hotkey).
-  const archiveSelectedSession = useCallback(() => {
-    const sessionId = $selectedStoredSessionId.get()
-
-    if (!sessionId) {
-      return
-    }
-
-    void archiveSession(sessionId)
-  }, [archiveSession])
-
   // Single global listener for every rebindable hotkey plus the on-screen
   // keybind editor's capture mode (same as DesktopController).
   useKeybinds({
-    archiveSelectedSession,
+    ...archiveSessionActions(archiveSession, unarchiveSession),
     openNewSessionTab,
     requestGateway,
     startFreshSession: startFreshSessionDraft,
     toggleCommandCenter,
-    toggleSelectedPin
+    toggleSelectedPin: () => togglePin($focusedStoredSessionId.get())
   })
 
   // Register the tab-strip "+" action (the generic renderer stays
@@ -1159,17 +1151,29 @@ export function ContribWiring({ children }: { children: ReactNode }) {
       setCronFocusJobId(jobId)
       navigate(CRON_ROUTE)
     },
-    onNavigate: selectSidebarItem,
-    onNewSessionInWorkspace: (path, owner) => startSessionInWorkspace(path, { openTab: true, owner }),
-    onNewSessionSplit: (dir, opts) =>
-      void openNewSessionTile(dir, {
-        ...opts,
-        // A CENTER drop stacks a fresh TAB: keep the existing draft-tab
-        // contract and leave it out of the sidebar until its first turn
-        // persists (same as the tab-strip "+" and the occupied-project "+").
-        // An EDGE drop SPLITS a visible pane — list it like every other split.
-        listed: dir === 'center' ? false : undefined
-      }),
+    onNavigate: item => {
+      if (item.action === 'new-session') {
+        noteUserSessionOpen()
+      }
+
+      selectSidebarItem(item)
+    },
+    onNewSessionInWorkspace: (path, owner) => {
+      noteUserSessionOpen()
+      startSessionInWorkspace(path, { openTab: true, owner })
+    },
+    onNewSessionSplit: (dir, opts) => {
+      noteUserSessionOpen()
+      // A CENTER drop or occupied-main "+" stacks a fresh TAB: the tab-strip
+      // "+" draft-tab contract (unlisted until its first turn persists,
+      // single-flight while session.create is pending). An EDGE drop SPLITS a
+      // visible pane — list it like every other split.
+      if (dir === 'center') {
+        openNewSessionTabFor(openNewSessionTile, opts)
+      } else {
+        void openNewSessionTile(dir, opts)
+      }
+    },
     onPasteClipboardImage: opts => composer.pasteClipboardImage(opts),
     onPickFiles: () => void composer.pickContextPaths('file'),
     onPickFilesOrPhotos: () => void composer.pickContextPaths('file', { attachImages: true }),
@@ -1178,16 +1182,16 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     onReload: reloadFromMessage,
     onRemoveAttachment: id => void composer.removeAttachment(id),
     onRestoreToMessage: restoreToMessage,
-    // Already on screen (open tile, or the main session)? Jump to its tab;
-    // otherwise load it into main. Same owner-aware door every other session
-    // link uses (openStoredSession).
-    onResumeSession: openStoredSession,
+    // Only a sidebar row targets the last chat split; Cron and Command Center still open in main.
+    onResumeSession: (id, row) =>
+      openStoredSessionFromWiring(id, row, navigate, runtimeIdByStoredSessionIdRef.current, 'sidebar'),
     onRetryResume: sessionId => retryManualRouteResume(resumeSession, sessionId),
     onSteer: steerPrompt,
+    onStartVoiceChat: said => createBackendSessionForSend(said, { voiceChat: said }),
     onSteerHidden: injectHiddenPrompt,
     onSubmit: submitText,
     onThreadMessagesChange: handleThreadMessagesChange,
-    onToggleSelectedPin: toggleSelectedPin,
+    onToggleSelectedPin: () => togglePin($selectedStoredSessionId.get()),
     onTranscribeAudio: transcribeVoiceAudio,
     onTriggerCronJob: jobId =>
       triggerAndRefreshCronJobs(jobId, profileScope === ALL_PROFILES ? 'all' : profileScope)
@@ -1276,8 +1280,6 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   const titlebarToolsWidth =
     paneToolCount > 0 ? `calc(${systemToolsWidth} + ${titlebarToolsWidthCss(paneToolCount)})` : systemToolsWidth
 
-  const leftToolsWidth = titlebarToolsWidthCss(clusters.left)
-
   // Native caption reservations can translate chrome without resizing it.
   useEffect(() => {
     window.dispatchEvent(new CustomEvent(TITLEBAR_CHROME_CHANGED_EVENT))
@@ -1292,26 +1294,26 @@ export function ContribWiring({ children }: { children: ReactNode }) {
           style={
             {
               ...controlsVars,
-              '--titlebar-controls-width': leftToolsWidth,
               '--titlebar-controls-y-nudge': titlebarControlsYNudge(titlebarChrome),
-              '--titlebar-tools-right': titlebarToolsRight,
-              '--titlebar-tools-width': titlebarToolsWidth,
-              '--shell-preview-toolbar-gap': systemToolsWidth
+              '--titlebar-tools-right': titlebarToolsRight
             } as CSSProperties
           }
         >
-          {/* HUD and the popped-out Browser have no titlebar to hang these off —
-            the clusters are `fixed`, so without this they'd float over the
-            surface as orphaned buttons. */}
-          {!isHudWindow() && !isBrowserWindow() && (
-            <TitlebarControls
-              leftTools={leftTitlebarTools}
-              onOpenSettings={() => navigate(SETTINGS_ROUTE)}
-              tools={rightTitlebarTools}
-            />
-          )}
-          {children}
-          {!isHudWindow() && !isBrowserWindow() && <TitlebarSessionTab />}
+          <ScopedTitlebarBody
+            controls={
+              <TitlebarControls
+                leftTools={leftTitlebarTools}
+                onOpenSettings={() => navigate(SETTINGS_ROUTE)}
+                tools={rightTitlebarTools}
+              />
+            }
+            sessionTab={<TitlebarSessionTab />}
+            showChrome={!isHudWindow() && !isBrowserWindow()}
+            systemToolsWidth={systemToolsWidth}
+            titlebarToolsWidth={titlebarToolsWidth}
+          >
+            {children}
+          </ScopedTitlebarBody>
           {!isHudWindow() && customWindowControls && (
             <WindowControls
               isFullscreen={Boolean(connection?.isFullscreen)}
@@ -1351,13 +1353,9 @@ export function ContribWiring({ children }: { children: ReactNode }) {
         <GatewayConnectingOverlay />
         <StartupOverlay />
         <UpdateHoldOverlay />
-        <CommandPalette />
+        <CommandPaletteHost />
         <PluginInstallModal />
-        <SessionSwitcher />
-        <FileActionDialogs />
-        <McpInstallDeepLinkDialog />
-        <RemoteFolderPicker />
-        <FindBar />
+        <SharedWindowDialogs />
         {settingsOpen && (
           <Suspense fallback={<SettingsFrameFallback onClose={closeOverlayToPreviousRoute} />}>
             <SettingsView

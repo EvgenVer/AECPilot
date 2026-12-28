@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/messaging/sheets.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -30,6 +30,7 @@ import {
 } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { openExternalLink } from '@/lib/external-link'
+import { handleExternalAnchorAuxClick, handleExternalAnchorClick } from '@/lib/external-open'
 import { ExternalLink, Trash2 } from '@/lib/icons'
 import { useRootAttribute } from '@/lib/root-attribute'
 
@@ -71,7 +72,13 @@ export function MessagingField({
       {field.url && (
         <Tip label={m.openDocs}>
           <Button asChild className="size-9 shrink-0" variant="ghost">
-            <a href={field.url} rel="noreferrer" target="_blank">
+            <a
+              href={field.url}
+              onAuxClick={event => handleExternalAnchorAuxClick(event, field.url)}
+              onClick={event => handleExternalAnchorClick(event, field.url)}
+              rel="noreferrer"
+              target="_blank"
+            >
               <ExternalLink className="size-3.5" />
             </a>
           </Button>

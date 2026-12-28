@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/portal/portal-attach-menu.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -25,6 +25,7 @@ import { DESKTOP_BUTTON_ACTIONS, recordAction } from '@/store/desktop-metrics'
 
 import { useComposerAttachmentProviders } from '../contrib'
 import { GHOST_ICON_BTN } from '../control-classes'
+import { usePaneGatedMenu } from '../use-pane-gated-menu'
 
 import { PORTAL_TIP_DELAY } from './tip'
 
@@ -57,6 +58,7 @@ export function PortalAttachMenu({
   const { t } = useI18n()
   const c = t.composer
   const providers = useComposerAttachmentProviders()
+  const menu = usePaneGatedMenu()
   const pickFilesOrPhotos = onPickFilesOrPhotos ?? onPickFiles ?? onPickImages
   // Any row that can still do something keeps the menu open: Link never needs the OS picker, and
   // plugin providers and Advanced's Folder do not either, so a missing picker must not lock them.
@@ -65,10 +67,13 @@ export function PortalAttachMenu({
   return (
     <DropdownMenu
       onOpenChange={open => {
-        if (open) {
+        menu.setOpen(open)
+
+        if (open && menu.paneVisible) {
           recordAction(DESKTOP_BUTTON_ACTIONS.composerAttach, 'click')
         }
       }}
+      open={menu.open}
     >
       <Tip delayDuration={PORTAL_TIP_DELAY} hoverable label={c.addFilesOrLinks} placement="control">
         <DropdownMenuTrigger asChild>
@@ -84,7 +89,17 @@ export function PortalAttachMenu({
           </Button>
         </DropdownMenuTrigger>
       </Tip>
-      <DropdownMenuContent align="start" className={cn('w-60', composerPanelCard)} side="top" sideOffset={6}>
+      <DropdownMenuContent
+        align="start"
+        className={cn('w-60', composerPanelCard)}
+        onCloseAutoFocus={event => {
+          if (!menu.paneVisible) {
+            event.preventDefault()
+          }
+        }}
+        side="top"
+        sideOffset={6}
+      >
         <DropdownMenuLabel className="px-2 pb-0.5 pt-0.5 text-ds-micro font-semibold uppercase tracking-wider text-(--ui-text-tertiary)">
           {c.attachLabel}
         </DropdownMenuLabel>

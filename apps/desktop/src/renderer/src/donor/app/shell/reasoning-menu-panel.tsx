@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/shell/reasoning-menu-panel.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useI18n } from '@/i18n'
 import { contextPickBase } from '@/lib/context-variant'
-import { catalogProviderMatches, currentModelCapabilities } from '@/lib/model-options'
+import { catalogProviderMatches, currentModelCapabilities, persistentReasoningOffered } from '@/lib/model-options'
 import { displayModelName } from '@/lib/model-status-label'
 import { collapseModelFamilies, familyModelIds } from '@/store/model-visibility'
 import { usePortalShell } from '@/store/shell-variant'
@@ -53,7 +53,7 @@ export function ReasoningMenuPanel(props: ModelMenuHostProps) {
   const providerRow = modelOptions.data?.providers?.find(p => catalogProviderMatches(p, provider))
   const providerModels = providerRow?.models ?? []
   const liveModel = currentModel || model
-  const family = collapseModelFamilies(providerModels).find(f => familyModelIds(f).includes(liveModel))
+  const family = collapseModelFamilies(providerRow).find(f => familyModelIds(f).includes(liveModel))
 
   const row = { isActive: true, model, provider }
   const modelName = displayModelName(contextPickBase(liveModel) ?? liveModel)
@@ -90,6 +90,7 @@ export function ReasoningMenuPanel(props: ModelMenuHostProps) {
         model={model}
         onSelectModel={nextModel => controller.select(nextModel, provider)}
         onSetOptions={patch => controller.setOptions(patch, row)}
+        persistentSupported={persistentReasoningOffered(providerRow?.capabilities, liveModel)}
         provider={provider}
         reasoning={caps?.reasoning ?? true}
         serviceTier={controller.current.serviceTier}

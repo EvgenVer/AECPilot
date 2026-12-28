@@ -1,16 +1,17 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/portal-safety-fields.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [3] the «Passwords & logins» row is not registered: it opened the Credential Vault view (HX24)
+ * (no other edits)
  */
 import './portal-safety-fields.css'
 
 import { useEffect, useId, useRef } from 'react'
 import { useSearchParams } from 'react-router'
 
-import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { useI18n } from '@/i18n'
 import type { ConfigFieldSchema, HermesConfigRecord } from '@/types/hermes'
@@ -20,9 +21,7 @@ import { PageCard } from '../redesign/page-section'
 
 import { ConfigField } from './config-field'
 import { configFieldValue, enumOptionsFor, setConfigField } from './helpers'
-import { ListRow } from './primitives'
 import { SettingsCard, SettingsDisclosure, SettingsGroup, SettingsOverview } from './settings-card'
-import { useSettingsPagesCopy } from './settings-pages-copy'
 import { SharedMetricsSettings } from './shared-metrics-settings'
 
 const APPROVAL_MODES = ['smart', 'manual', 'off'] as const
@@ -33,11 +32,18 @@ const MODE_ICONS: Record<(typeof APPROVAL_MODES)[number], string> = {
   off: 'circle-slash'
 }
 
+/** Everyday safety controls shown on the page; only the remaining plumbing stays folded. */
+const PRIMARY_SAFETY_FIELDS: Record<string, true> = {
+  'approvals.mode': true,
+  command_allowlist: true,
+  'checkpoints.enabled': true,
+  'security.redact_secrets': true
+}
+
 interface PortalSafetyFieldsProps {
   config: HermesConfigRecord
   fields: [string, ConfigFieldSchema][]
   onChange: (config: HermesConfigRecord) => void
-  onManagePasswords: () => void
   advancedOpen: boolean
 }
 
@@ -46,7 +52,6 @@ export function PortalSafetyFields({
   config,
   fields,
   onChange,
-  onManagePasswords,
   advancedOpen
 }: PortalSafetyFieldsProps) {
   const { t } = useI18n()
@@ -59,11 +64,11 @@ export function PortalSafetyFields({
     }
   }, [advancedOpen])
   const approval = fields.find(([key]) => key === 'approvals.mode')
+  const allowlist = fields.filter(([key]) => key === 'command_allowlist')
+  const checkpoints = fields.filter(([key]) => key === 'checkpoints.enabled')
   const privacy = fields.filter(([key]) => key === 'security.redact_secrets')
-  const advanced = fields.filter(([key]) => key !== 'approvals.mode' && key !== 'security.redact_secrets')
-  const pages = useSettingsPagesCopy()
+  const advanced = fields.filter(([key]) => !PRIMARY_SAFETY_FIELDS[key])
   const layout = useAgentSettingsLayoutCopy()
-  const [vaultTitle, vaultDescription] = layout.rows.vault
   const descriptions = { smart: copy.smartDescription, manual: copy.manualDescription, off: copy.offDescription }
 
   const renderField = ([key, schema]: [string, ConfigFieldSchema]) => (
@@ -80,52 +85,47 @@ export function PortalSafetyFields({
 
   return (
     <SettingsOverview>
-      {approval && (
+      {(approval || allowlist.length > 0) && (
         <SettingsGroup title={copy.title}>
-          <PageCard
-            as="fieldset"
-            className="portal-safety-options global-settings-card"
-            id="setting-field-approvals.mode"
-          >
-            <legend className="sr-only">{copy.title}</legend>
-            {APPROVAL_MODES.map(mode => (
-              <label className="portal-safety-mode" key={mode}>
-                <input
-                  checked={configFieldValue(config, 'approvals.mode') === mode}
-                  className="portal-safety-radio"
-                  name={groupName}
-                  onChange={() => onChange(setConfigField(config, 'approvals.mode', mode))}
-                  type="radio"
-                  value={mode}
-                />
-                <span aria-hidden className="portal-safety-icon">
-                  <Codicon name={MODE_ICONS[mode]} />
-                </span>
-                <span className="portal-safety-mode-title">{copy[mode]}</span>
-                <span className="portal-safety-mode-description">{descriptions[mode]}</span>
-              </label>
-            ))}
-          </PageCard>
+          {approval && (
+            <PageCard
+              as="fieldset"
+              className="portal-safety-options global-settings-card"
+              id="setting-field-approvals.mode"
+            >
+              <legend className="sr-only">{copy.title}</legend>
+              {APPROVAL_MODES.map(mode => (
+                <label className="portal-safety-mode" key={mode}>
+                  <input
+                    checked={configFieldValue(config, 'approvals.mode') === mode}
+                    className="portal-safety-radio"
+                    name={groupName}
+                    onChange={() => onChange(setConfigField(config, 'approvals.mode', mode))}
+                    type="radio"
+                    value={mode}
+                  />
+                  <span aria-hidden className="portal-safety-icon">
+                    <Codicon name={MODE_ICONS[mode]} />
+                  </span>
+                  <span className="portal-safety-mode-title">{copy[mode]}</span>
+                  <span className="portal-safety-mode-description">{descriptions[mode]}</span>
+                </label>
+              ))}
+            </PageCard>
+          )}
+          {allowlist.length > 0 && <SettingsCard>{allowlist.map(renderField)}</SettingsCard>}
         </SettingsGroup>
       )}
       <SettingsGroup title={t.settings.subpages.safetyPrivacy}>
         <SettingsCard>
           {privacy.map(renderField)}
-          <ListRow
-            action={
-              <Button
-                aria-label={`${pages.gateway.manage}: ${vaultTitle}`}
-                onClick={onManagePasswords}
-                variant="secondary"
-              >
-                {pages.gateway.manage}
-              </Button>
-            }
-            description={vaultDescription}
-            title={vaultTitle}
-          />
         </SettingsCard>
       </SettingsGroup>
+      {checkpoints.length > 0 && (
+        <SettingsGroup title={t.settings.subpages.safetyCheckpoints}>
+          <SettingsCard>{checkpoints.map(renderField)}</SettingsCard>
+        </SettingsGroup>
+      )}
       {advanced.length > 0 && (
         <SettingsDisclosure
           description={layout.summaries.safety}
@@ -143,39 +143,24 @@ export function PortalSafetySettings({
   config,
   fields = [],
   onChange,
-  subpage,
   usageStats = false
 }: {
   config: HermesConfigRecord
   fields?: [string, ConfigFieldSchema][]
   onChange: (config: HermesConfigRecord) => void
-  subpage?: string
   /** Global Settings' usage-stats switch: this one page carries it for every subpage. */
   usageStats?: boolean
 }) {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const targetField = searchParams.get('field')
 
   return (
     <>
       <PortalSafetyFields
-        advancedOpen={
-          Boolean(targetField && targetField !== 'approvals.mode' && targetField !== 'security.redact_secrets') ||
-          subpage === 'checkpoints'
-        }
+        advancedOpen={Boolean(targetField && !PRIMARY_SAFETY_FIELDS[targetField])}
         config={config}
         fields={fields}
         onChange={onChange}
-        onManagePasswords={() =>
-          setSearchParams(previous => {
-            const next = new URLSearchParams(previous)
-            next.set('tab', 'vault')
-            next.delete('page')
-            next.delete('field')
-
-            return next
-          })
-        }
       />
       {usageStats && <SharedMetricsSettings />}
     </>

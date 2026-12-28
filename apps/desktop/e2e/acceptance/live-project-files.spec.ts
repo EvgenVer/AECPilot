@@ -63,7 +63,7 @@ function row(page: Page, title: string): Locator {
 }
 
 async function showVault(page: Page): Promise<void> {
-  const vaultTab = page.getByRole('tab', { name: /^Vault/ })
+  const vaultTab = page.getByRole('tab', { name: /^Файлы проекта/ })
   await expect(vaultTab).toBeVisible({ timeout: 30000 })
   if ((await vaultTab.getAttribute('aria-selected')) !== 'true') await vaultTab.click()
   await page

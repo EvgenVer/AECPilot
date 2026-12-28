@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/messaging/relay-link.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -323,18 +323,9 @@ export function RelayLinkSetup({
             <code className="w-fit rounded bg-(--ui-surface-tertiary,transparent) px-2 py-1 font-mono">
               {link.command}
             </code>
-            <div className="flex flex-wrap gap-2">
-              {openUrl && (
-                <Button onClick={() => openExternalLink(openUrl)} size="sm">
-                  <ExternalLink />
-                  {r.open(platform.name)}
-                </Button>
-              )}
-              <Button onClick={() => void copyCommand()} size="sm" variant="secondary">
-                <Copy />
-                {r.copy}
-              </Button>
+            <div className="flex flex-wrap justify-end gap-2">
               <Button
+                className="me-auto"
                 onClick={() => {
                   setLink(null)
                   setQrDataUrl('')
@@ -344,6 +335,16 @@ export function RelayLinkSetup({
               >
                 {t.common.cancel}
               </Button>
+              <Button onClick={() => void copyCommand()} size="sm" variant="secondary">
+                <Copy />
+                {r.copy}
+              </Button>
+              {openUrl && (
+                <Button onClick={() => openExternalLink(openUrl)} size="sm">
+                  <ExternalLink />
+                  {r.open(platform.name)}
+                </Button>
+              )}
             </div>
             <span className="text-xs text-muted-foreground">{r.waiting}</span>
           </div>

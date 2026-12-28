@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/group-membership.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -11,7 +11,7 @@
  * the roster UI both read.
  */
 
-import { $botMeta, botFriendlyNames, botHandle, botMetaKey, botRosterKey } from './data'
+import { $botMeta, botFriendlyNames, botHandle, botMentionTag, botMetaKey, botRosterKey } from './data'
 import { $groupChats, groupChatRoomKey } from './group-chat'
 import { botConnectionRoute, botRosterMeta, resolveBotConnectionRoute } from './routing'
 import type { BotMeta, GroupChat, GroupMember, GroupMessageAuthor, RosterRow } from './types'
@@ -428,9 +428,12 @@ export function durableGroupChatMembers(bots: RosterRow[]): GroupMember[] {
       botRosterMeta(bot, $botMeta.get())?.title || bot.ui_meta?.['hermes-bots']?.title || bot.title || ''
     ).trim()
 
+    const rawTag = botMentionTag(bot)
+    const boundedTag = rawTag && rawTag.length <= 128 ? rawTag : ''
+
     return {
       name: bot.name,
-      handle: botHandle(bot.name, bot) || bot.handle || bot.name,
+      handle: boundedTag || botHandle(bot.name, bot) || bot.handle || bot.name,
       // The stored handle alone cannot say why a default is not @hermes, and
       // botHandle re-derives 'hermes' for it: keep the claim, or a room whose
       // live row is gone tells two bots they are both @hermes. A live row
@@ -461,6 +464,20 @@ export function durableGroupChatMembers(bots: RosterRow[]): GroupMember[] {
       connectionId: bot.connectionId,
       connectionKind: bot.connectionKind,
       connectionLabel: bot.connectionLabel,
+      // The gateway's own identity: the one member token other Desktops can
+      // check, which keeps the mirror on the machines a member runs on.
+      ...(bot.installId
+        ? {
+            installId: bot.installId
+          }
+        : {}),
+      // A descriptor another Desktop mirrored in keeps saying so: its
+      // connection id is that Desktop's name, not one of ours.
+      ...((bot as GroupMember).mirrored
+        ? {
+            mirrored: true
+          }
+        : {}),
       ...(route
         ? {
             route,

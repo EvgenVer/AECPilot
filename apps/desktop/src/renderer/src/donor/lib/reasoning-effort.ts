@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/reasoning-effort.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
@@ -11,6 +11,12 @@ import { DEFAULT_REASONING_EFFORT, isReasoningEffort, type ReasoningEffort } fro
 
 import { normalize } from '@/lib/text'
 import { aecLit } from '../../shared/i18n/donor-literals'
+
+/** An effort list without `persistent` unless the route offers it (GPT-6.3 Astra Persistent mode).
+ */
+export function offeredEfforts<T extends string>(values: readonly T[], persistentOffered: boolean): T[] {
+  return values.filter(value => value !== 'persistent' || persistentOffered)
+}
 
 /** Compact labels for chrome where space is tight (pill, picker rows). Menus
  *  and settings use the translated `shell.modelOptions` strings instead. */
@@ -22,7 +28,8 @@ const SHORT_LABELS: Record<string, string> = {
   high: 'High',
   xhigh: 'XHigh',
   max: 'Max',
-  ultra: 'Ultra'
+  ultra: 'Ultra',
+  persistent: 'Persistent'
 }
 
 /**

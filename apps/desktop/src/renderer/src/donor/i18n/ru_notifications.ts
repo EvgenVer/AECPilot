@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ru_notifications.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -78,5 +78,7 @@ export const ruNotifications = {
     'Отключает автоматические звуки завершения, активации и размышления, виброотклик и звуки системных уведомлений. Прослушивание звуков и голосовые ответы остаются включены.',
   completionSoundTitle: 'Звук завершения',
   completionSoundDesc: 'Воспроизводится, когда ход агента завершён. Выберите пресет и прослушайте здесь.',
-  completionSoundPreview: 'Прослушать'
+  completionSoundPreview: 'Прослушать',
+  completionSoundVolumeTitle: 'Громкость звука завершения',
+  completionSoundVolumeDesc: 'Регулирует громкость звука по завершении хода агента.'
 }

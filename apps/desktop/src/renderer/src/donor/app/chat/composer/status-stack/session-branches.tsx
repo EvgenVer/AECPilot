@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/status-stack/session-branches.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -16,16 +16,9 @@ import type { HermesRepoStatus } from '@/global'
 import { useI18n } from '@/i18n'
 import { desktopGitFor, type GitOwnerRoute } from '@/lib/desktop-git'
 import { displayPath, pathLeaf } from '@/lib/display-path'
-import { useSessionSlice } from '@/lib/use-session-slice'
 import { registerRepoStatusCwd, repoStatusForCwd } from '@/store/coding-status'
 import { $pullRequestsByBranch } from '@/store/pull-requests'
-import {
-  $sessionWorktreesBySession,
-  liveSessionBranches,
-  type SessionBranch,
-  sessionBranchPr,
-  sessionGitOwner
-} from '@/store/session-worktrees'
+import { liveSessionBranches, type SessionBranch, sessionBranchPr, sessionGitOwner } from '@/store/session-worktrees'
 
 import { useSessionWorktrees } from './use-session-worktrees'
 
@@ -46,8 +39,7 @@ interface SessionBranchesChipProps {
 export function SessionBranchesChip({ folderBranch, folderPath, sessionId }: SessionBranchesChipProps) {
   const { t } = useI18n()
   const s = t.statusStack.coding
-  useSessionWorktrees(sessionId)
-  const rows = useSessionSlice($sessionWorktreesBySession, sessionId ?? null)
+  const rows = useSessionWorktrees(sessionId)
   const prs = useStore($pullRequestsByBranch)
   // Another gateway's session: its checkouts, PRs and diffs are on that machine.
   const owner = sessionGitOwner(sessionId)

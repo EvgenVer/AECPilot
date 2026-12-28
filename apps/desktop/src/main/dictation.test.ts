@@ -283,7 +283,7 @@ describe('voice messages of the messengers stay unrecognised (HX19)', () => {
   it('the core still reads that switch before `stt.enabled`', () => {
     const source = readFileSync(join(REPO, 'runtime/.hermes-src/gateway/config.py'), 'utf-8')
     expect(source).toContain(
-      'stt_enabled=_coerce_bool(stt_setting("stt_enabled", "enabled"), True)'
+      'stt_enabled=_gateway_bool(stt_setting("stt_enabled", "enabled"), True)'
     )
     expect(source).toMatch(
       /def stt_setting\(flat_key[^)]*\).*\s+value = data\.get\(flat_key\)\s+return .* if value is None else value/

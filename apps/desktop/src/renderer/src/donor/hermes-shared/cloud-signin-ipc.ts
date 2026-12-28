@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/shared/src/cloud-signin-ipc.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -30,6 +30,7 @@ export interface CloudSignInIpcFacts {
 
 /** Main's answer to a refusable invoke: always one of these, never a bare value. */
 export type HermesIpcResult<T> =
+  | { hermesIpc: 'transfer-target-changed' }
   | { facts: CloudSignInIpcFacts; hermesIpc: 'cloud-signin' }
   | { hermesIpc: 'not-found'; message: string }
   | { hermesIpc: 'ok'; value: T }
@@ -86,6 +87,10 @@ export function unwrapCloudSignInIpc<T>(result: HermesIpcResult<T>): T {
 
   if (result.hermesIpc === 'not-found') {
     throw new Error(result.message)
+  }
+
+  if (result.hermesIpc === 'transfer-target-changed') {
+    throw result
   }
 
   const rejection: CloudSignInIpcRejection = {

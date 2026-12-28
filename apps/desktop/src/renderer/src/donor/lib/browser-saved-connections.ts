@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/browser-saved-connections.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -225,13 +225,15 @@ export function createBrowserSavedConnections({
       return listInFlight
     }
 
-    const pending = api<DesktopConnectionsRegistry | null>({ path: ROUTE })
+    const pending: Promise<DesktopConnectionsRegistry> = api<DesktopConnectionsRegistry | null>({ path: ROUTE })
       .then(read => {
         if (!Array.isArray(read?.connections)) {
           throw new Error('Hermes did not return the saved connections')
         }
 
-        return publish(read)
+        // A successful mutation retired this GET. Its callers need the newer
+        // list too, not a stale snapshot that could close a saved gateway.
+        return listInFlight !== pending && snapshot ? snapshot : publish(read)
       })
       .finally(() => {
         if (listInFlight === pending) {
@@ -246,6 +248,7 @@ export function createBrowserSavedConnections({
 
   const mutated = async <T extends { registry: DesktopConnectionsRegistry }>(request: HermesApiRequest) => {
     const result = await api<T>(request)
+    listInFlight = null
     publish(result.registry)
 
     return result

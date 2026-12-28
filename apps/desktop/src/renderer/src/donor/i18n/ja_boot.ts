@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ja_boot.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -42,6 +42,9 @@ export const jaBoot = {
       gatewaySignInRequired: 'ゲートウェイへのサインインが必要です',
       ipcBridgeUnavailable: 'デスクトップ IPC ブリッジが利用できません。'
     },
+    causes: {
+      savedState: 'このバージョンの Hermes は保存済みの作業の一部を読み取れないため、起動しませんでした。'
+    },
     failure: {
       title: 'Hermes を起動できませんでした',
       description:
@@ -56,6 +59,8 @@ export const jaBoot = {
       back: '戻る',
       openLogs: 'ログを開く',
       repairHint: '修復はインストーラーを再実行します。新しいマシンでは数分かかる場合があります。',
+      savedStateGuide: '復旧ガイドを開く',
+      savedStateHint: '最近 Hermes を古いバージョンに戻した場合は、新しいバージョンを再インストールしてください。それ以外の場合は、ガイドに沿って更新前のチャットを復元してください。',
       remoteSignInHint: signInLabel =>
         `保存済みのリモートブラウザセッションからサインアウトし、${signInLabel}を開きます。代わりにバンドルされたバックエンドに切り替えるには「ローカルゲートウェイを使用」を選択してください。`,
       signOutAndSignIn: 'サインアウトして再サインイン',

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/keybinds/approval-keys.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -33,6 +33,26 @@ function activeApprovalStack(): HTMLElement | undefined {
 }
 
 /** One dispatch per keydown, never one listener per card or per session. */
+/** The button a key press answers. A job card asks to run work later, unwatched: a held Enter that
+ *  drained the command cards above it never approves one unseen; it takes a fresh keypress (GottZ). */
+function approvalKeyTarget(
+  event: KeyboardEvent,
+  stack: HTMLElement | null | undefined,
+  runTarget: HTMLElement | null | undefined
+): HTMLButtonElement | undefined {
+  if (event.key === 'Enter' && !event.repeat && runTarget) {
+    return runTarget as HTMLButtonElement
+  }
+
+  const selector = event.key === 'Enter' ? '[data-approval-run]' : '[data-approval-deny]'
+
+  const button = Array.from(stack?.querySelectorAll<HTMLButtonElement>(selector) ?? []).find(
+    candidate => !candidate.closest('[inert]')
+  )
+
+  return event.repeat && button?.closest('[data-approval-kind="schedule"]') ? undefined : button
+}
+
 export function handleApprovalKey(event: KeyboardEvent): boolean {
   if (
     event.defaultPrevented ||
@@ -83,14 +103,7 @@ export function handleApprovalKey(event: KeyboardEvent): boolean {
     event.stopPropagation()
   }
 
-  const selector = event.key === 'Enter' ? '[data-approval-run]' : '[data-approval-deny]'
-
-  const button =
-    event.key === 'Enter' && !event.repeat && runTarget
-      ? (runTarget as HTMLButtonElement)
-      : Array.from(stack?.querySelectorAll<HTMLButtonElement>(selector) ?? []).find(
-          button => !button.closest('[inert]')
-        )
+  const button = approvalKeyTarget(event, stack, runTarget)
 
   // While the first reply is in flight, repeat does nothing. Once the exact
   // card is removed, the next keydown sees the next card. No implicit allow-all.

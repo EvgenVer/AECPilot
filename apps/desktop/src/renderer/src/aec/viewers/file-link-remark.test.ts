@@ -63,7 +63,7 @@ describe('remarkProjectFiles: a MEDIA path cut at a space (owner remark 2026-12-
   const cut = (path: string): MdNode => ({
     type: 'link',
     url: `#media:${encodeURIComponent(path)}`,
-    children: [text(`File: ${path.split('/').pop()}`)]
+    children: [text(`Файл: ${path.split('/').pop()}`)]
   })
 
   it('takes the rest of the line back into the path', () => {
@@ -72,7 +72,7 @@ describe('remarkProjectFiles: a MEDIA path cut at a space (owner remark 2026-12-
     expect(decodeURIComponent(nodes[0].url!.slice('#media:'.length))).toBe(
       'D:/Проекты/ЖК Север/Расчёты КЖ/рамка торца.dwg'
     )
-    expect(nodes[0].children).toEqual([text('File: рамка торца.dwg')])
+    expect(nodes[0].children).toEqual([text('Файл: рамка торца.dwg')])
   })
 
   it('keeps the words after the file in the text', () => {

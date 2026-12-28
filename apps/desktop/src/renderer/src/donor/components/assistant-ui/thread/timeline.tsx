@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/thread/timeline.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
@@ -19,6 +19,7 @@ import { useStoreSelector } from '@/lib/use-session-slice'
 import { $hideThreadTimeline } from '@/store/thread-timeline'
 
 import { messageContentText } from './content'
+import { requestScrollFrame, subscribeScrollFrame } from './scroll-frame-scheduler'
 import {
   deriveTimelineEntries,
   EARLIER_TIMELINE_ID,
@@ -85,12 +86,23 @@ const ActiveThreadTimeline: FC = () => {
     const rows: TimelineSourceMessage[] = all.length
       ? all
           .filter(m => m.role === 'user')
-          .map(m => ({ id: m.id, rowId: m.rowId, role: m.role, text: messageContentText(m.parts) }))
+          .map(m => ({
+            id: m.id,
+            rowId: m.rowId,
+            role: m.role,
+            text: messageContentText(m.parts),
+            legacyProcessNotice: m.legacyProcessNotice
+          }))
       : auiRef.current
           .thread()
           .getState()
           .messages.filter(m => m.role === 'user')
-          .map(m => ({ id: m.id, role: m.role, text: messageContentText(m.content) }))
+          .map(m => ({
+            id: m.id,
+            role: m.role,
+            text: messageContentText(m.content),
+            legacyProcessNotice: m.metadata?.custom?.legacyProcessNotice === true
+          }))
 
     const next = deriveTimelineEntries(rows)
 
@@ -114,7 +126,8 @@ const ActiveThreadTimeline: FC = () => {
             id: message.id,
             rowId: message.rowId,
             role: message.role,
-            text: messageContentText(message.parts)
+            text: messageContentText(message.parts),
+            legacyProcessNotice: message.legacyProcessNotice
           }))
         )
       : []
@@ -255,7 +268,9 @@ const ActiveThreadTimeline: FC = () => {
             return
           }
 
-          const progress = duration ? Math.min(1, (now - began) / duration) : 1
+          // A frame that began before the click carries an earlier time. Unclamped, the first step goes
+          // the wrong way, and near the end of a chat that reaches the bottom and resumes following it.
+          const progress = duration ? Math.min(1, Math.max(0, (now - began) / duration)) : 1
           viewport.scrollTop = start + (destination - start) * (1 - (1 - progress) ** 3)
 
           if (progress < 1) {
@@ -288,26 +303,39 @@ const ActiveThreadTimeline: FC = () => {
       return
     }
 
-    let frame = 0
     const indexes = new Map(railEntries.map((entry, index) => [entry.id, index]))
     const position = createTimelinePositionReader(viewport, indexes)
+    let nextIndex: number | null = null
+    // This rail's own trigger, so another subscriber's frame does not re-search.
+    let stale = true
 
-    const compute = () => {
-      frame = 0
+    // Search in the shared frame's read phase and select in its write phase: the
+    // re-render must not land between the transcript's geometry reads.
+    const unsubscribeFrame = subscribeScrollFrame(viewport, {
+      read: geometry => {
+        if (!stale) {
+          return
+        }
 
-      if (viewport.dataset.following === 'true' && !history.isHistorical) {
-        setActiveIndex(Math.max(0, railEntries.length - 1))
+        stale = false
+        nextIndex =
+          viewport.dataset.following === 'true' && !history.isHistorical
+            ? Math.max(0, railEntries.length - 1)
+            : position.read(geometry.rect.top)
+      },
+      write: () => {
+        const index = nextIndex
+        nextIndex = null
 
-        return
+        if (index !== null) {
+          setActiveIndex(index)
+        }
       }
-
-      setActiveIndex(position.read())
-    }
+    })
 
     const schedule = () => {
-      if (!frame) {
-        frame = requestAnimationFrame(compute)
-      }
+      stale = true
+      requestScrollFrame(viewport)
     }
 
     const observer = new MutationObserver(records => {
@@ -334,7 +362,7 @@ const ActiveThreadTimeline: FC = () => {
     schedule()
 
     return () => {
-      cancelAnimationFrame(frame)
+      unsubscribeFrame()
       observer.disconnect()
       resize.disconnect()
       viewport.removeEventListener('scroll', schedule)

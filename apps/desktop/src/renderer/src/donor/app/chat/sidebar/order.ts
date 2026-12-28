@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/order.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -70,7 +70,7 @@ export function resolveManualSessionOrderIds(currentIds: string[], orderIds: str
  * of everything the order knows stays on top, an older page that just loaded
  * sinks below the hand-picked list instead of jumping it.
  */
-export function orderByIds<T>(items: T[], getId: (item: T) => string, orderIds: string[]): T[] {
+export function orderByIds<T>(items: T[], getId: (item: T) => string, orderIds: readonly string[]): T[] {
   if (!orderIds.length) {
     return items
   }
@@ -126,7 +126,7 @@ export function orderByIds<T>(items: T[], getId: (item: T) => string, orderIds: 
  * them in the order they came in when nothing is ranked. Grouped views call
  * this on their own lane so a sort key reaches rows the flat list never renders.
  */
-export function rankSessions<T extends { id: string }>(sessions: T[], rankIds?: string[]): T[] {
+export function rankSessions<T extends { id: string }>(sessions: T[], rankIds?: readonly string[]): T[] {
   return rankIds?.length ? orderByIds(sessions, session => session.id, rankIds) : sessions
 }
 
@@ -164,7 +164,7 @@ export function sameIds(left: string[], right: string[]): boolean {
  * saved order doesn't know about keep the slot recency gave them — only the
  * ones it names are re-slotted, into the positions they already occupied.
  */
-export function orderRowsWithinGroups(rows: SidebarListRow[], orderIds: string[]): SidebarListRow[] {
+export function orderRowsWithinGroups(rows: SidebarListRow[], orderIds: readonly string[]): SidebarListRow[] {
   if (!orderIds.length || !rows.length) {
     return rows
   }

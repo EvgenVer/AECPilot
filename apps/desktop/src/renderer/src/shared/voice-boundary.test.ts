@@ -192,7 +192,9 @@ describe('диктовка живёт одним путём, и он прохо�
     expect(callers('transcribeAudioClientDirect(')).toEqual(['donor/lib/voice-client-direct.ts'])
     // v1.0.3 (задача T123): ещё его зовёт слушатель непрерывного разговора — его единственный
     // путь идёт через `use-voice-conversation.ts` из мёртвого сводного хока `useComposerVoice`.
+    // v1.1.2 (задача T147): и сам этот хук — он узнаёт, умеет ли разговор говорить вслух.
     expect(callers('fetchVoiceClientConfigFor(')).toEqual([
+      'donor/app/chat/composer/hooks/use-voice-conversation.ts',
       'donor/app/chat/composer/hooks/voice-conversation-listener.ts',
       'donor/lib/voice-client-direct.ts'
     ])

@@ -1,10 +1,11 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/voice-speech-failure.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import type { ResolvedOwner } from '@/api/client'
 import { $voiceSpeechFailure, type VoiceSpeechFailure } from '@/store/voice-speech-failure'
 
 import { TtsProviderError } from './voice-client-direct'
@@ -59,6 +60,12 @@ export function reportVoiceSpeechFailure(error: unknown): void {
     // warn: the level desktop.log keeps for this prefix (electron/renderer-log.ts).
     console.warn(`[voice-tts] spoken reply failed (${failure.provider ?? 'tts'}, ${failure.reason}): ${failure.detail}`)
   }
+}
+
+/** The call's agent cannot speak at all (its TTS check failed): said once, at call start. */
+export function reportVoiceSpeechUnavailable(owner: ResolvedOwner): void {
+  $voiceSpeechFailure.set({ detail: 'text_to_speech unavailable', owner, provider: null, reason: 'unavailable' })
+  console.warn('[voice-tts] this call cannot speak replies: the agent has no usable voice (TTS)')
 }
 
 export function clearVoiceSpeechFailure(): void {

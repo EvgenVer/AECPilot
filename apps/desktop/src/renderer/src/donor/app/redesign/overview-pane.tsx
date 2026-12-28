@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/redesign/overview-pane.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
@@ -19,6 +19,7 @@ import { OverviewAgentScreen } from '@/app/chat/sidebar/portal/portal-agent-scre
 import { useSimplifiedAgents } from '@/app/chat/sidebar/use-simplified-agents'
 import { useChatOwner } from '@/app/chat/use-chat-owner'
 import { mutateAndRefreshCronJobs, refreshCronJobs } from '@/app/cron/cron-actions'
+import { ShowItemInFolder } from '@/app/library/show-item-in-folder'
 import { CRON_ROUTE } from '@/app/routes'
 import { routinePaused, routineTitle } from '@/app/routines/routine-model'
 import { useAgentLabel } from '@/app/routines/routine-parts'
@@ -512,6 +513,7 @@ function OverviewPaneContent() {
       kind: 'artifacts' as const,
       meta: `${artifact.kind} · v${artifact.versions.length}`,
       onOpen: () => openPreview(artifactPreviewTarget(artifact)),
+      reveal: null,
       title: artifact.title
     })),
     ...items.files.map(item => ({
@@ -520,6 +522,7 @@ function OverviewPaneContent() {
       kind: 'files' as const,
       meta: itemType(item),
       onOpen: () => openItem(item),
+      reveal: <ShowItemInFolder chat={items.chat} item={item} />,
       title: item.label
     })),
     ...items.links.map(item => ({
@@ -528,6 +531,7 @@ function OverviewPaneContent() {
       kind: 'links' as const,
       meta: itemType(item),
       onOpen: () => openExternalLink(item.href),
+      reveal: null,
       title: item.label
     }))
   ]
@@ -634,11 +638,14 @@ function OverviewPaneContent() {
               <p className="portal-overview-empty">{aecLit('Files from this chat show up here')}</p>
             ) : (
               visibleItems.map(row => (
-                <button className="portal-overview-row" key={row.key} onClick={row.onOpen} type="button">
-                  <PixelIcon className="portal-overview-row-icon" name={row.icon} />
-                  <span className="portal-overview-row-title">{row.title}</span>
-                  <span className="portal-overview-row-meta">{row.meta}</span>
-                </button>
+                <div className="flex items-center" key={row.key}>
+                  <button className="portal-overview-row min-w-0 flex-1" onClick={row.onOpen} type="button">
+                    <PixelIcon className="portal-overview-row-icon" name={row.icon} />
+                    <span className="portal-overview-row-title">{row.title}</span>
+                    <span className="portal-overview-row-meta">{row.meta}</span>
+                  </button>
+                  {row.reveal}
+                </div>
               ))
             )}
           </div>

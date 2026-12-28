@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/appearance-overview.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] dropped the classic-view rollback (HX40: the new view is the only one)
@@ -12,25 +12,23 @@ import '../discovery/discovery.css'
 import './appearance-overview.css'
 
 import { useStore } from '@nanostores/react'
-import { type ReactNode, useEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
 
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
 import { $chatTextScale, CHAT_TEXT_SCALE_PRESETS, setChatTextScale } from '@/store/chat-text-scale'
-import { recordIaAction } from '@/store/ia-metrics'
+import { $composerAutopredict, setComposerAutopredict } from '@/store/composer-autopredict'
+import { $edgeHoverReveal, setEdgeHoverReveal } from '@/store/edge-hover-reveal'
 import { $spentTipCount, $tipsEnabled, resetTips, setTipsEnabled } from '@/store/tips'
 import { $toursEnabled, setToursEnabled } from '@/store/tours'
-import { useTheme } from '@/themes/context'
-
-import { $artworkChoice, NO_ARTWORK, setArtworkShown } from '../redesign/artwork'
 
 import { appearanceOverviewCopy } from './appearance-overview-copy'
 import { AccentRow, ColorModeRow, SidebarViewRow } from './appearance-theme-rows'
 import { InterfaceModeSettings } from './interface-mode-settings'
 import { ListRow, RowFootnoteAction, SettingsContent, ToggleRow } from './primitives'
-import { SettingsCard, SettingsDisclosure, SettingsGroup, SettingsPageDescription } from './settings-card'
+import { SettingsCard, SettingsGroup, SettingsPageDescription } from './settings-card'
 import { SETTING_IDS, settingElementId } from './settings-manifest'
 import {
   SettingsPageSearchField,
@@ -51,29 +49,13 @@ export function AppearanceOverview({ advanced, search }: AppearanceOverviewProps
   const { t, locale, isSavingLocale } = useI18n()
   const copy = appearanceOverviewCopy(locale)
   const pages = useSettingsPagesCopy()
-  const { defaultThemeName, themeName } = useTheme()
-  const ownsArtwork = themeName === defaultThemeName
   const chatTextScale = useStore($chatTextScale)
+  const composerAutopredict = useStore($composerAutopredict)
+  const edgeHoverReveal = useStore($edgeHoverReveal)
   const tipsEnabled = useStore($tipsEnabled)
   const toursEnabled = useStore($toursEnabled)
   const spentTips = useStore($spentTipCount)
-  const artworkChoice = useStore($artworkChoice)
-  const advancedRef = useRef<HTMLDetailsElement>(null)
-  const pendingSetting = useSettingDeepLink('config:appearance')
-  // A deep link to a row this page folds into Advanced must reveal the card
-  // before the shared highlight scrolls to it. Ask the DOM where the row
-  // actually landed instead of keeping a list of every overview row here.
-  useEffect(() => {
-    if (!pendingSetting || !advancedRef.current) {
-      return
-    }
-
-    const target = document.getElementById(settingElementId(pendingSetting))
-
-    if (target && advancedRef.current.contains(target)) {
-      advancedRef.current.open = true
-    }
-  }, [pendingSetting])
+  useSettingDeepLink('config:appearance')
 
   return (
     <SettingsContent>
@@ -102,8 +84,8 @@ export function AppearanceOverview({ advanced, search }: AppearanceOverviewProps
               <span className="portal-section-meta">{forHost(pages.savedHere)}</span>
             </div>
           </div>
-          {/* Color mode, accent and sidebar view as titled rows (HADESK-644); Spacing stays in Window &
-              layout and Advanced › Layout, since it also sizes every other list. */}
+          {/* Color mode, accent and sidebar view as titled rows (HADESK-644); Spacing stays in Layout
+              below, since it also sizes every other list. */}
           <SettingsCard>
             <ColorModeRow />
             <AccentRow />
@@ -113,9 +95,22 @@ export function AppearanceOverview({ advanced, search }: AppearanceOverviewProps
 
         <SettingsGroup meta={forHost(pages.savedHere)} title={copy.reading}>
           <SettingsCard>
-            {/* Simple | Advanced sits on the overview itself: switching modes must never require
-                opening Advanced or finding Window & layout. */}
+            {/* Simple | Advanced sits near the top of the page so switching modes is immediate. */}
             <InterfaceModeSettings includeShellToggle={false} />
+            <ToggleRow
+              checked={edgeHoverReveal}
+              description={t.settings.appearance.edgeHoverRevealDesc}
+              id={settingElementId(ids.edgeHoverReveal)}
+              label={t.settings.appearance.edgeHoverRevealTitle}
+              onChange={setEdgeHoverReveal}
+            />
+            <ToggleRow
+              checked={composerAutopredict}
+              description={t.settings.appearance.composerAutopredictDesc}
+              id={settingElementId(ids.composerAutopredict)}
+              label={t.settings.appearance.composerAutopredictTitle}
+              onChange={setComposerAutopredict}
+            />
             <ListRow
               action={
                 <SegmentedControl
@@ -139,8 +134,7 @@ export function AppearanceOverview({ advanced, search }: AppearanceOverviewProps
               id={settingElementId(ids.language)}
               title={t.language.label}
             />
-            {/* The one tips switch (Advanced repeats neither half): it answers both settings'
-                deep links and keeps the spent-tip reset. */}
+            {/* The one tips switch: it answers both tips and tours deep links and keeps the spent-tip reset. */}
             <div id={settingElementId(ids.tours)}>
               <ToggleRow
                 below={
@@ -163,13 +157,8 @@ export function AppearanceOverview({ advanced, search }: AppearanceOverviewProps
           </SettingsCard>
         </SettingsGroup>
 
-        <SettingsDisclosure
-          description={copy.advancedDescription}
-          ref={advancedRef}
-          title={t.settings.sections.advanced}
-        >
-          {advanced}
-        </SettingsDisclosure>
+        {/* Every remaining appearance row is a sibling group on this page: no disclosure to open. */}
+        {advanced}
       </div>
       )}
     </SettingsContent>

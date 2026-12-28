@@ -116,6 +116,25 @@
   transform: translate(-50%, -50%);
 }
 
+/* Our mark where theirs stood (`donor/components/brand-mark.tsx`): a tile with the space frame cut
+   out of the brand colour, the same as in the sidebar's header. */
+.aec-brand-mark {
+  position: relative;
+  display: block;
+  border-radius: 18%;
+  background: var(--portal-raw-accent, #a63f00);
+}
+
+.aec-brand-mark::after {
+  content: '';
+  position: absolute;
+  inset: 18%;
+  background: #fff;
+  -webkit-mask: url('./aecpilot-mark.svg') center / contain no-repeat;
+  mask: url('./aecpilot-mark.svg') center / contain no-repeat;
+  mask-mode: alpha;
+}
+
 /* Their accent repaints the shell only: buttons, links and focus rings inside a chat stay the blue
    of the skin, so one screen carries two brand colours. A chosen accent paints both. The theme
    writes these variables on <html> itself, hence `!important`. */
@@ -128,6 +147,27 @@
 }
 
 /* The consent card of a narrow chat: long Russian labels go to the next line, not past its edge. */
-[data-slot='device-consent-actions'] {
+[data-slot='device-consent-actions'],
+[data-slot='tool-approval-actions'] {
   flex-wrap: wrap;
+}
+
+[data-slot='tool-approval-why'] [data-slot='button'] {
+  height: auto;
+  text-align: left;
+  white-space: normal;
+}
+
+/* In a narrow column the buttons of an answer squeezed the time of the turn to a half of a sign. */
+[data-slot='aui_turn-duration'] {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* A chat column between two open panels is about 310 px. There the switched-on microphone's
+   waveform (86 px) pushed the row over the "+": the lit button alone says it is recording. */
+@container portal-composer (max-width: 380px) {
+  html:root[data-shell='portal'] [data-portal-composer] .portal-composer-mic .portal-mic-waveform {
+    display: none;
+  }
 }

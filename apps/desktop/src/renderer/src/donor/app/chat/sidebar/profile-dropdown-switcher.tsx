@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/profile-dropdown-switcher.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -26,6 +26,7 @@ import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
 import { hostHas } from '@/lib/host-capabilities'
 import { Loader2 } from '@/lib/icons'
+import { connectionMachineName } from '@/lib/machine-label'
 import { resolveProfileColor } from '@/lib/profile-color'
 import { cn } from '@/lib/utils'
 import {
@@ -118,6 +119,12 @@ export function ProfileSwitcher({ compact = false }: { compact?: boolean }) {
 
   const connections = registry?.connections
   const rowFacts = useMachineRowFactsOf()
+  const activeMachineName = connectionMachineName({
+    connectionId: activeConnectionId,
+    connections,
+    isActiveConnection: true,
+    sources: roster?.sources
+  })
 
   const restGroups = useMemo(
     () =>
@@ -184,7 +191,11 @@ export function ProfileSwitcher({ compact = false }: { compact?: boolean }) {
     })
   }
 
-  const triggerLabel = showAll ? p.allProfiles : active ? profileLabel(active) : p.title
+  const triggerLabel = showAll
+    ? p.allProfiles
+    : active
+      ? profileLabel(active, active.is_default ? activeMachineName : null)
+      : p.title
 
   return (
     <div
@@ -233,7 +244,7 @@ export function ProfileSwitcher({ compact = false }: { compact?: boolean }) {
                 connectionId={profile.is_default ? activeConnectionId : namedConnectionId}
                 isDefault={profile.is_default}
                 key={profile.name}
-                label={profileLabel(profile)}
+                label={profileLabel(profile, profile.is_default ? activeMachineName : null)}
                 launchMenu={browserHost}
                 name={profile.name}
                 unserved={unserved.has(normalizeProfileKey(profile.name))}

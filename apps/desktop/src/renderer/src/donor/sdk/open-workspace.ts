@@ -1,10 +1,12 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/sdk/open-workspace.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import { createElement } from 'react'
+
 import {
   registerPaneCloser,
   removeTreePane,
@@ -51,7 +53,14 @@ export function openPluginWorkspace(id: string, options: PluginWorkspaceOptions)
       uncloseable: options.uncloseable
     },
     id: paneId,
-    render: options.render,
+    render: options.headerVeto
+      ? () =>
+          createElement(
+            'div',
+            { className: 'flex h-full min-h-0 w-full flex-col', 'data-plugin-page': '' },
+            createElement('div', { className: 'relative flex min-h-0 w-full flex-1 flex-col' }, options.render())
+          )
+      : options.render,
     title: options.title ?? key
   })
 

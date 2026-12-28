@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/row-helpers.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -91,17 +91,23 @@ export function botCanonicalSessionId(bot: null | RosterRow | undefined): null |
  *  last_session, and description while keeping the caller's explicit route
  *  fields intact. Single resolver home shared by SimplifiedBotChatRow and
  *  openRosterBot. */
-export function hydrateRosterBot(bot: RosterRow, roster: readonly RosterRow[]): RosterRow {
+export function listedRosterBot(bot: RosterRow, roster: readonly RosterRow[]): RosterRow | undefined {
   const key = botRosterKey(bot)
   const isLocal = !bot.connectionId || bot.connectionId === 'local'
 
-  const matched =
+  return (
     roster.find(row => botRosterKey(row) === key) ??
     (isLocal
       ? roster.find(
           row => (!row.connectionId || row.connectionId === 'local') && !row.remoteSource && row.name === bot.name
         )
       : undefined)
+  )
+}
+
+/** `bot` with what the roster knows of it filled in. */
+export function hydrateRosterBot(bot: RosterRow, roster: readonly RosterRow[]): RosterRow {
+  const matched = listedRosterBot(bot, roster)
 
   if (!matched) {
     return bot

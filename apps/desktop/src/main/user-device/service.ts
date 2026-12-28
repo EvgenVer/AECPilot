@@ -158,7 +158,16 @@ export class UserDeviceService {
     const enabled = Object.keys(this.authority.agents).length > 0
     try {
       const names = enabled ? await this.deps.profileNames() : []
-      await this.deps.declare(userDeviceDeclaration(this.state(), names, this.deps.machine()))
+      const device = userDeviceDeclaration(this.state(), names, this.deps.machine())
+      try {
+        await this.deps.declare(device)
+      } catch (error: unknown) {
+        // A server still on core 1.0 refuses the key it does not know; `off_profiles` it reads.
+        if (!('on_profiles' in device) || !String(error).includes('on_profiles')) throw error
+        const known = { ...device }
+        delete known.on_profiles
+        await this.deps.declare(known)
+      }
     } catch (error: unknown) {
       // A core without this feature refuses the field; its agents simply have no second computer.
       console.warn('aecpilot: this computer was not declared to the core', String(error))

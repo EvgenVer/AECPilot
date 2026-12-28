@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/routing.test.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] the test-side half of the same edit: these expectations PIN a
@@ -145,8 +145,8 @@ describe('alias identity survives the hosted handoff (#89131)', () => {
     ])
 
     expect(aliasIdentityFor(hostedRow)).toBeNull()
-    // Ambiguous: fall back to the source label, not a guessed alias.
-    expect(displayName(hostedRow, null)).toBe('cloud.example.com')
+    // Ambiguous: drop the alias; the dotted hostname label falls back to Hermes.
+    expect(displayName(hostedRow, null)).toBe('AECPilot')
   })
 
   it('never lets the alias row claim its own alias entry', () => {
@@ -173,7 +173,7 @@ describe('alias identity survives the hosted handoff (#89131)', () => {
     indexAliasRoutes([{ connectionId: 'local', mode: 'local', profile: 'rune', targetProfile: 'rune' }])
 
     expect(aliasIdentityFor(hostedRow)).toBeNull()
-    expect(displayName(hostedRow, null)).toBe('cloud.example.com')
+    expect(displayName(hostedRow, null)).toBe('AECPilot')
   })
 })
 
@@ -288,19 +288,6 @@ describe('requestForBot rides the bot’s own source', () => {
       undefined,
       { spawnPriority: 'foreground' }
     )
-  })
-
-  it('fails closed rather than falling back to the ambient request', async () => {
-    // A scoped row whose shell predates requestProfile must NOT silently
-    // execute against whichever gateway happens to be active.
-    const scoped = { connectionId: 'vera', name: 'ops', sourceScoped: true } as RosterRow
-
-    hostMock.requestProfile = undefined as never
-
-    await expect(requestForBot(scoped, 'profiles.list', {})).rejects.toThrow(/Cannot route profiles\.list/)
-    expect(hostMock.request).not.toHaveBeenCalled()
-
-    hostMock.requestProfile = vi.fn()
   })
 
   it('coerces a JSON-RPC rejection into an Error with a string name (#94471)', async () => {

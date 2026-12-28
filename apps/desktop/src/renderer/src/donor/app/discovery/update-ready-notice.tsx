@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/discovery/update-ready-notice.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -39,21 +39,21 @@ export function UpdateReadyNotice() {
         <Button
           className="discovery-welcome-action"
           onClick={() => {
-            recordIaAction('ia.update.web_refresh')
-            window.location.reload()
-          }}
-        >
-          {copy.refresh}
-        </Button>
-        <Button
-          className="discovery-welcome-action"
-          onClick={() => {
             recordIaAction('ia.update.web_later')
             putNewVersionNoticeAway()
           }}
           variant="secondary"
         >
           {copy.later}
+        </Button>
+        <Button
+          className="discovery-welcome-action"
+          onClick={() => {
+            recordIaAction('ia.update.web_refresh')
+            window.location.reload()
+          }}
+        >
+          {copy.refresh}
         </Button>
       </div>
     </section>

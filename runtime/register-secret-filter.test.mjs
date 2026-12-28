@@ -89,6 +89,11 @@ describe("установка в профиль", () => {
       fs.readFileSync(path.join(dir, "plugins", PLUGIN_ID, "shipped-skills.json"), "utf-8"),
     );
     expect(marker.dir).toBe(SKILLS_DIR);
+    // Task T151: the report export finds the shipped documents libraries through this one.
+    const runtime = JSON.parse(
+      fs.readFileSync(path.join(dir, "plugins", PLUGIN_ID, "runtime.json"), "utf-8"),
+    );
+    expect(fs.existsSync(path.join(runtime.bin, "export_report.py"))).toBe(true);
     expect(PLUGIN_FILES).toContain("shipped_skills.py");
   });
 

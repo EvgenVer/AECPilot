@@ -1,11 +1,11 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/panes.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
-import { computed, type ReadableAtom } from 'nanostores'
+import { computed, onStop, type ReadableAtom } from 'nanostores'
 
 import { LAYOUT_KEYS } from '@/lib/layout-persistence'
 import { Codecs } from '@/lib/persisted'
@@ -66,8 +66,15 @@ function memoized<T>(
   let cached = cache.get(id)
 
   if (!cached) {
-    cached = computed($paneStates, states => selector(states[id]))
-    cache.set(id, cached)
+    const store = computed($paneStates, states => selector(states[id]))
+    // Closed session tiles mint fresh pane ids; release them once unsubscribed.
+    onStop(store, () => {
+      if (cache.get(id) === store) {
+        cache.delete(id)
+      }
+    })
+    cache.set(id, store)
+    cached = store
   }
 
   return cached

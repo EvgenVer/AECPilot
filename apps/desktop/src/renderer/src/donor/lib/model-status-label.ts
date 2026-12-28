@@ -1,10 +1,12 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/model-status-label.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import type { ModelOptionsResult } from '@hermes/shared'
+
 /** Which model/provider pair a picker should mark "current". SessionView state
  *  also drives the composer label, so a complete pair there wins over an older
  *  `model.options` response. During initial hydration (or pre-session startup),
@@ -12,7 +14,7 @@
  *  a model is never shown under a different provider. */
 export function currentPickerSelection(
   store: { model: string; provider: string },
-  options?: { model?: string; provider?: string }
+  options?: Pick<ModelOptionsResult, 'model' | 'provider' | 'serving_fallback'>
 ): { model: string; provider: string } {
   const storeSelection = {
     model: String(store.model || ''),
@@ -22,6 +24,19 @@ export function currentPickerSelection(
   const optionsSelection = {
     model: String(options?.model || ''),
     provider: String(options?.provider || '')
+  }
+
+  // The composer can show the model that answered. Only override that exact
+  // pair so a late catalog cannot undo a newer pick on either provider.
+  const served = options?.serving_fallback
+  if (
+    served &&
+    served.model === storeSelection.model &&
+    served.provider === storeSelection.provider &&
+    optionsSelection.model &&
+    optionsSelection.provider
+  ) {
+    return optionsSelection
   }
 
   if (storeSelection.model && storeSelection.provider) {
@@ -45,6 +60,7 @@ export function currentPickerSelection(
 export const PROVIDER_DISPLAY_NAMES: Readonly<Record<string, string>> = {
   anthropic: 'Anthropic Account',
   'claude-code': 'Anthropic OAuth: Required Extra Usage Credits to Use Subscription',
+  'google-ai-ultra': 'Google AI Ultra plan',
   'minimax-oauth': 'MiniMax',
   nous: 'Nous Portal',
   'openai-codex': 'ChatGPT or Codex Subscription',

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/test/reset-worker-state.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -9,6 +9,7 @@ import { promisify } from 'node:util'
 
 import { batch } from 'nanostores'
 
+import { _resetSettledTurnsForTests } from '@/app/session/hooks/use-session-actions/settled-turns'
 import { clearPlaybackSourceCache } from '@/lib/playback-source-cache'
 import { _resetDraftUrlSyncForTests } from '@/store/draft-url-sync'
 
@@ -199,6 +200,7 @@ export function resetSharedDesktopTestCaches(): void {
   MockApiClient.clearMockResponses()
   clearPlaybackSourceCache()
   _resetDraftUrlSyncForTests()
+  _resetSettledTurnsForTests()
 }
 
 export function flushNanostoresBatchQueue(): void {

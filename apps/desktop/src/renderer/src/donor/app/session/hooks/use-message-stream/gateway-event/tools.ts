@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/use-message-stream/gateway-event/tools.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -147,10 +147,47 @@ function noteSkillManage({ event, fromActiveSource, payload }: GatewayEventConte
   }
 }
 
+/** subagent.*: upsert the child's row, and re-sync background processes when one finishes. */
+function handleSubagentEvent({ deps, event, payload, sessionId }: GatewayEventContext): void {
+  const { nativeSubagentSessionsRef, sessionInterrupted } = deps
+
+  // A Stop interrupts the parent TURN, not the children: a delegation can
+  // still be finishing in the background, and its `subagent.complete` is the
+  // only thing that terminalizes the row. Dropping it leaves a permanently
+  // 'running' spinner (#75505). Terminal completions are accepted past the
+  // interrupt; only live progress keeps the guard, so a stopped turn's
+  // late mid-flight frames still can't repaint its stream. upsertSubagent's
+  // retired-id and terminal-status guards make a stale completion a no-op.
+  const acceptWhileInterrupted = isTerminalSubagentCompletion(event.type, payload)
+
+  if (sessionId && payload && (!sessionInterrupted(sessionId) || acceptWhileInterrupted)) {
+    if (!nativeSubagentSessionsRef.current.has(sessionId)) {
+      pruneDelegateFallbackSubagents(sessionId)
+    }
+
+    nativeSubagentSessionsRef.current.add(sessionId)
+    upsertSubagent(
+      sessionId,
+      payload as Record<string, unknown>,
+      // A terminal completion lands even when its row is gone (a waiting
+      // child a roster snapshot omitted, then cancelled): it is the only
+      // word on how that child ended. Retired ids still drop replays.
+      event.type === 'subagent.spawn_requested' || event.type === 'subagent.start' || acceptWhileInterrupted,
+      event.type
+    )
+
+    // A finished subagent may have handed off a running background process
+    // (or had its own background processes reaped at teardown).
+    if (acceptWhileInterrupted) {
+      void refreshBackgroundProcesses(sessionId)
+    }
+  }
+}
+
 /** tool.generating / tool.start / tool.complete / subagent.*. */
 export function handleToolEvent(ctx: GatewayEventContext): boolean {
   const { deps, event, payload, sessionId, isActiveEvent, occurredAt } = ctx
-  const { flushQueuedDeltas, nativeSubagentSessionsRef, sessionInterrupted, updateSessionState, upsertToolCall } = deps
+  const { flushQueuedDeltas, sessionInterrupted, updateSessionState, upsertToolCall } = deps
 
   if (event.type === 'todo.updated') {
     if (sessionId && !sessionInterrupted(sessionId)) {
@@ -258,34 +295,7 @@ export function handleToolEvent(ctx: GatewayEventContext): boolean {
   }
 
   if (SUBAGENT_EVENT_TYPES.has(event.type)) {
-    // A Stop interrupts the parent TURN, not the children: a delegation can
-    // still be finishing in the background, and its `subagent.complete` is the
-    // only thing that terminalizes the row. Dropping it leaves a permanently
-    // 'running' spinner (#75505). Terminal completions are accepted past the
-    // interrupt; only live progress keeps the guard, so a stopped turn's
-    // late mid-flight frames still can't repaint its stream. upsertSubagent's
-    // retired-id and terminal-status guards make a stale completion a no-op.
-    const acceptWhileInterrupted = isTerminalSubagentCompletion(event.type, payload)
-
-    if (sessionId && payload && (!sessionInterrupted(sessionId) || acceptWhileInterrupted)) {
-      if (!nativeSubagentSessionsRef.current.has(sessionId)) {
-        pruneDelegateFallbackSubagents(sessionId)
-      }
-
-      nativeSubagentSessionsRef.current.add(sessionId)
-      upsertSubagent(
-        sessionId,
-        payload as Record<string, unknown>,
-        event.type === 'subagent.spawn_requested' || event.type === 'subagent.start',
-        event.type
-      )
-
-      // A finished subagent may have handed off a running background process
-      // (or had its own background processes reaped at teardown).
-      if (acceptWhileInterrupted) {
-        void refreshBackgroundProcesses(sessionId)
-      }
-    }
+    handleSubagentEvent(ctx)
 
     return true
   }

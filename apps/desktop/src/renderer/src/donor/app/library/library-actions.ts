@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/library/library-actions.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -10,6 +10,7 @@ import type { NavigateFunction } from 'react-router'
 import { type ArtifactRecord, openArtifactRecord } from '@/app/artifacts/artifact-utils'
 import type { IndexedChat } from '@/app/artifacts/item-index-snapshot'
 import { translateNow } from '@/i18n'
+import type { FileOrigin } from '@/lib/local-file'
 import { downloadGatewayFileWithFeedback, isArtifactFilePath } from '@/lib/media'
 import { notifyError } from '@/store/notifications'
 import { setSessionOwnerHint } from '@/store/session'
@@ -61,3 +62,10 @@ export async function downloadItem(item: ArtifactRecord, chat: IndexedChat | und
 /** Open a file item as classic's Library does, through the gateway that owns its chat. */
 export const openFileItem = (item: ArtifactRecord, chat: IndexedChat | undefined): Promise<void> =>
   openArtifactRecord(item, owner(item, chat), translateNow('artifacts.openFailed'))
+
+/** Whether the item's file may be on this computer: by its chat's agent, or what the index read. */
+export const itemOrigin = (item: ArtifactRecord, chat: IndexedChat | undefined): FileOrigin => ({
+  connectionId: chat?.connectionId,
+  onUserDevice: Boolean(item.onUserDevice),
+  sessionId: item.sessionId
+})

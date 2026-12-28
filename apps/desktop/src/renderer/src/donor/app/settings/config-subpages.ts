@@ -5,6 +5,8 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] dropped the browser real-profile subpage — SPEC HX36 (owner decision 2026-11-23)
+ *   [3] the Chat section also lists `display.prompt_suggestions` and `goals.max_turns` (owner
+ *       decision 2026-12-28): their default is ours, so the person must be able to change it
  * (no other edits)
  */
 interface ConfigSubpageDefinition {
@@ -34,7 +36,13 @@ const CONFIG_SUBPAGE_DEFINITIONS: Record<string, ConfigSubpageDefinition[]> = {
     {
       id: 'behavior',
       labelKey: 'chatBehavior',
-      fields: ['display.personality', 'timezone', 'display.show_reasoning']
+      fields: [
+        'display.personality',
+        'timezone',
+        'display.show_reasoning',
+        'display.prompt_suggestions',
+        'goals.max_turns'
+      ]
     },
     { id: 'attachments', labelKey: 'chatAttachments', fields: ['agent.image_input_mode'] }
   ],

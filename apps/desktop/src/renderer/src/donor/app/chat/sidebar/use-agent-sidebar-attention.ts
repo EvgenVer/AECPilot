@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/use-agent-sidebar-attention.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -29,8 +29,8 @@ import {
 import { $cronSessions, $messagingSessions, $unlistedSessionOwnerRows } from '@/store/session'
 import { $sessionDotStateById, type SessionDotState, showsRunningArc } from '@/store/session-dot-state'
 import { $sessionStates, knownOwnerForSession, runtimeSessionOwner } from '@/store/session-states'
-import { $unreadFinishedMarkers } from '@/store/session-unread'
-import { $unreadWriteGuard, UNREAD_WRITE_GUARD_MS } from '@/store/session-unread-remote'
+import { $unreadFinishedMarkers, splitUnreadMarkers } from '@/store/session-unread'
+import { $unreadWriteGuard, guardedUnread } from '@/store/session-unread-remote'
 
 import { agentKey, sessionAgentKey, type SimplifiedAgent, useSimplifiedOwner } from './use-simplified-agents'
 
@@ -42,12 +42,14 @@ export interface AgentSidebarAttention {
 
 type ClaimAttention = (owner: string, attention: AgentSidebarAttention) => void
 
-/** The part of a runtime's state attention reads. */
+/** The part of a runtime's state sidebar attention and ordering read. */
 interface RuntimeSignal {
   storedSessionId: string | null
   needsInput: boolean
   running: boolean
   turnStartedAt: number | null
+  admissionId: string | null
+  sendActivity: number | null
   failed: boolean
   failedSince: number | undefined
 }
@@ -111,7 +113,32 @@ function noteOwner(ownersById: Map<string, Set<string>>, id: string, key: string
   ownersById.set(id, owners)
 }
 
-function runtimeOwnerKey(id: string, storedId: string, sources: SessionAttentionSources): string | undefined {
+export function indexSidebarSessions(rows: SessionInfo[], connectionId: string | null) {
+  const ownersById = new Map<string, Set<string>>()
+  const rowsByOwnerAndId = new Map<string, SessionInfo>()
+
+  for (const row of rows) {
+    const key = sessionAgentKey(row, connectionId)
+
+    for (const id of sessionAliases(row)) {
+      noteOwner(ownersById, id, key)
+      const ownedId = `${key}\u0000${id}`
+
+      // The loaded row wins over any shelf copy or unlisted owner stub.
+      if (!rowsByOwnerAndId.has(ownedId)) {
+        rowsByOwnerAndId.set(ownedId, row)
+      }
+    }
+  }
+
+  return { rows, ownersById, rowsByOwnerAndId }
+}
+
+export function runtimeOwnerKey(
+  id: string,
+  storedId: string,
+  sources: Pick<SessionAttentionSources, 'ownersById' | 'rows'>
+): string | undefined {
   const eventOwner = runtimeSessionOwner(id)
   const candidates = sources.ownersById.get(storedId)
   const owner = eventOwner ?? (candidates && candidates.size > 1 ? undefined : knownOwnerForSession(id, sources.rows))
@@ -145,6 +172,18 @@ function failedTurnAttention(state: ClientSessionState): AgentSidebarAttention |
   return { kind: 'failed', ...(since === undefined ? {} : { since: since * 1000 }) }
 }
 
+function sendActivity(state: ClientSessionState) {
+  // Messaging and project-only rows don't get the optimistic recents touch.
+  // A restored elapsed clock alone is not evidence of a new send.
+  if (typeof state.submittedTurnAt === 'number' && state.submittedTurnAt === state.turnStartedAt) {
+    return state.submittedTurnAt / 1000
+  }
+
+  const start = state.serverTurnStart
+
+  return state.turnLive && start && start.admissionId === state.turnAdmissionId ? start.at : null
+}
+
 function runtimeSignal(state: ClientSessionState): RuntimeSignal {
   const failed = failedTurnAttention(state)
 
@@ -153,6 +192,8 @@ function runtimeSignal(state: ClientSessionState): RuntimeSignal {
     needsInput: state.needsInput,
     running: state.busy || state.turnLive,
     turnStartedAt: state.turnStartedAt,
+    admissionId: state.turnAdmissionId ?? null,
+    sendActivity: sendActivity(state),
     failed: Boolean(failed),
     failedSince: failed?.since
   }
@@ -165,7 +206,7 @@ let signals: Readonly<Record<string, RuntimeSignal>> = {}
 
 // `$sessionStates` is republished on every streamed delta. Attention reads only these edges, so the
 // projection keeps its reference until one moves and the sidebar does not re-render per token.
-const $runtimeSignals = computed($sessionStates, states => {
+export const $runtimeSignals = computed($sessionStates, states => {
   const next: Record<string, RuntimeSignal> = {}
 
   for (const [id, state] of Object.entries(states)) {
@@ -253,7 +294,7 @@ function rowAttention(
   const unambiguous = ids.every(id => sources.ownersById.get(id)?.size === 1)
   const dots = unambiguous ? ids.map(id => sources.dots[id]) : []
   const guard = unambiguous ? unreadGuard.get(row.id) : undefined
-  const unread = guard && Date.now() - guard.at < UNREAD_WRITE_GUARD_MS ? guard.value : row.unread
+  const unread = guardedUnread(row, guard)
 
   if (dots.includes('needs-input')) {
     return { kind: 'input', session: row }
@@ -291,11 +332,15 @@ function collectUnreadAttention(
     }
   }
 
-  // Profile-only legacy markers are attributable only to a single machine.
   for (const [profile, ids] of Object.entries(markers)) {
-    const owners = keysByProfile.get(profile)
+    const { bare, connections } = splitUnreadMarkers(profile, ids)
+    for (const connectionId of connections) {
+      claim(agentSidebarKey({ connectionId, profile }), { kind: 'unread' })
+    }
 
-    if (ids.length && owners?.size === 1 && ids.some(id => !storedIds.has(id))) {
+    // Profile-only legacy markers are attributable only to a single machine.
+    const owners = keysByProfile.get(profile)
+    if (owners?.size === 1 && bare.some(id => !storedIds.has(id))) {
       claim([...owners][0], { kind: 'unread' })
     }
   }
@@ -366,28 +411,7 @@ export function useAgentSidebarAttention(
     }
 
     const rows = [...sessions, ...messaging, ...cron, ...unlisted]
-    const ownersById = new Map<string, Set<string>>()
-
-    for (const row of rows) {
-      for (const id of sessionAliases(row)) {
-        noteOwner(ownersById, id, sessionAgentKey(row, connectionId))
-      }
-    }
-
-    const rowsByOwnerAndId = new Map<string, SessionInfo>()
-
-    for (const row of rows) {
-      const key = sessionAgentKey(row, connectionId)
-
-      for (const id of sessionAliases(row)) {
-        const ownedId = `${key}\u0000${id}`
-
-        // First row wins, exactly as the linear scan this replaces reported it.
-        if (!rowsByOwnerAndId.has(ownedId)) {
-          rowsByOwnerAndId.set(ownedId, row)
-        }
-      }
-    }
+    const { ownersById, rowsByOwnerAndId } = indexSidebarSessions(rows, connectionId)
 
     const claim: ClaimAttention = (key, attention) => {
       for (const agent of agentsByOwner.get(key) ?? []) {

@@ -11,8 +11,8 @@
  *     connected to, and an agent is looked up in it by profile alone;
  *   - the declaration is built by main (`main/user-device/declaration.ts`), not by the window.
  *
- * The donor's own copy stays in the donor zone untouched; `shared/hermes-shared/index.ts` in the
- * renderer exports this file's functions in its place, so the setting row reads our default.
+ * The donor's own copy stays in the donor zone untouched and unused: the setting row and the
+ * consent card are ours (`renderer/src/aec/user-device/`) and read this file.
  */
 
 export type UserDeviceMode = 'always' | 'ask' | 'off'
@@ -41,6 +41,7 @@ export interface UserDeviceDescriptor {
   computer_use?: boolean
   app_version?: string
   off_profiles?: string[]
+  on_profiles?: string[]
   connection_id?: string
 }
 

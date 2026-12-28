@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/pane-shell/tree/renderer/narrow-overlays.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -21,11 +21,13 @@ import { PaneTab, PaneTabLabel, PaneTabStrip } from '@/components/ui/pane-tab'
 import { usePaneTabKeyboard } from '@/components/ui/pane-tab-keyboard'
 import { ContribBoundary, ContribRender } from '@/contrib/react/boundary'
 import { useContributions } from '@/contrib/react/use-contributions'
+import { contributionById } from '@/contrib/registry'
 import type { Contribution } from '@/contrib/types'
 import { ESCAPE_PRIORITY, isTopEscapeLayer, pushEscapeLayer } from '@/lib/escape-layers'
 import { hostHas } from '@/lib/host-capabilities'
 import { $touchPointer } from '@/lib/touch-interaction'
 import { cn } from '@/lib/utils'
+import { $edgeHoverReveal } from '@/store/edge-hover-reveal'
 import { $chatOnboardingSolo } from '@/store/onboarding-intro'
 import { $paneStates } from '@/store/panes'
 import { $userSessionOpenRevision, LAUNCH_USER_SESSION_OPEN } from '@/store/session-open-intent'
@@ -118,13 +120,15 @@ const dismissesOnTapOutside = (portal: boolean) => portal || hostHas('tapOutside
 
 /** A touch screen synthesizes mouse enters on every tap, so in the redesign, where the band's menu
  *  opens the sheet, a tap near the edge would re-open a sheet the user just closed. */
-const revealsOnHover = (portal: boolean, touch: boolean) => !(portal && touch)
+export const revealsOnHover = (portal: boolean, touch: boolean, edgeHoverReveal: boolean) =>
+  edgeHoverReveal && !(portal && touch)
 
 /** Hover-intent strips on each edge that has a collapsed pane. */
 function EdgeStrips({ onEnter, sides }: { onEnter: (side: string) => void; sides: readonly string[] }) {
   return sides.map(side => (
     <div
       className={cn('absolute inset-y-0 z-30 w-1.5', side === 'left' ? 'left-0' : 'right-0')}
+      data-narrow-overlay-edge={side}
       key={side}
       onMouseEnter={() => onEnter(side)}
     />
@@ -137,6 +141,7 @@ export function NarrowOverlays() {
   // scrim that a tap dismisses, the panel starting under the band, sized by its sheet token.
   const portal = usePortalShell()
   const touchPointer = useStore($touchPointer)
+  const edgeHoverReveal = useStore($edgeHoverReveal)
   const narrow = useStore($narrowViewport)
   const solo = useStore($chatOnboardingSolo)
   const tree = useStore($layoutTree)
@@ -308,7 +313,7 @@ export function NarrowOverlays() {
   // reset the overlay to the declared size on every reveal.
   const overlayWidth = revealed
     ? narrowOverlayWidth(
-        { paneFor: id => panes.find(p => p.id === id), paneGone: () => false, overrides: paneStates },
+        { paneFor: id => contributionById(panes, id), paneGone: () => false, overrides: paneStates },
         tree,
         revealed
       )
@@ -378,7 +383,7 @@ export function NarrowOverlays() {
           }}
         />
       )}
-      {revealsOnHover(portal, touchPointer) && (
+      {revealsOnHover(portal, touchPointer, edgeHoverReveal) && (
         <EdgeStrips
           onEnter={side => {
             const first = collapsibles.find(p => sideOf(p) === side)

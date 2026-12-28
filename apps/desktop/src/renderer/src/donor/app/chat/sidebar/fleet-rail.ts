@@ -1,12 +1,13 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/fleet-rail.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import type { DesktopAgentRoster, DesktopConnectionKind, DesktopRegistryConnection } from '@/global'
 import { sortConnectionsForDisplay } from '@/lib/connection-display'
+import { agentDisplayName, qualifiedAgentLabel } from '@/lib/machine-label'
 import { sortByProfileOrder } from '@/lib/profile-order'
 import { machineReachable, type MachineRowFacts } from '@/store/machine-status'
 
@@ -40,6 +41,17 @@ export interface FleetGroup {
 }
 
 export const DEFAULT_PROFILE = 'default'
+
+/** The agent's name on its machine: an untitled default reads as a real machine name ("Spark"),
+ *  else "Hermes", and named profiles keep their profile id. */
+export function fleetAgentName(agent: FleetAgent): string {
+  return agentDisplayName(agent.profile, agent.connectionLabel)
+}
+
+/** The name with its machine, unless the name already IS the machine ("Spark" on Spark). */
+export function fleetAgentLabel(agent: FleetAgent): string {
+  return qualifiedAgentLabel(fleetAgentName(agent), agent.connectionLabel)
+}
 
 export function fleetRouteKey(connectionId: string, profile: string): string {
   return `${connectionId}::${profile}`

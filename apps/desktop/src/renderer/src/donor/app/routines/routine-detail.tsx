@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/routines/routine-detail.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -18,7 +18,14 @@ import { PageBreadcrumb } from '../redesign/page-breadcrumb'
 import { PageHeader } from '../redesign/page-header'
 import { PageCard } from '../redesign/page-section'
 
-import { deliveryTargets, routinePaused, routineSpent, routineStatus, routineTitle } from './routine-model'
+import {
+  deliveryTargets,
+  nextRunIsExternal,
+  routinePaused,
+  routineSpent,
+  routineStatus,
+  routineTitle
+} from './routine-model'
 import { RoutineBanner, StatusChip, useAgentLabel } from './routine-parts'
 import { RoutineRuns } from './routine-runs'
 import { capitalized, describeSchedule, formatMoment } from './routine-schedule'
@@ -168,10 +175,10 @@ function RoutineSummary({ job }: { job: CronJob }) {
       ? capitalized(formatMoment(job.next_run_at, locale), locale)
       : copy.notScheduled
 
-  const facts: [string, string][] = [
+  const facts: [string, string, string?][] = [
     [copy.frequency, describeSchedule(job.schedule, words, job.next_run_at)],
     [copy.lastRan, job.last_run_at ? capitalized(formatMoment(job.last_run_at, locale), locale) : copy.notRunYet],
-    [copy.nextRunLabel, next],
+    [copy.nextRunLabel, next, nextRunIsExternal(job) ? copy.externalSchedulerHint : undefined],
     [copy.sendResultsTo, deliveryLabel(job)]
   ]
 
@@ -187,10 +194,13 @@ function RoutineSummary({ job }: { job: CronJob }) {
         )}
       </div>
       <dl className="routines-summary-facts">
-        {facts.map(([label, value]) => (
-          <div key={label}>
+        {facts.map(([label, value, note], index) => (
+          <div key={index}>
             <dt>{label}</dt>
-            <dd>{value}</dd>
+            <dd>
+              {value}
+              {note && <p className="routines-field-note">{note}</p>}
+            </dd>
           </div>
         ))}
       </dl>

@@ -49,6 +49,10 @@ import { startUiPreferencesSync } from './donor/lib/ui-preferences/sync'
 import { installShellAttribute } from './donor/store/shell-variant'
 import { installSidebarSnapshotBoot } from './donor/store/sidebar-snapshot'
 import { isAuxiliaryWindow } from './donor/store/windows'
+import { showCrashRecoveryNotices } from './donor/store/crash-recovery-notice'
+import { normalizeLocale } from './donor/i18n/languages'
+import { setRuntimeI18nLocale } from './donor/i18n/runtime'
+import { readStoredLocale } from './shared/i18n/config-client'
 // Задача 3E.11 (UR35). Ради побочного эффекта, как у них: модуль подписывается
 // на состав идущих ходов и публикует сводку в главный процесс, чтобы выход
 // посреди хода спрашивал, а не убивал молча.
@@ -252,3 +256,9 @@ createRoot(document.getElementById('root') as HTMLElement).render(
     </ErrorBoundary>
   </StrictMode>
 )
+
+// Say once what the program recovered from: a reloaded window or an abnormal last quit.
+// The provider tells the language to code outside components only after its first render, which is
+// later than this notice: say it here, or the notice comes in English.
+setRuntimeI18nLocale(normalizeLocale(readStoredLocale(window.localStorage)))
+void showCrashRecoveryNotices()

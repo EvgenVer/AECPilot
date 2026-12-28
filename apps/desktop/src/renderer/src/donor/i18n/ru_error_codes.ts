@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ru_error_codes.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -32,7 +32,7 @@ const ruErrorCodes: Partial<ThreadCopy['errorCodes']> = {
     title: 'Не удаётся связаться с локальным сервером моделей',
     body: 'Локальный сервер моделей ещё не работает: возможно, он ещё запускается. Повторите попытку через минуту или переключитесь на другую модель.',
     bodyNoRetry:
-      'Локальный сервер моделей выключен. Запустите его в настольном приложении Hermes или командой `hermes model` в терминале, либо переключитесь на другую модель.'
+      'В настольном приложении Hermes установите среду выполнения, если её нет, или запустите локальный сервер. Также можно выполнить `hermes model` в терминале или выбрать другую модель.'
   },
   agent_init_failed: {
     title: 'Не удалось начать этот чат',

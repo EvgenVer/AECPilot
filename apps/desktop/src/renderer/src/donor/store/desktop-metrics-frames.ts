@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/desktop-metrics-frames.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -333,6 +333,11 @@ export class DesktopFrameMetrics {
       value.epoch === this.journal.epoch && value.consent === this.consent &&
       this.consent !== undefined && !DesktopFrameMetrics.pendingRevocations.has(this.consent) &&
       readKey(this.consent) === '1' ? value : null
+  }
+
+  /** The immutable local permit, not the mutable name of the active profile. */
+  connectionPermit(): string | false {
+    return this.consent && this.isCurrent() && readKey(this.consent) === '1' ? this.consent : false
   }
 
   isCurrent(): boolean {
@@ -835,6 +840,9 @@ export class DesktopFrameMetrics {
     captured = DesktopFrameMetrics.capture(stateKey)
   ): Promise<DesktopFrameRevocation> {
     DesktopFrameMetrics.pendingRevocations.add(captured.consent)
+    // Revoke only this immutable permit immediately, before another window can
+    // refill a purged connection record while the frame lock is busy.
+    writeKey(captured.consent, null)
 
     try {
       return await metricsPhase(() => {

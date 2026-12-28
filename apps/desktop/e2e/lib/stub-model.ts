@@ -25,8 +25,15 @@ export interface StubModel {
   results: string[]
   /** The person's message of every chat request, as the core expanded it (attachments inlined). */
   prompts: string[]
+  /** Requests made beside the chat, without tools: titles, reviews, summaries. */
+  asides: string[]
+  /** Answers such a request; `undefined` leaves the usual «Готово.». */
+  aside?: (request: string) => string | undefined
   /** The parameters of a tool in the last request of a chat; null — the tool was not offered. */
   offered(tool: string): string[] | null
+  /** The provider cannot be reached, as when the network is gone; `online` brings it back. */
+  offline(): Promise<void>
+  online(): Promise<void>
   close(): Promise<void>
 }
 
@@ -42,16 +49,21 @@ export async function startStubModel(): Promise<StubModel> {
     answers: [],
     results: [],
     prompts: [],
+    asides: [],
     offered: (name) => {
       const tool = tools.find((one) => one.function?.name === name)
       return tool ? Object.keys(tool.function?.parameters?.properties ?? {}) : null
     },
-    close: () =>
-      new Promise((resolve) => {
-        server.close(() => resolve())
-        server.closeAllConnections()
-      })
+    offline: () => stop(),
+    online: () => new Promise((resolve) => server.listen(port, '127.0.0.1', resolve)),
+    close: () => stop()
   }
+  let port = 0
+  const stop = (): Promise<void> =>
+    new Promise((resolve) => {
+      server.close(() => resolve())
+      server.closeAllConnections()
+    })
 
   const server = createServer((request, response) => {
     const json = (body: unknown): void => {
@@ -79,6 +91,9 @@ export async function startStubModel(): Promise<StubModel> {
       if (inChat && last?.role === 'tool') stub.results.push(text(last.content))
       if (inChat && last?.role === 'user') stub.prompts.push(text(last.content))
 
+      const aside = inChat ? '' : (body.messages ?? []).map((m) => text(m.content)).join('\n')
+      if (!inChat) stub.asides.push(aside)
+
       const planned = inChat ? stub.plan.shift() : undefined
       const message = planned
         ? {
@@ -96,7 +111,7 @@ export async function startStubModel(): Promise<StubModel> {
         : {
             role: 'assistant',
             content:
-              (inChat ? stub.answers.shift() : undefined) ??
+              (inChat ? stub.answers.shift() : stub.aside?.(aside)) ??
               (last?.role === 'tool' ? `Итог: ${text(last.content).slice(0, 1500)}` : 'Готово.')
           }
       const finish = planned ? 'tool_calls' : 'stop'
@@ -124,7 +139,7 @@ export async function startStubModel(): Promise<StubModel> {
     })
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const { port } = server.address() as AddressInfo
+  port = (server.address() as AddressInfo).port
   stub.configYaml = [
     'model:',
     '  default: stub-model',

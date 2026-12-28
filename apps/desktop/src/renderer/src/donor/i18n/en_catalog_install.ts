@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/en_catalog_install.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -19,7 +19,7 @@ export const enCatalogInstall: CatalogInstallTranslations = {
   showNames: 'show names',
   hideNames: 'hide names',
   skill: name => `skill ${name}`,
-  kind: { plugin: 'plugin', skill: 'skill' },
+  kind: { plugin: 'Plugin', skill: 'Skill' },
   tier: { official: 'official', verified: 'verified', community: 'community' },
   targetProfile: profile => `Installs into your ${profile} profile`,
   sendFailed: 'Could not send your answer. Try again.',

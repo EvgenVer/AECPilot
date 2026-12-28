@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/cron-selected-bot.test.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -128,11 +128,5 @@ describe('resolving the pane\u2019s owner', () => {
     // Nothing to scope cron reads/mutations to, so the pane keeps its
     // fail-closed state rather than guessing.
     expect(resolveRoutineOwner([scoped('default')], null, 'source-a::missing')).toBeNull()
-  })
-
-  it('lets a legacy SDK without focused-owner support use the selection', () => {
-    const roster = [scoped('default')]
-
-    expect(resolveRoutineOwner(roster, null, 'source-a::default')).toBe(roster[0])
   })
 })

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/connectors/connectors-tab.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -26,14 +26,14 @@ import { ConnectorsDirectory } from './connectors-directory'
 import { $abandonedConnects } from './data/account-operations'
 import { claimRouteLink } from './data/deep-link'
 import { useHostedActions } from './data/hosted-actions'
-import { accountsFor, joinLocalServers } from './data/join'
+import { joinLocalServers } from './data/join'
 import { invalidateConnectors } from './data/keys'
-import { useRenameAccount, type WriteOutcome } from './data/mutations'
+import { disconnectConfirmed, readFreshAccounts, useRenameAccount, type WriteOutcome } from './data/mutations'
 import { seedLocalServers, startConnectorPersistence, storeLocalServers } from './data/persist'
 import { prefetchConnectorTools, usePrefetchConnectedTools } from './data/prefetch'
 import { startProviderAppSignIn, useProviderApps } from './data/provider-apps'
 import { useHostedConnectors, usePluginServers } from './data/queries'
-import { asConnectorError } from './data/rpc'
+import { asConnectorError, connectorAccounts, connectorOwner } from './data/rpc'
 import {
   cardKey,
   deriveCards,
@@ -203,26 +203,22 @@ export function ConnectorsTab({
       }
     : undefined
 
-  // The app-level disconnect speaks for every active account the summary names, one after another.
-  const disconnectApp = async (card: ConnectorCardModel): Promise<WriteOutcome> => {
-    const accounts = accountsFor(hosted.accounts, card.slug)
-
-    if (accounts.length === 0) {
-      return {
-        error: asConnectorError(new Error(copy.page.disconnectNoAccount)),
-        ok: false
-      }
+  // Every removal, one account or the whole app, signs out exactly the accounts the user confirmed, checked
+  // against a fresh read on each try: a retry neither resends one already gone nor reaches one added since.
+  // The read and every sign-out go to the machine the click happened on, even if the window moves mid-way.
+  const removeConfirmed = (card: ConnectorCardModel, connectionIds: readonly string[]): Promise<WriteOutcome> => {
+    if (connectionIds.length === 0) {
+      return Promise.resolve({ error: asConnectorError(new Error(copy.page.disconnectNoAccount)), ok: false })
     }
 
-    for (const account of accounts) {
-      const outcome = await remover.disconnect(account.connection_id)
+    const owner = connectorOwner(profile)
 
-      if (!outcome.ok) {
-        return outcome
-      }
-    }
-
-    return { ok: true }
+    return disconnectConfirmed(
+      card.slug,
+      connectionIds,
+      () => readFreshAccounts(profile, () => connectorAccounts(owner)),
+      connectionId => remover.disconnect(connectionId, owner)
+    )
   }
 
   const { pathname, search } = useLocation()
@@ -299,13 +295,13 @@ export function ConnectorsTab({
           onConnect={(card, alias) =>
             connectAccount(card, false, alias === undefined ? undefined : { alias })
           }
-          onDisconnectApp={disconnectApp}
+          onDisconnectApp={removeConfirmed}
           onGiveUp={opId => void write(connector.giveUp(opId))}
           onOpenCard={card => setOpenKey(cardKey(card))}
           onOpenPlugins={openPluginSettings}
           onPrefetch={card => prefetchConnectorTools(profile, card)}
           onReconnect={(card, account) => void startConnect(card, true, account)}
-          onRemoveAccount={(_, account) => remover.disconnect(account.connection_id)}
+          onRemoveAccount={(card, account) => removeConfirmed(card, [account.connection_id])}
           onRemoveLocalServer={setRemoveServer}
           onRenameAccount={renamer.rename}
           onRenameOpened={renameOpened}

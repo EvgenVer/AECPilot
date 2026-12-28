@@ -88,18 +88,26 @@ export const DENIED_REST_ROUTES: readonly { method: string; path: string }[] = [
   { method: 'POST', path: '/api/hermes/update' },
   // Core 1.0 (task T122). Their Stable / Canary / Main build channel — ours is our own (HX4).
   { method: 'POST', path: '/api/hermes/update/channel' },
-  // A warm Hermes Cloud machine handed to its owner (HX3).
-  { method: 'POST', path: '/api/pool/claim' },
   // The desktop half of a plugin for THEIR window's loader (HX5), like `install_desktop`.
   { method: 'POST', path: '/api/desktop-plugins/adopt' },
   // Moving services of older Hermes installs into the gateway — not ours to migrate.
   { method: 'POST', path: '/api/gateway/migrate/backends/apply' },
-  { method: 'POST', path: '/api/gateway/migrate/backends/restore' }
+  { method: 'POST', path: '/api/gateway/migrate/backends/restore' },
+  // Core 1.1 (task T146). Moving agents to Hermes Cloud (HX3): the archive holds profile keys.
+  { method: 'POST', path: '/api/ops/transfer/pack' },
+  { method: 'POST', path: '/api/ops/transfer/pack/discard' },
+  { method: 'POST', path: '/api/ops/transfer/profiles' },
+  { method: 'POST', path: '/api/ops/transfer/profiles/undo' },
+  // Feature tests of their window, tied to usage statistics for Nous (HX31).
+  { method: 'POST', path: '/api/webapp/experiments/evaluate' }
 ]
 
 /** Route prefixes the renderer may never reach, any method (core 1.0, task T122):
- *  `/api/cloud/` — Hermes Cloud machines and agents (HX3); the routes carry an agent id. */
-export const DENIED_REST_PREFIXES: readonly string[] = ['/api/cloud/']
+ *  `/api/cloud/` — Hermes Cloud machines and agents (HX3); the routes carry an agent id;
+ *  `/api/gateway-connections` — the core's own list of machines: since 1.1 a row with
+ *  `agentExec` gives the agent a terminal there past our device consent (HX41, review T146).
+ *  Our connections are kept by the main process, and the window never asks for these. */
+export const DENIED_REST_PREFIXES: readonly string[] = ['/api/cloud/', '/api/gateway-connections']
 
 /** Routes denied while the core runs on this machine (full review 2026-12-02, H1): the core's
  *  file writes and deletes know nothing of our project and source fences. The donor calls them
@@ -178,6 +186,14 @@ export function canonicalRoute(path: string): string {
     return value
   })
   return '/' + decoded.join('/')
+}
+
+/** The report a call asks the core to export: the core writes the new files BESIDE it and knows
+ *  nothing of our sources, which are read-only (UR80, review T146). `null` — another call. */
+export function exportedReportPath(method: string, path: string, body: unknown): string | null {
+  if (method !== 'POST' || canonicalRoute(path) !== '/api/fs/export-report') return null
+  const report = (body as { path?: unknown } | null)?.path
+  return typeof report === 'string' ? report : ''
 }
 
 export function classifyEnvWrite(

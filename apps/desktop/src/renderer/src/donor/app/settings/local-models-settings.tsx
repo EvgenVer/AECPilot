@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/local-models-settings.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -100,12 +100,11 @@ function ScopedLocalModelsSettings({ header }: LocalModelsSettingsProps): ReactE
 
   const lastError = jobs.find(j => j.status === 'error')
 
-  // Until something is servable (runtime + at least one model), the pane
-  // leads with the quickstart hero. A running quickstart pins this view so
-  // its progress has a home even after a remount.
+  // Keep an active Quickstart visible across remounts. After a bundle upgrade
+  // a staged model may need only Install runtime, never a new recommendation.
   const qJob = runningQuickstart ?? null
 
-  const needsSetup = !status.runtime_installed || status.models.length === 0
+  const needsSetup = status.models.length === 0
   // The setup hero is reserved for an automatic recommendation. A
   // spilled model remains visible below, but setup must not silently choose it.
   const heroModel = catalog.find(c => c.recommended && c.fits) ?? null

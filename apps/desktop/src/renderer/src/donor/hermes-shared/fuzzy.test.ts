@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/shared/src/fuzzy.test.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -39,13 +39,6 @@ describe('fuzzyScore', () => {
     const scattered = fuzzyScore('snorkel-online-nnet', 'sonnet')!.score
 
     expect(exact).toBeGreaterThan(prefix)
-    expect(prefix).toBeGreaterThan(scattered)
-  })
-
-  it('ranks a prefix match above a scattered subsequence', () => {
-    const prefix = fuzzyScore('gpt-4o-mini', 'gpt')!.score
-    const scattered = fuzzyScore('a-g-p-t', 'gpt')!.score
-
     expect(prefix).toBeGreaterThan(scattered)
   })
 })

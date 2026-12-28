@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/types_model_menu.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -31,11 +31,15 @@ export interface ModelMenuTranslations {
   allowanceRemaining: (percent: string) => string
   modelShares: string
   usageUnavailable: string
+  usageLastKnown: (percent: number, ago: string) => string
   usageLeft: (percent: number, time: null | string) => string
   poolAccounts: (count: number) => string
   poolLimited: (limited: number, total: number) => string
   poolAccount: (number: number) => string
   poolUnknown: string
+  sessionExpired: string
+  sessionExpiredDetail: string
+  signInExpired: (provider: string) => string
   poolUnavailable: string
   usageTip: (provider: string) => string
   usageWindow: (label: string, percent: number, time: null | string) => string

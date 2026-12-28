@@ -1,12 +1,13 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/agent-settings/overview.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] the core's ready-made personality is named in the window's language
  *   [3] the "Website logins" row is dropped: its page is their vault (SPEC HX24) and the
  *       real-profile sign-in (SPEC HX36)
+ *   [3] the agent's access to this computer is ours: three modes, Off by default (UR73, 0031)
  * (no other edits)
  */
 import { aecPersonalityLabel } from '../../../aec/personalities/labels'
@@ -76,6 +77,7 @@ import { agentOverviewQueries } from './overview-queries'
 import { useAgentSettingsEditorCopy } from './settings-copy'
 import { agentCapabilityCounts } from './settings-counts'
 import { agentConnectionsHref, agentSettingsFullHref } from './settings-routes'
+import { useAgentUserDevice, UserDeviceSwitch } from '../../../aec/user-device/UserDeviceSetting'
 
 interface AgentOverviewProps {
   onClose: () => void
@@ -395,6 +397,7 @@ export function AgentOverview({ onClose, onOpenChat, owner, profile }: AgentOver
           })}
           {/* EDIT [3]: the "Website logins" row — their vault (SPEC HX24) and real-profile
               sign-in (SPEC HX36), the only things its page holds. */}
+          <ThisComputerRow owner={owner} />
         </Section>
 
         <Section title={copy.howItWorksOnItsOwn}>
@@ -537,6 +540,22 @@ export function AgentScreenRow({ onOpened, owner }: { onOpened: () => void; owne
   )
 }
 
+/** Whether this agent, on another machine, may run commands and use apps on this one: a switch right on
+ *  the Overview (the same setting as Safety ▸ This computer). Nothing for an agent on this computer. */
+function ThisComputerRow({ owner }: { owner: AgentRouteOwner }) {
+  const { t } = useI18n()
+  const copy = t.settings.gateway.userDevice
+  const device = useAgentUserDevice(owner)
+
+  return device ? (
+    <OverviewRow
+      control={<UserDeviceSwitch device={device} label={copy.section} />}
+      description={device.notAsked ? copy.notAsked : device.describe(copy.overviewDescription)}
+      title={copy.section}
+    />
+  ) : null
+}
+
 function Section({ alert, title, children }: { alert?: boolean; title: string; children: ReactNode }) {
   return (
     <PageSection className="agent-overview-section" role={alert ? 'alert' : undefined} title={title}>
@@ -547,6 +566,8 @@ function Section({ alert, title, children }: { alert?: boolean; title: string; c
 
 interface OverviewRowProps {
   title: string
+  /** A control the row holds itself (a switch): the row is then not a button. */
+  control?: ReactNode
   description?: string
   /** The machine is offline: the row is its label alone and opens nothing. */
   offline?: boolean
@@ -566,6 +587,7 @@ interface OverviewRowProps {
  *  open (machine offline, or its value failed to load) is a plain row: a Retry button cannot sit
  *  inside the row's own button. */
 function OverviewRow({
+  control,
   description,
   offline,
   onClick,
@@ -599,6 +621,7 @@ function OverviewRow({
         data-two-line={secondLine ? '' : undefined}
       >
         {text}
+        {control}
         {!offline && onRetry && (
           <>
             <span className="agent-overview-row-value">{copy.couldNotLoad}</span>

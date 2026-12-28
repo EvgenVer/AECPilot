@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/model-picker.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -25,8 +25,16 @@ import { useStore } from '@nanostores/react'
 import { useQuery } from '@tanstack/react-query'
 import { type ReactElement, useMemo, useRef, useState } from 'react'
 
+import { ExpiredProviderLabel, splitExpiredProviders } from '@/components/expired-provider'
 import { useI18n } from '@/i18n'
-import { catalogProviderMatches, modelOptionsQueryKey, requestModelOptions } from '@/lib/model-options'
+import {
+  catalogProviderMatches,
+  compareCatalogProviders,
+  findCatalogProvider,
+  modelOptionsQueryKey,
+  modelSetupOwner,
+  requestModelOptions
+} from '@/lib/model-options'
 import { currentPickerSelection } from '@/lib/model-status-label'
 import { accountResetMs, formatReset, modelResetMs } from '@/lib/provider-limit'
 import { foldIncludes, normalize } from '@/lib/text'
@@ -41,21 +49,22 @@ import {
   useLocalModelsStatus,
   useLocalRuntimeJobs
 } from '@/store/local-runtime-jobs'
+import { $showModelPricing } from '@/store/model-pricing'
 import type { LocalModelLoadProgress, LocalRuntimeJob } from '@/types/hermes'
 
 import type { HermesGateway } from '../hermes'
-import { startManualOnboarding } from '../store/onboarding'
+import { startManualOnboarding, startManualProviderOAuth } from '../store/onboarding'
 
 import { InlineNotice } from './notifications'
 import { ProviderStatusChip } from './provider-status-chip'
 import { PersistentUsageHeading } from './provider-usage-heading'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './ui/command'
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from './ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog'
 import { HighlightMatches } from './ui/highlight-matches'
 import { Skeleton } from './ui/skeleton'
-import { hasPersistentUsage, usePickerUsage } from './use-picker-usage'
+import { hasPersistentUsage, useAccountUsageCatchUp, usePickerUsage } from './use-picker-usage'
 
 interface ModelPickerDialogProps {
   open: boolean
@@ -78,6 +87,25 @@ interface ModelPickerDialogProps {
    * underneath and blocks pointer events.
    */
   contentClassName?: string
+}
+
+/** Enter with no query keeps the current model. Rows sort Nous-first, then by name, so the top
+ *  row is often not the current one: the highlight starts on the current row and follows the
+ *  user (or a search) once they move it. Resets when the dialog closes. */
+function useCurrentRowHighlight(
+  open: boolean,
+  providers: readonly ModelOptionProvider[],
+  current: { model: string; provider: string }
+): [string, (value: string) => void] {
+  const [moved, setMoved] = useState<null | string>(null)
+
+  if (!open && moved !== null) {
+    setMoved(null)
+  }
+
+  const row = findCatalogProvider(providers, current.provider)
+
+  return [moved ?? (row ? `${row.slug}:${current.model}` : ''), setMoved]
 }
 
 export function ModelPickerDialog({
@@ -110,9 +138,11 @@ export function ModelPickerDialog({
 
   const modelOptions = useQuery({
     queryKey: modelOptionsQueryKey(profile, sessionId, ownerConnectionId),
-    queryFn: () => requestModelOptions({ gateway: gw, profile, request, sessionId }),
+    queryFn: catalog => requestModelOptions({ catalog, gateway: gw, profile, request, sessionId }),
     enabled: open
   })
+
+  useAccountUsageCatchUp(modelOptions.data?.providers, modelOptions.refetch, open)
 
   // Live load state for the managed local server: which model is loading
   // into memory right now, with a REAL percent (per-tensor callback relayed
@@ -176,6 +206,11 @@ export function ModelPickerDialog({
 
   const loading = modelOptions.isPending && !modelOptions.data
 
+  const [highlight, setHighlight] = useCurrentRowHighlight(open, providers, {
+    model: optionsModel || currentModel,
+    provider: optionsProvider || currentProvider
+  })
+
   const error = modelOptions.error
     ? modelOptions.error instanceof Error
       ? modelOptions.error.message
@@ -196,13 +231,16 @@ export function ModelPickerDialog({
   // Reuses the entire onboarding flow (OAuth rows, API-key form, device-code,
   // model-confirm) instead of duplicating provider UI here. Closes the picker
   // so the onboarding overlay isn't rendered underneath it.
-  const addProvider = () => {
-    const ownerProfile = setupProfile ?? profile
+  const openProviderSetup = (slug?: string) => {
+    const target = modelSetupOwner(ownerConnectionId, profile, setupProfile)
+    const scope = ownerConnectionId === undefined ? target.profile : target
 
-    startManualOnboarding(
-      undefined,
-      ownerConnectionId !== undefined ? { connectionId: ownerConnectionId, profile: ownerProfile } : ownerProfile
-    )
+    if (slug === undefined) {
+      startManualOnboarding(undefined, scope)
+    } else {
+      startManualProviderOAuth(slug, scope)
+    }
+
     onOpenChange(false)
   }
 
@@ -226,7 +264,12 @@ export function ModelPickerDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <Command className="rounded-none bg-card" shouldFilter={false}>
+        <Command
+          className="rounded-none bg-card"
+          onValueChange={setHighlight}
+          shouldFilter={false}
+          value={highlight}
+        >
           <CommandInput
             autoFocus
             onValueChange={setSearch}
@@ -244,6 +287,7 @@ export function ModelPickerDialog({
               loading={loading}
               loadingModels={loadingModels}
               offerCustom={slugEntry}
+              onReauth={openProviderSetup}
               onSelectCustomModel={selectCustomModel}
               onSelectModel={selectModel}
               owner={owner}
@@ -257,7 +301,7 @@ export function ModelPickerDialog({
           <Button className="mr-auto" onClick={enterSlug} variant="ghost">
             {copy.addCustomModelAction}
           </Button>
-          <Button onClick={addProvider} variant="ghost">
+          <Button onClick={() => openProviderSetup()} variant="ghost">
             {copy.addProvider}
           </Button>
           <Button onClick={() => onOpenChange(false)} variant="outline">
@@ -278,6 +322,7 @@ function ModelResults({
   currentProvider,
   downloads,
   loadingModels,
+  onReauth,
   onSelectModel,
   onSelectCustomModel,
   offerCustom,
@@ -291,6 +336,7 @@ function ModelResults({
   currentProvider: string
   downloads: { jobId: string; target: string }[]
   loadingModels: Record<string, LocalModelLoadProgress>
+  onReauth: (provider: string) => void
   onSelectModel: (provider: ModelOptionProvider, model: string) => void
   onSelectCustomModel: (provider: ModelOptionProvider, model: string) => void
   /** Offer the typed id as a custom model even while catalog rows match. */
@@ -299,6 +345,8 @@ function ModelResults({
 }): ReactElement {
   const { t } = useI18n()
   const copy = t.modelPicker
+  // Per-million-token prices are opt-in chrome; the usage-window multiplier/Free chip is not.
+  const showPricing = useStore($showModelPricing)
 
   if (loading) {
     return <LoadingResults />
@@ -341,9 +389,15 @@ function ModelResults({
   // mid-session.
   const localModelsShown = localModelsSelectable()
 
-  const configured = providers.filter(
-    p => (p.models ?? []).length > 0 && (localModelsShown || p.slug !== LOCAL_PROVIDER_SLUG)
-  )
+  const { available, expired } = splitExpiredProviders(providers, q)
+  const configured = available
+    .filter(p => (p.models ?? []).length > 0 && (localModelsShown || p.slug !== LOCAL_PROVIDER_SLUG))
+    // The current provider stays on top (its row is where Enter lands); then Nous, then by name.
+    .sort(
+      (a, b) =>
+        Number(catalogProviderMatches(b, currentProvider)) - Number(catalogProviderMatches(a, currentProvider)) ||
+        compareCatalogProviders(a, b)
+    )
 
   // In-flight local downloads render as disabled progress rows: inside the
   // Local group when it exists, else as their own group (first download —
@@ -359,7 +413,8 @@ function ModelResults({
     downloads: provider.slug === LOCAL_PROVIDER_SLUG ? visibleDownloads : []
   }))
 
-  const hasMatches = groups.some(g => g.models.length > 0 || g.downloads.length > 0)
+  const hasGroups = groups.some(g => g.models.length > 0 || g.downloads.length > 0)
+  const hasMatches = expired.length > 0 || hasGroups
 
   // A typed id nothing lists: one row per configured provider, current
   // provider first, so the slug is one Enter away and remembered afterwards.
@@ -376,6 +431,12 @@ function ModelResults({
 
   return (
     <>
+      {expired.map(provider => (
+        <CommandItem key={provider.slug} onSelect={() => onReauth(provider.slug)} value={`reauth:${provider.slug}`}>
+          <ExpiredProviderLabel provider={provider} />
+        </CommandItem>
+      ))}
+      {expired.length > 0 && (hasGroups || customProviders.length > 0) && <CommandSeparator alwaysRender className="mx-0 my-1" />}
       {groups.map(({ provider, models, downloads: groupDownloads }) => {
         if (models.length === 0 && groupDownloads.length === 0) {
           return null
@@ -441,15 +502,16 @@ function ModelResults({
                   {t.shell.modelMenu.modelResets(resetLabel)}
                 </Badge>
               )}
+              {showPricing && !(provider.plan_usage?.kind === 'usage_window' && price?.free) ? (
+                <ModelPrice isCurrent={isCurrent} price={price} />
+              ) : null}
               {provider.plan_usage?.kind === 'usage_window' ? (
                 <UsageMultiplierChip
                   basis={providerUsageBasis(provider)}
                   chip={usageChip(provider, model)}
                   isCurrent={isCurrent}
                 />
-              ) : (
-                <ModelPrice isCurrent={isCurrent} price={price} />
-              )}
+              ) : null}
             </CommandItem>
           )
         }

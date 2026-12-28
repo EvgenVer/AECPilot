@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/simplified-session-model.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -13,13 +13,14 @@ import { sessionOwnerKey } from './simplified-session-identity'
 
 export function ambiguousSessionIds(
   rows: readonly SessionInfo[],
-  ambient = ambientOwnerConnectionId()
+  ambient = ambientOwnerConnectionId(),
+  installIdOf?: (connectionId: string) => string | undefined
 ): Set<string> {
   const seen = new Map<string, string>()
   const ambiguous = new Set<string>()
 
   for (const row of rows) {
-    const ownerKey = sessionOwnerKey(row, row.id, ambient)
+    const ownerKey = sessionOwnerKey(row, row.id, ambient, installIdOf)
 
     if (seen.has(row.id) && seen.get(row.id) !== ownerKey) {
       ambiguous.add(row.id)
@@ -37,9 +38,11 @@ export function simplifiedPins(
   pinIds: readonly string[],
   pending: ReadonlySet<string>,
   pinOverride?: (row: SessionInfo) => boolean | undefined,
-  ambient = ambientOwnerConnectionId()
+  ambient = ambientOwnerConnectionId(),
+  installIdOf?: (connectionId: string) => string | undefined,
+  pendingApplies?: (row: SessionInfo) => boolean
 ) {
-  const ambiguous = ambiguousSessionIds(rows, ambient)
+  const ambiguous = ambiguousSessionIds(rows, ambient, installIdOf)
   // Rank/containment in one pass: a pin drag re-sorts every row, so an indexOf per row is O(S × P).
   const rankById = new Map<string, number>()
 
@@ -57,15 +60,20 @@ export function simplifiedPins(
         return override
       }
 
-      const local = rankById.has(sessionPinId(row)) && !ambiguous.has(row.id)
+      const pinId = sessionPinId(row)
+      const local = rankById.has(pinId) && !ambiguous.has(row.id)
+      const isPending = pendingApplies
+        ? pendingApplies(row)
+        : pending.has(row.id) || pending.has(pinId)
 
-      if (pending.has(row.id) || pending.has(sessionPinId(row))) {
-        return local
+      if (isPending) {
+        // When the caller scoped `pendingApplies` to this row's own gateway/profile,
+        // the local pin set is authoritative even when another machine holds a same-ID twin.
+        return pendingApplies ? rankById.has(pinId) : local
       }
 
       return row.pinned === true || (row.pinned === undefined && local)
     })
-    // `pinIds.length` is the sentinel that keeps every unpinned row after every pinned one.
     .sort(
       (a, b) =>
         (rankById.get(sessionPinId(a)) ?? pinIds.length) - (rankById.get(sessionPinId(b)) ?? pinIds.length)

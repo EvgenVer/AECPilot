@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/gateway-settings.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in the gateway URL placeholder → ours (SPEC C12)
@@ -13,13 +13,14 @@
  *   [3] the registry of several saved machines is not offered (our bridge has no
  *       `connections`), so what the page hangs inside it — «This computer» and the
  *       diagnostics — is put on the page directly
+ *   [3] the agent's access to this computer is ours: three modes, Off by default (UR73, 0031)
  * (no other edits)
  */
 import { isGatewayReauthRequired } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
 import { useEffect, useRef, useState } from 'react'
 
-import { AgentUserDeviceSetting } from '@/app/agent-settings/user-device-setting'
+import { AgentUserDeviceSetting } from '../../../aec/user-device/UserDeviceSetting'
 import { RemoteSetupFields } from '@/components/remote-setup/fields'
 import { useRemoteSetup } from '@/components/remote-setup/use-remote-setup'
 import { Button } from '@/components/ui/button'
@@ -109,15 +110,18 @@ const EMPTY_STATE: GatewaySettingsState = {
 }
 
 export function normalizeGatewaySettingsState(
-  config: Partial<GatewaySettingsState> | null | undefined
+  config: Partial<GatewaySettingsState> | null | undefined,
+  remoteOnly = false
 ): GatewaySettingsState {
-  if (!config || typeof config !== 'object') {
-    return { ...EMPTY_STATE }
+  const entries = config && typeof config === 'object' ? Object.entries(config) : []
+  const defined = Object.fromEntries(entries.filter(([, value]) => value != null))
+  const state = { ...EMPTY_STATE, ...defined }
+
+  if (remoteOnly && state.mode === 'local') {
+    state.mode = 'cloud'
   }
 
-  const defined = Object.fromEntries(Object.entries(config).filter(([, value]) => value != null))
-
-  return { ...EMPTY_STATE, ...defined }
+  return state
 }
 
 export function savedCloudConnectionUrl(config: Pick<GatewaySettingsState, 'mode' | 'remoteUrl'>): string {
@@ -326,15 +330,19 @@ function GatewayConnectionSettings({ embedded, standalone }: { embedded: boolean
   // flip) stood here — SPEC HX20: we always encrypt (C10).
 
   const acceptSavedConfig = (config: GatewaySettingsState): void => {
-    const normalized = normalizeGatewaySettingsState(config)
+    const normalized = normalizeGatewaySettingsState(config, window.hermesDesktop?.remoteOnlyBackend)
+
+    // A saved sign-in can still hold the token of the gateway saved before it, and an env-owned remote
+    // takes its token from the environment: neither is a token for this address.
+    const ownsToken = normalized.remoteAuthMode === 'token' && !normalized.envOverride
 
     setState(normalized)
     remote.reset({
       url: normalized.remoteUrl,
       authMode: normalized.remoteAuthMode,
       oauthConnected: normalized.remoteOauthConnected,
-      tokenSet: normalized.remoteTokenSet,
-      tokenPreview: normalized.remoteTokenPreview
+      tokenSet: ownsToken && normalized.remoteTokenSet,
+      tokenPreview: ownsToken ? normalized.remoteTokenPreview : null
     })
   }
 
@@ -1016,7 +1024,6 @@ function GatewayPageTail({ standalone }: GatewayPageTailProps) {
             <ManagedUpdatesSection />
           </>
         }
-        advancedCount={2}
         afterMachines={
           <>
             <ThisComputerSection />

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/thread/timeline-position.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -35,7 +35,8 @@ export function createTimelinePositionReader(viewport: HTMLElement, indexes: Rea
         prompts = null
       }
     },
-    read(leadingIndex = -1): number {
+    /** Select the tick at *viewportTop* (the viewport's upper edge), read live when omitted. */
+    read(viewportTop = viewport.getBoundingClientRect().top, leadingIndex = -1): number {
       if (prompts === null) {
         prompts = []
 
@@ -58,7 +59,7 @@ export function createTimelinePositionReader(viewport: HTMLElement, indexes: Rea
         return Math.max(0, leadingIndex)
       }
 
-      const top = viewport.getBoundingClientRect().top + 8
+      const top = viewportTop + 8
       let before = 0
       let after = prompts.length
 

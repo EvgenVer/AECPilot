@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/notifications.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -319,7 +319,7 @@ function NotificationItem({ notification, stack }: { notification: AppNotificati
         <AlertDescription className="col-start-auto">
           <p className="m-0 wrap-break-word">{renderMessage(notification.message, accent)}</p>
           {notification.meta && <p className="m-0 text-xs text-muted-foreground tabular-nums">{notification.meta}</p>}
-          {hasDetail && <NotificationDetail detail={notification.detail || ''} />}
+          {hasDetail && <NotificationDetail detail={notification.detail || ''} open={notification.detailOpen} />}
           {(notification.action || notification.secondaryAction) && (
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {notification.action && (
@@ -375,12 +375,12 @@ function NotificationItem({ notification, stack }: { notification: AppNotificati
   )
 }
 
-function NotificationDetail({ detail }: { detail: string }) {
+function NotificationDetail({ detail, open }: { detail: string; open?: boolean }) {
   const { t } = useI18n()
   const copy = t.notifications
 
   return (
-    <details className="mt-2 text-xs text-muted-foreground">
+    <details className="mt-2 text-xs text-muted-foreground" open={open}>
       <summary className="select-none font-medium text-muted-foreground hover:text-foreground">{copy.details}</summary>
       <div className="mt-1 rounded-md bg-background/65 p-2">
         <pre

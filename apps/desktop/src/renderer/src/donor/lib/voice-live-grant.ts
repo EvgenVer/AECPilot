@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/voice-live-grant.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -74,6 +74,7 @@ export async function mintLiveGrant<T extends Record<string, unknown>>(
     body: { ...body, engine },
     method: 'POST',
     path: '/api/audio/voice-live/session',
+    // Above the backend's whole-start budget (speech/voice/live_auth.py STARTUP_BUDGET_S, 40 s).
     timeoutMs: 45_000
   })
 

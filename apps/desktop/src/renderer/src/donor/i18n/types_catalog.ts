@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/types_catalog.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -100,6 +100,26 @@ export interface CatalogTranslations {
     pitchFollowUp: string
     submit: string
     docs: string
+  }
+  provider: {
+    review: (action: string) => string
+    confirm: (action: string) => string
+    actions: Record<'install' | 'update' | 'uninstall', string>
+    managed: string
+    loading: string
+    empty: string
+    signIn: string
+    unavailable: string
+    incomplete: string
+    changed: string
+    unknown: string
+    recover: string
+    setup: string
+    more: (source: string) => string
+    scanVerdict: string
+    verdicts: Record<'safe' | 'caution' | 'dangerous' | 'unknown', string>
+    preview: string
+    status: Record<'not_installed' | 'installed' | 'removed' | 'unmanaged_local' | 'pending' | 'unavailable' | 'unknown' | 'completed' | 'failed', string>
   }
   toolsets: {
     mostUsed: string

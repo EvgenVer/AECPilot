@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/group-test-utils.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -112,6 +112,9 @@ export interface RpcCall {
 }
 
 export interface GatewayOptions {
+  /** Profiles `profiles.list` reports besides `default`: the room mirror
+   *  only lives on a gateway hosting one of the room's members. */
+  hostedProfiles?: string[]
   /** Per profile: report inflight/running on its first N `session.resume`s. */
   busyResumes?: Record<string, number>
   /** Per profile: carry `pending_approval` on its first `until` resumes. */
@@ -175,8 +178,12 @@ export interface ScriptedGateway {
   uiMetaRevisions: Record<string, number>
 }
 
+/** The member names the room suites seat; a real gateway lists each profile
+ *  it serves, and the mirror is scoped by that list (group-chat-scope.ts). */
+const SCRIPTED_GATEWAY_PROFILES = ['research', 'builder', 'reviewer', 'alpha', 'beta', 'gamma', 'impl', 'ops', 'helper', 'renamed', 'a', 'b']
+
 export function createGroupGateway(options: GatewayOptions = {}): ScriptedGateway {
-  const { turn = () => '(pass)' } = options
+  const { hostedProfiles = SCRIPTED_GATEWAY_PROFILES, turn = () => '(pass)' } = options
   const sessions = new Map<string, ScriptedSession>()
   const runtimeToStored = new Map<string, string>()
   const titleToStored = new Map<string, string>()
@@ -259,7 +266,10 @@ export function createGroupGateway(options: GatewayOptions = {}): ScriptedGatewa
 
     if (method === 'profiles.list') {
       return {
-        profiles: [{ name: 'default', ui_meta: { ...uiMeta }, ui_meta_revisions: { ...uiMetaRevisions } }]
+        profiles: [
+          { name: 'default', ui_meta: { ...uiMeta }, ui_meta_revisions: { ...uiMetaRevisions } },
+          ...hostedProfiles.map(name => ({ name }))
+        ]
       }
     }
 

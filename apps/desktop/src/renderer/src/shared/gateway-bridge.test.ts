@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { GatewayBridge, JsonRpcGatewayError, toDonorState } from './gateway-bridge'
+import {
+  GatewayBridge,
+  JsonRpcGatewayError,
+  toDonorState,
+  unwrapRpcOutcome
+} from './gateway-bridge'
+import { gatewayFailureKind } from '../donor/hermes-shared/gateway-failure'
 import { createGatewayEventDedupe } from '../donor/app/gateway/gateway-event-dedupe'
 import type { AecpilotApi } from '../../../shared/ipc'
 import type {
@@ -189,6 +195,7 @@ describe('GatewayBridge', () => {
       await donor.connect('ws://ignored')
       expect(donor.connectionState).toBe('open')
       expect(seen.at(-1)).toBe('open')
+      vi.unstubAllGlobals()
 
       donorStub.emitState('reconnecting')
       expect(seen.slice(-1)).toEqual(['connecting'])
@@ -315,6 +322,24 @@ describe('GatewayBridge', () => {
     expect(seen, 'one readiness for one dial').toEqual([ready])
   })
 
+  it('their client tells the window "open" on a server without the canonical wire', async () => {
+    // Core 1.1.2 on the legacy wire: the readiness gate holds an 'open' back until the first
+    // gateway.ready. Told 'connecting' instead, the window kept Send disabled for good.
+    const { HermesGateway } = await import('../donor/api/client')
+    const legacy = stubApi('ready')
+    const api = legacy.api as unknown as Record<string, unknown>
+    api.getGatewayReady = vi.fn(async () => ({}))
+    vi.stubGlobal('window', Object.assign(globalThis.window ?? {}, { aecpilot: legacy.api }))
+    const client = new HermesGateway()
+    const seen: string[] = []
+    client.onState((state) => seen.push(state))
+
+    await client.connect('ws://127.0.0.1:1/api/ws')
+    expect(client.connectionState).toBe('open')
+    expect(seen.at(-1)).toBe('open')
+    vi.unstubAllGlobals()
+  })
+
   it('connect() replays nothing while main has no gateway.ready yet', async () => {
     const coldStub = stubApi('connecting')
     ;(coldStub.api as unknown as Record<string, unknown>).getGatewayReady = vi.fn(async () => null)
@@ -381,7 +406,7 @@ describe('отказ шлюза через границу IPC (находка D-
     const stub = stubApi()
     stub.rpc.mockResolvedValue({
       ok: false,
-      error: { message: 'gateway is not connected' }
+      error: { message: 'the project folder is gone' }
     } as never)
 
     const bridge = new GatewayBridge(stub.api)
@@ -389,7 +414,7 @@ describe('отказ шлюза через границу IPC (находка D-
 
     expect(failure).toBeInstanceOf(JsonRpcGatewayError)
     expect(failure?.code).toBeUndefined()
-    expect(failure?.message).toBe('gateway is not connected')
+    expect(failure?.message).toBe('the project folder is gone')
   })
 
   it('удачный вызов отдаёт значение, а не обёртку итога', async () => {
@@ -399,6 +424,34 @@ describe('отказ шлюза через границу IPC (находка D-
     const bridge = new GatewayBridge(stub.api)
 
     await expect(bridge.request('session.list')).resolves.toEqual({ sessions: [1, 2] })
+  })
+})
+
+// v1.1.2 (T147): their window words a lost connection itself, but knows it by their client's texts.
+describe('обрыв связи, о котором сообщил главный процесс', () => {
+  it.each([
+    ['gateway is not connected', 'not_connected'],
+    ['cannot send "session.list" — gateway client is not connected', 'not_connected'],
+    ['gateway connection closed', 'disconnected'],
+    ['gateway connection error', 'disconnected'],
+    ['gateway client closed', 'disconnected'],
+    ['gateway dial failed: ECONNREFUSED', 'unreachable'],
+    ['request timed out after 120s: session.create', 'no_reply']
+  ])('%s → %s', (message, kind) => {
+    let caught: unknown
+    try {
+      unwrapRpcOutcome({ ok: false, error: { message } })
+    } catch (error) {
+      caught = error
+    }
+    expect(gatewayFailureKind(caught)).toBe(kind)
+    expect((caught as Error).message).toBe(message)
+  })
+
+  it('отказ самого ядра остаётся отказом, даже с похожим текстом', () => {
+    const refuse = () =>
+      unwrapRpcOutcome({ ok: false, error: { code: 4009, message: 'gateway is not connected' } })
+    expect(refuse).toThrow(JsonRpcGatewayError)
   })
 })
 

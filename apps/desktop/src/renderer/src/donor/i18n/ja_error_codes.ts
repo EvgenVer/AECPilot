@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ja_error_codes.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -117,7 +117,7 @@ export const jaErrorCodes: Partial<ThreadCopy['errorCodes']> = {
     title: 'ローカルモデルサーバーに接続できません',
     body: 'ローカルモデルサーバーはまだ動作していません。起動中の可能性があります。少し待ってから再試行するか、別のモデルに切り替えてください。',
     bodyNoRetry:
-      'ローカルモデルサーバーはオフになっています。Hermes デスクトップアプリか、ターミナルの `hermes model` から起動するか、別のモデルに切り替えてください。'
+      'Hermes デスクトップアプリで「ランタイムをインストール」を選択してください。インストール済みの場合は「オンにする」を選択します。ターミナルで `hermes model` を実行するか、別のモデルに切り替えることもできます。'
   },
   data_policy_denied: {
     title: 'このチャットには、あなたのデータで学習しないモデルが必要です',

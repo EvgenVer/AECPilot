@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/gateway/hooks/wake-recovery.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -48,7 +48,7 @@ export type ReconnectFinishAction = 'backoff' | 'none' | 'prompt'
 
 export interface WakeRecoveryOptions {
   canProbe: () => boolean
-  canReconnect: () => boolean
+  canReconnect: (source?: ReconnectAttemptSource) => boolean
   getWorkingSessionCount: () => number
   onReprobeForceClose: () => void
   probe: () => Promise<unknown>
@@ -378,7 +378,7 @@ export function createWakeRecovery(options: WakeRecoveryOptions): WakeRecoveryCo
   }
 
   const beginReconnectAttempt = (source: ReconnectAttemptSource = 'backoff'): null | ReconnectAttemptToken => {
-    if (activeAttempt !== null || !options.canReconnect()) {
+    if (activeAttempt !== null || !options.canReconnect(source)) {
       return null
     }
 

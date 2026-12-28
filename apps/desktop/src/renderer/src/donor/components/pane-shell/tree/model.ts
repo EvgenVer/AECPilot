@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/pane-shell/tree/model.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -130,6 +130,58 @@ export function findGroupOfPane(node: LayoutNode, paneId: string): GroupNode | n
 
 export function allPaneIds(node: LayoutNode): string[] {
   return node.type === 'group' ? [...node.panes] : node.children.flatMap(allPaneIds)
+}
+
+/** Every group in the tree, pre-order — a row reads left→right and a column top→bottom, which
+ *  is the order the zones are painted in. */
+export function collectGroups(node: LayoutNode | null): GroupNode[] {
+  if (!node) {
+    return []
+  }
+
+  return node.type === 'group' ? [node] : node.children.flatMap(collectGroups)
+}
+
+/**
+ * The two matching groups that own the window's top-LEFT and top-RIGHT corners.
+ *
+ * The corners are not "first and last in reading order": in a `column` split the
+ * TOP child reaches both corners — the bar at the top-right of the window sits
+ * on that child, not down at the bottom of the stack. So a row takes its first
+ * child for leading and its last for trailing, while a column takes its first
+ * child for BOTH. Recursing with that rule keeps nested row-of-column (and
+ * column-of-row) layouts geometrically exact.
+ */
+export function edgeGroupIds(
+  node: LayoutNode | null,
+  match: (group: GroupNode) => boolean
+): { leadingId: string; trailingId: string } | null {
+  if (!node) {
+    return null
+  }
+
+  const walk = (child: LayoutNode, trailing: boolean): GroupNode | null => {
+    if (child.type === 'group') {
+      return match(child) ? child : null
+    }
+
+    const ordered = trailing && child.orientation === 'row' ? [...child.children].reverse() : child.children
+
+    for (const grandchild of ordered) {
+      const hit = walk(grandchild, trailing)
+
+      if (hit) {
+        return hit
+      }
+    }
+
+    return null
+  }
+
+  const leading = walk(node, false)
+  const trailing = walk(node, true)
+
+  return leading && trailing ? { leadingId: leading.id, trailingId: trailing.id } : null
 }
 
 /** The split whose DIRECT child carries `childId`, or null. */
@@ -424,8 +476,13 @@ export function movePanes(
   target: { groupId: string; pos: DropPosition; before?: null | string },
   activeId: string = paneIds[0] ?? ''
 ): LayoutNode {
-  if (paneIds.length <= 1) {
-    return paneIds.length === 1 ? movePane(root, paneIds[0], target) : root
+  if (!paneIds.length) {
+    return root
+  }
+
+  // Closing a split keeps the destination's active tab, even for a one-tab source.
+  if (paneIds.length === 1 && activeId === paneIds[0]) {
+    return movePane(root, paneIds[0], target)
   }
 
   let without: LayoutNode | null = root

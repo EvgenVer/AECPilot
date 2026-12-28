@@ -1,12 +1,15 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/agent-notices.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import { agentPageHref } from '@/app/agent-settings/agent-page-route'
+import { translateNow } from '@/i18n'
 import type { NativeNotificationInput } from '@/store/native-notifications'
 import { dismissNotification, type NotificationInput, type NotificationKind, notify } from '@/store/notifications'
+import { requestRoute } from '@/store/recovery-requests'
 
 /**
  * Wire shape of a `notification.show` payload — the driver-agnostic
@@ -41,6 +44,7 @@ export interface AgentNoticePayload {
 
 /** Who raised (or withdrew) a notice: `backend` is the (connection, profile) scope key. */
 export interface NoticeOwner {
+  agent?: { connectionId: string; profile: string }
   backend: string
   sessionId: null | string
 }
@@ -181,7 +185,10 @@ export function noticeAccent(payload: AgentNoticePayload | undefined): string | 
  *   REPLACES the prior toast — the credits 50→75→90 line escalates in place
  *   instead of stacking, and a key-matched `notification.clear` can dismiss it.
  */
-export function noticeToToast(payload: AgentNoticePayload | undefined): NotificationInput | null {
+export function noticeToToast(
+  payload: AgentNoticePayload | undefined,
+  agent?: NoticeOwner['agent']
+): NotificationInput | null {
   const text = payload?.text?.trim()
 
   // A window plan's limit line is said by the refused turn's error card (same
@@ -198,7 +205,15 @@ export function noticeToToast(payload: AgentNoticePayload | undefined): Notifica
   // status line that reads fine, but the toast follows the title-plus-description
   // convention (Sonner/shadcn): the primary status is the message and the detail
   // drops to a muted second line, instead of inlining a `·` separator.
-  const [primary, meta] = splitMeta(stripGlyph(text))
+  // Kept startup warnings are plain lines, including those queued before an upgrade.
+  // Only adapt the known cadence template; never run a command or derive a route from its text.
+  const review =
+    payload?.key?.startsWith('startup-warning.') && !payload.detail
+      ? /^(Plugin update for (\S+) needs your review; nothing was changed\.) Run `(hermes plugins update \2)` in a terminal\. \(([\s\S]*)\)$/.exec(
+          text
+        )
+      : null
+  const [primary, meta] = splitMeta(review?.[1] ?? stripGlyph(text))
 
   return {
     // Icon + text tint by usage band (muted → orange → red); undefined keeps
@@ -210,6 +225,15 @@ export function noticeToToast(payload: AgentNoticePayload | undefined): Notifica
     id: payload?.key || payload?.id,
     kind: LEVEL_TO_TOAST_KIND[payload?.level ?? 'info'] ?? 'info',
     message: primary,
+    ...(review ? { detail: `${review[4]}\n\n${review[3]}` } : {}),
+    ...(review && agent
+      ? {
+          action: {
+            label: translateNow('connectorsPage.dialog.openPlugins'),
+            onClick: () => requestRoute(agentPageHref(agent, { kind: 'collection', collection: 'plugins' }))
+          }
+        }
+      : {}),
     meta,
     ...(payload?.detail?.trim() ? { detail: payload.detail.trim() } : {})
   }
@@ -232,13 +256,14 @@ export function splitMeta(text: string): [primary: string, meta: string | undefi
 
 /** Render a `notification.show` notice as a toast (no-op when it has no text); `owner` is the raising session. */
 export function showAgentNotice(payload: AgentNoticePayload | undefined, owner?: NoticeOwner): void {
-  const toast = noticeToToast(payload)
+  const toast = noticeToToast(payload, owner?.agent)
 
   if (!toast) {
     return
   }
 
-  const id = toast.id
+  // Identical queued updates have the same text-derived key across machines, but distinct destinations.
+  const id = toast.action && owner ? `${toast.id}:plugins:${owner.backend}` : toast.id
 
   if (!id) {
     notify(toast)
@@ -247,7 +272,7 @@ export function showAgentNotice(payload: AgentNoticePayload | undefined, owner?:
   }
 
   claimNotice(id, owner)
-  notify({ ...toast, onDismiss: () => noticeOwners.delete(id) })
+  notify({ ...toast, id, onDismiss: () => noticeOwners.delete(id) })
 }
 
 /**
@@ -260,6 +285,17 @@ export function clearAgentNotice(key: string | undefined, ending?: NoticeEnding)
     return
   }
 
+  if (key.startsWith('startup-warning.')) {
+    for (const id of noticeOwners.keys()) {
+      if (id.startsWith(`${key}:plugins:`)) {
+        withdrawNotice(id, ending)
+      }
+    }
+  }
+  withdrawNotice(key, ending)
+}
+
+function withdrawNotice(key: string, ending?: NoticeEnding): void {
   const backends = noticeOwners.get(key)
 
   if (ending && backends && releaseNotice(backends, ending)) {

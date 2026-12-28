@@ -1,27 +1,30 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/hooks/use-composer-trigger.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import type { Unstable_TriggerAdapter, Unstable_TriggerItem } from '@assistant-ui/core'
-import { type MutableRefObject, type RefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { type MouseEvent, type MutableRefObject, type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 
 import { hermesDirectiveFormatter } from '@/components/assistant-ui/directive-text'
-import { desktopSlashCommandArgumentMode } from '@/lib/desktop-slash-commands'
+import { desktopSlashCommandArgumentMode, desktopSlashCommandPicksArgument } from '@/lib/desktop-slash-commands'
 
 import {
   COMPLETION_ACTIONS,
+  isEmptySlashArgumentStage,
   isSkillItem,
   slashArgStage,
   slashChipKindForItem,
-  slashCommandToken
+  slashCommandToken,
+  slashMenuFinished
 } from '../composer-utils'
 import {
   appendComposerContents,
   caretOffsetInEditor,
   composerPlainText,
+  moveSelectionOutOfChip,
   placeCaretAtOffset,
   refChipElement,
   renderComposerContents,
@@ -60,6 +63,15 @@ export function triggerKeyUpHandler(consumedRef: MutableRefObject<boolean>, refr
     }
 
     window.setTimeout(refreshTrigger, 0)
+  }
+}
+
+/** The mouseup half, shared by both composers: a click on a chip leaves the caret
+ *  where typing works before the trigger is read from it. */
+export function triggerMouseUpHandler(refreshTrigger: () => void) {
+  return (event: MouseEvent<HTMLElement>) => {
+    moveSelectionOutOfChip(event.currentTarget)
+    refreshTrigger()
   }
 }
 
@@ -139,7 +151,13 @@ export function sameTriggerState(previous: TriggerState | null, detected: Trigge
 function caretInPlainProseWord(editor: HTMLDivElement): boolean {
   const sel = window.getSelection()
 
-  if (!sel || !sel.isCollapsed || !sel.anchorNode || sel.anchorNode.nodeType !== Node.TEXT_NODE) {
+  if (
+    !sel ||
+    !sel.anchorNode ||
+    sel.anchorNode.nodeType !== Node.TEXT_NODE ||
+    sel.anchorNode !== sel.focusNode ||
+    sel.anchorOffset !== sel.focusOffset
+  ) {
     return false
   }
 
@@ -241,18 +259,7 @@ export function useComposerTrigger({
     const typed = detectTrigger(before ?? composerPlainText(editor))
     const found = slashOff && typed?.kind === '/' ? null : typed
 
-    // A text-only command has no completion screen once its prose begins. Mixed
-    // commands such as /goal stay live so their finite subcommands can still be
-    // suggested, while arbitrary goal text remains valid.
-    const argumentMode =
-      found?.kind === '/' && slashArgStage(found.query)
-        ? desktopSlashCommandArgumentMode(slashCommandToken(found.query))
-        : null
-
-    const detected =
-      found?.kind === '/' && slashArgStage(found.query) && argumentMode !== 'options' && argumentMode !== 'mixed'
-        ? null
-        : found
+    const detected = found?.kind === '/' && slashMenuFinished(found.query) ? null : found
 
     // Re-detecting the same token (the input flush, then the keyup for the same
     // keystroke; or a caret move inside an unchanged prefix) used to install a
@@ -306,7 +313,7 @@ export function useComposerTrigger({
   // Suppress the "No matches" empty state once a slash command is past its name:
   // a no-arg command has nothing to offer, and a fully-typed arg commits on
   // Space/Tab — neither should dead-end on a popover.
-  const argStageEmpty = trigger?.kind === '/' && slashArgStage(trigger.query) && !triggerLoading && !triggerItems.length
+  const argStageEmpty = isEmptySlashArgumentStage(trigger, triggerItems.length > 0)
 
   const slashArgumentMode =
     trigger?.kind === '/' && slashArgStage(trigger.query)
@@ -452,7 +459,7 @@ export function useComposerTrigger({
     // No pill while expanding — the bare command stays plain text until an arg
     // is picked, at which point a single pill is emitted for the full command.
     const slashKind = !expandsToArgs && trigger.kind === '/' ? slashChipKindForItem(item) : null
-    const keepTriggerOpen = starter || (expandsToArgs && argumentMode !== 'text')
+    const keepTriggerOpen = starter || (expandsToArgs && desktopSlashCommandPicksArgument(command))
 
     const chip = slashKind
       ? slashChipElement(serialized, slashKind)

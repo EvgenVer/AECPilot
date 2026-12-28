@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/legacy-sdk-compat.test.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -76,9 +76,8 @@ describe('an SDK without the optional capability exports', () => {
     // `capabilitiesViewRoutesConnections` gates whether a source-scoped bot may open
     // the Capabilities tab at all — with no CapabilitiesView it must read false, not
     // throw on the missing export.
-    const { CapabilitiesView, capabilitiesViewRoutesConnections } = await import('./profile-config')
+    const { capabilitiesViewRoutesConnections } = await import('./profile-config')
 
-    expect(CapabilitiesView).toBeUndefined()
     expect(capabilitiesViewRoutesConnections).toBe(false)
   })
 })

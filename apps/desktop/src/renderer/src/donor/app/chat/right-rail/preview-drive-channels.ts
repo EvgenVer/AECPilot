@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/right-rail/preview-drive-channels.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -24,6 +24,27 @@ export type PreviewDriveGuest = HTMLElement & {
   getWebContentsId?: () => number
   getZoomFactor?: () => number
   sendInputEvent?: (event: PreviewInputEvent) => void
+}
+
+/** The guest's id once it has one. Electron refuses to name a guest before it is
+ *  attached and `dom-ready`, and an agent's first call can arrive before that.
+ *  Never settles once `stop` aborts: nobody is waiting for the page any more. */
+function guestContentsId(guest: PreviewDriveGuest, getId: () => number, stop: AbortSignal): Promise<number> | number {
+  try {
+    return getId.call(guest)
+  } catch {
+    return new Promise((resolve, reject) => {
+      const onReady = () => {
+        try {
+          resolve(getId.call(guest))
+        } catch (error) {
+          reject(error)
+        }
+      }
+
+      guest.addEventListener('dom-ready', onReady, { once: true, signal: stop })
+    })
+  }
 }
 
 /** A script can await a frame even when its page is hidden. Wake only for that
@@ -50,7 +71,9 @@ export async function withPreviewGuestActivity<T>(
   }
 
   const cancelled = Promise.withResolvers<never>()
-  const acquisition = begin(guest.getWebContentsId())
+  const attaching = new AbortController()
+  const contentsId = guestContentsId(guest, guest.getWebContentsId, attaching.signal)
+  const acquisition = typeof contentsId === 'number' ? begin(contentsId) : contentsId.then(begin)
   let token: number | undefined
   let started = false
   let released: Promise<void> | undefined
@@ -64,6 +87,8 @@ export async function withPreviewGuestActivity<T>(
   }
 
   const abort = () => {
+    attaching.abort()
+
     if (!started || signal?.aborted) {
       const reason = signal?.aborted ? signal.reason : releaseSignal?.reason
       cancelled.reject(reason ?? new DOMException('Preview script cancelled', 'AbortError'))

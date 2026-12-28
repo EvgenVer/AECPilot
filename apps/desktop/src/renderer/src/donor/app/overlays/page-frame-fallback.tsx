@@ -1,16 +1,17 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/overlays/page-frame-fallback.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
-import { useLocation } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 
 import { cn } from '@/lib/utils'
 import { usePortalShell } from '@/store/shell-variant'
 
 import { PageHero } from '../redesign/page-hero'
+import { globalSettingsPage, handleSettingsBack } from '../settings/settings-back'
 
 import { type PageFrameKind, PageHeaderSkeleton, usePageFrame } from './page-header-skeleton'
 import { Panel } from './panel'
@@ -31,7 +32,11 @@ export function PageFrameFallback({ frame, onClose }: PageFrameFallbackProps) {
   }
 
   return (
-    <Panel contentClassName={cn('page-frame-fallback page-stage', page.breadcrumb && 'page-frame-breadcrumb')} onClose={onClose}>
+    <Panel
+      contentClassName={cn('page-frame-fallback page-stage', page.breadcrumb && 'page-frame-breadcrumb')}
+      hideClose={frame === 'settings'}
+      onClose={onClose}
+    >
       {page.hero && <PageHero art={page.hero} />}
       <PageHeaderSkeleton frame={page} />
     </Panel>
@@ -40,9 +45,14 @@ export function PageFrameFallback({ frame, onClose }: PageFrameFallbackProps) {
 
 /** The Settings route serves both the global settings and an agent's page. */
 export function SettingsFrameFallback({ onClose }: { onClose: () => void }) {
-  const agent = new URLSearchParams(useLocation().search).has('agentProfile')
+  const location = useLocation()
+  const navigate = useNavigate()
 
-  return <PageFrameFallback frame={agent ? 'agent' : 'settings'} onClose={onClose} />
+  return globalSettingsPage(location.search) ? (
+    <PageFrameFallback frame="settings" onClose={() => handleSettingsBack(navigate, location)} />
+  ) : (
+    <PageFrameFallback frame="agent" onClose={onClose} />
+  )
 }
 
 /** The Agents destination always lands on the full-page Agents list (HADESK-265 §6). */

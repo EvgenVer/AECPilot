@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/project-tree-delta.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -13,6 +13,7 @@ import {
   changeNoticeConnectionMatches,
   normalizeChangeProfile
 } from '@/store/change-notice-keys'
+import { matchActiveFolderPortalProject } from '@/store/portal-project-folder-match'
 import { updateProjectTreeForOwner } from '@/store/projects'
 import { sessionMatchesStoredId } from '@/store/session'
 
@@ -361,9 +362,50 @@ function patchProjectTreeNode(
   }
 }
 
+function unmatchedRowMayBelongToTruncatedProject(
+  ownerProjects: readonly SidebarProjectTree[],
+  truncatedOwnerIds: ReadonlySet<string>,
+  updated: SessionInfo
+): boolean {
+  if (!truncatedOwnerIds.size) {
+    return false
+  }
+
+  // Explicit pin: refresh only if the target project is not yet present in the tree.
+  if (updated.project_id) {
+    return !ownerProjects.some(project => project.id === updated.project_id)
+  }
+
+  const hasTruncatedNoProject = () =>
+    ownerProjects.some(project => project.isNoProject && truncatedOwnerIds.has(project.id))
+
+  // Explicitly detached (`project_id === ''`): can only live in a truncated Home bucket.
+  if (updated.project_id === '') {
+    return hasTruncatedNoProject()
+  }
+
+  // Unpinned row: match `cwd` / `git_repo_root` against active folder-backed projects
+  // (same deepest-segment matcher as `portal-project-delta.ts`).
+  const folderCandidates = ownerProjects
+    .filter(project => !project.isNoProject)
+    .map(project => ({
+      archived: project.archived,
+      folders: project.folders ?? undefined,
+      id: project.id,
+      path: project.path
+    }))
+  const matchedFolderId = matchActiveFolderPortalProject(folderCandidates, [updated.cwd, updated.git_repo_root])
+
+  if (matchedFolderId) {
+    return truncatedOwnerIds.has(matchedFolderId)
+  }
+
+  return hasTruncatedNoProject()
+}
+
 /** Patch one updated session row across `owner`'s `$projectTree` preview, shelf,
  *  and hydrated repo lanes in place without triggering a `projects.tree` rebuild.
- *  When a paged/truncated owner project cannot claim the row (or a claimed row has
+ *  When a paged/truncated owner project could own an unmatched row (or a claimed row has
  *  no cached baseline to delta-adjust finite project totals), signals `needsProjectTreeRefresh`. */
 export function patchProjectTreeSessionRow(
   owner: { connectionId: null | string; profile: string },
@@ -371,12 +413,17 @@ export function patchProjectTreeSessionRow(
 ): { matched: boolean; needsProjectTreeRefresh: boolean } {
   const bumpedLastActive = recencyOf(updated)
   let matchedAny = false
-  let hasTruncatedOwnerProject = false
   let needsTotalsRefresh = false
+  const ownerProjects: SidebarProjectTree[] = []
+  const truncatedOwnerIds = new Set<string>()
 
   updateProjectTreeForOwner(owner, current => {
     let changedAny = false
     const next = current.map(project => {
+      if (projectNodeMatchesOwner(project, owner)) {
+        ownerProjects.push(project)
+      }
+
       const result = patchProjectTreeNode(project, owner, updated, bumpedLastActive)
 
       if (result.matched) {
@@ -384,7 +431,7 @@ export function patchProjectTreeSessionRow(
       }
 
       if (result.truncatedOwner) {
-        hasTruncatedOwnerProject = true
+        truncatedOwnerIds.add(project.id)
       }
 
       if (result.needsRefresh) {
@@ -403,7 +450,8 @@ export function patchProjectTreeSessionRow(
 
   return {
     matched: matchedAny,
-    needsProjectTreeRefresh: needsTotalsRefresh || (!matchedAny && hasTruncatedOwnerProject)
+    needsProjectTreeRefresh:
+      needsTotalsRefresh || (!matchedAny && unmatchedRowMayBelongToTruncatedProject(ownerProjects, truncatedOwnerIds, updated))
   }
 }
 

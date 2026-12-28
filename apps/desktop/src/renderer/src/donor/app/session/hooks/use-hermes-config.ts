@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/use-hermes-config.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] dropped applyAutoSpeakFromConfig — auto-speak of replies is SPEC HX19
@@ -93,15 +93,15 @@ export function useHermesConfig({ activeSessionIdRef }: HermesConfigOptions) {
       try {
         const [config, defaults] = await Promise.all([getHermesConfig(), getHermesConfigDefaults().catch(() => ({}))])
 
-        // Keyed by owner, so it is right even when this refresh no longer publishes: a take
-        // from this owner starts on the cap even if its own config read fails.
-        rememberVoiceMaxRecordingSeconds(owner, config)
-
         const canPublish = () => profileRefreshEpochRef.current === profileRefreshEpoch && shouldPublish()
 
         if (!canPublish()) {
           return
         }
+
+        // A take from this owner starts on the cap even if its own config read fails. Only
+        // the publishing attempt writes it: a superseded one holds an older config.
+        rememberVoiceMaxRecordingSeconds(owner, config)
 
         const personality = normalizePersonalityValue(
           typeof config.display?.personality === 'string' ? config.display.personality : ''

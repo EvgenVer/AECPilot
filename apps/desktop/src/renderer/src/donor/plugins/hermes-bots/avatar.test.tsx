@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/avatar.test.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] dropped the blob-face block — the shape itself is dropped in
@@ -25,18 +25,17 @@
  * like they had "no dots in their eyes".
  */
 
-import { render } from '@testing-library/react'
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { blobatarSvgMock, createSdkMock } = vi.hoisted(() => {
   const blobatarSvgMock = vi.fn()
 
-  const createSdkMock = async (exposeBlobatar: boolean) => {
+  const createSdkMock = async () => {
     const { atom } = await import('nanostores')
 
     return {
       atom,
-      blobatarSvg: exposeBlobatar ? (seed: string, opts: unknown) => blobatarSvgMock(seed, opts) as string : undefined,
+      blobatarSvg: (seed: string, opts: unknown) => blobatarSvgMock(seed, opts) as string,
       createBudgetedLoop: undefined,
       host: { state: { connectionId: { get: () => 'local' } } },
       profileColor: (name: string) => (name === 'inbox-triage' ? '#38bdf8' : '#8b5cf6'),
@@ -50,11 +49,7 @@ const { blobatarSvgMock, createSdkMock } = vi.hoisted(() => {
   return { blobatarSvgMock, createSdkMock }
 })
 
-vi.mock('@hermes/plugin-sdk', () => createSdkMock(true))
-
-afterAll(() => {
-  vi.doUnmock('@hermes/plugin-sdk')
-})
+vi.mock('@hermes/plugin-sdk', () => createSdkMock())
 
 vi.mock('./shared', () => ({ getPluginCtx: () => null, ID: 'hermes-bots' }))
 
@@ -127,20 +122,3 @@ describe('blob shape strings round-trip through parse/build', () => {
 // убрана из выбора в `avatar.tsx` (HX1, пакет `blobatar` не установлен).
 // Тест снятой поверхности держать красным нечестно, а чинить нечего:
 // проверять он может только то, чего у нас нет.
-
-describe('an SDK that predates blobatarSvg', () => {
-  it('renders the legacy deterministic shape instead of nothing', async () => {
-    vi.resetModules()
-    vi.doMock('@hermes/plugin-sdk', () => createSdkMock(false))
-
-    try {
-      const { BotFace, defaultShapeFor } = await import('./avatar')
-      const { container } = render(<BotFace color="#38bdf8" name="agent" shape="blobatar" size={32} />)
-
-      expect(container.querySelector('svg[data-hb-math]')?.getAttribute('data-hb-shape')).toBe(defaultShapeFor('agent'))
-    } finally {
-      vi.doMock('@hermes/plugin-sdk', () => createSdkMock(true))
-      vi.resetModules()
-    }
-  })
-})

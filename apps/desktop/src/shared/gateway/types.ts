@@ -350,6 +350,7 @@ export interface GatewayMethodMap {
   'complete.path': { params: CompletePathParams; result: CompleteSlashResult }
   'clipboard.paste': { params: AttachSessionParams; result: AttachResult }
   'image.attach': { params: AttachPathParams; result: AttachResult }
+  'image.attach_bytes': { params: AttachImageBytesParams; result: AttachResult }
   'pdf.attach': { params: AttachPathParams; result: AttachResult }
   'image.detach': { params: AttachPathParams; result: DetachResult }
   'rollback.list': { params: RollbackListParams; result: RollbackListResult }
@@ -1013,6 +1014,13 @@ export interface RuntimeCheckResult {
  * chosen file therefore becomes many attachments. */
 export interface AttachSessionParams {
   session_id: string
+}
+
+/** A picture as bytes: main has no file for it (a window's snapshot for the quick question). */
+export interface AttachImageBytesParams {
+  session_id: string
+  content_base64: string
+  filename?: string
 }
 
 export interface AttachPathParams {

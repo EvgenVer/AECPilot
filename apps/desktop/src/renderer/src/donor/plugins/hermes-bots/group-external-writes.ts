@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/group-external-writes.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -74,6 +74,7 @@ export const SYNTHETIC_USER_ROW_PREFIXES = [
   '[CONTEXT',
   '[PRIOR CONTEXT',
   '[IMPORTANT: Background',
+  '[IMPORTANT: Shell hook wake.',
   '[Your active task list',
   '[Planning state preserved',
   '[ASYNC DELEGATION',

@@ -51,6 +51,10 @@ export const PLUGIN_FILES = [
   "full_speed.py",
   // Задача T128 (UR72): личность — только манера ответа, без шуточных заготовок.
   "personalities.py",
+  // Задача T149 (UR78): карточка правила «спрашивать» показывает правку файла.
+  "tool_rule_card.py",
+  // Задача T151 (UR80): экспорт отчёта в Word — на библиотеках документов из поставки.
+  "documents_env.py",
 ];
 
 /** Имя источника ключей в плагине (`key_source.py::NAME`) — ключ раздела
@@ -230,17 +234,24 @@ export function installSecretFilter(hermesHomeDir) {
   // Задача T20.11: где лежат поставляемые навыки — плагин перенаправляет их правку
   // в копию в профиле (`shipped_skills.py`). Тот же путь, что `skills.external_dirs`
   // (`register-aec-rag.mjs::SKILLS_DIR`, в автотестах — копия по `AEC_SKILLS_DIR`).
-  const shipped = `${JSON.stringify({ dir: SKILLS_DIR })}\n`;
-  const shippedPath = path.join(target, "shipped-skills.json");
-  let shippedExisting = null;
-  try {
-    shippedExisting = fs.readFileSync(shippedPath, "utf-8");
-  } catch {
-    // файла ещё нет
-  }
-  if (shippedExisting !== shipped) {
-    fs.writeFileSync(shippedPath, shipped, "utf-8");
-    changed = true;
+  // Рядом, задача T151: где `runtime/bin` — по нему `documents_env.py` находит поставку.
+  const places = {
+    "shipped-skills.json": { dir: SKILLS_DIR },
+    "runtime.json": { bin: path.join(RUNTIME_DIR, "bin") },
+  };
+  for (const [name, place] of Object.entries(places)) {
+    const text = `${JSON.stringify(place)}\n`;
+    const file = path.join(target, name);
+    let existing = null;
+    try {
+      existing = fs.readFileSync(file, "utf-8");
+    } catch {
+      // файла ещё нет
+    }
+    if (existing !== text) {
+      fs.writeFileSync(file, text, "utf-8");
+      changed = true;
+    }
   }
 
   // Задача T20.6. Общий клиент Mem0 (`mem0_shared.py`) и факты памяти держатся

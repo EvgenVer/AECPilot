@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ru_boot.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -40,6 +40,9 @@ export const ruBoot = {
       gatewaySignInRequired: 'Требуется вход в шлюз',
       ipcBridgeUnavailable: 'IPC-мост приложения недоступен.'
     },
+    causes: {
+      savedState: 'Эта версия Hermes не может прочитать часть сохранённой работы, поэтому не запустилась.'
+    },
     failure: {
       title: 'Hermes не удалось запустить',
       description:
@@ -54,6 +57,9 @@ export const ruBoot = {
       back: 'Назад',
       openLogs: 'Открыть журналы',
       repairHint: 'Восстановление перезапускает установщик — на чистой машине это может занять несколько минут.',
+      savedStateGuide: 'Открыть руководство по восстановлению',
+      savedStateHint:
+        'Если вы недавно перешли на более старую версию Hermes, снова установите более новую. В противном случае восстановите чаты из копии, сделанной до обновления, следуя руководству.',
       remoteSignInHint: signInLabel =>
         `Выход из сохранённой сессии удалённого браузера, затем открытие ${signInLabel}. Чтобы перейти на встроенный бэкенд, используйте локальный шлюз.`,
       signOutAndSignIn: 'Выйти и войти',

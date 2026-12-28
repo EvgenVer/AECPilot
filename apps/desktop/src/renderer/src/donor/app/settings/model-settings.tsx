@@ -1,13 +1,14 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/model-settings.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [1] provider key → our safeStorage bridge instead of the core's env store (R2)
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
- */import { aecLit } from '../../../shared/i18n/donor-literals'
+ */
+import { aecLit } from '../../../shared/i18n/donor-literals'
 
 import type { ModelOptionProvider } from '@hermes/shared'
 import { DEFAULT_REASONING_EFFORT, REASONING_EFFORT_VALUES } from '@hermes/shared'
@@ -45,8 +46,14 @@ import type {
 import { useI18n } from '@/i18n'
 import { isCodeSkewRestartRequired } from '@/lib/code-skew-error'
 import { AlertTriangle, Cpu, Loader2 } from '@/lib/icons'
-import { catalogProviderMatches, connectableInProviders, findCatalogProvider } from '@/lib/model-options'
+import {
+  catalogProviderMatches,
+  connectableInProviders,
+  findCatalogProvider,
+  persistentReasoningOffered
+} from '@/lib/model-options'
 import { composerServiceTier } from '@/lib/model-status-label'
+import { offeredEfforts } from '@/lib/reasoning-effort'
 import { cn } from '@/lib/utils'
 import { $customModels, withCustomModels } from '@/store/custom-models'
 import { setMainModelAssignment } from '@/store/model-assignment'
@@ -59,6 +66,7 @@ import { useAgentSettingsLayoutCopy } from '../agent-settings/settings-layout-co
 import { agentSettingsSearch } from '../agent-settings/settings-routes'
 import { hermesConfigCacheWriter, invalidateHermesConfig, useHermesConfigRecord } from '../hooks/use-config-record'
 import { useOnProfileSwitch } from '../hooks/use-on-profile-switch'
+import { useSaveOnLeave } from '../hooks/use-save-on-leave'
 import { PanelEmpty } from '../overlays/panel'
 import { SETTINGS_ROUTE } from '../routes'
 
@@ -443,6 +451,7 @@ interface ModelSettingsProps {
 }
 
 interface MainModelDefaultsProps {
+  agentLayout?: boolean
   config: HermesConfigRecord
   extraRows?: ReactNode
   mainModel: { model: string; provider: string }
@@ -451,7 +460,23 @@ interface MainModelDefaultsProps {
   unifiedLayout?: boolean
 }
 
-function MainModelDefaults({ config, extraRows, mainModel, onChange, providers, unifiedLayout }: MainModelDefaultsProps) {
+function mainEffortSelection(raw: string, persistentOffered: boolean) {
+  if (raw === 'persistent' && !persistentOffered) {
+    return ''
+  }
+
+  return raw === 'false' || raw === 'disabled' ? 'none' : raw || DEFAULT_REASONING_EFFORT
+}
+
+function MainModelDefaults({
+  agentLayout,
+  config,
+  extraRows,
+  mainModel,
+  onChange,
+  providers,
+  unifiedLayout
+}: MainModelDefaultsProps) {
   const { t } = useI18n()
   const m = t.settings.model
 
@@ -464,6 +489,11 @@ function MainModelDefaults({ config, extraRows, mainModel, onChange, providers, 
     return row?.capabilities?.[mainModel.model]
   }, [providers, mainModel])
 
+  const mainPersistent = persistentReasoningOffered(
+    findCatalogProvider(providers, mainModel.provider)?.capabilities,
+    mainModel.model
+  )
+
   const reasoningSupported = mainCaps?.reasoning ?? true
   const fastSupported = mainCaps?.fast ?? false
   const ultrafastSupported = mainCaps?.ultrafast ?? false
@@ -474,7 +504,7 @@ function MainModelDefaults({ config, extraRows, mainModel, onChange, providers, 
     .trim()
     .toLowerCase()
 
-  const effortValue = rawEffort === 'false' || rawEffort === 'disabled' ? 'none' : rawEffort || DEFAULT_REASONING_EFFORT
+  const effortValue = mainEffortSelection(rawEffort, mainPersistent)
 
   // One profile-default speed: Standard, Fast (Priority) or Ultrafast. Ultrafast
   // only shows as a choice on models that offer it.
@@ -493,10 +523,10 @@ function MainModelDefaults({ config, extraRows, mainModel, onChange, providers, 
           action={
             <Select onValueChange={value => void onChange('agent.reasoning_effort', value)} value={effortValue}>
               <SelectTrigger aria-label={m.reasoning} className={cn('min-w-28', CONTROL_TEXT)}>
-                <SelectValue />
+                <SelectValue placeholder={t.shell.modelOptions.persistent} />
               </SelectTrigger>
               <SelectContent>
-                {REASONING_EFFORT_VALUES.map(value => (
+                {offeredEfforts(REASONING_EFFORT_VALUES, mainPersistent).map(value => (
                   <SelectItem key={value} value={value}>
                     {value === 'none' ? m.reasoningOff : t.shell.modelOptions[value]}
                   </SelectItem>
@@ -547,6 +577,15 @@ function MainModelDefaults({ config, extraRows, mainModel, onChange, providers, 
     return (
       <SettingsGroup title={m.defaultsLabel}>
         <SettingsCard data-slot="unified-model-defaults-card">{rows}</SettingsCard>
+      </SettingsGroup>
+    )
+  }
+
+  // The agent page keeps the everyday main-model tuning visible above Advanced.
+  if (agentLayout) {
+    return (
+      <SettingsGroup title={m.defaultsLabel}>
+        <SettingsCard>{rows}</SettingsCard>
       </SettingsGroup>
     )
   }
@@ -732,7 +771,7 @@ function AuxiliaryModelsSection({
                             </SelectTrigger>
                             <SelectContent>
                               <SelectItem value="__inherit__">{m.inheritMainEffort}</SelectItem>
-                              {REASONING_EFFORT_VALUES.map(value => (
+                              {offeredEfforts(REASONING_EFFORT_VALUES, false).map(value => (
                                 <SelectItem key={value} value={value}>
                                   {value === 'none' ? m.reasoningOff : t.shell.modelOptions[value]}
                                 </SelectItem>
@@ -740,16 +779,16 @@ function AuxiliaryModelsSection({
                             </SelectContent>
                           </Select>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <Button onClick={() => onSetEditing(null)} size="sm" variant="ghost">
+                            {t.common.cancel}
+                          </Button>
                           <Button
                             disabled={!auxDraft.provider || !auxDraft.model || applying}
                             onClick={() => onApplyDraft(meta.key)}
                             size="sm"
                           >
                             {applying ? m.applying : t.common.apply}
-                          </Button>
-                          <Button onClick={() => onSetEditing(null)} size="sm" variant="ghost">
-                            {t.common.cancel}
                           </Button>
                         </div>
                       </div>
@@ -1029,14 +1068,15 @@ export function ModelSettings({
 
   const moaSaveTimer = useRef<number | null>(null)
 
-  useEffect(
-    () => () => {
-      if (moaSaveTimer.current) {
-        window.clearTimeout(moaSaveTimer.current)
-      }
-    },
-    []
-  )
+  const mounted = useRef(true)
+  useSaveOnLeave(() => moaPendingSave.current?.())
+
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- mount flag, not an atom mirror
+  useEffect(() => {
+    mounted.current = true
+
+    return () => void (mounted.current = false)
+  }, [])
 
   // Guard against stale save responses overwriting newer state.
   const moaSaveGeneration = useRef(0)
@@ -1078,8 +1118,15 @@ export function ModelSettings({
             }
           })
           .catch(err => {
-            if (moaSaveGeneration.current === generation) {
+            if (moaSaveGeneration.current !== generation) {
+              return
+            }
+
+            // The inline error is gone with the page: tell the user where they are now.
+            if (mounted.current) {
               setCaughtError(err, m.loadFailed)
+            } else {
+              notifyError(err, t.settings.config.autosaveFailed)
             }
           })
       }
@@ -1087,7 +1134,7 @@ export function ModelSettings({
       moaPendingSave.current = save
       moaSaveTimer.current = window.setTimeout(save, 600)
     },
-    [m.loadFailed, scopeProfile, setCaughtError]
+    [m.loadFailed, scopeProfile, setCaughtError, t.settings.config.autosaveFailed]
   )
 
   const updateMoaPreset = useCallback(
@@ -1432,7 +1479,7 @@ export function ModelSettings({
         current?.provider && current.provider !== 'auto' ? current.provider : (mainModel?.provider ?? '')
 
       const initialModel = current?.model || mainModel?.model || ''
-      const initialReasoningEffort = current?.reasoning_effort ?? '__inherit__'
+      const initialReasoningEffort = current?.reasoning_effort === 'persistent' ? '__inherit__' : (current?.reasoning_effort ?? '__inherit__')
       setAuxDraft({ provider: initialProvider, model: initialModel, reasoningEffort: initialReasoningEffort })
       setEditingAuxTask(task)
     },
@@ -1515,6 +1562,7 @@ export function ModelSettings({
   )
 
   const mainDefaults = renderMainModelDefaults({
+    agentLayout,
     config,
     defaultsExtra,
     defaultsLabel: m.defaultsLabel,
@@ -1557,10 +1605,9 @@ export function ModelSettings({
         />
       )}
       {mainFooter}
-      {unifiedLayout && mainDefaults}
+      {(unifiedLayout || agentLayout) && mainDefaults}
       {shouldShowMoreModelSettings(unifiedLayout, agentLayout, advancedOpen) && moreModelSettings}
       <ModelAdvanced enabled={agentLayout} open={advancedOpen} title={t.settings.sections.advanced}>
-        {agentLayout && mainDefaults}
         {advancedChildren}
 
         {showAuxiliary && (
@@ -1889,6 +1936,7 @@ function shouldShowMoreModelSettings(
 }
 
 function renderMainModelDefaults({
+  agentLayout,
   config,
   defaultsExtra,
   defaultsLabel,
@@ -1897,6 +1945,7 @@ function renderMainModelDefaults({
   providers,
   unifiedLayout
 }: {
+  agentLayout?: boolean
   config: HermesConfigRecord | undefined
   defaultsExtra: ReactNode
   defaultsLabel: string
@@ -1908,8 +1957,9 @@ function renderMainModelDefaults({
   if (config && mainModel) {
     return (
       <MainModelDefaults
+        agentLayout={agentLayout}
         config={config}
-        extraRows={unifiedLayout ? defaultsExtra : undefined}
+        extraRows={unifiedLayout || agentLayout ? defaultsExtra : undefined}
         mainModel={mainModel}
         onChange={onChange}
         providers={providers}
@@ -1918,10 +1968,12 @@ function renderMainModelDefaults({
     )
   }
 
-  if (unifiedLayout && defaultsExtra) {
+  if ((unifiedLayout || agentLayout) && defaultsExtra) {
     return (
       <SettingsGroup title={defaultsLabel}>
-        <SettingsCard data-slot="unified-model-defaults-card">{defaultsExtra}</SettingsCard>
+        <SettingsCard data-slot={unifiedLayout ? 'unified-model-defaults-card' : undefined}>
+          {defaultsExtra}
+        </SettingsCard>
       </SettingsGroup>
     )
   }

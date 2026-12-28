@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/de_onboarding.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -99,11 +99,42 @@ export const deOnboarding: TranslationOverrides['onboarding'] = {
   reopenVerification: 'Verifikationsseite erneut öffnen',
   copy: 'Kopieren',
   defaultModel: 'Standardmodell',
+  defaultReadyDesc: 'Du kannst dein Standardmodell jetzt oder jederzeit im Eingabefeld ändern.',
+  defaultUnchangedDesc: 'Dein Standardmodell wurde nicht geändert. Neue Modelle sind im Modellwähler verfügbar.',
   freeTier: 'Free-Tier',
   pro: 'Pro',
   free: 'Kostenlos',
   price: (input, output) => `${input} rein / ${output} raus pro Mtok`,
   change: 'Ändern',
   startChatting: 'Loslegen',
-  docs: provider => `${provider}-Doku`
+  docs: provider => `${provider}-Doku`,
+  cliSignIn: {
+    intro: 'Ihr Browser öffnet die Anmeldeseite. Bestätigen Sie dort, den Rest erledigt Hermes.',
+    runYourself: 'Lieber im Terminal? Befehl selbst ausführen',
+    starting: 'Anmeldeseite wird geöffnet…',
+    opened:
+      'Die Anmeldeseite ist in Ihrem Browser geöffnet. Bestätigen Sie dort, dann geht es von selbst weiter. Zeigt die Seite stattdessen einen Code, fügen Sie ihn unten ein.',
+    startButton: 'Anmeldeseite öffnen',
+    rowSubtitle: 'Anmeldung im Browser',
+    codeLabel: 'Code von der Anmeldeseite',
+    codePlaceholder: 'Code einfügen',
+    reopen: 'Anmeldeseite erneut öffnen',
+    waiting: 'Warte auf den Abschluss im Browser…',
+    accountAddedTitle: 'Konto hinzugefügt',
+    signedInAgainTitle: 'Angemeldet',
+    accountAdded: provider =>
+      `Weiteres ${provider}-Konto hinzugefügt. Hermes wechselt zum nächsten Konto, wenn eines sein Planlimit erreicht.`,
+    signedInAgain: provider => `${provider}-Konto erneut angemeldet.`,
+    accountsTitle: 'Konten',
+    accountsIntro: 'Hermes nutzt jeweils ein Konto und wechselt zum nächsten, wenn es sein Planlimit erreicht.',
+    addAccount: provider => `Weiteres ${provider}-Konto hinzufügen`,
+    stateActive: 'In Verwendung',
+    stateReady: 'Bereit',
+    stateSignedOut: 'Abgemeldet',
+    stateRateLimited: time => `Planlimit erreicht · wieder ab ${time}`,
+    signInAgain: 'Erneut anmelden',
+    remove: label => `${label} entfernen`,
+    removeDetail:
+      'Hermes verwendet dieses Konto nicht mehr und vergisst seine Anmeldung auf diesem Computer. Das Konto selbst bleibt unverändert.'
+  }
 }

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/session-branch-tree.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -25,12 +25,28 @@ export interface FlattenSessionsOptions {
 const recency = (session: SessionInfo): number => session.last_active || session.started_at || 0
 
 /**
+ * True when `parentId` is the segment this chat was compacted from. A listed row names its whole
+ * chain, and its parent is the chain root's own (a real fork when outside the chain). A row read
+ * by id has no chain, only `continuation_kind` (or a carried root on older gateways).
+ */
+function continuesFrom(session: SessionInfo, parentId: string): boolean {
+  if (session._lineage_ids?.length) {
+    return session._lineage_ids.includes(parentId)
+  }
+
+  const rootId = session._lineage_root_id?.trim()
+
+  return session.continuation_kind === 'compression' || Boolean(rootId && rootId !== session.id)
+}
+
+/**
  * Parent id to nest under, or undefined for a top-level sibling.
  *
  * `/new` and idle/daily rotation keep `parent_session_id` for durable lineage
  * but stamp `_reset_from`. Those are new conversations, not nested forks.
  * Genuine `/branch` writes `_branched_from`. Optimistic desktop branch rows
  * (and legacy forks minted before the marker) only have `parent_session_id`.
+ * A compaction continues the same chat in a new row with the same field; that is never a fork.
  */
 export function forkParentId(session: SessionInfo): string | undefined {
   if (session.source === 'subagent' || session.is_internal_child) {
@@ -47,7 +63,9 @@ export function forkParentId(session: SessionInfo): string | undefined {
     return branchedFrom
   }
 
-  return session.parent_session_id?.trim() || undefined
+  const parentId = session.parent_session_id?.trim()
+
+  return parentId && !continuesFrom(session, parentId) ? parentId : undefined
 }
 
 /** Preserve client-captured branch metadata across session page refreshes. */

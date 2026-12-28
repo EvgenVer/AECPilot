@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/connector-tools.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -187,6 +187,15 @@ export function connectorCalls(name: string, args: ToolCallMessagePart['result']
 
     return callName !== undefined && connectorToolName(callName) ? [{ name: callName, arguments: call.arguments }] : []
   })
+}
+
+/** The one code a connector call fails under when it was sent and no answer showed how it ended, so it may
+ *  already have run in the app (`REPLAY_STOPPED_CODE` in tools/connectors/gateway/errors.py; its saved row
+ *  carries `effect_disposition: "unknown"`). */
+const OUTCOME_UNKNOWN_CODE = 'OUTCOME_UNKNOWN'
+
+export function connectorOutcomeUnknown(result: ToolCallMessagePart['result']): boolean {
+  return connectorText(recordOf(recordOf(result).error).code) === OUTCOME_UNKNOWN_CODE
 }
 
 /** Authorization URLs may carry tokens; reject non-HTTPS or embedded credentials. */

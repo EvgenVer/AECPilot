@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/directive-content.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -19,7 +19,7 @@ import { ZoomableImage } from '@/components/chat/zoomable-image'
 import { isReadFileErrorResult } from '@/lib/desktop-fs'
 import { extractEmbeddedImages } from '@/lib/embedded-images'
 import { downscaleDataUrlForPreview, FALLBACK_PLACEHOLDER } from '@/lib/image-resize'
-import { gatewayMediaDataUrl, isBlockedRemoteFileMediaPath, isRemoteGateway, mediaKind, mediaName } from '@/lib/media'
+import { deferNetworkPreview, gatewayMediaDataUrl, isBlockedRemoteFileMediaPath, isRemoteGateway, mediaKind, mediaName } from '@/lib/media'
 
 import { DirectiveChip, hermesDirectiveFormatter, SessionRefChip, SlashChip } from './directive-text'
 import { unwrapReferenceValue } from './reference-kinds'
@@ -175,6 +175,7 @@ export const DirectiveText: TextMessagePartComponent = ({ text }: TextMessagePar
  * across initial send and refresh. */
 const DirectiveImage: FC<{ id: string; label: string }> = ({ id: refId, label }) => {
   const id = useSessionFilePath(refId)
+  const deferRead = !isRemoteGateway() && deferNetworkPreview(id)
   // `blob:` joins the direct-URL set: the object URL is already renderer-local
   // (the whole point of the OS-drop preview path), so painting it is free of
   // the IPC read the path branch would issue.
@@ -188,7 +189,7 @@ const DirectiveImage: FC<{ id: string; label: string }> = ({ id: refId, label })
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
-    if (isUrl || !id) {
+    if (isUrl || !id || deferRead) {
       return
     }
 
@@ -197,7 +198,9 @@ const DirectiveImage: FC<{ id: string; label: string }> = ({ id: refId, label })
     // Remote gateway: the image lives on the gateway's disk, not ours — fetch
     // it over the authenticated API. Local: read it straight off this disk.
     const load =
-      window.hermesDesktop && isRemoteGateway() ? gatewayMediaDataUrl(id) : window.hermesDesktop?.readFileDataUrl(id)
+      window.hermesDesktop && isRemoteGateway()
+        ? gatewayMediaDataUrl(id)
+        : window.hermesDesktop?.readFileDataUrl(id, 'automatic')
 
     void Promise.resolve(load)
       .then(async url => {
@@ -230,9 +233,9 @@ const DirectiveImage: FC<{ id: string; label: string }> = ({ id: refId, label })
     return () => {
       alive = false
     }
-  }, [id, isUrl])
+  }, [deferRead, id, isUrl])
 
-  if (failed) {
+  if (failed || deferRead) {
     // The thumbnail's stand-in: an image ref's path is usually a gateway cache path, so name the file.
     return <FileRefChip id={id} label={mediaName(id)} type="image" />
   }

@@ -1,13 +1,14 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/command-palette.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import { atom } from 'nanostores'
 
 import { releaseTypingFocus } from '@/components/ui/keyboard-first'
+import { openForTyping } from '@/lib/open-for-typing'
 
 /** Whether the global command palette (Cmd/Ctrl+K) is currently open. */
 export const $commandPaletteOpen = atom(false)
@@ -20,7 +21,7 @@ export const $commandPalettePage = atom<string | null>(null)
 export const $commandPaletteSeed = atom<string | null>(null)
 
 export function openCommandPalette(): void {
-  $commandPaletteOpen.set(true)
+  setOpen(true)
 }
 
 /** Open the palette directly on a nested page (`theme`, `pets`, …). */
@@ -31,7 +32,7 @@ export function openCommandPalettePage(page: string, seed?: string): void {
     $commandPaletteSeed.set(seed)
   }
 
-  $commandPaletteOpen.set(true)
+  setOpen(true)
 }
 
 // Closing hands the keyboard back to the composer — a hotkey-opened overlay
@@ -39,17 +40,20 @@ export function openCommandPalettePage(page: string, seed?: string): void {
 // Skipped when the palette action itself moved focus (navigating to a route,
 // opening a dialog): those surfaces claim focus after this runs.
 function setOpen(open: boolean): void {
+  if (open) {
+    openForTyping(() => $commandPaletteOpen.set(true))
+
+    return
+  }
+
   const wasOpen = $commandPaletteOpen.get()
 
-  $commandPaletteOpen.set(open)
+  $commandPaletteOpen.set(false)
+  $commandPalettePage.set(null)
+  $commandPaletteSeed.set(null)
 
-  if (!open) {
-    $commandPalettePage.set(null)
-    $commandPaletteSeed.set(null)
-
-    if (wasOpen) {
-      releaseTypingFocus()
-    }
+  if (wasOpen) {
+    releaseTypingFocus()
   }
 }
 

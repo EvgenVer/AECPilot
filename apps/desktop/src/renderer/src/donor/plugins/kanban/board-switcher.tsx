@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/kanban/board-switcher.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -438,13 +438,16 @@ export function BoardSwitcher() {
           <DropdownMenuTrigger asChild>
             <Button
               aria-label={`${k.board}: ${label}`}
-              className="h-full min-w-0 max-w-full shrink gap-1.5 px-2"
+              // The pinned tabs beside it scroll, so they give up width first and the current board
+              // keeps its name, up to 16rem: a longer name truncates there, so the pins keep a share
+              // of the row. max-w-full still truncates in a row narrower than that.
+              className="h-full min-w-0 max-w-full shrink-0 gap-1.5 px-2"
               size="sm"
               variant="ghost"
             >
               <Codicon className="shrink-0 text-(--ui-text-tertiary)" name="project" size="0.8125rem" />
               <span className="shrink-0 text-[0.6875rem] font-medium text-(--ui-text-tertiary)">{k.board}</span>
-              <span className="min-w-0 flex-1 truncate text-[0.75rem] font-medium leading-none">{label}</span>
+              <span className="min-w-0 max-w-[16rem] flex-1 truncate text-[0.75rem] font-medium leading-none">{label}</span>
               {typeof current?.total === 'number' && (
                 <span className="text-[0.6875rem] tabular-nums text-(--ui-text-quaternary)">{current.total}</span>
               )}

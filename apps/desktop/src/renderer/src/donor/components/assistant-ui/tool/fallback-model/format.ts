@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/tool/fallback-model/format.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
@@ -133,6 +133,22 @@ export function isNeutralFailure(toolName: string | undefined, result: unknown):
   return !String(error).includes('ROLLBACK FAILED')
 }
 
+/** A job the user left out on a batched schedule card (`declined: true`), alone or as every failing
+ *  call of a tool_call batch: an answer, not a failure. */
+export function isLeftOut(result: unknown): boolean {
+  const record = parseMaybeObject(result)
+
+  if (record.declined === true) {
+    return true
+  }
+
+  const failed = (Array.isArray(record.results) ? record.results : [])
+    .map(parseMaybeObject)
+    .filter(inner => inner.success === false || Boolean(inner.error))
+
+  return failed.length > 0 && failed.every(inner => inner.declined === true)
+}
+
 /** A call that reported failure, from the part's flag or its result body.
  *  Explicit success beats stale envelope errors, as in individual rows. */
 export function toolCallFailed(part: { isError?: boolean; result?: unknown; toolName?: string }): boolean {
@@ -140,6 +156,7 @@ export function toolCallFailed(part: { isError?: boolean; result?: unknown; tool
 
   return (
     !isNeutralFailure(part.toolName, part.result) &&
+    !isLeftOut(part.result) &&
     result.success !== true &&
     result.ok !== true &&
     Boolean(part.isError || result.success === false || result.ok === false || extractToolErrorMessage(part.result))
@@ -178,7 +195,7 @@ export function formatDurationSeconds(seconds: number): string {
   }
 
   if (seconds < 60) {
-    return `${seconds.toFixed(seconds >= 10 ? 0 : 1)}s`
+    return aecLit('{0}s', seconds.toFixed(seconds >= 10 ? 0 : 1))
   }
 
   const wholeSeconds = Math.round(seconds)
@@ -186,11 +203,11 @@ export function formatDurationSeconds(seconds: number): string {
   const remSeconds = wholeSeconds % 60
 
   if (minutes < 60) {
-    return remSeconds ? `${minutes}m ${remSeconds}s` : `${minutes}m`
+    return remSeconds ? aecLit('{0}m {1}s', minutes, remSeconds) : aecLit('{0}m', minutes)
   }
 
   const hours = Math.floor(minutes / 60)
   const remMinutes = minutes % 60
 
-  return remMinutes ? `${hours}h ${remMinutes}m` : `${hours}h`
+  return remMinutes ? aecLit('{0}h {1}m', hours, remMinutes) : aecLit('{0}h', hours)
 }

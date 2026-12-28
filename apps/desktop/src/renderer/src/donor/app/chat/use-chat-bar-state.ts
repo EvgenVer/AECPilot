@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/use-chat-bar-state.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
@@ -22,7 +22,6 @@ import { aecLit } from '../../../shared/i18n/donor-literals'
 interface ChatBarStateOptions {
   activeGatewayProfile: string
   activeSessionId: null | string
-  contextSuggestions: ChatBarState['tools']['suggestions']
   currentModel: string
   currentProvider: string
   gateway: HermesGateway | null
@@ -39,7 +38,6 @@ interface ChatBarStateOptions {
 export function useChatBarState({
   activeGatewayProfile,
   activeSessionId,
-  contextSuggestions,
   currentModel,
   currentProvider,
   gateway,
@@ -56,8 +54,9 @@ export function useChatBarState({
       activeSessionId,
       modelOptionsOwnerConnectionId
     ),
-    queryFn: () =>
+    queryFn: catalog =>
       requestModelOptions({
+        catalog,
         gateway: gateway || undefined,
         profile: modelOptionsProfile || activeGatewayProfile,
         request: requestModelOptionsForOwner,
@@ -94,8 +93,7 @@ export function useChatBarState({
       },
       tools: {
         enabled: true,
-        label: aecLit('Add context'),
-        suggestions: contextSuggestions
+        label: aecLit('Add context')
       },
       voice: {
         enabled: true,
@@ -103,7 +101,6 @@ export function useChatBarState({
       }
     }),
     [
-      contextSuggestions,
       contextWindow,
       currentModel,
       currentProvider,

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/bot-open-focus-identity.test.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -148,16 +148,6 @@ describe('focus on either owned identity keeps the claim', () => {
     $openBotChat.set({ key: 'k', openedRegistryId: 'reg-1', openedSessionId: 'tip-9' })
 
     releaseStaleOpenBotChat('other-session')
-
-    expect($openBotChat.get()).toBeNull()
-  })
-
-  it('releases a legacy draft claim as soon as any session takes focus', () => {
-    // The newChat fallback has no registry id to compare against, so it only
-    // yields once something is actually focused.
-    $openBotChat.set({ key: 'k', openedRegistryId: '' })
-
-    releaseStaleOpenBotChat('any')
 
     expect($openBotChat.get()).toBeNull()
   })

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/agent-config-fields.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -24,13 +24,18 @@ type SummaryKey = keyof AgentSettingsLayoutCopy['summaries']
 // The primary cards each agent page draws (Figma 895:*); every other field of the section goes
 // under the page's Advanced disclosure.
 const PRIMARY_GROUPS: Record<string, readonly { label: GroupLabel; keys: readonly string[]; voice?: true }[]> = {
-  chat: [{ label: 'responses', keys: ['display.personality', 'display.show_reasoning'] }],
+  chat: [
+    {
+      label: 'responses',
+      keys: ['display.personality', 'display.show_reasoning', 'timezone', 'agent.image_input_mode']
+    }
+  ],
   memory: [
     { label: 'memory', keys: ['memory.memory_enabled', 'memory.user_profile_enabled', 'memory.provider'] },
     { label: 'longChats', keys: ['context.engine', 'compression.enabled'] }
   ],
   voice: [
-    { label: 'conversation', keys: ['voice.voice_chat_mode'] },
+    { label: 'conversation', keys: ['voice.voice_chat_mode', 'voice.greeting', 'voice.instructions'] },
     { label: 'listening', keys: ['stt.enabled', 'stt.provider'] },
     { label: 'speaking', keys: ['voice.auto_tts', 'tts.provider'], voice: true }
   ],

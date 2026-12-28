@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/use-session-actions/persisted-live-turn.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -56,13 +56,13 @@ function candidateTurn(
 
   for (const row of rows.slice(start + 1)) {
     if (row.role === 'user') {
-      if (userText(String(row.content ?? '')) !== userText(corrections[intervals.length - 1] ?? '')) {
-        return null
-      }
-
       const id = rowId(row)
-
-      if (id === undefined || !turnMessages.some(message => message.role === 'user' && message.rowId === id)) {
+      // REST keeps the provider envelope in content. Compare the actual
+      // displayed occurrence, just as we do for the cached correction below.
+      const steer = id === undefined
+        ? undefined
+        : turnMessages.find(message => message.role === 'user' && message.rowId === id)
+      if (!steer || userText(chatMessageText(steer)) !== userText(corrections[intervals.length - 1] ?? '')) {
         return null
       }
 
@@ -219,7 +219,22 @@ export function reconcilePersistedLiveTurn(
     return null
   }
 
-  const turn = locateTurn(rows, messages, inflight)
+  // A redirect with no visible output inserts a hidden assistant checkpoint
+  // before the correction for model alternation. It is neither a final reply
+  // nor a tool round. Both the backward scan and candidate validation must
+  // see the same boundaries; the user row still needs an exact match.
+  const source = rows.filter((row, index) => {
+    const next = rows[index + 1]
+    if (row.role !== 'assistant' || row.display_kind !== 'hidden' || hasTools(row) || next?.role !== 'user') {
+      return true
+    }
+    // _apply_active_turn_redirect writes an empty checkpoint and an untagged
+    // correction. Never cross a possible new opening prompt on that evidence.
+    const plainRedirect = row.content === '' && next.display_kind == null &&
+      userText(String(next.content ?? '')) !== userText(inflight.user ?? '')
+    return next.display_kind !== 'steer' && !plainRedirect
+  })
+  const turn = locateTurn(source, messages, inflight)
 
   if (!turn) {
     return null

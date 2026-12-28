@@ -1,42 +1,56 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/discovery/tray-items.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [3] dropped the `mobile-app` item with its card: their phone app and the move of agents
+ *       to their cloud are not in our product (SPEC HX2, HX3)
+ *   [3] dropped the `sign-up`, `usage-stats` and `free-tier-notice` items with their cards: their
+ *       accounts, their telemetry and the notices of their cloud are not in our product
+ * (no other edits)
  */
 import { useStore } from '@nanostores/react'
 import { computed } from 'nanostores'
-import { type ComponentType, createContext, use } from 'react'
+import { type ComponentType, createContext, use, useEffect, useId } from 'react'
 import { useNavigate } from 'react-router'
 
-import { Badge } from '@/components/ui/badge'
+import { FreeTierNoticePill } from '@/components/free-tier/notice-pill'
 import { Button } from '@/components/ui/button'
-import { Codicon } from '@/components/ui/codicon'
-import { Tip } from '@/components/ui/tooltip'
+import { PixelIcon } from '@/components/ui/pixel-icon'
+import { HOVERABLE_TIP_DELAY_MS, Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
+import { openExternalLink } from '@/lib/external-link'
 import { X } from '@/lib/icons'
+import { relativeTime } from '@/lib/time'
 import { $backendUpdateWait } from '@/store/backend-update-wait'
 import { $checkInReopenable, reopenCheckIn } from '@/store/check-in'
 import { $cronJobs } from '@/store/cron'
+import {
+  dismissEditorialNotice,
+  type EditorialNotice,
+  editorialNoticeGlyph,
+  markEditorialNoticeSeen,
+  sanitizeEditorialNoticeUrl
+} from '@/store/editorial-notices'
 import { $firstTimeSplashReopenable, reopenFirstTimeSplash } from '@/store/first-time-splash'
+import type { FreeTierNoticeTone } from '@/store/free-tier-notices'
 import { $newVersionReady } from '@/store/new-version'
-import { createNotificationTray, type TrayItemSource } from '@/store/notification-tray'
+import { createNotificationTray, type TrayItemSource, type TrayItemState } from '@/store/notification-tray'
 import { $renameSplashReopenable, reopenRenameSplash } from '@/store/rename-splash'
+import { $connection } from '@/store/session'
 import { $updateSignal } from '@/store/update-signal'
 import { $backendUpdateApply, $updateOverlayOpen, openUpdateOverlayFor, startActiveUpdate } from '@/store/updates'
-import { $usageStatsOfferPlace, clearUsageStatsOffer, openUsageStatsDetails } from '@/store/usage-stats-offer'
-import { $signUpRequired, startSignUp } from '@/store/visitor-access'
 
+import { openMachinesSettings } from '../redesign/portal-update-row'
 import { CRON_ROUTE, NEW_CHAT_ROUTE } from '../routes'
 import { latestRoutineResult, routineTitle } from '../routines/routine-model'
 import { useAgentLabel } from '../routines/routine-parts'
-import { formatMoment } from '../routines/routine-schedule'
 import { refOf, selectRoutine } from '../routines/routines-store'
 
 import { useDiscoveryCopy } from './discovery-copy'
 import { useFirstTimeCopy } from './first-time-copy'
-import { useUsageStatsCopy } from './usage-stats-copy'
+import { type TrayCardQr, TrayQrAttachment } from './tray-qr'
 
 export interface TrayCardProps {
   /** Closes the tray: call it before an action that takes the person somewhere else. */
@@ -47,61 +61,212 @@ export interface TrayCardProps {
   unseen: boolean
 }
 
+export type TraySection = 'app-updates' | 'from-hermes'
+
 /** One entry of the notifications tray. Add an item by appending a definition to {@link TRAY_ITEMS};
  *  the tray, its bell and what counts as seen need no change. */
 export interface TrayItemDefinition extends TrayItemSource {
   Card: ComponentType<TrayCardProps>
+  /** Which heading the tray files the row under. */
+  section: TraySection
 }
 
 /** Takes the row's own item out of the tray (the tray provides it per row): every row can be
  *  dismissed without each item wiring it. */
 export const TrayItemClearContext = createContext<(() => void) | null>(null)
 
-interface TrayCardViewProps {
-  /** The row's glyph: a codicon name. */
-  glyph: string
-  title: string
-  description?: string
-  action: { label: string; run: () => void }
-  /** What the row's × does and says, for an item that has its own way out (it answers a question,
-   *  say). Every other row's × clears it from the tray until it has news again. */
-  clear?: { label: string; run: () => void }
-  unseen: boolean
+/** Marks the row's current announcement read (the tray provides it per row). */
+export const TrayItemReadContext = createContext<(() => void) | null>(null)
+
+/** The one tooltip open in the tray at a time. The tray owns it so Escape closes a tip (the
+ *  header's × or any card's ×) before it closes the tray. A card rendered outside the tray keeps
+ *  its tip uncontrolled. */
+export interface TrayTipState {
+  openId: null | string
+  setOpenId: (id: null | string) => void
 }
 
-/** The tray's one row shape (Figma E6 18677:29931): a glyph, the title and its line, the action at
- *  the end with its chevron, in the welcome card's row language. Items compose it so every entry
- *  reads alike; an item that needs a different shape renders its own. */
-export function TrayCard({ action, clear: ownClear, description, glyph, title, unseen }: TrayCardViewProps) {
+export const TrayTipContext = createContext<TrayTipState | null>(null)
+
+export type TrayCtaEmphasis = 'primary' | 'secondary' | 'tertiary'
+
+/** One row's data, in the shape both native items and CMS notices share. */
+export interface TrayCardData {
+  category: string
+  headline: string
+  summary?: string
+  /** An external publication or author credit, kept apart from the sent date. */
+  sourceLabel?: string
+  publishedAt?: string
+  badge?: { label: string; tone: FreeTierNoticeTone }
+  /** Optional scannable QR code attached to the card (reusable across native and editorial cards). */
+  qr?: TrayCardQr
+  cta?: { label: string; run: () => void; emphasis?: TrayCtaEmphasis; external?: boolean }
+  /** Optional second action beside the primary CTA (e.g. Hermes Cloud transfer on mobile promo). */
+  secondaryCta?: { label: string; run: () => void; emphasis?: TrayCtaEmphasis; external?: boolean }
+  /** An item with its own way out (it answers a question, say) overrides the tray's clear. */
+  dismiss?: { label: string; run: () => void }
+  dismissible?: boolean
+  /** Live account conditions keep their recovery action loud after the card is read. */
+  strongWhenRead?: boolean
+}
+
+/** The card's own × when the item brings one, else the tray's clear (unless it is a live condition). */
+function resolveDismiss(
+  data: TrayCardData,
+  clearItem: null | (() => void),
+  label: string
+): TrayCardData['dismiss'] {
+  if (data.dismiss) {
+    return data.dismiss
+  }
+
+  return data.dismissible === false || !clearItem ? undefined : { label, run: clearItem }
+}
+
+/** Unread keeps the action's own emphasis; a read card demotes it. A live account condition stays
+ *  loud even after it is read, because reading is not resolution. */
+function ctaEmphasis(data: TrayCardData, unseen: boolean): TrayCtaEmphasis {
+  return unseen || data.strongWhenRead ? (data.cta?.emphasis ?? 'primary') : 'tertiary'
+}
+
+function TrayCardHeading({
+  badge,
+  headline,
+  unseen
+}: {
+  badge: TrayCardData['badge']
+  headline: string
+  unseen: boolean
+}) {
   const copy = useDiscoveryCopy()
-  const clearFromTray = use(TrayItemClearContext)
-  const clear = ownClear ?? (clearFromTray && { label: copy.tray.dismiss, run: clearFromTray })
 
   return (
-    <article className="discovery-tray-card" data-slot="tray-card" data-unseen={unseen || undefined}>
-      <Codicon aria-hidden className="discovery-welcome-glyph" name={glyph} />
-      <div className="discovery-welcome-place-text">
-        <h3 className="discovery-welcome-place-name discovery-tray-card-title">
-          {title}
-          {unseen && <Badge variant="default">{copy.tray.newBadge}</Badge>}
-        </h3>
-        {description && <p className="discovery-welcome-place-line">{description}</p>}
+    <div className="discovery-tray-card-head">
+      <h3 className="discovery-tray-card-title">
+        {headline}
+        {unseen && <span className="sr-only">{copy.tray.unread}</span>}
+      </h3>
+      {badge && <FreeTierNoticePill tone={badge.tone ?? 'neutral'}>{badge.label}</FreeTierNoticePill>}
+    </div>
+  )
+}
+
+function TrayCardLines({ sourceLabel, summary }: { sourceLabel?: string; summary?: string }) {
+  if (!summary && !sourceLabel) {
+    return null
+  }
+
+  return (
+    <>
+      {summary && <p className="discovery-tray-card-summary">{summary}</p>}
+      {sourceLabel && <p className="discovery-tray-card-source">{sourceLabel}</p>}
+    </>
+  )
+}
+
+function TrayCardFoot({
+  cta,
+  emphasis,
+  onRun,
+  onSecondaryRun,
+  publishedAt,
+  secondaryCta,
+  secondaryEmphasis,
+  sent
+}: {
+  cta?: TrayCardData['cta']
+  emphasis: TrayCtaEmphasis
+  onRun: () => void
+  onSecondaryRun?: () => void
+  publishedAt?: string
+  secondaryCta?: TrayCardData['secondaryCta']
+  secondaryEmphasis?: TrayCtaEmphasis
+  sent: string
+}) {
+  if (!cta && !secondaryCta && !sent) {
+    return null
+  }
+
+  return (
+    <div className="discovery-tray-card-foot">
+      {cta && <TrayCta cta={cta} emphasis={emphasis} onRun={onRun} />}
+      {secondaryCta && onSecondaryRun && (
+        <TrayCta cta={secondaryCta} emphasis={secondaryEmphasis ?? 'secondary'} onRun={onSecondaryRun} />
+      )}
+      {sent && (
+        <time className="discovery-tray-card-when" dateTime={publishedAt}>
+          {sent}
+        </time>
+      )}
+    </div>
+  )
+}
+
+/** The tray's one card (HADESK-1076): a 32px pixel tile, the title and its lines, then the action
+ *  at the bottom-left and the relative sent date at the bottom-right. Native notices and editorial
+ *  notices compose it so every entry reads alike. */
+export function TrayCard({ data, onRead, unseen }: { data: TrayCardData; onRead?: () => void; unseen: boolean }) {
+  const copy = useDiscoveryCopy()
+  const clearItem = use(TrayItemClearContext)
+  const readFromContext = use(TrayItemReadContext)
+  const read = onRead ?? readFromContext
+  const tip = use(TrayTipContext)
+  const tipId = useId()
+  const { locale } = useI18n()
+  const dismiss = resolveDismiss(data, clearItem, copy.tray.dismissNotification)
+  const publishedMs = data.publishedAt ? new Date(data.publishedAt).valueOf() : Number.NaN
+  // A timestamp the card's own copy carries may not parse (a hand-authored delivery): show no
+  // date rather than let `Intl.RelativeTimeFormat` throw on the NaN.
+  const sent = Number.isFinite(publishedMs) ? relativeTime(publishedMs, Date.now(), locale) : ''
+
+  return (
+    <article
+      className="discovery-tray-card"
+      data-category={data.category}
+      data-slot="tray-card"
+      data-tone={data.badge?.tone}
+      data-unread={unseen || undefined}
+    >
+      <span aria-hidden className="discovery-tray-card-tile" data-slot="tray-card-tile">
+        <PixelIcon name={editorialNoticeGlyph(data.category)} />
+      </span>
+      <div className="discovery-tray-card-content">
+        <TrayCardHeading badge={data.badge} headline={data.headline} unseen={unseen} />
+        <TrayCardLines sourceLabel={data.sourceLabel} summary={data.summary} />
+        {data.qr && <TrayQrAttachment qr={data.qr} />}
+        <TrayCardFoot
+          cta={data.cta}
+          emphasis={ctaEmphasis(data, unseen)}
+          onRun={() => {
+            read?.()
+            data.cta?.run()
+          }}
+          onSecondaryRun={
+            data.secondaryCta
+              ? () => {
+                  read?.()
+                  data.secondaryCta?.run()
+                }
+              : undefined
+          }
+          publishedAt={data.publishedAt}
+          secondaryCta={data.secondaryCta}
+          secondaryEmphasis={unseen || data.strongWhenRead ? (data.secondaryCta?.emphasis ?? 'secondary') : 'tertiary'}
+          sent={sent}
+        />
       </div>
-      <Button
-        className="discovery-check-in-action discovery-tray-card-action"
-        onClick={action.run}
-        size="inline"
-        variant="text"
-      >
-        {action.label}
-        <Codicon aria-hidden className="discovery-check-in-chevron" name="chevron-right" />
-      </Button>
-      {clear && (
-        <Tip label={clear.label}>
+      {dismiss && (
+        <Tip
+          delayDuration={HOVERABLE_TIP_DELAY_MS}
+          label={dismiss.label}
+          onOpenChange={tip ? next => tip.setOpenId(next ? tipId : null) : undefined}
+          open={tip ? tip.openId === tipId : undefined}
+        >
           <Button
-            aria-label={clear.label}
+            aria-label={copy.tray.dismissNamed(data.headline)}
             className="discovery-tray-card-clear"
-            onClick={clear.run}
+            onClick={dismiss.run}
             size="icon-xs"
             variant="ghost"
           >
@@ -110,6 +275,41 @@ export function TrayCard({ action, clear: ownClear, description, glyph, title, u
         </Tip>
       )}
     </article>
+  )
+}
+
+function TrayCta({ cta, emphasis, onRun }: { cta: NonNullable<TrayCardData['cta']>; emphasis: TrayCtaEmphasis; onRun: () => void }) {
+  const copy = useDiscoveryCopy()
+  const label = (
+    <>
+      {cta.label}
+      {cta.external && (
+        <>
+          <PixelIcon className="discovery-tray-card-cta-external" name="external-link" />
+          <span className="sr-only">{` (${copy.tray.opensInNewTab})`}</span>
+        </>
+      )}
+    </>
+  )
+
+  if (emphasis === 'tertiary') {
+    return (
+      <button className="discovery-tray-card-cta" data-emphasis="tertiary" onClick={onRun} type="button">
+        {label}
+      </button>
+    )
+  }
+
+  return (
+    <Button
+      className="discovery-tray-card-cta"
+      data-emphasis={emphasis}
+      onClick={onRun}
+      size="sm"
+      variant={emphasis === 'secondary' ? 'secondary' : 'default'}
+    >
+      {label}
+    </Button>
   )
 }
 
@@ -124,16 +324,25 @@ function AppUpdateCard({ close, unseen }: TrayCardProps) {
 
   return (
     <TrayCard
-      action={{
-        label: copy.action,
-        run: () => {
-          close()
-          startActiveUpdate($pendingUpdate.get()?.target)
-        }
+      data={{
+        category: 'update',
+        cta: {
+          label: copy.action,
+          run: () => {
+            close()
+            const target = $pendingUpdate.get()?.target
+
+            // An update waiting on another saved machine is that machine's own Update, on Settings ▸ Machines.
+            if (target === 'machines') {
+              openMachinesSettings()
+            } else {
+              startActiveUpdate(target)
+            }
+          }
+        },
+        headline: copy.title,
+        summary: copy.description
       }}
-      description={copy.description}
-      glyph="zap"
-      title={copy.title}
       unseen={unseen}
     />
   )
@@ -157,16 +366,18 @@ function BackendUpdateWaitCard({ close, unseen }: TrayCardProps) {
 
   return (
     <TrayCard
-      action={{
-        label: t.updates.wait.pillHint(count),
-        run: () => {
-          close()
-          openUpdateOverlayFor('backend')
-        }
+      data={{
+        category: 'update',
+        cta: {
+          label: t.updates.wait.pillHint(count),
+          run: () => {
+            close()
+            openUpdateOverlayFor('backend')
+          }
+        },
+        headline: t.updates.wait.waitingTitle,
+        summary: t.updates.wait.pillTooltip(Math.max(1, count))
       }}
-      description={t.updates.wait.pillTooltip(Math.max(1, count))}
-      glyph="clock"
-      title={t.updates.wait.waitingTitle}
       unseen={unseen}
     />
   )
@@ -177,10 +388,12 @@ function NewVersionCard({ unseen }: TrayCardProps) {
 
   return (
     <TrayCard
-      action={{ label: copy.refresh, run: () => window.location.reload() }}
-      description={copy.description}
-      glyph="zap"
-      title={copy.title}
+      data={{
+        category: 'update',
+        cta: { label: copy.refresh, run: () => window.location.reload() },
+        headline: copy.title,
+        summary: copy.description
+      }}
       unseen={unseen}
     />
   )
@@ -192,41 +405,19 @@ function RenameSplashCard({ close, unseen }: TrayCardProps) {
 
   return (
     <TrayCard
-      action={{
-        label: copy.action,
-        run: () => {
-          close()
-          reopenRenameSplash()
-          navigate(NEW_CHAT_ROUTE)
-        }
+      data={{
+        category: 'intro',
+        cta: {
+          label: copy.action,
+          run: () => {
+            close()
+            reopenRenameSplash()
+            void navigate(NEW_CHAT_ROUTE)
+          }
+        },
+        headline: copy.title,
+        summary: copy.description
       }}
-      description={copy.description}
-      glyph="robot"
-      title={copy.title}
-      unseen={unseen}
-    />
-  )
-}
-
-/** Sign up (Onboarding 18695:19432), for as long as it is required: news until the tray has been opened.
- *  A sign up that came back without signing the visitor in has its own screen (sign-in-recovery.tsx). */
-const $signUpItem = computed($signUpRequired, required => (required ? { news: 'v1' } : null))
-
-function SignUpCard({ close, unseen }: TrayCardProps) {
-  const copy = useFirstTimeCopy()
-
-  return (
-    <TrayCard
-      action={{
-        label: copy.tray.signUp.action,
-        run: () => {
-          close()
-          startSignUp('tray')
-        }
-      }}
-      description={copy.tray.signUp.description}
-      glyph="account"
-      title={copy.tray.signUp.title}
       unseen={unseen}
     />
   )
@@ -238,17 +429,19 @@ function FirstTimeSplashCard({ close, unseen }: TrayCardProps) {
 
   return (
     <TrayCard
-      action={{
-        label: copy.action,
-        run: () => {
-          close()
-          reopenFirstTimeSplash()
-          navigate(NEW_CHAT_ROUTE)
-        }
+      data={{
+        category: 'intro',
+        cta: {
+          label: copy.action,
+          run: () => {
+            close()
+            reopenFirstTimeSplash()
+            void navigate(NEW_CHAT_ROUTE)
+          }
+        },
+        headline: copy.title,
+        summary: copy.description
       }}
-      description={copy.description}
-      glyph="sparkle"
-      title={copy.title}
       unseen={unseen}
     />
   )
@@ -261,48 +454,19 @@ function CheckInCard({ close, unseen }: TrayCardProps) {
 
   return (
     <TrayCard
-      action={{
-        label: copy.action,
-        run: () => {
-          close()
-          reopenCheckIn()
-          navigate(NEW_CHAT_ROUTE)
-        }
+      data={{
+        category: 'feedback',
+        cta: {
+          label: copy.action,
+          run: () => {
+            close()
+            reopenCheckIn()
+            void navigate(NEW_CHAT_ROUTE)
+          }
+        },
+        headline: copy.title,
+        summary: copy.description
       }}
-      description={copy.description}
-      glyph="comment"
-      title={copy.title}
-      unseen={unseen}
-    />
-  )
-}
-
-/** The usage-stats question the sidebar card put away (store/usage-stats-offer.ts): listed until it
- *  is answered or cleared, news once. Review opens the short dialog, which can answer it. */
-const $usageStatsItem = computed($usageStatsOfferPlace, place => (place === 'tray' ? { news: 'v1' } : null))
-
-function UsageStatsCard({ close, dismiss, unseen }: TrayCardProps) {
-  const copy = useUsageStatsCopy().tray
-
-  return (
-    <TrayCard
-      action={{
-        label: copy.action,
-        run: () => {
-          close()
-          openUsageStatsDetails()
-        }
-      }}
-      clear={{
-        label: copy.clear,
-        run: () => {
-          dismiss()
-          clearUsageStatsOffer()
-        }
-      }}
-      description={copy.description}
-      glyph="graph"
-      title={copy.title}
       unseen={unseen}
     />
   )
@@ -317,9 +481,8 @@ const $routineResultItem = computed($routineResult, result => (result ? { news: 
  *  history holds the full output. Dismissing hides this run; the next one is news again. */
 function RoutineResultCard({ close, unseen }: TrayCardProps) {
   const result = useStore($routineResult)
-  const copy = useDiscoveryCopy().routineResult
   const agentLabel = useAgentLabel()
-  const { locale } = useI18n()
+  const copy = useDiscoveryCopy().routineResult
   const navigate = useNavigate()
 
   if (!result) {
@@ -328,21 +491,79 @@ function RoutineResultCard({ close, unseen }: TrayCardProps) {
 
   const { job } = result
   const agent = agentLabel(job.profile ?? '')
-  const when = job.last_run_at ? formatMoment(job.last_run_at, locale) : ''
 
   return (
     <TrayCard
-      action={{
-        label: copy.action,
-        run: () => {
-          close()
-          selectRoutine(refOf(job))
-          navigate(CRON_ROUTE)
-        }
+      data={{
+        category: 'code',
+        cta: {
+          label: copy.action,
+          run: () => {
+            close()
+            selectRoutine(refOf(job))
+            void navigate(CRON_ROUTE)
+          }
+        },
+        headline: routineTitle(job),
+        publishedAt: job.last_run_at ?? undefined,
+        summary: agent || undefined
       }}
-      description={when ? copy.description(agent, when) : agent}
-      glyph="clock"
-      title={routineTitle(job)}
+      unseen={unseen}
+    />
+  )
+}
+
+/** A CMS-authored editorial card, rendered through the same card as the app's own notices. */
+export function EditorialTrayCard({
+  notice,
+  onDismiss,
+  unseen
+}: {
+  notice: EditorialNotice
+  onDismiss?: () => void
+  unseen: boolean
+}) {
+  const copy = useDiscoveryCopy()
+  const navigate = useNavigate()
+  const cta = notice.cta
+  const external = cta?.external === true
+  const destination = external ? sanitizeEditorialNoticeUrl(cta?.destination) : cta?.destination
+
+  return (
+    <TrayCard
+      data={{
+        category: notice.category,
+        cta:
+          cta && destination
+            ? {
+                emphasis: cta.emphasis,
+                external,
+                label: cta.label,
+                run: () => {
+                  if (external) {
+                    openExternalLink(destination)
+                  } else {
+                    void navigate(destination)
+                  }
+                }
+              }
+            : undefined,
+        dismiss:
+          notice.dismissible === false
+            ? undefined
+            : {
+                label: copy.tray.dismissNotification,
+                run: () => {
+                  dismissEditorialNotice(notice.id)
+                  onDismiss?.()
+                }
+              },
+        headline: notice.headline,
+        publishedAt: notice.publishedAt,
+        sourceLabel: notice.sourceLabel,
+        summary: notice.summary
+      }}
+      onRead={() => markEditorialNoticeSeen(notice.id)}
       unseen={unseen}
     />
   )
@@ -350,33 +571,35 @@ function RoutineResultCard({ close, unseen }: TrayCardProps) {
 
 /** The tray's items, in the order they list. */
 export const TRAY_ITEMS: readonly TrayItemDefinition[] = [
-  { id: 'sign-up', $state: $signUpItem, Card: SignUpCard },
-  { id: 'routine-result', $state: $routineResultItem, Card: RoutineResultCard },
-  { id: 'app-update', $state: $pendingUpdate, Card: AppUpdateCard },
-  { id: 'backend-update-wait', $state: $backendUpdateWaitItem, Card: BackendUpdateWaitCard },
-  { id: 'usage-stats', $state: $usageStatsItem, Card: UsageStatsCard },
+  { Card: RoutineResultCard, $state: $routineResultItem, id: 'routine-result', section: 'from-hermes' },
+  { Card: AppUpdateCard, $state: $pendingUpdate, id: 'app-update', section: 'app-updates' },
+  { Card: BackendUpdateWaitCard, $state: $backendUpdateWaitItem, id: 'backend-update-wait', section: 'app-updates' },
   {
-    id: 'new-version',
+    Card: NewVersionCard,
     $state: computed($newVersionReady, ready => (ready ? { news: 'ready' } : null)),
-    Card: NewVersionCard
+    id: 'new-version',
+    section: 'app-updates'
   },
   // Once seen, the splash's entry is news once more: the splash says it can be found here.
   {
-    id: 'rename-splash',
+    Card: RenameSplashCard,
     $state: computed($renameSplashReopenable, reopenable => (reopenable ? { news: 'v1' } : null)),
-    Card: RenameSplashCard
+    id: 'rename-splash',
+    section: 'from-hermes'
   },
   // The same for the first-time splash, which says it can be found here too.
   {
-    id: 'first-time-splash',
+    Card: FirstTimeSplashCard,
     $state: computed($firstTimeSplashReopenable, reopenable => (reopenable ? { news: 'v1' } : null)),
-    Card: FirstTimeSplashCard
+    id: 'first-time-splash',
+    section: 'from-hermes'
   },
   // The check-in Dismiss put away, until it is answered.
   {
-    id: 'check-in',
+    Card: CheckInCard,
     $state: computed($checkInReopenable, reopenable => (reopenable ? { news: 'v1' } : null)),
-    Card: CheckInCard
+    id: 'check-in',
+    section: 'from-hermes'
   }
 ]
 

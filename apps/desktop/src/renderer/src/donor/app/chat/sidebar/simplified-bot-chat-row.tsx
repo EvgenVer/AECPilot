@@ -1,11 +1,10 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/simplified-bot-chat-row.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
-import { useStore } from '@nanostores/react'
 import { type ReactNode, useId } from 'react'
 
 import { AgentOrb } from '@/components/ui/agent-orb'
@@ -13,14 +12,16 @@ import { Codicon } from '@/components/ui/codicon'
 import { RowButton } from '@/components/ui/row-button'
 import { OverflowTip, Tip } from '@/components/ui/tooltip'
 import { $pluginRecords } from '@/contrib/plugins-store'
+import { qualifiedAgentLabel } from '@/lib/machine-label'
 import { useStoreSelector, useStoresSelector } from '@/lib/use-session-slice'
 import { $openBotChat, $pendingBotOpen } from '@/plugins/hermes-bots/bot-state'
 import { CANONICAL_CHAT_TITLE } from '@/plugins/hermes-bots/canonical-chat'
 import { $lastRoster, botRosterKey } from '@/plugins/hermes-bots/data'
 import { openRosterBot } from '@/plugins/hermes-bots/roster-actions'
 import { botWorkspaceOwnerKey } from '@/plugins/hermes-bots/routing'
-import { hydrateRosterBot } from '@/plugins/hermes-bots/row-helpers'
+import { hydrateRosterBot, listedRosterBot } from '@/plugins/hermes-bots/row-helpers'
 import { ID as BOT_MODE_ID } from '@/plugins/hermes-bots/shared'
+import type { RosterRow } from '@/plugins/hermes-bots/types'
 import { recordIaAction } from '@/store/ia-metrics'
 import { $focusedStoredSessionId } from '@/store/session-focus'
 import { $sessionTiles } from '@/store/session-states'
@@ -87,29 +88,27 @@ export function SimplifiedBotChatRow({
   count,
   onOpen
 }: SimplifiedBotChatRowProps) {
-  const pending = useStore($pendingBotOpen)
-  const roster = useStore($lastRoster)
   // An agent's own ongoing chat is Bot Mode's. With the plugin off the agent is still a profile:
   // its name starts a new chat with it, as New chat does.
   const botMode = useBotModeLoaded()
   const nameId = useId()
   const subtitleId = useId()
 
-  const bot = hydrateRosterBot(
-    {
-      name: agent.profile,
-      connectionId: agent.connectionId ?? undefined,
-      connectionKind: agent.connectionKind,
-      connectionLabel: agent.gateway,
-      targetProfile: agent.targetProfile || agent.profile,
-      sourceScoped: Boolean(agent.connectionId)
-    },
-    roster
-  )
+  const own: RosterRow = {
+    name: agent.profile,
+    connectionId: agent.connectionId ?? undefined,
+    connectionKind: agent.connectionKind,
+    connectionLabel: agent.gateway,
+    targetProfile: agent.targetProfile || agent.profile,
+    sourceScoped: Boolean(agent.connectionId)
+  }
+  // This agent's own roster row: one agent's news must not redraw every agent's row.
+  const listed = useStoreSelector($lastRoster, roster => listedRosterBot(own, roster))
+  const bot = hydrateRosterBot(own, listed ? [listed] : [])
 
   const key = botRosterKey(bot)
   const subtitle = summary || restingSubtitle(appearance, count, bot.description, fallbackSummary)
-  const loading = pending?.key === key
+  const loading = useStoreSelector($pendingBotOpen, pending => pending?.key === key)
 
   // This row's own flag, not the focused id: opening any chat re-renders only the rows it lights.
   const selected = useStoresSelector([$focusedStoredSessionId, $sessionTiles, $openBotChat], () => {
@@ -127,7 +126,7 @@ export function SimplifiedBotChatRow({
   })
 
   return (
-    <Tip label={appearance === 'hidden' ? `${agent.label} · ${agent.gateway}` : undefined}>
+    <Tip label={appearance === 'hidden' ? qualifiedAgentLabel(agent.label, agent.gateway) : undefined}>
       <RowButton
         {...botChatAriaProps(ariaLabel, nameId, subtitleId, Boolean(subtitle))}
         aria-busy={loading || undefined}

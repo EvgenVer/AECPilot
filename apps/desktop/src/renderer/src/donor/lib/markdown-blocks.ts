@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/markdown-blocks.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -38,6 +38,8 @@ import { parseMarkdownIntoBlocks } from '@assistant-ui/react-streamdown'
  *    already. Verified property: `blocks.join('') === text`, and incremental
  *    output is asserted byte-identical to a full lex in tests across fences,
  *    lists, tables, setext headings, blockquotes, and HTML blocks.
+ *    While the last block is a fence still waiting for its closing line, even
+ *    that suffix isn't lexed: every appended line is code (see growOpenFence).
  *
  * Any doubt — no prefix match, reconstruction mismatch — falls back to the
  * full lex, i.e. exactly the previous behavior.
@@ -51,15 +53,32 @@ const exactCache = new Map<string, { blocks: string[]; settled: boolean }>()
 // entry holds the last parse for one growing text lineage.
 const APPEND_CACHE_MAX = 4
 const APPEND_CACHE_MIN_LENGTH = 2048
-const appendCache: { blocks: string[]; text: string }[] = []
+interface AppendEntry {
+  blocks: string[]
+  /** The fence the last block opened and has not closed, if it is one. */
+  fence: OpenFence | null
+  text: string
+}
 
-function rememberAppend(text: string, blocks: string[]): void {
+interface OpenFence {
+  marker: string
+  /** Offset of the fence's block in the text. */
+  start: number
+}
+
+const appendCache: AppendEntry[] = []
+
+// Runs against a whole reply on every flush. Slices compare as whole buffers,
+// where startsWith walks the text character by character.
+const grewFrom = (text: string, prefix: string): boolean => text.slice(0, prefix.length) === prefix
+
+function rememberAppend(text: string, blocks: string[], fence: OpenFence | null): void {
   if (text.length < APPEND_CACHE_MIN_LENGTH) {
     return
   }
 
   // Replace the lineage this text grew from (its cached prefix), else push.
-  const index = appendCache.findIndex(entry => text.startsWith(entry.text))
+  const index = appendCache.findIndex(entry => grewFrom(text, entry.text))
 
   if (index !== -1) {
     // Another message can still render this prefix. Retain entries seen by a
@@ -74,20 +93,57 @@ function rememberAppend(text: string, blocks: string[]): void {
     appendCache.splice(index, 1)
   }
 
-  appendCache.push({ blocks, text })
+  appendCache.push({ blocks, fence, text })
 
   if (appendCache.length > APPEND_CACHE_MAX) {
     appendCache.shift()
   }
 }
 
-function lexIncrementally(text: string): null | string[] {
-  const entry = appendCache.find(cached => text.length > cached.text.length && text.startsWith(cached.text))
+// The opening line of a fence as `marked` reads it. The line must be complete:
+// a backtick still to come in the info string would mean it is not a fence.
+const FENCE_OPEN_RE = /^ {0,3}(?:(`{3,})[^`\n]*|(~{3,})[^\n]*)\n/
 
-  if (!entry) {
+function openFenceAtEnd(text: string, blocks: string[]): OpenFence | null {
+  const last = blocks.at(-1) ?? ''
+  const open = FENCE_OPEN_RE.exec(last)
+  const start = text.length - last.length
+
+  // The lexer normalizes some input (CRLF); offsets only hold when it did not.
+  if (!open || !text.startsWith(last, start)) {
     return null
   }
 
+  const marker = open[1] ?? open[2]
+  const close = new RegExp(`^ {0,3}${marker}${marker[0]}*[ \\t]*$`, 'm')
+
+  return close.test(last.slice(open[0].length)) ? null : { marker, start }
+}
+
+/**
+ * The next parse when `text` only adds code to the open fence that ends
+ * `entry`, or null when the lexer has to decide. Nothing but a closing line can
+ * end the fence, so an addition without the marker extends the last block and
+ * leaves the others alone. The addition is read from the start of its line,
+ * where a marker may already be partly written.
+ */
+function growOpenFence(entry: AppendEntry, text: string): null | string[] {
+  if (!entry.fence) {
+    return null
+  }
+
+  const added = text.slice(entry.text.lastIndexOf('\n') + 1)
+
+  // `[^` could be a footnote and CR gets normalized; both are decided on the
+  // whole text, wherever they appear.
+  if (added.includes(entry.fence.marker) || added.includes('[^') || added.includes('\r')) {
+    return null
+  }
+
+  return [...entry.blocks.slice(0, -1), text.slice(entry.fence.start)]
+}
+
+function lexIncrementally(entry: AppendEntry, text: string): null | string[] {
   // Settled boundary: drop the last TWO content blocks (skipping any
   // whitespace-only blocks around them). Dropping only the single last content
   // block is unsound: appended text can retroactively merge the previous
@@ -122,9 +178,10 @@ function lexIncrementally(text: string): null | string[] {
     settledLength += block.length
   }
 
-  // Defensive reconstruction check — the splitter's join(blocks) === text
-  // property is what makes offsets exact. If it ever doesn't hold, full lex.
-  if (settledLength > entry.text.length || !text.startsWith(entry.text.slice(0, settledLength), 0)) {
+  // Defensive bounds check — line 78 already proved `text.startsWith(entry.text)`,
+  // so any prefix of `entry.text` up to `settledLength` matches `text` without
+  // slicing and re-scanning the entire settled prefix.
+  if (settledLength > entry.text.length) {
     return null
   }
 
@@ -159,9 +216,11 @@ function parseMarkdownIntoBlocksCachedUnsafe(markdown: string, streaming: boolea
     return hit.blocks
   }
 
-  const blocks = lexIncrementally(markdown) ?? parseMarkdownIntoBlocks(markdown)
+  const entry = appendCache.find(cached => markdown.length > cached.text.length && grewFrom(markdown, cached.text))
+  const grown = entry && growOpenFence(entry, markdown)
+  const blocks = grown ?? (entry && lexIncrementally(entry, markdown)) ?? parseMarkdownIntoBlocks(markdown)
 
-  rememberAppend(markdown, blocks)
+  rememberAppend(markdown, blocks, grown ? (entry?.fence ?? null) : openFenceAtEnd(markdown, blocks))
   exactCache.set(markdown, { blocks, settled: !streaming })
 
   if (exactCache.size > EXACT_CACHE_MAX) {

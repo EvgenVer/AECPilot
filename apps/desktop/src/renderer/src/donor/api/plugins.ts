@@ -14,17 +14,9 @@
 import type { ReadableAtom } from 'nanostores'
 
 import type { HermesConnection } from '@/global'
-import { hostHas } from '@/lib/host-capabilities'
 import { RECONNECT_ATTEMPT_TIMEOUT_MS, withTimeout } from '@/lib/with-timeout'
 
-import {
-  $apiRequestScope,
-  getApiRequestConnection,
-  getApiRequestProfile,
-  hermesApi,
-  type OwnerScope,
-  profileScoped
-} from './client'
+import { getApiRequestConnection, getApiRequestProfile, hermesApi, type OwnerScope, profileScoped } from './client'
 
 /** The (connection, profile) a plugin's backend call goes to. */
 interface PluginRequestScope {

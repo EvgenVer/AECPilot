@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/chat-agent-tab.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -17,6 +17,7 @@ import { AgentOrb } from '@/components/ui/agent-orb'
 import { Tip } from '@/components/ui/tooltip'
 import { translateNow } from '@/i18n'
 import type { ChatHeaderIdentity } from '@/lib/chat-header-identity'
+import { useStoresSelector } from '@/lib/use-session-slice'
 import { $chatAgentChipCompact } from '@/store/chat-agent-chip'
 import { $showsAdvancedChrome } from '@/store/interface-mode'
 import { $botChatScopes, $sessionTiles, type SessionTile, type SessionTileWorkspaceScope } from '@/store/session-states'
@@ -62,10 +63,7 @@ export function isCanonicalBotChatSession(sessionId: string): boolean {
 
 /** Reactive form for surfaces rendered beside a live tab strip. */
 export function useCanonicalBotChatSession(sessionId: string): boolean {
-  const tiles = useStore($sessionTiles)
-  const scopes = useStore($botChatScopes)
-
-  return isCanonicalBotChatScope(sessionTabScope(sessionId, tiles, scopes))
+  return useStoresSelector([$sessionTiles, $botChatScopes], () => isCanonicalBotChatSession(sessionId))
 }
 
 /** The pill's Hide/Show agent name row, offered by the agent chat's tab menu

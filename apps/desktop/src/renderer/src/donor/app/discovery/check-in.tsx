@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/discovery/check-in.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -100,15 +100,15 @@ export function CheckIn({ target }: CheckInProps) {
         ))}
       </ul>
       <div className="discovery-check-in-answers">
-        <Button className="discovery-landing-action" onClick={() => answerCheckIn('going_well')}>
-          {copy.goingWell}
-        </Button>
         <Button
           className="discovery-landing-action"
           onClick={() => answerCheckIn('could_be_better')}
           variant="secondary"
         >
           {copy.couldBeBetter}
+        </Button>
+        <Button className="discovery-landing-action" onClick={() => answerCheckIn('going_well')}>
+          {copy.goingWell}
         </Button>
       </div>
       <Button className="discovery-ideas-toggle" onClick={dismissCheckIn} size="inline" variant="text">

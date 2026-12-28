@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/keybinds/composer-focus-keys.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -18,7 +18,7 @@ import { queryAllVisible } from '@/components/pane-shell/pane-visibility'
 import { $activeTreeGroup, $hoveredTreeGroup } from '@/components/pane-shell/tree/store'
 import { switcherActive } from '@/store/session-switcher'
 
-import { isEditableTarget, isFocusWithin, OVERLAY_SURFACE } from './combo'
+import { isEditableTarget, isFocusWithin, OVERLAY_SURFACE, overlayIsOpen } from './combo'
 
 /** `composer.focus` defaults that need the surface/target gate. */
 export const isComposerFocusSoftCombo = (combo: string) => combo === '/' || combo === 'enter'
@@ -167,12 +167,11 @@ export function clarifyCardOwnsKey(event: KeyboardEvent): boolean {
  * `clarifyCardOwnsKey`, not here — it only owns its own shortcuts.
  */
 export function composerFocusBlockedBySurface(): boolean {
-  return (
-    switcherActive() ||
-    $workspaceIsPage.get() ||
-    isFocusWithin('[data-terminal]') ||
-    Boolean(document.querySelector(OVERLAY_SURFACE))
-  )
+  return surfaceOwnsKeys() || Boolean(document.querySelector(OVERLAY_SURFACE))
+}
+
+function surfaceOwnsKeys(): boolean {
+  return switcherActive() || $workspaceIsPage.get() || isFocusWithin('[data-terminal]')
 }
 
 /** Printable `event.key` for type-to-focus, or null (modifiers / non-printables / IME). */
@@ -198,7 +197,9 @@ export function composerFocusKeysAllowed(event: KeyboardEvent, combo: string): b
     event.defaultPrevented ||
     event.isComposing ||
     isEditableTarget(event.target) ||
-    composerFocusBlockedBySurface() ||
+    // A letter typed while a dropdown menu fades out is the message's: the pick is made. Enter waits for the
+    // menu to be gone, so a doubled Enter does not reach past it.
+    (combo === 'enter' ? composerFocusBlockedBySurface() : surfaceOwnsKeys() || overlayIsOpen()) ||
     clarifyCardOwnsKey(event)
   ) {
     return false

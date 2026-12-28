@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/library/library-markdown-view.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 
-import { MarkdownPreview } from '@/app/chat/right-rail/preview-file'
+import { MarkdownPreview, PreviewSelectAllScroller } from '@/app/chat/right-rail/preview-file'
 import { Button } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
 import { PathText } from '@/components/ui/path-text'
@@ -27,6 +27,7 @@ import type { IndexedChat } from '../artifacts/item-index-snapshot'
 import { chatOfItem, itemOwner } from './library-actions'
 import { useLibraryCopy } from './library-copy'
 import { aecLit } from '../../../shared/i18n/donor-literals'
+import { ShowItemInFolder } from './show-item-in-folder'
 
 type MarkdownViewMode = 'rendered' | 'source'
 
@@ -128,7 +129,9 @@ export function MarkdownPreviewView({
         </div>
       </div>
 
-      <div className="library-markdown-stage">
+      {/* The stage owns ⌘A for both modes: its padding and min-height sit
+          outside the content, so a click there must still scope select-all. */}
+      <PreviewSelectAllScroller className="library-markdown-stage">
         {state.loading ? (
           <div aria-busy="true" className="library-markdown-skeleton" role="status">
             <Skeleton className="h-5 w-2/5" />
@@ -157,7 +160,7 @@ export function MarkdownPreviewView({
             <code>{state.text}</code>
           </pre>
         )}
-      </div>
+      </PreviewSelectAllScroller>
 
       <div className="library-preview-meta">
         <dl>
@@ -184,6 +187,7 @@ export function MarkdownPreviewView({
             text={item.value}
             title={copy.copyPath}
           />
+          <ShowItemInFolder chat={chat} className="size-8" item={item} />
           <Tip label={copy.download}>
             <Button aria-label={copy.download} onClick={() => onDownload(item)} size="icon" variant="ghost">
               <PixelIcon name="download" />

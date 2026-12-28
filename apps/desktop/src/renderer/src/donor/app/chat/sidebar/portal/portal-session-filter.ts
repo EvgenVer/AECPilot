@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/portal/portal-session-filter.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -12,7 +12,7 @@ import type { SidebarOrdering } from '@/store/layout'
 import { type SessionDotState, sessionStatusBucket, type SessionStatusBucket, sessionStatusRank } from '@/store/session-dot-state'
 import { sessionCostUsd } from '@/store/sidebar-archive'
 
-import { orderAgentChats } from './agent-chat-order'
+import { orderAgentChats, type TurnActivity } from './agent-chat-order'
 
 const activityOf = (row: SessionInfo): number => row.last_active ?? row.started_at ?? 0
 /** Classic's `manual` ordering tracks Classic's flat-list drag ids; Redesign treats it as `updated`. */
@@ -20,12 +20,27 @@ export function effectivePortalOrdering(ordering: SidebarOrdering): SidebarOrder
   return ordering === 'manual' ? 'updated' : ordering
 }
 
+const STATUS_BUCKETS: Record<SessionStatusBucket, true> = {
+  draft: true,
+  idle: true,
+  'needs-input': true,
+  unread: true,
+  working: true
+}
+
+/** Every bucket ticked narrows nothing, so it reads as no status filter at all (HADESK-792). */
+export function narrowingStatusFilter(statusFilter: readonly SessionStatusBucket[]): readonly SessionStatusBucket[] {
+  const ticked = new Set(statusFilter)
+
+  return Object.keys(STATUS_BUCKETS).every(bucket => ticked.has(bucket as SessionStatusBucket)) ? [] : statusFilter
+}
+
 export function hasPortalSessionFilter(
   statusFilter: readonly SessionStatusBucket[],
   showArchived: boolean,
   hideMessaging = false
 ): boolean {
-  return statusFilter.length > 0 || showArchived || hideMessaging
+  return narrowingStatusFilter(statusFilter).length > 0 || showArchived || hideMessaging
 }
 
 export function isPortalFilterViewCustomized(
@@ -53,7 +68,9 @@ export function filterPortalSessions(
   dotStates: Readonly<Record<string, SessionDotState>>,
   hideMessaging = false
 ): SessionInfo[] {
-  if (statusFilter.length === 0 && !hideMessaging) {
+  const buckets = narrowingStatusFilter(statusFilter)
+
+  if (buckets.length === 0 && !hideMessaging) {
     return [...rows]
   }
 
@@ -62,7 +79,7 @@ export function filterPortalSessions(
       return false
     }
 
-    return statusFilter.length === 0 || statusFilter.includes(sessionStatusBucket(effectiveDotState(row, dotStates)))
+    return buckets.length === 0 || buckets.includes(sessionStatusBucket(effectiveDotState(row, dotStates)))
   })
 }
 
@@ -90,20 +107,23 @@ function sortKeyOf(
 
 /** Order one agent's (or Pinned's) sessions by the active sort key; `updated`/`manual` preserve drag order.
  *  Unsent drafts (provisional "Untitled chat" rows) are not chats: they lead the list in arrival
- *  order under every sort key, so neither a drag arrangement nor a cost/status rank sinks them. */
+ *  order under every sort key, so neither a drag arrangement nor a cost/status rank sinks them.
+ *  Archived chats reach a list only through a search with the Archived filter off: search still
+ *  finds them, but they trail every active match (HADESK-792). In the Archived view every row is
+ *  archived, so the order there is the sort key's alone. */
 export function sortPortalSessions(
   rows: readonly SessionInfo[],
   ordering: SidebarOrdering,
   dotStates: Readonly<Record<string, SessionDotState>>,
-  manualOrder?: AgentChatOrder
+  manualOrder?: AgentChatOrder,
+  turnActivity?: TurnActivity
 ): SessionInfo[] {
   const drafts = rows.filter(row => row.provisional)
   const chats = rows.filter(row => !row.provisional)
   const rank = sortKeyOf(ordering, dotStates)
+  const sorted = rank
+    ? chats.sort((a, b) => rank(a) - rank(b) || activityOf(b) - activityOf(a))
+    : orderAgentChats(chats, manualOrder, turnActivity)
 
-  if (!rank) {
-    return [...drafts, ...orderAgentChats(chats, manualOrder)]
-  }
-
-  return [...drafts, ...chats.sort((a, b) => rank(a) - rank(b) || activityOf(b) - activityOf(a))]
+  return [...drafts, ...sorted.filter(row => !row.archived), ...sorted.filter(row => row.archived)]
 }

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/portal-composer-copy.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
@@ -24,6 +24,7 @@ export const portalComposerCopy: Record<
       ],
       talkToHermes: 'تحدث مع AECPilot',
       dictate: 'إملاء',
+      turnOffDictation: 'إيقاف تشغيل الإملاء',
       cancelDictation: 'إلغاء الإملاء',
       stopAndSend: 'إيقاف وإرسال',
       dictationStarted: 'بدأ الإملاء',
@@ -63,6 +64,7 @@ export const portalComposerCopy: Record<
       ],
       talkToHermes: 'Mit AECPilot sprechen',
       dictate: 'Diktieren',
+      turnOffDictation: 'Diktieren ausschalten',
       cancelDictation: 'Diktat abbrechen',
       stopAndSend: 'Stoppen und senden',
       dictationStarted: 'Diktat gestartet',
@@ -102,6 +104,7 @@ export const portalComposerCopy: Record<
       ],
       talkToHermes: 'Hablar con AECPilot',
       dictate: 'Dictar',
+      turnOffDictation: 'Desactivar dictado',
       cancelDictation: 'Cancelar dictado',
       stopAndSend: 'Detener y enviar',
       dictationStarted: 'Dictado iniciado',
@@ -141,6 +144,7 @@ export const portalComposerCopy: Record<
       ],
       talkToHermes: 'Parler à AECPilot',
       dictate: 'Dicter',
+      turnOffDictation: 'Désactiver la dictée',
       cancelDictation: 'Annuler la dictée',
       stopAndSend: 'Arrêter et envoyer',
       dictationStarted: 'Dictée démarrée',
@@ -180,6 +184,7 @@ export const portalComposerCopy: Record<
       ],
       talkToHermes: 'AECPilot と話す',
       dictate: '音声入力',
+      turnOffDictation: '音声入力をオフにする',
       cancelDictation: '音声入力をキャンセル',
       stopAndSend: '停止して送信',
       dictationStarted: '音声入力を開始しました',
@@ -219,6 +224,7 @@ export const portalComposerCopy: Record<
       ],
       talkToHermes: 'Поговорить с AECPilot',
       dictate: 'Диктовать',
+      turnOffDictation: 'Выключить диктовку',
       cancelDictation: 'Отменить диктовку',
       stopAndSend: 'Остановить и отправить',
       dictationStarted: 'Диктовка начата',
@@ -258,6 +264,7 @@ export const portalComposerCopy: Record<
       ],
       talkToHermes: '与 AECPilot 对话',
       dictate: '听写',
+      turnOffDictation: '关闭听写',
       cancelDictation: '取消听写',
       stopAndSend: '停止并发送',
       dictationStarted: '已开始听写',
@@ -297,6 +304,7 @@ export const portalComposerCopy: Record<
       ],
       talkToHermes: '與 AECPilot 對話',
       dictate: '聽寫',
+      turnOffDictation: '關閉聽寫',
       cancelDictation: '取消聽寫',
       stopAndSend: '停止並傳送',
       dictationStarted: '已開始聽寫',

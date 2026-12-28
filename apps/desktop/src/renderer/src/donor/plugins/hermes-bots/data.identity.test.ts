@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/data.identity.test.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -104,6 +104,17 @@ describe('renamed bots stay taggable', () => {
     expect(botMentionTag(row({ name: 'default' }))).toBe('hermes')
     // display_name (`hermes profile rename`) drives the tag too.
     expect(botMentionTag(row({ display_name: 'Deal Finder', name: 'scout' }))).toBe('deal-finder')
+  })
+
+  it('tags an untitled default by its real machine name and still resolves hermes/default', () => {
+    const spark = row({ connectionId: 'cloud', connectionLabel: 'Spark', handle: 'hermes', name: 'default', remoteSource: true })
+
+    expect(botMentionTag(spark)).toBe('spark')
+    expect(resolveRosterMentions('@spark', [spark])).toEqual([spark])
+    expect(resolveRosterMentions('@hermes', [spark])).toEqual([spark])
+    expect(resolveRosterMentions('@default', [spark])).toEqual([spark])
+    // A generic label never becomes the tag.
+    expect(botMentionTag(row({ connectionLabel: 'This device', name: 'default' }))).toBe('hermes')
   })
 
   it('resolves a renamed bot by its friendly tag AND its old handle', () => {
@@ -316,13 +327,6 @@ describe('unreachable same-name twins (#92286)', () => {
 
   it('keeps a ghost so a selected-but-offline owner is never replaced by a twin', () => {
     expect(preferReachableSameNameRows([live, { ...dead, ghost: true }])).toHaveLength(2)
-  })
-
-  it('does not mutate the input list', () => {
-    const input = [live, dead]
-
-    preferReachableSameNameRows(input)
-    expect(input).toHaveLength(2)
   })
 })
 

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/capabilities/connectors/redesign/connections-view.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -44,7 +44,8 @@ export interface ConnectionsViewProps {
   onAddServer?: () => void
   onCloseCard: () => void
   onConnect: (card: ConnectorCardModel, alias?: string) => Promise<WriteOutcome | void>
-  onDisconnectApp: (card: ConnectorCardModel) => Promise<WriteOutcome>
+  /** Signs out exactly the accounts the confirmation named, by id. */
+  onDisconnectApp: (card: ConnectorCardModel, connectionIds: readonly string[]) => Promise<WriteOutcome>
   onGiveUp: (opId: string) => void
   onOpenCard: (card: ConnectorCardModel) => void
   onOpenPlugins?: (plugin: string) => void
@@ -180,6 +181,12 @@ export function ConnectionsView({
     }
   }
 
+  // "Remove one account instead": stay in the app drawer, whatever page asked for the disconnect.
+  const settleDisconnectInSheet = () => {
+    setDisconnectKey(null)
+    setDisconnectOriginToolsKey(null)
+  }
+
   const openDisconnect = (card: ConnectorCardModel) => {
     setDisconnectOriginToolsKey(toolsCardKey)
     setToolsCardKey(null)
@@ -294,7 +301,8 @@ export function ConnectionsView({
           key={cardKey(activeSheet.card)}
           onClose={closeSheet}
           onConnect={alias => onConnect(activeSheet.card, alias)}
-          onDisconnectApp={() => onDisconnectApp(activeSheet.card)}
+          onDisconnectApp={connectionIds => onDisconnectApp(activeSheet.card, connectionIds)}
+          onDisconnectChooseOne={settleDisconnectInSheet}
           onDisconnectDismiss={dismissDisconnect}
           onExitComplete={releaseSheet}
           onGiveUp={onGiveUp}

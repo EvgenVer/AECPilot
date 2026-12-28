@@ -1,14 +1,16 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/composer-outbox.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
 import { onListedSubmissions } from './admitted-submissions'
-import { draftKey as scopeKey } from './composer'
+import { type ComposerAttachment, draftKey as scopeKey } from './composer'
 import { type ComposerDraftRetry, draftRetryTextMatches } from './composer-draft-retry'
 import { sendLanded } from './composer-outbox-landed'
+import type { ReplyTarget } from './reply-target'
+import { submissionJournal } from './submission-journal'
 
 // Enter clears the composer and hands the words to an async send chain (session resume or create,
 // attachment sync, the prepared journal) before `prompt.submit` is written. Closing or reloading the
@@ -42,14 +44,19 @@ interface OutboxEntry {
 // entry as owned by a live page for every other window of the origin.
 const ownedHere = new Map<string, () => void>()
 
+// A rejected send may have to wait behind a newer draft. Its attachments can still be
+// restored in the same renderer, including File objects that cannot be written to storage.
+// Like the reply-target store, keep quote excerpts in memory, not localStorage.
+const deferredDrafts = new Map<string, { attachments: ComposerAttachment[]; replyTo?: ReplyTarget }>()
+
 const entryKey = (scope: string, id: string) => `${PREFIX}${JSON.stringify([scope, id])}`
 const lockName = (key: string) => `${key}:owner`
 
 const locks = () => (typeof navigator === 'undefined' ? undefined : navigator.locks)
 
-function read(key: string): OutboxEntry | undefined {
+function read(key: string, raw = submissionJournal.read(key)): OutboxEntry | undefined {
   try {
-    const entry = JSON.parse(window.localStorage.getItem(key) || 'null') as OutboxEntry | null
+    const entry = JSON.parse(raw || 'null') as OutboxEntry | null
 
     return entry &&
       typeof entry.scope === 'string' &&
@@ -64,15 +71,10 @@ function read(key: string): OutboxEntry | undefined {
 }
 
 function write(key: string, entry: OutboxEntry | undefined): void {
-  try {
-    if (entry) {
-      window.localStorage.setItem(key, JSON.stringify(entry))
-    } else {
-      window.localStorage.removeItem(key)
-    }
-  } catch {
-    // Best-effort like the draft text itself (quota/private mode never blocks a send).
+  if (!entry) {
+    deferredDrafts.delete(key)
   }
+  submissionJournal.write(key, entry ? JSON.stringify(entry) : null)
 }
 
 function hold(key: string): void {
@@ -87,6 +89,8 @@ export interface OutgoingSend {
   move: (scope: string | null) => void
   /** The composer knows the outcome: drop the entry and release its owner lock. */
   retire: () => void
+  /** Leave the entry for the next empty draft instead of overwriting the current one. */
+  defer: (attachments: ComposerAttachment[], replyTo?: ReplyTarget) => void
 }
 
 /** Journal one send synchronously, before any await of the send chain can be cut by unload. */
@@ -97,7 +101,6 @@ export function journalOutgoingSend(scope: string | null, retry: ComposerDraftRe
   hold(key)
 
   const release = () => {
-    write(key, undefined)
     const unlock = ownedHere.get(key)
     ownedHere.delete(key)
     unlock?.()
@@ -109,12 +112,23 @@ export function journalOutgoingSend(scope: string | null, retry: ComposerDraftRe
         return
       }
 
+      write(key, undefined)
       release()
       key = entryKey(scopeKey(next), retry.id)
       write(key, { at, scope: scopeKey(next), retry })
       hold(key)
     },
-    retire: release
+    retire: () => {
+      write(key, undefined)
+      release()
+    },
+    defer: (attachments, replyTo) => {
+      if (attachments.length || replyTo) {
+        deferredDrafts.set(key, { attachments, replyTo })
+      }
+
+      release()
+    }
   }
 }
 
@@ -142,14 +156,22 @@ function orphanKeys(scope?: string): string[] {
   const keys: string[] = []
   const dead: string[] = []
 
-  for (let index = 0; index < window.localStorage.length; index += 1) {
-    const key = window.localStorage.key(index)
+  // Another window may have taken an entry since this page last opened a draft.
+  for (const key of deferredDrafts.keys()) {
+    if (!read(key)) {
+      deferredDrafts.delete(key)
+    }
+  }
 
+  for (const key of submissionJournal.keys()) {
     if (!key?.startsWith(PREFIX) || ownedHere.has(key)) {
       continue
     }
 
-    const entry = read(key)
+    // A denied read is not evidence that an interrupted draft expired.
+    const raw = submissionJournal.read(key)
+    if (raw === null) { continue }
+    const entry = read(key, raw)
 
     if (!entry) {
       dead.push(key)
@@ -175,7 +197,7 @@ export function dropInterruptedSends(scope: string): void {
 
 export interface InterruptedSendHandlers {
   /** Put the send in the (empty) composer; false leaves the entry for a later load. */
-  offer: (retry: ComposerDraftRetry) => boolean
+  offer: (retry: ComposerDraftRetry, attachments: ComposerAttachment[], replyTo?: ReplyTarget) => boolean
   /** The owner already holds an adopted send: drop a draft that still is exactly those words. */
   landed: (retry: ComposerDraftRetry) => void
   /** The owner listed it after it was offered: take the offered draft back if untouched. */
@@ -255,7 +277,12 @@ export async function restoreInterruptedSend(
 
     if (await sendLanded(entry.scope, entry.retry.id, entry.at)) {
       write(key, undefined)
-    } else if (read(key) && handlers.offer(entry.retry)) {
+
+      return
+    }
+
+    const deferred = deferredDrafts.get(key)
+    if (read(key) && handlers.offer(entry.retry, deferred?.attachments ?? [], deferred?.replyTo)) {
       write(key, undefined)
       withdrawOnceListed(entry, handlers.withdraw)
     }

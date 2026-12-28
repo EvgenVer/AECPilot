@@ -1,13 +1,17 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/onboarding-presence.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
+import { LOCAL_CONNECTION_ID } from '@hermes/shared'
 import { atom, computed } from 'nanostores'
 
+import { readKey, writeKey } from '@/lib/storage'
 import { setModeContext } from '@/store/interface-mode'
+import { $connection } from '@/store/session'
+import { launchesOnThisMachine } from '@/store/windows'
 
 type OnboardingSurface = 'intro' | 'onboarding' | 'setup-guide'
 
@@ -31,6 +35,34 @@ export function markOnboardingDecided(): void {
 
 export function resetOnboardingDecided(): void {
   $onboardingDecided.set(false)
+}
+
+const NOT_DUE_KEY = 'hermes-desktop-onboarding-not-due-v1'
+
+/** Keep this machine's backend answer for the next local launch (`onboardingWasNotDue`).
+ *  Remote launches, auxiliary windows, and onboarding scopes targeting a remote connection
+ *  never overwrite the local machine's hint. */
+export function rememberOnboardingDue(due: boolean, connectionId?: null | string): void {
+  if (!launchesOnThisMachine()) {
+    return
+  }
+
+  const target = connectionId?.trim()
+
+  if (target ? target !== LOCAL_CONNECTION_ID : $connection.get()?.mode === 'remote') {
+    return
+  }
+
+  writeKey(NOT_DUE_KEY, due ? null : '1')
+}
+
+/**
+ * The last answer this client got on this machine was that onboarding is not due, so a local launch
+ * opens the app without waiting for the next one. The check still runs, and opens onboarding if the
+ * answer has changed. Remote and auxiliary windows never inherit the local machine's answer.
+ */
+export function onboardingWasNotDue(): boolean {
+  return launchesOnThisMachine() && readKey(NOT_DUE_KEY) === '1' && !window.hermesDesktop?.assumeFreshInstall
 }
 
 export function setOnboardingSurfaceActive(surface: OnboardingSurface, active: boolean): void {

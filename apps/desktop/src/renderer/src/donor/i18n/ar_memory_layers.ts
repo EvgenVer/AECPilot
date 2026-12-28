@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ar_memory_layers.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -34,5 +34,44 @@ export const arMemoryLayers: MemoryLayersTranslations = {
   off: 'معطّلة',
   onlyFile: file => `${file} فقط`,
   builtinDesc:
-    'MEMORY.md وUSER.md هما ذاكرة Hermes الخاصة، مستقلتان عن أي مزوّد خارجي. يُحمَّل كلاهما في الجلسات افتراضيًا؛ ويعطّل مفتاحا الذاكرة وملف المستخدم في الإعدادات › الذاكرة والسياق كلًّا منهما. يضيف المزوّد إلى هذه الطبقة ولا يستبدلها أبدًا.'
+    'MEMORY.md وUSER.md هما ذاكرة Hermes الخاصة، مستقلة عن أي مزوّد خارجي. يُحمَّل كلاهما في الجلسات افتراضيًا؛ ويعطّل مفتاحا الذاكرة وملف المستخدم في الإعدادات › الذاكرة والسياق كلًّا منهما. يضيف المزوّد إلى هذه الطبقة ولا يستبدلها أبدًا.',
+  pendingMemory: {
+    title: 'تغييرات الذاكرة المعلّقة',
+    description: 'راجع التغييرات التي يريد Hermes حفظها في الذاكرة قبل تطبيقها.',
+    loading: 'جارٍ تحميل تغييرات الذاكرة المعلّقة…',
+    emptyTitle: 'لا توجد تغييرات ذاكرة معلّقة',
+    emptyDescription: 'لا شيء ينتظر المراجعة. تظهر كتابات الذاكرة الجديدة هنا عند تفعيل الموافقة.',
+    originBackground: 'مراجعة خلفية',
+    originForeground: 'تعديل مقترح',
+    originUnknown: 'تغيير في الذاكرة',
+    targetMemory: 'ذاكرة الوكيل (MEMORY.md)',
+    targetUser: 'ملفك الشخصي (USER.md)',
+    actionEdit: 'تعديل',
+    actionAdd: 'إضافة',
+    actionRemove: 'حذف',
+    before: 'قبل',
+    after: 'بعد',
+    stale: 'قديم',
+    unpinned: 'تعذّر التحقق',
+    staleWhy: 'تغيّر الإدخال بعد اقتراح هذا التعديل، لذا لا يمكن تطبيقه كما هو. تجاهله واطلب من Hermes المحاولة مجددًا.',
+    unpinnedWhy: 'لا يستطيع Hermes العثور على الإدخال الذي بُني عليه هذا التغيير. تجاهله واطلب من Hermes المحاولة مجددًا.',
+    approve: 'موافقة',
+    discard: 'تجاهل',
+    approveAll: 'الموافقة على الكل',
+    discardAll: 'تجاهل الكل',
+    done: 'تم',
+    retry: 'إعادة المحاولة',
+    approvalGateOn: 'بوابة الموافقة: مفعّلة',
+    approvalGateOff: 'بوابة الموافقة: متوقفة',
+    loadFailed: 'تعذّر تحميل تغييرات الذاكرة المعلّقة.',
+    approveFailed: 'تعذّرت الموافقة على هذا التغيير.',
+    discardFailed: 'تعذّر تجاهل هذا التغيير.',
+    partialFailure: count =>
+      count === 1
+        ? 'تعذّر تطبيق تغيير واحد وبقي في القائمة.'
+        : `تعذّر تطبيق ${count} تغييرات وبقيت في القائمة.`,
+    pendingRowDesc: count => (count === 1 ? 'تغيير واحد ينتظر المراجعة.' : `${count} تغييرات تنتظر المراجعة.`),
+    pendingRowAction: 'مراجعة',
+    reviewChanges: 'مراجعة التغييرات'
+  }
 }

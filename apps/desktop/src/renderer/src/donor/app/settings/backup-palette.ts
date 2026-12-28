@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/backup-palette.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -13,6 +13,12 @@ export const BACKUP_SETTINGS_HREF = '/settings?tab=backup'
 
 /** The query param naming the cloud agent to preselect in the transfer list. */
 export const CLOUD_AGENT_PARAM = 'cloudAgent'
+
+/** `?section=transfer` lands on the Transfer to Hermes Cloud section (its machine step), not the top. */
+export const BACKUP_SECTION_PARAM = 'section'
+export const TRANSFER_SECTION = 'transfer'
+export const TRANSFER_SECTION_ID = 'backup-transfer-to-cloud'
+export const TRANSFER_SETTINGS_HREF = `${BACKUP_SETTINGS_HREF}&${BACKUP_SECTION_PARAM}=${TRANSFER_SECTION}`
 
 /** The old `/move-to-cloud?agent=<name>` route (the portal's `hermes://open/move-to-cloud` link)
  *  → Settings ▸ Backup & Transfer, keeping the agent it names. */

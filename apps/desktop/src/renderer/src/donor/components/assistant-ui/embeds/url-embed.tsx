@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/assistant-ui/embeds/url-embed.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -11,6 +11,7 @@ import { useStore } from '@nanostores/react'
 import { type CSSProperties, lazy, Suspense, useState } from 'react'
 
 import { PrettyLink } from '@/lib/external-link'
+import { isWebKitEngine } from '@/lib/platform'
 import { $embedAllowed, $embedMode } from '@/store/embed-consent'
 
 import { EmbedFacade } from './embed-consent'
@@ -71,7 +72,8 @@ export function UrlEmbed({ descriptor }: { descriptor: EmbedDescriptor }) {
   // scaling. Non-ratio embeds own their own height (measured / fixed).
   const style: CSSProperties = {
     containIntrinsicSize: `auto ${intrinsicHeight(descriptor)}px`,
-    contentVisibility: 'auto',
+    // See TurnRow (thread/list.tsx): WebKit jumps when the real height differs from the estimate.
+    contentVisibility: isWebKitEngine() ? undefined : 'auto',
     ...(aspect
       ? { width: `min(${descriptor.maxWidth ?? 640}px, 100%, calc(${EMBED_MAX_H} * ${aspect}))` }
       : { width: descriptor.maxWidth ? `min(${descriptor.maxWidth}px, 100%)` : '100%' })

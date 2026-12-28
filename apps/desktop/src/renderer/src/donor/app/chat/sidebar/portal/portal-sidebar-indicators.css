@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/portal/portal-sidebar-indicators.css
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -248,6 +248,19 @@
 .portal-subagent-popover[data-positioned='true'] {
   opacity: 1;
   transform: none;
+}
+
+.portal-subagent-popover-title {
+  display: -webkit-box;
+  flex-shrink: 0;
+  padding: 0.625rem 0.875rem 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  color: var(--portal-text-primary);
+  font-size: var(--portal-type-ui-size);
+  font-weight: var(--portal-weight-medium);
 }
 
 .portal-subagent-popover-status {

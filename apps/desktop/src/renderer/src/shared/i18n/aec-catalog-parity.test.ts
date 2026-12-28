@@ -38,7 +38,6 @@ const ru = leaves(aecLocales.ru)
 // Строки, которые одинаковы на обоих языках по существу: имена, форматы,
 // адреса, единицы, названия внешних продуктов. Каждая — с причиной.
 const SAME: Record<string, string> = {
-  'explorer.title': 'Vault — устоявшийся термин проекта, в ru так же («Vault пуст»)',
   'onboarding.recommendedKey.title': 'имя провайдера в ядре (D-188), не перевод'
 }
 

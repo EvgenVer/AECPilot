@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/discovery/rename-splash.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] dropped the classic-view rollback (HX40: the new view is the only one)
@@ -175,9 +175,6 @@ export function RenameSplash({ reopened }: RenameSplashProps) {
     <SplashSurface
       actions={
         <>
-          <Button className="discovery-welcome-action" onClick={() => leave('button', reopened)}>
-            {copy.renameSplash.done}
-          </Button>
           <Button
             className="discovery-welcome-action"
             onClick={() => {
@@ -187,6 +184,9 @@ export function RenameSplash({ reopened }: RenameSplashProps) {
             variant="secondary"
           >
             {themeCopy.style.action}
+          </Button>
+          <Button className="discovery-welcome-action" onClick={() => leave('button', reopened)}>
+            {copy.renameSplash.done}
           </Button>
         </>
       }

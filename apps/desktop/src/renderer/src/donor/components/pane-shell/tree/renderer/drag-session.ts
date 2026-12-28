@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/pane-shell/tree/renderer/drag-session.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -55,7 +55,10 @@ import {
 import { clearTabSelection, selectionFor } from '../tab-selection'
 import { type EngineZone, HighlightedZones, primaryZone, type ZoneRect } from '../zones-engine'
 
-const DRAG_THRESHOLD_PX = 4
+/** Pointer travel before a press becomes a drag. Well above the 4px a trackpad/mouse
+ *  jitter emits while clicking, so tapping a tab or a sidebar row never tears it off
+ *  (HADESK-1016); the session drag shares this session, so one constant covers both. */
+const DRAG_THRESHOLD_PX = 8
 
 /** Normalized radius of the elliptical CENTER region (stack/link). Outside it
  *  the drop targets the dominant-axis edge — the boundary curves with the

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/right-sidebar/review/file-tree.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -26,6 +26,7 @@ import { useI18n } from '@/i18n'
 import { isDesktopFsRemoteMode } from '@/lib/desktop-fs'
 import { displayPath } from '@/lib/display-path'
 import { normalizeOrLocalPreviewTarget } from '@/lib/local-preview'
+import { pickRevealLabel } from '@/lib/reveal-label'
 import { cn } from '@/lib/utils'
 import {
   $renamingPath,
@@ -52,8 +53,6 @@ import {
   unstageReviewFile
 } from '@/store/review'
 import { $currentCwd } from '@/store/session'
-
-import { pickRevealLabel } from '../file-actions'
 
 import {
   buildReviewFlatList,

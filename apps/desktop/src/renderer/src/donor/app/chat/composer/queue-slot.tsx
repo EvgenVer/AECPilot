@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/queue-slot.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -16,8 +16,10 @@ import { $activeSessionId, $selectedStoredSessionId } from '@/store/session'
 import { $sessionStates, $sessionTiles, storedSessionIdForRuntimeId } from '@/store/session-states'
 
 import type { QueueEditState } from './composer-utils'
-import { cancelQueuedPrompt, discardLostPrompt, resumeParkedQueue, steerQueuedPrompt } from './discard-lost-prompt'
+import { DetachedWorkerPause } from './detached-worker-pause'
+import { cancelQueuedPrompt, discardLostPrompt, resumeParkedQueue } from './discard-lost-prompt'
 import { QueuePanel } from './queue-panel'
+import { steerServerQueued } from './steer-server-queued'
 
 export interface ComposerQueueSlotInputs {
   activeQueueSessionKey: null | string
@@ -72,9 +74,10 @@ export function useComposerQueueScopeKey(
 }
 
 /**
- * The queue node handed to the status stack: a QueuePanel wired to the
- * composer's queue engine, or null when there is nothing queued (the stack
- * drops the section entirely on a falsy node).
+ * The queue node handed to the status stack: a DetachedWorkerPause while a
+ * detached turn is unverified, a QueuePanel for the remaining queued turns,
+ * or null when neither is present (the stack drops the section entirely on a
+ * falsy node).
  */
 export function renderComposerQueueSlot({
   activeQueueSessionKey,
@@ -92,11 +95,31 @@ export function renderComposerQueueSlot({
   steerQueuedNow,
   t
 }: ComposerQueueSlotInputs): ReactNode {
-  return activeQueueSessionKey && queuedPrompts.length > 0 ? (
+  if (!activeQueueSessionKey) {
+    return null
+  }
+
+  const held = queuedPrompts.find(entry => entry.detachedHold)
+  // Delete also acknowledges lost turns. Replace the held batch's controls,
+  // including its collapsed preview, until the owner publishes a new verdict,
+  // while leaving unrelated queued entries visible and cancellable.
+  const pause = held?.detachedHold ? (
+    <DetachedWorkerPause
+      admissionId={held.id}
+      gateway={sessionLoading ? null : gateway}
+      hold={held.detachedHold}
+      key={`${activeQueueSessionKey}:${held.id}:${held.detachedHold.firstDetectedAt}`}
+      queueKey={activeQueueSessionKey}
+      sessionId={sessionId ?? activeQueueSessionKey}
+    />
+  ) : null
+  const visible = queuedPrompts.filter(entry => !entry.detachedHold)
+
+  const panel = visible.length > 0 ? (
     <QueuePanel
       busy={busy}
       editingId={queueEdit?.entryId ?? null}
-      entries={queuedPrompts}
+      entries={visible}
       onDelete={id => {
         const serverStatus = queuedPrompts.find(entry => entry.id === id)?.serverStatus
 
@@ -162,13 +185,9 @@ export function renderComposerQueueSlot({
           return
         }
 
-        // A server row is steered by its owner, which consumes the admission so it never also runs;
-        // the pending fanout retires the card.
         if (queuedPrompts.find(entry => entry.id === id)?.serverStatus) {
           if (gateway) {
-            steerQueuedPrompt(sessionId, activeQueueSessionKey, id, gateway.request.bind(gateway)).catch(
-              (error: unknown) => notifyError(error, t.composer.queueStuckTitle)
-            )
+            void steerServerQueued(sessionId, activeQueueSessionKey, id, gateway.request.bind(gateway), t)
           }
 
           return
@@ -179,4 +198,18 @@ export function renderComposerQueueSlot({
       parked={queueParked}
     />
   ) : null
+
+  if (!pause && !panel) {
+    return null
+  }
+
+  // Keep both slots at fixed positions in one fragment so QueuePanel stays mounted
+  // when a hold appears or clears, and DetachedWorkerPause stays mounted if a
+  // caller renders siblings alongside this slot.
+  return (
+    <>
+      {pause}
+      {panel}
+    </>
+  )
 }

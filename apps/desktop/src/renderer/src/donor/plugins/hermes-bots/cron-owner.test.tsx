@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/cron-owner.test.tsx
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -28,7 +28,7 @@ vi.mock('@hermes/plugin-sdk', async importOriginal => {
   return { ...sdk, host: { ...sdk.host, request } }
 })
 
-const { invalidateRoutineOwner, RoutineRow, routineCreateTarget } = await import('./cron')
+const { RoutineRow, routineCreateTarget } = await import('./cron')
 
 const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined)
 
@@ -46,14 +46,6 @@ describe('the create target is captured, not re-read', () => {
     expect(routineCreateTarget('ops', 'default')).toBe('ops')
     // Nothing captured yet: the pane's resolved bot is the target.
     expect(routineCreateTarget(null, 'default')).toBe('default')
-  })
-})
-
-describe('cache eviction is scoped to one owner', () => {
-  it('invalidates that owner\u2019s list and nothing else', async () => {
-    await invalidateRoutineOwner('ops')
-
-    expect(invalidateQueries).toHaveBeenCalledWith({ exact: true, queryKey: ['hermes-bots', 'routines', 'ops'] })
   })
 })
 

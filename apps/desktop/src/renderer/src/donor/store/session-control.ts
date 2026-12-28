@@ -1,12 +1,13 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/session-control.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
+import { gatewayFailureKind } from '@hermes/shared'
 import { atom } from 'nanostores'
 
 import { gatewayRefusalDetail } from '@/lib/gateway-rpc'
@@ -98,6 +99,7 @@ export interface SessionControlSnapshot {
 
 export type SessionControlAction =
   | 'goal.clear'
+  | 'goal.edit'
   | 'goal.pause'
   | 'goal.resume'
   | 'goal.unwait'
@@ -111,9 +113,12 @@ export type SessionControlAction =
   | 'subgoal.clear'
   | 'subgoal.remove'
 
-export type SessionControlActionArgs = { index: number } | { text: string }
+export type SessionControlActionArgs =
+  | { index: number }
+  | { text: string; expected_title?: string; expected_created_at?: number }
 
 export interface SessionControlDispatch {
+  goalResume?: string
   display: string | null
   message: string | null
   notice: string | null
@@ -745,6 +750,12 @@ function isMethodNotFound(error: unknown): boolean {
   return message.toLowerCase().includes('method not found') || message.toLowerCase().includes('method-not-found')
 }
 
+/** The failure worth showing. A control read queues behind slower requests on the same connection, so during a
+ *  turn a missed deadline says nothing about the turn, whose end reads again. */
+export function visibleControlError(entry: SessionControlEntry | undefined, busy: boolean): string | null {
+  return entry?.error && !(busy && gatewayFailureKind(entry.error) === 'no_reply') ? entry.error : null
+}
+
 /** Hydrates one session's structured controls; background refreshes never flash a loading state. */
 export async function refreshSessionControl(
   sessionId: string,
@@ -764,13 +775,19 @@ export async function refreshSessionControl(
 
   const token = beginRead(sessionId, Boolean(options.background))
 
+  const read = () =>
+    requestForOwnedSession<unknown>(sessionId, ambientRequestFor($gateway.get() ?? gateway), 'session.control.read', {
+      session_id: sessionId
+    })
+
   try {
-    const response = await requestForOwnedSession<unknown>(
-      sessionId,
-      ambientRequestFor(gateway),
-      'session.control.read',
-      { session_id: sessionId }
-    )
+    const response = await read().catch(error => {
+      if (gatewayFailureKind(error) === 'no_reply' && isCurrent(sessionId, token) && !isSessionGone(sessionId)) {
+        return read()
+      }
+
+      throw error
+    })
 
     if (!isCurrent(sessionId, token)) {
       return $sessionControlBySession.get()[sessionId]
@@ -810,6 +827,37 @@ export async function refreshSessionControl(
 
     return $sessionControlBySession.get()[sessionId]
   }
+}
+
+/**
+ * One successful read of a session's controls from its OWNING backend, right now: resolves with the
+ * snapshot it just read, or rejects. A cached snapshot (a read that failed keeps the last one) is
+ * never an answer here, so a caller about to write can prove what the owner holds this moment. It
+ * leaves the shared entry to the store's own reads.
+ */
+export async function readFreshSessionControl(sessionId: string): Promise<SessionControlSnapshot> {
+  const gateway = $gateway.get()
+
+  if (!sessionId || !gateway || isSessionGone(sessionId)) {
+    throw new Error('Session control gateway is unavailable')
+  }
+
+  const response = await requestForOwnedSession<unknown>(
+    sessionId,
+    ambientRequestFor(gateway),
+    'session.control.read',
+    {
+      session_id: sessionId
+    }
+  )
+
+  const snapshot = isRecord(response) ? parseSessionControlSnapshot(response.control) : null
+
+  if (!snapshot) {
+    throw new Error('Invalid session.control.read response')
+  }
+
+  return snapshot
 }
 
 /** Runs an allowlisted backend control action; callers own any composer/UI dispatch. */
@@ -855,7 +903,9 @@ export async function runSessionControlAction(
       applyParsedSnapshot(sessionId, snapshot)
     }
 
-    return dispatch
+    return isRecord(response) && typeof response.goal_resume === 'string'
+      ? { ...dispatch, goalResume: response.goal_resume }
+      : dispatch
   } catch (error) {
     if (isMethodNotFound(error)) {
       const transitioned = eventVersion === currentEventVersion(sessionId) ? markUnsupported(sessionId, token) : false
@@ -877,9 +927,11 @@ export async function runSessionControlAction(
   }
 }
 
-/** Refreshes only sessions already proven to support the structured-control RPC. */
+/** Refreshes only sessions proven to support the structured-control RPC, or whose first read never got a reply. */
 export async function refreshSupportedSessionControlAfterTurn(sessionId: string): Promise<void> {
-  if (!sessionId || $sessionControlBySession.get()[sessionId]?.capability !== 'supported') {
+  const entry = $sessionControlBySession.get()[sessionId]
+
+  if (!sessionId || (entry?.capability !== 'supported' && gatewayFailureKind(entry?.error) !== 'no_reply')) {
     return
   }
 

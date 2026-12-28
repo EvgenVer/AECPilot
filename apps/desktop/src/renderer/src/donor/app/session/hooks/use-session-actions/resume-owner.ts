@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/session/hooks/use-session-actions/resume-owner.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -20,6 +20,12 @@ import {
 import { dropSessionState, runtimeSessionOwner } from '@/store/session-states'
 
 import type { ClientSessionState } from '../../../types'
+
+import {
+  createPersistedDisplayTranscriptProvenance,
+  hasPersistedDisplayTranscriptProvenance,
+  type TranscriptProvenanceScope
+} from './transcript-provenance'
 
 /**
  * Connection that supplied the current session list, captured before resume's
@@ -135,15 +141,14 @@ export async function openResumeGateway(
 export function primaryResumeParams(
   storedSessionId: string,
   watchWindow: boolean,
-  authoritativeSnapshot: boolean | undefined,
   sessionProfile: string | undefined
 ): Record<string, unknown> {
   return {
     session_id: storedSessionId,
     cols: 96,
     source: 'desktop',
-    defer_history: authoritativeSnapshot ? false : !watchWindow,
-    ...(authoritativeSnapshot ? { omit_messages: false } : watchWindow ? { lazy: true } : { omit_messages: true }),
+    defer_history: !watchWindow,
+    ...(watchWindow ? { lazy: true } : { omit_messages: true }),
     ...(sessionProfile ? { profile: sessionProfile } : {})
   }
 }
@@ -179,7 +184,8 @@ export function takeWarmSessionCache(
   storedSessionId: string,
   runtimeIdByStoredSessionId: Map<string, string>,
   sessionStateByRuntimeId: Map<string, ClientSessionState>,
-  requestedOwner: SessionProfileRoute | undefined
+  requestedOwner: SessionProfileRoute | undefined,
+  hasPaintedTranscript: boolean
 ): { runtimeId: string; state: ClientSessionState } | null {
   const runtimeId = runtimeIdByStoredSessionId.get(storedSessionId)
   const state = runtimeId ? sessionStateByRuntimeId.get(runtimeId) : undefined
@@ -200,7 +206,40 @@ export function takeWarmSessionCache(
     return null
   }
 
+  // A session.info heartbeat can create a metadata-only slice while detached.
+  // Check the cache before grafting pending rows makes it look populated.
+  if (hasPaintedTranscript && !state.messages.length) {
+    return null
+  }
+
   return { runtimeId, state }
+}
+
+// session.info followed by message.delta can populate a replacement runtime
+// with just a live tail. Only the runtime that owned this view or a proven
+// history page may displace its painted transcript before session.resume.
+export function warmActivationProof(
+  hit: ReturnType<typeof takeWarmSessionCache>,
+  stored: SessionInfo | undefined,
+  storedSessionId: string,
+  scope: TranscriptProvenanceScope,
+  viewRuntimeId: null | string,
+  keepsPaintedTranscript: boolean,
+  paintedMessageCount: number
+) {
+  const expectedProvenance = stored
+    ? createPersistedDisplayTranscriptProvenance({
+        lineageRootId: stored._lineage_root_id ?? null,
+        scope,
+        storedSessionId
+      })
+    : null
+  const hasValidProvenance = Boolean(
+    hit && expectedProvenance && hasPersistedDisplayTranscriptProvenance(hit.state, expectedProvenance)
+  )
+  const canActivate = !keepsPaintedTranscript || !paintedMessageCount || hit?.runtimeId === viewRuntimeId || hasValidProvenance
+
+  return { canActivate, expectedProvenance, hasValidProvenance }
 }
 
 export function isSameSelectedSession(
@@ -228,6 +267,53 @@ export function isSameSelectedSession(
   const bound = statesByRuntimeId.get(runtimeId)?.owner ?? runtimeSessionOwner(runtimeId)
 
   return sessionOwnerMatchesRoute(bound, requestedOwner)
+}
+
+/** A resume may keep rows already painted for the same chat: a reconnect
+ *  re-resume, or a dial that could not prove the owner while that chat was on
+ *  screen. A genuine route change moved the selection first, so it clears. */
+/** True when the runtime bound for this resume belongs to a DIFFERENT owner
+ *  than the one requested: twin stored ids across machines/profiles must never
+ *  share a transcript. No bound runtime or no requested owner is unproven. */
+export function resumeOwnerConflict(
+  activeRuntimeId: null | string,
+  mappedRuntimeId: string | undefined,
+  statesByRuntimeId: ReadonlyMap<string, ClientSessionState>,
+  requestedOwner: SessionProfileRoute | undefined
+): boolean {
+  if (!requestedOwner) {
+    return false
+  }
+
+  const runtimeId = activeRuntimeId ?? mappedRuntimeId
+
+  if (!runtimeId) {
+    return false
+  }
+
+  const bound = statesByRuntimeId.get(runtimeId)?.owner ?? runtimeSessionOwner(runtimeId)
+
+  return Boolean(bound) && !sessionOwnerMatchesRoute(bound, requestedOwner)
+}
+
+export function keepsPaintedResume(
+  resumedSameSelectedSession: boolean,
+  selectedStoredSessionIdAtEntry: null | string,
+  storedSessionId: string,
+  paintedMessageCount: number,
+  activeRuntimeId: null | string,
+  mappedRuntimeId: string | undefined,
+  statesByRuntimeId: ReadonlyMap<string, ClientSessionState>,
+  requestedOwner: SessionProfileRoute | undefined
+): boolean {
+  if (resumeOwnerConflict(activeRuntimeId, mappedRuntimeId, statesByRuntimeId, requestedOwner)) {
+    return false
+  }
+
+  return (
+    resumedSameSelectedSession ||
+    (selectedStoredSessionIdAtEntry === storedSessionId && paintedMessageCount > 0)
+  )
 }
 
 export function closeSettingsRoute(

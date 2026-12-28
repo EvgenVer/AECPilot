@@ -1,14 +1,15 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/components/find-bar.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
 import { useStore } from '@nanostores/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router'
 
 import { appViewForPath, isOverlayView } from '@/app/routes'
@@ -71,7 +72,8 @@ export function FindBar() {
   // Focus the input when the bar opens, and again when ⌘F repeats while it is
   // already visible. focusRequest is the only thing that changes on a repeat
   // open; active stays true, so it cannot be the sole dependency.
-  useEffect(() => {
+  // A layout effect: the next key can follow the shortcut at once (see openForTyping).
+  useLayoutEffect(() => {
     if (active) {
       // A repeat open must keep the typed query. Clearing here would wipe the
       // input the store just preserved.
@@ -79,21 +81,14 @@ export function FindBar() {
         setLocalQuery('')
       }
 
-      // Small delay so the DOM paints the input before we focus.
-      const id = requestAnimationFrame(() => {
-        inputRef.current?.focus()
+      inputRef.current?.focus()
 
-        // Select the existing query so the next keystroke replaces it, matching
-        // Chrome / Safari / VS Code. A first open has nothing to select.
-        if (focusRequest > 0) {
-          inputRef.current?.select()
-        }
-      })
-
-      return () => cancelAnimationFrame(id)
+      // Select the existing query so the next keystroke replaces it, matching
+      // Chrome / Safari / VS Code. A first open has nothing to select.
+      if (focusRequest > 0) {
+        inputRef.current?.select()
+      }
     }
-
-    return undefined
   }, [active, focusRequest])
 
   // The files pane (right sidebar, `aside[aria-label="Right sidebar"]`) is a
@@ -301,14 +296,15 @@ export function FindBar() {
 
   const barStyle = filesPaneRight != null ? { right: `calc(${filesPaneRight}px + 0.75rem)` } : undefined
 
-  return (
+  const bar = (
     <div
       className={cn(
-        // Floats BELOW the titlebar band (the root --titlebar-band-height: the
-        // bar mounts outside the shell subtree that scopes --titlebar-height).
+        // Floats BELOW the titlebar band (the root --titlebar-band-height:
+        // portaled to document.body outside the shell subtree that scopes
+        // --titlebar-height, avoiding a sidebar-wrapper style recalc on open).
         // Inside the band it would sit under the native min/max/close overlay
         // on Windows/Linux.
-        'pointer-events-auto fixed right-4 top-[calc(var(--titlebar-band-height)+0.5rem)] z-50',
+        'portal-find-bar pointer-events-auto fixed right-4 top-[calc(var(--titlebar-band-height)+0.5rem)] z-50',
         // The redesign's taller band can still reach it with a drag region; no-drag keeps it clickable.
         portal && '[-webkit-app-region:no-drag]',
         'flex items-center gap-2 rounded-lg border border-(--ui-stroke-tertiary) bg-(--ui-surface-background) px-2 py-1.5 shadow-md'
@@ -373,4 +369,6 @@ export function FindBar() {
       </button>
     </div>
   )
+
+  return typeof document !== 'undefined' && document.body ? createPortal(bar, document.body) : bar
 }

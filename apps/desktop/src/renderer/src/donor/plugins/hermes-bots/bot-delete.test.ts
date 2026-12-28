@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/bot-delete.test.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -150,16 +150,6 @@ describe('the SDK delete verb is preferred over the CLI', () => {
     await profileOps.deleteBot({ name: 'worker', route: remoteRoute, sourceScoped: true } as RosterRow)
 
     expect(deleteProfile.mock.calls[0][0]).toMatchObject(remoteRoute)
-  })
-
-  it('falls back to the non-interactive profile CLI on an older desktop', async () => {
-    const { profileOps } = await loadModules()
-
-    await profileOps.deleteBot({ name: 'researcher' } as RosterRow)
-
-    const exec = request.mock.calls.filter(([method]) => method === 'cli.exec')
-
-    expect(exec[0][1]).toEqual({ argv: ['profile', 'delete', 'researcher', '--yes'] })
   })
 })
 

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/lib/voice-utterance-stream.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -24,6 +24,8 @@ export interface UtteranceStream {
   push: (chunk: ArrayBuffer) => void
   /** Latest partial transcript ('' before the first). */
   partial: () => string
+  /** Partials only: never ends a turn early and never gives the final text. */
+  preview: boolean
   finish: (timeoutMs?: number) => Promise<null | string>
   cancel: () => void
 }
@@ -34,6 +36,8 @@ export interface UtteranceStreamOptions {
   preRoll?: readonly ArrayBuffer[]
   onPartial?: (text: string) => void
   open?: typeof openDictationStream
+  /** Display-only partials (the host's re-transcribe preview): `finish()` is always null. */
+  preview?: boolean
 }
 
 export function startUtteranceStream({
@@ -41,7 +45,8 @@ export function startUtteranceStream({
   sampleRate,
   preRoll = [],
   onPartial,
-  open = openDictationStream
+  open = openDictationStream,
+  preview = false
 }: UtteranceStreamOptions): UtteranceStream {
   let session: DictationStreamSession | null = null
   let settled = false
@@ -58,7 +63,8 @@ export function startUtteranceStream({
         onPartial?.(text)
       }
     },
-    'conversation'
+    'conversation',
+    preview
   )
     .catch(() => null)
     .then(opened => {
@@ -103,8 +109,11 @@ export function startUtteranceStream({
       }
     },
     partial: () => latest,
+    preview,
     finish: async (timeoutMs = STREAM_FINAL_TIMEOUT_MS) => {
-      if (cancelled) {
+      if (cancelled || preview) {
+        cancel()
+
         return null
       }
 

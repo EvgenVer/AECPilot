@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/portal/types.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] `PortalComposerProps` drops `autoSpeak`, `conversation`, `onStartConversation`
@@ -61,12 +61,16 @@ export interface PortalComposerProps {
 export interface PortalConversation {
   active: boolean
   levelStore: ReadableAtom<number>
+  /** The user's mic loudness 0..1 (the strip's waveform); `levelStore` can follow the reply instead. */
+  micLevelStore: ReadableAtom<number>
   muted: boolean
   onEnd: () => void
   onStart: () => void
   onStopTurn: () => void
   onToggleMute: () => void
   status: ConversationStatus
+  /** What the user is saying that is not in the chat yet (display only; '' when nothing is). */
+  wordsStore: ReadableAtom<string>
 }
 
 export interface PortalDictation {

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/right-rail/preview-active-tab.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -19,7 +19,7 @@
 import { findGroup } from '@/components/pane-shell/tree/model'
 import { $activeTreeGroup, $hoveredTreeGroup, $layoutTree } from '@/components/pane-shell/tree/store'
 import { $rightRailActiveTabId } from '@/store/layout'
-import { type PreviewTab, previewTabsFor } from '@/store/preview'
+import { offscreenFrontTabId, type PreviewTab, previewTabsFor } from '@/store/preview'
 import { explicitOpenBlocksZone, PREVIEW_TILE_PREFIX } from '@/store/preview-explicit'
 import type { PreviewOwner } from '@/store/preview-ownership'
 
@@ -77,7 +77,12 @@ export function resolveActivePreviewTab(tabs: readonly PreviewTab[] = previewTab
 }
 
 /** The active preview among the tabs `owner` (a stored id; null = a session
- *  with none yet; omitted = the focused session) may see. */
+ *  with none yet; omitted = the focused session) may see. A session off screen
+ *  stays on the tab it last had in front: hover, focus and the rail's selection
+ *  all describe the chat the user moved to. */
 export function activePreviewTabFor(owner?: PreviewOwner): null | PreviewTab {
-  return resolveActivePreviewTab(previewTabsFor(owner))
+  const tabs = previewTabsFor(owner)
+  const front = owner === undefined ? null : offscreenFrontTabId(owner)
+
+  return tabs.find(tab => tab.id === front) ?? resolveActivePreviewTab(tabs)
 }

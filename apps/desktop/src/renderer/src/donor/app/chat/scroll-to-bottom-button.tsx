@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/scroll-to-bottom-button.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -24,6 +24,13 @@ import {
 } from '@/store/thread-scroll'
 
 import { useComposerSurfaceId } from './composer/scope'
+
+// One element identity for the static glyph below. A scroll sweep publishes a
+// new messages-below count every frame, and a fresh element would re-render the
+// icon subtree (Codicon -> PixelIcon SVG) with each one. Codicon subscribes to
+// the shell presentation itself, so the pinned element still swaps under the
+// portal shell.
+const arrowDownIcon = <Codicon name="arrow-down" size="0.875rem" />
 
 // Attribute-safe selector fragment. jsdom (vitest) does not ship `CSS.escape`.
 const cssEscape = (value: string): string => {
@@ -88,6 +95,15 @@ export function ScrollToBottomButton({ sessionId }: { sessionId: string | null }
   // that there's more to read.
   const visibleApproval = Boolean(request)
   const hasShownRef = useRef(false)
+  // The exit animation belongs to the session that showed the pill. A switch
+  // into a session parked at the bottom must mount `idle`, not replay `out`
+  // from the previous session's visibility.
+  const shownSessionRef = useRef(scrollSessionId)
+
+  if (shownSessionRef.current !== scrollSessionId) {
+    shownSessionRef.current = scrollSessionId
+    hasShownRef.current = false
+  }
 
   if (visible) {
     hasShownRef.current = true
@@ -135,7 +151,7 @@ export function ScrollToBottomButton({ sessionId }: { sessionId: string | null }
       tabIndex={visible ? 0 : -1}
       type="button"
     >
-      <Codicon name="arrow-down" size="0.875rem" />
+      {arrowDownIcon}
       {visibleApproval || count <= 0 ? (
         <span>{label}</span>
       ) : (

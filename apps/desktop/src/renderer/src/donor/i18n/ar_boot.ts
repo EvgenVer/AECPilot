@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/ar_boot.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -44,6 +44,9 @@ export const arBoot = {
       gatewaySignInRequired: 'تسجيل الدخول للبوابة مطلوب',
       ipcBridgeUnavailable: 'جسر IPC لسطح المكتب غير متاح.'
     },
+    causes: {
+      savedState: 'لا يستطيع هذا الإصدار من Hermes قراءة جزء من عملك المحفوظ، لذلك لم يبدأ التشغيل.'
+    },
     failure: {
       title: 'تعذر تشغيل Hermes',
       description: 'لم تعمل البوابة الخلفية. جرب إحدى خطوات الاسترداد أدناه. لن يحذف ذلك محادثاتك أو إعداداتك.',
@@ -60,6 +63,9 @@ export const arBoot = {
       cloudDownDiscord: 'الحصول على مساعدة عبر Discord',
       openLogs: 'فتح السجلات',
       repairHint: 'يعيد الإصلاح تشغيل المثبت وقد يستغرق بضع دقائق على جهاز جديد.',
+      savedStateGuide: 'فتح دليل الاسترداد',
+      savedStateHint:
+        'إذا انتقلت مؤخرًا إلى إصدار أقدم من Hermes، فأعد تثبيت الإصدار الأحدث. وإلا فاتبع الدليل لاستعادة محادثاتك من قبل التحديث.',
       remoteSignInHint: signInLabel =>
         `يسجّل الخروج من جلسة المتصفح البعيدة المحفوظة، ثم يفتح ${signInLabel}. استخدم البوابة المحلية للتبديل إلى الخلفية المضمنة.`,
       signOutAndSignIn: 'تسجيل الخروج وإعادة تسجيل الدخول',
@@ -272,6 +278,11 @@ export const arBoot = {
     viewDocs: 'عرض مستندات التثبيت',
     installTo: 'سيتم التثبيت في',
     retryAfterRun: 'لقد شغّلته -- إعادة المحاولة',
+    chooseCloudAgents: 'اختر الوكلاء الذين تريد الاتصال بهم. سيفتح أول وكيل تختاره الآن.',
+    runLocally: 'تشغيل Hermes محليًا',
+    fullDesktopDownload: 'افتح صفحة تنزيل تطبيق سطح المكتب الكامل.',
+    remoteAccessOff: 'وصول الوكلاء البعيدين إلى هذا الكمبيوتر معطّل افتراضيًا.',
+    changeCloudAccount: 'استخدام حساب أو فريق آخر',
     failedTitle: 'فشل التثبيت',
     settingUpTitle: 'جار إعداد وكيل Hermes',
     finishingTitle: 'جار الإنهاء',
@@ -372,13 +383,42 @@ export const arBoot = {
     reopenVerification: 'إعادة فتح صفحة التحقق',
     copy: 'نسخ',
     defaultModel: 'النموذج الافتراضي',
+    defaultReadyDesc: 'يمكنك تغيير النموذج الافتراضي الآن أو في أي وقت من محرر الرسائل.',
+    defaultUnchangedDesc: 'لم يتم تغيير النموذج الافتراضي. النماذج الجديدة جاهزة في منتقي النماذج.',
     freeTier: 'الطبقة المجانية',
     pro: 'مدفوع',
     free: 'مجاني',
     price: (input, output) => `${input} إدخال / ${output} إخراج لكل مليون رمز`,
     change: 'تغيير',
     startChatting: 'ابدأ',
-    docs: provider => `وثائق ${provider}`
+    docs: provider => `وثائق ${provider}`,
+    cliSignIn: {
+      intro: 'يفتح متصفحك صفحة تسجيل الدخول. وافق هناك وسيتولى Hermes الباقي.',
+      runYourself: 'تفضّل الطرفية؟ شغّل الأمر بنفسك',
+      starting: 'جار فتح صفحة تسجيل الدخول…',
+      opened:
+        'صفحة تسجيل الدخول مفتوحة في متصفحك. وافق هناك وسيكتمل الأمر تلقائيا. وإذا عرضت الصفحة رمزا بدلا من ذلك، فالصقه أدناه.',
+      startButton: 'فتح صفحة تسجيل الدخول',
+      rowSubtitle: 'سجّل الدخول عبر متصفحك',
+      codeLabel: 'الرمز من صفحة تسجيل الدخول',
+      codePlaceholder: 'الصق الرمز',
+      reopen: 'إعادة فتح صفحة تسجيل الدخول',
+      waiting: 'بانتظار إكمالك في المتصفح…',
+      accountAddedTitle: 'تمت إضافة الحساب',
+      signedInAgainTitle: 'تم تسجيل الدخول',
+      accountAdded: provider => `أُضيف حساب ${provider} آخر. ينتقل Hermes إلى الحساب التالي عندما يبلغ أحدها حد خطته.`,
+      signedInAgain: provider => `تم تسجيل الدخول إلى حساب ${provider} مجددا.`,
+      accountsTitle: 'الحسابات',
+      accountsIntro: 'يستخدم Hermes حسابا واحدا في كل مرة وينتقل إلى التالي عندما يبلغ حد خطته.',
+      addAccount: provider => `إضافة حساب ${provider} آخر`,
+      stateActive: 'قيد الاستخدام',
+      stateReady: 'جاهز',
+      stateSignedOut: 'تم تسجيل الخروج',
+      stateRateLimited: time => `بلغ حد الخطة · يعود في ${time}`,
+      signInAgain: 'تسجيل الدخول مجددا',
+      remove: label => `إزالة ${label}`,
+      removeDetail: 'سيتوقف Hermes عن استخدام هذا الحساب وينسى تسجيل دخوله على هذا الكمبيوتر. لن يتغير الحساب نفسه.'
+    }
   }
 } satisfies Pick<
   TranslationOverrides,

@@ -96,6 +96,13 @@ overrides:
   # above went 7.29.0 -> 7.29.1 for the same audit; vitest is a direct devDependency.
   browserslist@4: '^4.28.7'
   baseline-browser-mapping@2: '^2.11.0'
+  # Core 1.1.2 (T147): the version Hermes' own lock holds. Later 0.14.x releases ask for
+  # @assistant-ui/react 0.15, and the donor's window is written for 0.14.29.
+  '@assistant-ui/react-markdown': '0.14.26'
+  # One copy only: the package keeps its scheduler in module state.
+  '@assistant-ui/tap': '0.9.8'
+  # The editor checks its extensions by class identity: a second copy of the view refuses them.
+  '@codemirror/view': '6.44.2'
 
 # `unicode-animations` ships a postinstall that prints a spinner demo to
 # /dev/tty for three seconds. Harmless (read the script: no network, no writes)

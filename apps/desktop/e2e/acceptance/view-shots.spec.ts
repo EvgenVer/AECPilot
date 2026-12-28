@@ -41,9 +41,7 @@ async function collectEnglish(page: Page, screen: string): Promise<void> {
       const text = (value ?? '').replace(/\s+/g, ' ').trim()
       if (!text || text.length > 120) return null
       if (!/\b[A-Za-z]{3,}\b/.test(text)) return null
-      if (
-        /^(AECPilot|e2e|Mock Model|OpenAI|Gemini|Vault|Vedomost|Zayavka|Example Domain)$/.test(text)
-      )
+      if (/^(AECPilot|e2e|Mock Model|OpenAI|Gemini|Vedomost|Zayavka|Example Domain)$/.test(text))
         return null
       if (/[\\/:]|https?|\.(md|txt|pdf|png|docx?)\b/.test(text)) return null
       return text

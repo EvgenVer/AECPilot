@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/types.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -12,6 +12,7 @@ import type { SubmitTextOptions } from '@/app/session/hooks/use-prompt-actions/u
 import type { HermesGateway, ResolvedOwner } from '@/hermes'
 import type { VoiceAside } from '@/lib/voice-aside'
 
+import type { ChatConnectionStatus } from '../connection-status'
 import type { DroppedFile } from '../hooks/use-composer-actions'
 
 export interface ContextSuggestion {
@@ -52,6 +53,9 @@ export interface ChatBarState {
 export interface ChatBarProps {
   busy: boolean
   disabled: boolean
+  /** This chat's own machine: whether Send is held, its name, and the inline
+   *  unreachable notice above the composer (app/chat/connection-status). */
+  connection?: ChatConnectionStatus
   focusKey?: string | null
   /** Durable scope for the current sessionless new-chat lifecycle. */
   freshDraftKey?: string
@@ -69,12 +73,13 @@ export interface ChatBarProps {
   /** The redesign's empty-chat landing around the composer: the greeting that sits above it, moving
    *  with it wherever it docks. */
   landing?: { above: ReactNode }
-  onCancel: () => Promise<void> | void
+  // `advance`: an interrupt that exists to reach the queue (Send now), not a person's Stop.
+  onCancel: (intent?: 'advance') => Promise<void> | void
   onChangeCwd?: (cwd: string, sessionId?: string) => Promise<void>
   onAddContextRef?: (refText: string, label?: string, detail?: string) => void
   onAddUrl?: (url: string) => void
   onAttachImageBlob?: (blob: Blob, isCurrent?: () => boolean) => Promise<boolean | void> | boolean | void
-  onAttachDroppedItems?: (candidates: DroppedFile[]) => Promise<boolean | void> | boolean | void
+  onAttachDroppedItems?: (candidates: DroppedFile[], isCurrent?: () => boolean) => Promise<boolean | void> | boolean | void
   onAttachPastedText?: (text: string) => Promise<boolean> | boolean
   onPasteClipboardImage?: (opts?: { silent?: boolean }) => Promise<boolean> | void
   onPickFiles?: () => void
@@ -87,6 +92,9 @@ export interface ChatBarProps {
   /** Delivers words to the running turn mid-turn with no new user turn (gateway session.steer);
    *  `voiceAside` when a voice chat heard them said aloud (lib/voice-aside.ts). */
   onSteerHidden?: (text: string, voiceAside?: VoiceAside) => Promise<boolean> | boolean
+  /** Create a chat for a voice call the live voice answers itself, with no turn (`said`: its
+   *  preview). Resolves to the new runtime id, or null when none was created. */
+  onStartVoiceChat?: (said: string) => Promise<null | string>
   onSubmit: (value: string, options?: SubmitTextOptions) => Promise<boolean> | boolean
   onTranscribeAudio?: (audio: Blob, owner?: ResolvedOwner) => Promise<string>
 }

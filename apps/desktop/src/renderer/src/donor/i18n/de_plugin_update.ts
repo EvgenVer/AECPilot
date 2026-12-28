@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/i18n/de_plugin_update.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -27,6 +27,8 @@ export const dePluginUpdate: PluginUpdateTranslations = {
   },
   updateToPin: sha => `Auf ${sha} aktualisieren`,
   updateFailed: name => `${name} konnte nicht aktualisiert werden`,
+  updateDesktopHalfFailed: (name, reason) =>
+    `${name} wurde in Hermes aktualisiert, aber die Seite in dieser App nicht: ${reason}`,
   updated: name =>
     `${name} wurde auf den aktuellen Katalog-Pin aktualisiert. Starten Sie das Gateway neu, damit es wirksam wird.`,
   updateConsentTitle: (name: string) => `${name} fordert mehr an`,

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/store/live-sync.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -141,6 +141,7 @@ interface SeqWatermark {
 const sessionsSeqByOwner = new Map<string, SeqWatermark>()
 const projectsSeqByOwner = new Map<string, SeqWatermark>()
 const connectionEpochByConn = new Map<string, string>()
+const changeEventsByConn = new Map<string, boolean>()
 
 function isLegacyUnscopedNotice(notice: { connectionId: null | string; profiles: null | string[] }): boolean {
   return notice.connectionId === null && notice.profiles === null
@@ -312,8 +313,24 @@ export function noteChangeNoticeConnectionReady(
   }
 }
 
-export function setChangeEventsAvailable(available: boolean): void {
+export function setChangeEventsAvailable(available: boolean, connectionId?: null | string): void {
+  if (connectionId !== undefined) {
+    changeEventsByConn.set(normalizeChangeConnectionId(connectionId) ?? '', available)
+  }
+
   $changeEventsAvailable.set(available)
+}
+
+/** Per-connection `change_events` capability. Falls back to `$changeEventsAvailable`
+ *  only when no connection-scoped capability has been recorded yet (legacy callers/tests). */
+export function changeEventsAvailableForConnection(connectionId: null | string | undefined): boolean {
+  const key = normalizeChangeConnectionId(connectionId) ?? ''
+
+  if (changeEventsByConn.has(key)) {
+    return changeEventsByConn.get(key) === true
+  }
+
+  return changeEventsByConn.size === 0 ? $changeEventsAvailable.get() : false
 }
 
 export function notifyPetChanged(meta?: PetChangeMeta): void {
@@ -621,5 +638,6 @@ export function resetLiveSync(): void {
   sessionsSeqByOwner.clear()
   projectsSeqByOwner.clear()
   connectionEpochByConn.clear()
+  changeEventsByConn.clear()
   resetDeltaRefreshWatermarks()
 }

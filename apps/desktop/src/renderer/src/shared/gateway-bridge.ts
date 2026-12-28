@@ -39,6 +39,10 @@ import type {
   GatewayEvent as DonorTypedEvent,
   GatewayEventName
 } from '../donor/hermes-shared/gateway-events'
+import {
+  type GatewayFailureKind,
+  GatewayTransportError
+} from '../donor/hermes-shared/gateway-failure'
 import { cronBotChatAdd } from '../aec/cron-tick-notice/cron-tick-notice-pure'
 import {
   markProvidersWithoutKey,
@@ -48,7 +52,9 @@ import {
   type EnvCatalog
 } from '../aec/model-keys/model-keys-pure'
 import { withPersonalityMeta } from '../aec/personalities/labels'
-import { aecT } from './i18n/aec-translate'
+import { activeAecLocale, aecT } from './i18n/aec-translate'
+import { coreNoticeRu } from './i18n/core-notice-ru'
+import { approvalRu, pendingApprovalsRu } from './i18n/schedule-card-ru'
 import { JsonRpcGatewayError } from '../donor/hermes-shared/json-rpc-channel'
 
 /**
@@ -68,11 +74,23 @@ import { JsonRpcGatewayError } from '../donor/hermes-shared/json-rpc-channel'
 // `jsonRpcErrorReason` see a gateway refusal exactly as their socket client makes it.
 export { JsonRpcGatewayError }
 
+/** What our own client (`shared/gateway/client.ts`) and main say about a lost connection. A reply
+ * deadline is worded as theirs, `gatewayFailureKind` reads it from the text. */
+const LOST_CONNECTION: ReadonlyArray<readonly [RegExp, GatewayFailureKind]> = [
+  [/gateway (?:client )?is not connected$/, 'not_connected'],
+  [/^gateway (?:connection|client) (?:closed|error)$/, 'disconnected'],
+  [/^gateway (?:socket construction|dial) failed\b/, 'unreachable']
+]
+
 /** Итог вызова из главного процесса — обратно в значение или в исключение
  * (находка D-37). Отказ едет через IPC данными, потому что `invoke` доносит
  * только текст; здесь он снова становится ошибкой, и код с данными при нём. */
 export function unwrapRpcOutcome<T>(outcome: GatewayRpcOutcome<T>): T {
   if (outcome.ok) return outcome.value
+  const { code, message } = outcome.error
+  const lost = code === undefined ? LOST_CONNECTION.find(([text]) => text.test(message)) : undefined
+  // Their window turns the kind into a sentence of its own and keeps this text as the detail.
+  if (lost) throw new GatewayTransportError(lost[1], message)
   throw new JsonRpcGatewayError(outcome.error.message, {
     code: outcome.error.code,
     data: outcome.error.data
@@ -112,6 +130,8 @@ export interface GatewayClientOptions {
   createRequestId?: (nextId: number) => number | string
   notConnectedErrorMessage?: string
   requestIdPrefix?: string
+  /** Accepted and NOT read (1.1.2): names the window a `prompt.submit` came from. */
+  replySurface?: 'desktop' | 'tui' | null
   requestTimeoutMs?: number
   /** Their socket constructor (0.23.0, `openGatewaySocket`). Accepted and never
    * called: main owns the only socket (SPEC C9). */
@@ -217,13 +237,13 @@ export class GatewayBridge {
     this.disposers.push(
       this.api.onChatEvent((event: GatewayEvent) => {
         if ((event as { type?: string }).type === 'gateway.ready') this.liveReadyCount += 1
-        this.dispatch(event as DonorGatewayEvent)
+        this.dispatch(inWindowLanguage(event as DonorGatewayEvent))
       }),
       this.api.onGatewayState((state) => {
         this.setState(state)
       }),
       this.api.onGatewayServerRequest((request: GatewayServerRequest) => {
-        this.dispatchRequest(request)
+        this.deliverServerRequest(request)
       })
     )
     // Main can reach 'ready' before this renderer mounts, so the push channel
@@ -234,6 +254,13 @@ export class GatewayBridge {
   }
 
   get connectionState(): DonorConnectionState {
+    return this.transportState()
+  }
+
+  /** Main's connection as it is. Their subclass overrides `connectionState` and says
+   * 'connecting' until the wire is known, so what subscribers are told is read here: their
+   * readiness gate holds an 'open' back and hands it on itself. */
+  private transportState(): DonorConnectionState {
     return this.dialed ? toDonorState(this.state) : 'idle'
   }
 
@@ -263,12 +290,22 @@ export class GatewayBridge {
 
   /** No-op, for the same reason — a renderer closing main's socket would take
    * the connection away from every other window. */
-  close(): void {}
+  close(_reason?: string): void {}
+
+  /** Theirs (1.1.2): told once why this client closes its own socket, for the log. The renderer
+   * closes none, so nothing calls it. */
+  protected onClientClose(_reason: string): void {}
+
+  /** Theirs (1.1.2): fires when the core's handshake answer turns a presence capability on.
+   * Ours never turns on (see `clientActivity`). */
+  onCapabilitiesChange(_handler: () => void): () => void {
+    return () => {}
+  }
 
   /** Their client drops its socket generation here after an ambiguous outcome
    * (0.23.0: a failed protocol negotiation, a missed heartbeat). There is no
    * renderer socket to drop; main's client runs its own heartbeat and redial. */
-  invalidate(_message?: string): void {}
+  invalidate(_message?: string, _reason?: string): void {}
 
   /** Theirs: the dialing client is the Desktop on the backend's own machine,
    * which their channel then tells the core. Main does the dialing and the
@@ -325,6 +362,17 @@ export class GatewayBridge {
     return Promise.resolve(null)
   }
 
+  /** Theirs (1.1.2): the same identity, known at once. Never sent either. */
+  protected clientIdentitySync(): unknown {
+    return null
+  }
+
+  /** Theirs (1.1.2): the chat whose missed events a reconnect brings first. Main catches
+   * sessions up itself. */
+  protected replayFirst(): string | undefined {
+    return undefined
+  }
+
   /** Theirs: the user's own computer this client lets an agent on ANOTHER machine act on
    * (`client.capabilities` `device`). Main holds the socket, so main declares it (T132,
    * `main/user-device/service.ts`); the renderer has nothing to send. */
@@ -362,7 +410,9 @@ export class GatewayBridge {
       void import('../aec/cron-tick-notice/notice').then((m) => m.noticeBotChatResult())
     }
 
-    const call = this.keyAwareCall<T>(method, params, timeoutMs)
+    let call = this.keyAwareCall<T>(method, params, timeoutMs)
+    // The cards that wait, read again when a chat is opened or the window reloaded.
+    if (activeAecLocale() === 'ru') call = call.then(pendingApprovalsRu)
     if (!signal) return call
 
     // The IPC call itself cannot be cancelled — main will finish it and drop
@@ -513,7 +563,7 @@ export class GatewayBridge {
     this.requestHandlers.splice(0)
   }
 
-  private dispatchRequest(incoming: GatewayServerRequest): void {
+  private deliverServerRequest(incoming: GatewayServerRequest): void {
     // First answer wins, here and again in main: a card that answers twice is
     // a no-op on the wire, as in their channel.
     let settled = false
@@ -529,7 +579,7 @@ export class GatewayBridge {
     const request: DonorServerRequest = {
       id: incoming.id,
       method: incoming.method,
-      params: incoming.params,
+      params: activeAecLocale() === 'ru' ? approvalRu(incoming.params) : incoming.params,
       replayed: incoming.replayed,
       respond: (result) => send({ result }),
       fail: (code, message) => send({ error: { code, message } })
@@ -558,7 +608,7 @@ export class GatewayBridge {
   }
 
   private emitState(): void {
-    const mapped = this.connectionState
+    const mapped = this.transportState()
     for (const handler of this.stateHandlers) handler(mapped)
   }
 
@@ -576,6 +626,20 @@ export class GatewayBridge {
       }
     }
   }
+}
+
+/** The core's own progress notices are English; the person reads them in the window's language. */
+function inWindowLanguage(event: DonorGatewayEvent): DonorGatewayEvent {
+  if (event.type === 'approval.request' && activeAecLocale() === 'ru') {
+    return { ...event, payload: approvalRu(event.payload) } as DonorGatewayEvent
+  }
+  if (event.type !== 'status.update' && event.type !== 'thinking.delta') return event
+  const payload = event.payload as { text?: unknown } | undefined
+  if (typeof payload?.text !== 'string' || activeAecLocale() !== 'ru') return event
+  const text = coreNoticeRu(payload.text)
+  return text === payload.text
+    ? event
+    : ({ ...event, payload: { ...payload, text } } as DonorGatewayEvent)
 }
 
 let shared: GatewayBridge | undefined

@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/group-activity.test.ts
- * Commit:  caafe5389ae585ef77387a962aee05b1bcf17029 (v0.23.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -129,23 +129,6 @@ describe('turn arc', () => {
     expect(events.length).toBeGreaterThan(0)
     expect(events.every(event => event.member === 'local::research')).toBe(true)
     expect(events.map(event => room.activity.groupActivityLabel(event))).toContain('Radar replied')
-  })
-
-  it('a failed member turn records failed instead of a phantom reply', async () => {
-    const room = await loadRoom({
-      turn: ({ profile }) => {
-        if (profile === 'builder') {
-          throw new Error('gateway hiccup')
-        }
-
-        return '(pass)'
-      }
-    })
-
-    room.rounds.sendToGroupChat('Flaky', MEMBERS, 'anyone around?')
-    await drain(() => Boolean(room.chat.$groupChats.get().Flaky?.running))
-
-    expect(feed(room, 'Flaky').some(event => event.kind === 'failed' && event.member === 'builder')).toBe(true)
   })
 
   it('a failed member turn preserves and prefers its typed reason', async () => {
@@ -315,15 +298,5 @@ describe('feed shape', () => {
     room.activity.recordGroupActivity('Cap', { kind: 'working', member: 'one more' })
 
     expect(feed(room, 'Cap')).toHaveLength(bounded.length)
-  })
-
-  it('activity is runtime-only: never persisted, never hydrated', async () => {
-    const room = await loadRoom()
-
-    room.rounds.sendToGroupChat('Volatile', MEMBERS, 'hello')
-    await drain(() => Boolean(room.chat.$groupChats.get().Volatile?.running))
-
-    expect(feed(room, 'Volatile').length).toBeGreaterThan(0)
-    expect([...room.gateway.storage.keys()]).not.toContain('group-activity')
   })
 })

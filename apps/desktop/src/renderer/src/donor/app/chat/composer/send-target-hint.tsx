@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/composer/send-target-hint.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -50,6 +50,14 @@ export function useSwitchSendTarget(): null | string {
   return draftRoute?.targetProfile || draftRoute?.profile || draftProfile || normalizeProfileKey(activeProfile)
 }
 
+function useSessionOpen(): boolean {
+  const view = useSessionView()
+  const runtimeId = useStore(view.$runtimeId)
+  const storedId = useStore(view.$storedId)
+
+  return Boolean(runtimeId || storedId)
+}
+
 /**
  * While a profile switch is in flight, name the destination Send captures,
  * not the older activation that may still hold the gateway mutex. Tiles keep
@@ -60,8 +68,13 @@ export function SendTargetHint() {
   const target = useSwitchSendTarget()
   const colors = useStore($profileColors)
   const onboarding = useOnboardingChatActive()
+  const swapTarget = useStore($gatewaySwapTarget)
+  const pendingPick = useStore($profileSwitchPending)
+  // Opening a chat dials that chat's own agent. Naming it back for those frames says nothing the chat does not, and
+  // the row it takes above the composer shoved the arriving transcript up and back down.
+  const opensOwnChat = useSessionOpen() && !pendingPick && swapTarget === target
 
-  if (!target || onboarding) {
+  if (!target || onboarding || opensOwnChat) {
     return null
   }
 

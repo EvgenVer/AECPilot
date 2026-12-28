@@ -1,22 +1,26 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/settings/host-gated-config-field.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [3] the row of the person's own signed-in browser is dropped (PRODUCT HX36)
+ * (no other edits)
  */
 import type { ComponentType } from 'react'
 
 import { getTerminalBackends, type ProfileScope } from '@/hermes'
-import { useI18n } from '@/i18n'
-import { realProfileUnavailableText } from '@/lib/real-profile-unavailable'
 import type { TerminalBackendInfo } from '@/types/hermes'
 
-import { useHostScopedQuery, useHostSupport } from '../hooks/use-host-support'
+import { useHostScopedQuery } from '../hooks/use-host-support'
 
 import { ConfigField, type ConfigFieldProps } from './config-field'
 
-type HostGatedFieldProps = ConfigFieldProps & { profile?: ProfileScope }
+type HostGatedFieldProps = ConfigFieldProps & {
+  /** Saves dotted keys through the page's own draft (`ownedConfigWrites().runOwnedSave`). */
+  onOwnedSave?: (owned: Record<string, unknown>) => Promise<unknown>
+  profile?: ProfileScope
+}
 
 /** Backends to show dimmed: the ones whose probe says they cannot run on that machine. The current
  *  value is never one of them, so a user already on it can still read and change the field. */
@@ -27,28 +31,9 @@ export function blockedTerminalBackends(
   return backends.filter(backend => backend.status === 'unavailable' && backend.name !== current)
 }
 
-/** `browser.use_real_profile`: off and explained where Hermes runs with no default Chromium. */
-function RealProfileField({ profile, ...props }: HostGatedFieldProps) {
-  const { t } = useI18n()
-  const support = useHostSupport(profile)
-  const unsupported = !support.realBrowserProfile && !props.value
-
-  return (
-    <ConfigField
-      {...props}
-      descriptionOverride={
-        unsupported
-          ? realProfileUnavailableText(t.settings.toolsets.browserRealProfile, support.realBrowserProfileBlocker)
-          : props.descriptionOverride
-      }
-      disabled={unsupported}
-    />
-  )
-}
-
 /** `terminal.backend`: the same probes as the Capabilities backend picker, so a backend that cannot
  *  run on that machine (Docker inside a container with no engine) is dimmed, with its reason. */
-function TerminalBackendField({ profile, ...props }: HostGatedFieldProps) {
+function TerminalBackendField({ onOwnedSave: _onOwnedSave, profile, ...props }: HostGatedFieldProps) {
   const { data } = useHostScopedQuery('terminal-backends', profile, getTerminalBackends, { staleTime: 30_000 })
 
   const current = String(props.value ?? '')
@@ -80,7 +65,6 @@ function TerminalBackendField({ profile, ...props }: HostGatedFieldProps) {
 }
 
 const HOST_GATED_FIELDS: Record<string, ComponentType<HostGatedFieldProps>> = {
-  'browser.use_real_profile': RealProfileField,
   'terminal.backend': TerminalBackendField
 }
 
@@ -93,7 +77,7 @@ export function HostGatedConfigField(props: HostGatedFieldProps) {
     return <Field {...props} />
   }
 
-  const { profile: _profile, ...fieldProps } = props
+  const { onOwnedSave: _onOwnedSave, profile: _profile, ...fieldProps } = props
 
   return <ConfigField {...fieldProps} />
 }

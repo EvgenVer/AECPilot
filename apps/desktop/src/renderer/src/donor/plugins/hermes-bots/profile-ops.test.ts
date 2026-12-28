@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/plugins/hermes-bots/profile-ops.test.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -108,15 +108,6 @@ describe('duplicating a bot', () => {
     expect(uiMeta?.title).toBe('Researcher (copy)')
     expect(uiMeta?.chat).toBeUndefined()
     expect(uiMeta?.created).toBeUndefined()
-  })
-
-  it('duplicates the look of a bot that never had a pointer', async () => {
-    $botMeta.set({ painter: { color: '#38bdf8', shape: 'cloud', title: 'Painter' } })
-
-    const name = await duplicateBot({ name: 'painter' } as RosterRow, [{ name: 'painter' } as RosterRow])
-
-    expect($botMeta.get()[name]).toMatchObject({ shape: 'cloud', title: 'Painter (copy)' })
-    expect($botMeta.get()[name].chat).toBeUndefined()
   })
 
   it('walks past taken suffixes to the first free slot', async () => {

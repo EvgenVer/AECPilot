@@ -123,7 +123,7 @@ async function ui(needsProject = true): Promise<Page> {
   })
   // Проводник и источники живут во вкладке «Vault» левой колонки (их панель
   // `aec-explorer`), а по умолчанию выбрана вкладка сессий — как у человека.
-  const vaultTab = page.getByRole('tab', { name: /Vault/ })
+  const vaultTab = page.getByRole('tab', { name: /Файлы проекта/ })
   await expect(vaultTab).toBeVisible({ timeout: 30000 })
   if ((await vaultTab.getAttribute('aria-selected')) !== 'true') await vaultTab.click()
   return page
@@ -148,7 +148,7 @@ function row(page: Page, title: string) {
 async function clickEntry(page: Page, title: string): Promise<void> {
   // Новый вид (v1.0.3, задача T124): дерево и просмотрщик — вкладки одной правой полосы;
   // после открытия файла впереди «Документ», и к дереву человек возвращается вкладкой «Vault».
-  const vault = page.getByRole('tab', { name: /^Vault/ }).first()
+  const vault = page.getByRole('tab', { name: /^Файлы проекта/ }).first()
   if ((await vault.count()) > 0 && (await vault.getAttribute('aria-selected')) !== 'true') {
     await vault.click()
   }
@@ -420,7 +420,7 @@ function listRow(page: Page, name: string): Locator {
 
 test('2.4.1 строки проектов в списке чатов: щелчок открывает наш проект', async () => {
   const page = await ui()
-  await page.getByRole('tab', { name: /Vault/ }).click()
+  await page.getByRole('tab', { name: /Файлы проекта/ }).click()
   await expect(listRow(page, PROJECT_NAME)).toBeVisible({ timeout: 30000 })
   await expect(listRow(page, SECOND_NAME)).toBeVisible()
   const disclosure = (name: string): Locator =>
@@ -1033,7 +1033,7 @@ test('53.2.1 строка «Индекс»: остановка посреди ф
 
   await send(idle)
   await expect(nav.getByRole('button', { name: /^Индекс$/ })).toBeVisible()
-  await page.getByRole('tab', { name: /^Vault/ }).click()
+  await page.getByRole('tab', { name: /^Файлы проекта/ }).click()
 })
 
 // ── Блок 5. Детект изменений ────────────────────────────────────────────────

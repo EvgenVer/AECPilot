@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/chat/sidebar/portal/portal-agent-menu.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
@@ -21,6 +21,7 @@ import { Tip } from '@/components/ui/tooltip'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useI18n } from '@/i18n'
 import { Check, Eye, EyeOff, Info, MoreVertical, Plus } from '@/lib/icons'
+import { qualifiedAgentLabel } from '@/lib/machine-label'
 import { TOUCH_POINTER_QUERY } from '@/lib/touch-interaction'
 import { agentSidebarKey, setSidebarAgentHidden } from '@/store/agent-sidebar-preferences'
 import { recordAction } from '@/store/desktop-metrics'
@@ -218,7 +219,7 @@ export function PortalAgentMenu(props: PortalAgentMenuProps) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          aria-label={`${c.actions}: ${props.agent.label} · ${props.agent.gateway}`}
+          aria-label={`${c.actions}: ${qualifiedAgentLabel(props.agent.label, props.agent.gateway)}`}
           className="portal-agent-menu-trigger"
           size="icon-xs"
           variant="ghost"

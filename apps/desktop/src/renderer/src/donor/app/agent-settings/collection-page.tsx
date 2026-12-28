@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/agent-settings/collection-page.tsx
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [3] the browser collection holds neither their vault (`VaultSettings`, SPEC HX24) nor
@@ -61,7 +61,7 @@ import { toolsetsQueryKey, useToolsetsQuery } from '../capabilities/toolsets/too
 import { PageCard, PageSection } from '../redesign/page-section'
 import { ConfigSettings } from '../settings/config-settings'
 import { toolsetDisplayLabel } from '../settings/helpers'
-import { SettingsCard, SettingsDisclosure } from '../settings/settings-card'
+import { SettingsDisclosure } from '../settings/settings-card'
 import { useSettingsGatewayRequest } from '../settings/settings-owner-request'
 
 import type { AgentCollection } from './agent-page-route'
@@ -425,13 +425,13 @@ export function bulkDelta(items: readonly CollectionItem[], enabled: boolean): C
 }
 
 /** Optimistic enable state in the shared cache, undone on a failed write. */
-function setEnabledInCache<T extends { name: string; enabled: boolean }>(
+function setEnabledInCache<T extends { name: string; enabled: boolean; revoked?: string }>(
   key: readonly unknown[],
   names: Set<string>,
   value: boolean
 ) {
   sharedQueryClient.setQueryData<T[]>(key, rows =>
-    rows?.map(row => (names.has(row.name) ? { ...row, enabled: value } : row))
+    rows?.map(row => (names.has(row.name) && !row.revoked ? { ...row, enabled: value } : row))
   )
 }
 
@@ -627,10 +627,12 @@ export function ActionsCollection({ owner }: { owner: AgentRouteOwner }) {
         {copy.contextEngineLink}
         <Codicon aria-hidden name="chevron-right" />
       </button>
-      <SettingsDisclosure description={layout.summaries.tools} title={t.settings.sections.advanced}>
+      <div className="agent-collection agent-collection-config">
         <AgentToolKeys owner={owner} />
-        <ConfigSettings activeSectionId="advanced" importInputRef={importInputRef} subpage="tools" />
-      </SettingsDisclosure>
+        <SettingsDisclosure description={layout.summaries.tools} title={t.settings.sections.advanced}>
+          <ConfigSettings activeSectionId="advanced" importInputRef={importInputRef} subpage="tools" />
+        </SettingsDisclosure>
+      </div>
       {setup && (
         <Sheet onOpenChange={open => !open && setSetup(null)} open>
           <SheetContent className="agent-sheet" data-page-surface="" showCloseButton={false}>

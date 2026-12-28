@@ -1,7 +1,7 @@
 /**
  * Vendored from Hermes Desktop — do not refactor. See donor/README.md.
  * Source:  apps/desktop/src/app/contrib/hooks/use-scoped-sessions-change-sync.ts
- * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
+ * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits: none
  */
@@ -142,8 +142,11 @@ function executeScopedSessionsChangeBatch(
   ctx: ScopedSessionsChangeSyncParams
 ): void {
   const runFullListRefresh = () => {
-    void ctx.refreshSessions()
-    void ctx.refreshMessagingSessions()
+    // refreshSessions() already fetches and publishes the messaging slice via
+    // listSidebarSessions; only fall back to refreshMessagingSessions() if it fails.
+    void Promise.resolve(ctx.refreshSessions()).catch(() => {
+      void ctx.refreshMessagingSessions()
+    })
 
     if ($sidebarShowArchived.get()) {
       refreshArchivedSessionsSoon()
