@@ -13,6 +13,7 @@ import type {
   TaskPatch,
   WorkbenchSnapshot
 } from '../../../../../shared/workbench'
+import { DateField } from '../DateField'
 import { SidePanel } from '../frame'
 import type { WorkbenchT } from '../i18n'
 
@@ -181,18 +182,13 @@ export function CardPanel({
           </select>
         </Field>
         <Field label={t('start')}>
-          <input
-            type="date"
-            value={task.start}
-            onChange={(event) => void save({ start: event.target.value })}
-          />
+          <DateField value={task.start} onSave={(start) => void save({ start })} />
         </Field>
         <Field label={t('due')}>
-          <input
-            type="date"
+          <DateField
             data-testid="card-due-input"
             value={task.due}
-            onChange={(event) => void save({ due: event.target.value })}
+            onSave={(due) => void save({ due })}
           />
         </Field>
         <Field label={`${t('progress')}, %`}>

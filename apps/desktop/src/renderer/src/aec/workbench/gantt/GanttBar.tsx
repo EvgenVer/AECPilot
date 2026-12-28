@@ -7,16 +7,15 @@ import type { WorkbenchT } from '../i18n'
 
 import { daysBetween, type DragKind, type GanttRow } from './gantt-pure'
 
-export const ROW = 36
 export const BAR = 20
-const EDGE = 6
-
-export const barY = (index: number): number => index * ROW + (ROW - BAR) / 2
-export const middle = (index: number): number => index * ROW + ROW / 2
+/** An edge is caught inside the bar and a little outside it, so that a bar of one day on a
+ *  small scale can still be stretched (T161). */
+const EDGE = 10
+const OUTSIDE = 4
 
 export function GanttBar({
   row,
-  index,
+  middle,
   start,
   due,
   day,
@@ -31,7 +30,8 @@ export function GanttBar({
   onGrab
 }: {
   row: GanttRow
-  index: number
+  /** The middle of the task's row. */
+  middle: number
   start: string
   due: string
   /** Pixels a day takes. */
@@ -60,7 +60,7 @@ export function GanttBar({
 
   if (row.milestone) {
     const cx = x(due) + day / 2
-    const cy = middle(index)
+    const cy = middle
     return (
       <path
         d={`M${cx},${cy - 8} L${cx + 8},${cy} L${cx},${cy + 8} L${cx - 8},${cy} z`}
@@ -78,15 +78,15 @@ export function GanttBar({
   }
 
   const left = x(start) + 1
-  const top = barY(index)
+  const top = middle - BAR / 2
   const span = Math.max((daysBetween(start, due) + 1) * day - 2, 3)
-  const edge = Math.min(EDGE, span / 4)
+  const edge = Math.min(EDGE, span / 3)
   return (
     <g className="gantt-bar-group">
       {row.was?.start ? (
         <rect
           x={x(row.was.start)}
-          y={middle(index) - 2}
+          y={middle - 2}
           width={(daysBetween(row.was.start, row.was.due || row.was.start) + 1) * day}
           height={4}
           rx={2}
@@ -126,10 +126,22 @@ export function GanttBar({
       ) : null}
       {locked ? null : (
         <>
+          {span > 16
+            ? [left + 4, left + span - 4].map((at) => (
+                <line
+                  key={at}
+                  x1={at}
+                  x2={at}
+                  y1={top + 5}
+                  y2={top + BAR - 5}
+                  className="gantt-grip"
+                />
+              ))
+            : null}
           <rect
-            x={left}
+            x={left - OUTSIDE}
             y={top}
-            width={edge}
+            width={edge + OUTSIDE}
             height={BAR}
             className="gantt-edge"
             data-testid="gantt-bar-start"
@@ -141,7 +153,7 @@ export function GanttBar({
           <rect
             x={left + span - edge}
             y={top}
-            width={edge}
+            width={edge + OUTSIDE}
             height={BAR}
             className="gantt-edge"
             data-testid="gantt-bar-end"
@@ -152,7 +164,7 @@ export function GanttBar({
           </rect>
           <circle
             cx={left + span + 9}
-            cy={middle(index)}
+            cy={middle}
             r={5}
             className="gantt-link-handle"
             data-testid="gantt-link-handle"
@@ -164,7 +176,7 @@ export function GanttBar({
         </>
       )}
       {moving ? (
-        <text x={left + span + 20} y={middle(index) + 4} className="gantt-live">
+        <text x={left + span + 20} y={middle + 4} className="gantt-live">
           {`${shown(start)} — ${shown(due)}`}
         </text>
       ) : null}

@@ -15,6 +15,7 @@ export function WorkbenchFrame({
   notice,
   noticeTestId,
   side,
+  scale = 1,
   children
 }: {
   testId: string
@@ -28,10 +29,17 @@ export function WorkbenchFrame({
   notice?: string | null
   noticeTestId?: string
   side?: React.ReactNode
+  /** The whole window drawn smaller or larger (T161). */
+  scale?: number
   children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <div className="workbench" data-page-surface="" data-testid={testId}>
+    <div
+      className="workbench"
+      style={scale === 1 ? undefined : { zoom: scale, height: `${100 / scale}vh` }}
+      data-page-surface=""
+      data-testid={testId}
+    >
       <header className="workbench-header">
         <h1 title={title} data-testid={titleTestId}>
           {title}

@@ -3,13 +3,18 @@ import { describe, expect, it } from 'vitest'
 import type { PlanDraft, ProjectTask } from '../../../../../shared/workbench'
 
 import {
+  clampDay,
+  clampWindow,
   defaultSpan,
   dependencyLinks,
   dragDates,
   ganttRange,
   ganttRows,
   keepOrder,
-  monthSpans
+  monthSpans,
+  scrollKeeping,
+  stepOf,
+  wheelFactor
 } from './gantt-pure'
 
 function task(id: string, extra: Partial<ProjectTask> = {}): ProjectTask {
@@ -157,5 +162,20 @@ describe('Gantt geometry', () => {
       [2, 3]
     ])
     expect(spans[1].label).toMatch(/декабр/i)
+  })
+
+  it('the wheel scales both ways by the same step and stays within bounds', () => {
+    expect(wheelFactor(-100)).toBeGreaterThan(1)
+    expect(wheelFactor(-100) * wheelFactor(100)).toBeCloseTo(1)
+    // Three lines of a mouse that counts in lines are about one notch.
+    expect(wheelFactor(-3, 1)).toBeCloseTo(wheelFactor(-100), 1)
+    expect([clampDay(0.1), clampDay(500)]).toEqual([2, 90])
+    expect([clampWindow(0.1), clampWindow(9), clampWindow(0.8000001)]).toEqual([0.5, 1.5, 0.8])
+    expect([28, 12, 4].map(stepOf)).toEqual(['day', 'week', 'month'])
+  })
+
+  it('the day under the pointer stays under it when the scale changes', () => {
+    const scroll = scrollKeeping(560, 200, 28, 14)
+    expect((scroll + 200) / 14).toBeCloseTo((560 + 200) / 28)
   })
 })

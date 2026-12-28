@@ -8,6 +8,9 @@ import { useEffect, useState } from 'react'
 export interface HintRow {
   id: string
   title: string
+  /** The task's row. */
+  top: number
+  height: number
   /** The bar's edges on the chart, pixels. */
   left: number
   right: number
@@ -17,14 +20,12 @@ export interface HintRow {
 
 export function OffscreenHints({
   rows,
-  rowHeight,
   scroller,
   titlesWidth,
   label,
   onReveal
 }: {
   rows: readonly (HintRow | null)[]
-  rowHeight: number
   scroller: React.RefObject<HTMLDivElement | null>
   titlesWidth: number
   label: (title: string) => string
@@ -54,7 +55,7 @@ export function OffscreenHints({
   const to = view.left + view.width - titlesWidth
   return (
     <>
-      {rows.map((row, i) => {
+      {rows.map((row) => {
         if (!row || view.width === 0 || (row.right > from + 4 && row.left < to - 4)) return null
         const before = row.right <= from + 4
         return (
@@ -63,8 +64,8 @@ export function OffscreenHints({
             type="button"
             className="gantt-off"
             style={{
-              top: i * rowHeight,
-              height: rowHeight,
+              top: row.top,
+              height: row.height,
               ...(before ? { left: from + 4 } : { left: to - 4, transform: 'translateX(-100%)' })
             }}
             title={label(row.title)}

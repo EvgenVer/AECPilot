@@ -26,9 +26,34 @@ export function isWeekend(date: string): boolean {
   return day === 0 || day === 6
 }
 
-/** Pixels a day takes on the chart. */
-export const SCALES = { day: 28, week: 12, month: 4 } as const
-export type GanttScale = keyof typeof SCALES
+/** Pixels a day takes on the chart at the steps the header offers; between them the wheel
+ *  goes smoothly (T161). */
+export const DAY_STEPS = { day: 28, week: 12, month: 4 } as const
+export type GanttStep = keyof typeof DAY_STEPS
+export const clampDay = (day: number): number => Math.min(90, Math.max(2, day))
+/** The step the header marks for a day this wide. */
+export const stepOf = (day: number): GanttStep => (day >= 18 ? 'day' : day >= 7 ? 'week' : 'month')
+
+/** How large the whole window is drawn: whole percents. */
+export const clampWindow = (scale: number): number =>
+  Math.round(Math.min(1.5, Math.max(0.5, scale)) * 100) / 100
+
+/** One notch of a wheel changes a scale by about a sixth, a touchpad by as little as it moves. */
+export function wheelFactor(delta: number, mode = 0): number {
+  const pixels = mode === 1 ? delta * 33 : mode === 2 ? delta * 100 : delta
+  return Math.exp(-Math.max(-300, Math.min(300, pixels)) * 0.0015)
+}
+
+/** Where to scroll the timeline so that the day under the pointer stays there. `at` is the
+ *  pointer's distance from the timeline's visible left side. */
+export function scrollKeeping(
+  scrollLeft: number,
+  at: number,
+  before: number,
+  after: number
+): number {
+  return ((scrollLeft + at) / before) * after - at
+}
 
 /** How a pointer changes a task's dates (T140): a bar moved or stretched at an edge, a bar
  *  drawn on an empty row, a name carried from the list onto a day. */
@@ -41,7 +66,7 @@ export function defaultSpan(task: Pick<ProjectTask, 'timeEstimate' | 'type'>): n
 }
 
 /** The last of `days` working days from `start`; `start` counts even on a weekend. */
-function lastDay(start: string, days: number): string {
+export function lastDay(start: string, days: number): string {
   let date = start
   for (let left = days - 1; left > 0;) {
     date = addDays(date, 1)
@@ -129,7 +154,7 @@ export function ganttRows(tasks: readonly ProjectTask[], draft: PlanDraft | null
   )
 }
 
-function isDay(value: string): boolean {
+export function isDay(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
   const time = Date.parse(`${value}T00:00:00Z`)
   return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value
@@ -173,7 +198,8 @@ export function dependencyLinks(rows: readonly GanttRow[]): { from: number; to: 
 export function monthSpans(
   from: string,
   days: number,
-  locale: string
+  locale: string,
+  short = false
 ): { label: string; start: number; length: number }[] {
   const spans: { label: string; start: number; length: number }[] = []
   for (let i = 0; i < days; i += 1) {
@@ -185,8 +211,8 @@ export function monthSpans(
       continue
     }
     const name = new Date(utc(date)).toLocaleDateString(locale, {
-      month: 'long',
-      year: 'numeric',
+      month: short ? 'short' : 'long',
+      year: short ? '2-digit' : 'numeric',
       timeZone: 'UTC'
     })
     spans.push({ label: `${month}|${name}`, start: i, length: 1 })

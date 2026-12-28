@@ -47,7 +47,7 @@ export function AssigneeMenu({
         data-empty={label ? undefined : ''}
         data-testid="gantt-assign"
       >
-        {label || t('gantt.assign')}
+        <span data-grow="">{label || t('gantt.assign')}</span>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content

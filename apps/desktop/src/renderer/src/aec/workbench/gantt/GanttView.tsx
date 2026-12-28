@@ -4,8 +4,9 @@
 // Every task has a row. A task without dates is put on the chart by a click on the day it
 // starts, by drawing its bar across its row, or by dragging its name onto the timeline; a
 // bar is moved by its middle and stretched by its edges; an arrow drawn from a bar's end to
-// another row makes that task wait. None of it needs an assignee — one is chosen in the same
-// row. The main process writes the dates and moves the tasks waiting on the changed one.
+// another row makes that task wait. None of it needs an assignee. To the left is a table of
+// the cards' fields, edited in place (T160). Ctrl with the wheel scales the timeline under the
+// pointer, anywhere else the whole window; an empty place of the timeline drags it (T161). The main process writes the dates and moves the tasks waiting on the changed one.
 // A plan draft — counted by the program for the agent or for «Разложить» — lies over the
 // chart until «Применить» or «Отклонить»; meanwhile the bars are not edited.
 
@@ -22,11 +23,12 @@ import type { WorkbenchT } from '../i18n'
 import { PeoplePanel } from '../PeoplePanel'
 import { localToday } from '../use-workbench'
 
-import { AssigneeMenu } from './AssigneeMenu'
 import { DraftBar } from './DraftBar'
-import { BAR, barY, GanttBar, middle, ROW } from './GanttBar'
+import { BAR, GanttBar } from './GanttBar'
 import {
   addDays,
+  clampWindow,
+  DAY_STEPS,
   daysBetween,
   defaultSpan,
   dependencyLinks,
@@ -36,19 +38,22 @@ import {
   isWeekend,
   keepOrder,
   monthSpans,
-  SCALES,
+  scrollKeeping,
+  stepOf,
   type DragKind,
   type GanttRow,
-  type GanttScale
+  type GanttStep
 } from './gantt-pure'
 import { OffscreenHints } from './OffscreenHints'
 import { PlanPanel } from './PlanPanel'
-import { useTitleColumn } from './title-column'
+import { ColumnsMenu, TableHead, TableRows } from './TaskTable'
+import { useRowHeights } from './use-row-heights'
+import { useTable } from './use-table'
+import { useGanttZoom, useWheel } from './use-zoom'
 
 const HEAD = 48
 /** The pointer this close to the chart's side scrolls it under a drag. */
 const SCROLL_EDGE = 36
-const SCALE_KEY = 'aecpilot.gantt.scale'
 
 interface Dates {
   start: string
@@ -71,19 +76,17 @@ export function GanttView({
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [side, setSide] = useState<Side>(null)
-  const [scale, setScale] = useState<GanttScale>(() => {
-    const kept = window.localStorage.getItem(SCALE_KEY)
-    return kept && kept in SCALES ? (kept as GanttScale) : 'day'
-  })
   const [gesture, setGesture] = useState<Gesture | null>(null)
   const [hover, setHover] = useState<{ id: string; date: string } | null>(null)
   /** Dates just dropped, drawn until the snapshot that holds them arrives. */
   const [dropped, setDropped] = useState<(Dates & { id: string; seen: unknown }) | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const chart = useRef<SVGSVGElement>(null)
-  const titles = useTitleColumn(scroller)
+  const list = useRef<HTMLDivElement>(null)
+  const { day: DAY, setDay, scale, setScale } = useGanttZoom()
+  const empty = snapshot.tasks.length === 0
+  const table = useTable(scroller, !empty, scale)
 
-  const DAY = SCALES[scale]
   const draft = snapshot.plan
   const draftId = draft?.id ?? null
   const today = localToday()
@@ -102,15 +105,22 @@ export function GanttView({
     [rows, today, DAY]
   )
   const links = useMemo(() => dependencyLinks(rows), [rows])
-  const months = useMemo(() => monthSpans(range.from, range.days, locale), [range, locale])
+  const short = DAY < 5
+  const months = useMemo(
+    () => monthSpans(range.from, range.days, locale, short),
+    [range, locale, short]
+  )
   const people = new Map(snapshot.people.map((person) => [person.id, person]))
   const complete = new Set(snapshot.board.columns.filter((c) => c.complete).map((c) => c.id))
   const statusColor = new Map(snapshot.board.columns.map((c) => [c.id, c.color]))
-  const unplaced = new Map((draft?.unplaced ?? []).map((one) => [one.taskId, one.reason]))
   const undated = rows.filter((row) => !row.start)
   const width = range.days * DAY
-  const height = Math.max(rows.length, 1) * ROW
-  const empty = rows.length === 0
+  const places = useRowHeights(
+    list,
+    rows.map((row) => row.task.id)
+  )
+  const height = places.total
+  const middle = (index: number): number => places.tops[index] + places.heights[index] / 2
   const x = (date: string): number => daysBetween(range.from, date) * DAY
   const shown = (date: string): string =>
     date
@@ -124,6 +134,8 @@ export function GanttView({
   // The same days stay in view when the axis grows to the left or the scale changes; the
   // first time the chart opens at today.
   const view = useRef<{ from: string; day: number } | null>(null)
+  /** Where a change of scale puts the timeline: set by whoever changes it. */
+  const target = useRef<number | null>(null)
   useLayoutEffect(() => {
     const box = scroller.current
     if (!box) {
@@ -132,10 +144,79 @@ export function GanttView({
     }
     const before = view.current
     view.current = { from: range.from, day: DAY }
-    box.scrollLeft = before
-      ? (box.scrollLeft / before.day + daysBetween(range.from, before.from)) * DAY
-      : (daysBetween(range.from, today) - 2) * DAY
+    const shift = before ? daysBetween(range.from, before.from) * DAY : 0
+    if (target.current !== null) box.scrollLeft = target.current + shift
+    else if (before) box.scrollLeft = (box.scrollLeft / before.day) * DAY + shift
+    else box.scrollLeft = (daysBetween(range.from, today) - 2) * DAY
+    target.current = null
   }, [range.from, DAY, today, empty])
+
+  /** Another width of a day; the day `at` pixels from the timeline's left side stays put. */
+  const zoomTime = (next: number, at?: number): void => {
+    const box = scroller.current
+    if (!box) return
+    const pinned = at ?? (box.clientWidth - table.pane) / 2
+    const kept = Math.min(90, Math.max(2, next))
+    // The next event may come before this one is drawn: count from what is on screen.
+    if (kept !== DAY) target.current = scrollKeeping(box.scrollLeft, pinned, DAY, kept)
+    setDay(kept)
+  }
+  /** The pointer's distance from the visible left side of the timeline, or null off it. */
+  const alongTimeline = (event: { clientX: number; clientY: number }): number | null => {
+    const edges = scroller.current?.getBoundingClientRect()
+    if (!edges) return null
+    const at = event.clientX - edges.left - table.pane * scale
+    const inside =
+      at >= 0 &&
+      event.clientX < edges.right &&
+      event.clientY > edges.top &&
+      event.clientY < edges.bottom
+    return inside ? at / scale : null
+  }
+  useWheel({
+    onTime: (event, factor) => {
+      const at = alongTimeline(event)
+      if (at === null) return false
+      zoomTime(DAY * factor, at)
+      return true
+    },
+    onWindow: (factor) => {
+      // A notch always changes something, however small the window is drawn.
+      const next = clampWindow(scale * factor)
+      setScale(next === scale ? scale + (factor > 1 ? 0.01 : -0.01) : next)
+    },
+    onSide: (event) => {
+      const over = event.target instanceof Element && event.target.closest('.gantt-titles')
+      const by = event.deltaX || (event.shiftKey ? event.deltaY : 0)
+      if (!over || !by || table.total <= table.pane) return false
+      table.scrollTo(table.offset + by)
+      return true
+    }
+  })
+
+  /** An empty place of the timeline, or the wheel's button anywhere on it, drags the view. */
+  const pan = (event: React.PointerEvent): void => {
+    const box = scroller.current
+    if (!box || event.defaultPrevented || event.button > 1) return
+    if (event.button === 0 && event.target instanceof Element && event.target.closest('button')) {
+      return
+    }
+    const from = { x: event.clientX, y: event.clientY, left: box.scrollLeft, top: box.scrollTop }
+    const onMove = (move: PointerEvent): void => {
+      box.dataset.panning = ''
+      box.scrollLeft = from.left - (move.clientX - from.x) / scale
+      box.scrollTop = from.top - (move.clientY - from.y) / scale
+    }
+    const stop = (): void => {
+      delete box.dataset.panning
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', stop)
+      window.removeEventListener('pointercancel', stop)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', stop)
+    window.addEventListener('pointercancel', stop)
+  }
 
   const reveal = (left: number): void => {
     scroller.current?.scrollTo({ left: Math.max(0, left - 2 * DAY) })
@@ -152,10 +233,10 @@ export function GanttView({
 
   // A drag outlives the render it began in: the agent or the board may change tasks under it,
   // and the days and rows under the pointer are those on screen now.
-  const live = useRef({ range, rows, snapshot })
+  const live = useRef({ range, rows, snapshot, places })
   useLayoutEffect(() => {
-    live.current = { range, rows, snapshot }
-  }, [range, rows, snapshot])
+    live.current = { range, rows, snapshot, places }
+  })
 
   const report = (reply: { ok: boolean; error?: string }): boolean => {
     setError(reply.ok ? null : (reply.error ?? null))
@@ -209,41 +290,54 @@ export function GanttView({
     const svg = chart.current
     if (draft || event.button !== 0 || !box || !svg) return
     event.preventDefault()
+    // The press does not move the focus by itself: a cell still being edited is saved now.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     const origin = { x: event.clientX, y: event.clientY }
     let pointer = origin
     let moved = false
     let current: Gesture | null = null
+    /** Days from the first of the axis, with the part of the day. */
+    const daysAt = (clientX: number): number =>
+      (clientX - svg.getBoundingClientRect().left) / scale / DAY
     const dateAt = (clientX: number): string =>
-      addDays(
-        live.current.range.from,
-        Math.floor((clientX - svg.getBoundingClientRect().left) / DAY)
-      )
+      addDays(live.current.range.from, Math.floor(daysAt(clientX)))
     /** Over the timeline itself: not the names, not a panel, not outside the window. */
     const onTimeline = (): boolean => {
       const edges = box.getBoundingClientRect()
       return (
-        pointer.x > edges.left + titles.width &&
+        pointer.x > edges.left + table.pane * scale &&
         pointer.x < edges.right &&
         pointer.y > edges.top &&
         pointer.y < edges.bottom
       )
     }
     const grabbed = dateAt(origin.x)
+    const grabbedAt = { from: live.current.range.from, days: daysAt(origin.x) }
+    /** The day a bar is dragged to: by whole days from where it was taken, so that an edge
+     *  held a little outside the bar does not jump. */
+    const draggedTo = (): string => {
+      if (kind === 'place' || kind === 'drop') return dateAt(pointer.x)
+      const { from } = live.current.range
+      const now = daysAt(pointer.x) + daysBetween(grabbedAt.from, from)
+      return addDays(grabbed, Math.round(now - grabbedAt.days))
+    }
     const span = defaultSpan(task)
 
     const update = (): void => {
       const plane = svg.getBoundingClientRect()
       if (kind === 'link') {
-        const y = pointer.y - plane.top
-        const over = onTimeline() ? (live.current.rows[Math.floor(y / ROW)]?.task.id ?? null) : null
-        current = { kind, id: task.id, x: pointer.x - plane.left, y, over }
+        const y = (pointer.y - plane.top) / scale
+        const over = onTimeline()
+          ? (live.current.rows[live.current.places.at(y)]?.task.id ?? null)
+          : null
+        current = { kind, id: task.id, x: (pointer.x - plane.left) / scale, y, over }
       } else {
         // A name carried from the list lands only once it is over the timeline.
         const landed = kind !== 'drop' || onTimeline()
         current = {
           kind,
           id: task.id,
-          dates: landed ? dragDates(kind, dates, grabbed, dateAt(pointer.x), span) : null
+          dates: landed ? dragDates(kind, dates, grabbed, draggedTo(), span) : null
         }
       }
       setGesture(current)
@@ -258,7 +352,7 @@ export function GanttView({
     const timer = setInterval(() => {
       if (!moved) return
       const edges = box.getBoundingClientRect()
-      const left = edges.left + titles.width
+      const left = edges.left + table.pane * scale
       let by = 0
       if (pointer.x > edges.right - SCROLL_EDGE) by = 28
       else if (pointer.x < left + SCROLL_EDGE && (kind !== 'drop' || pointer.x > left)) by = -28
@@ -353,7 +447,7 @@ export function GanttView({
     return (
       <rect
         x={x(at.start) + 1}
-        y={barY(i)}
+        y={middle(i) - BAR / 2}
         width={(daysBetween(at.start, at.due) + 1) * DAY - 2}
         height={BAR}
         rx={4}
@@ -371,7 +465,13 @@ export function GanttView({
     return (
       <g className="pointer-events-none">
         {over >= 0 && over !== i ? (
-          <rect x={0} y={over * ROW} width={width} height={ROW} className="gantt-link-target" />
+          <rect
+            x={0}
+            y={places.tops[over]}
+            width={width}
+            height={places.heights[over]}
+            className="gantt-link-target"
+          />
         ) : null}
         <path
           d={`M${x(datesOf(rows[i]).due) + DAY},${middle(i)} L${gesture.x},${gesture.y}`}
@@ -390,24 +490,60 @@ export function GanttView({
       error={error}
       notice={notice}
       noticeTestId="gantt-notice"
+      scale={scale}
       actions={
         <>
           <div className="workbench-segments" role="group" aria-label={t('gantt.scaleLabel')}>
-            {(Object.keys(SCALES) as GanttScale[]).map((one) => (
+            {(Object.keys(DAY_STEPS) as GanttStep[]).map((one) => (
               <button
                 key={one}
                 type="button"
-                aria-pressed={scale === one}
+                aria-pressed={stepOf(DAY) === one}
                 data-testid={`gantt-scale-${one}`}
-                onClick={() => {
-                  setScale(one)
-                  window.localStorage.setItem(SCALE_KEY, one)
-                }}
+                title={t('gantt.scaleHint')}
+                onClick={() => zoomTime(DAY_STEPS[one])}
               >
                 {t(`gantt.scale.${one}`)}
               </button>
             ))}
           </div>
+          <div className="workbench-segments" role="group" aria-label={t('gantt.windowScale')}>
+            <button
+              type="button"
+              aria-label={t('gantt.smaller')}
+              title={t('gantt.windowScaleHint')}
+              data-testid="gantt-smaller"
+              onClick={() => setScale(scale - 0.1)}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              title={t('gantt.windowScaleReset')}
+              data-testid="gantt-window-scale"
+              onClick={() => setScale(1)}
+            >
+              {Math.round(scale * 100)} %
+            </button>
+            <button
+              type="button"
+              aria-label={t('gantt.larger')}
+              title={t('gantt.windowScaleHint')}
+              data-testid="gantt-larger"
+              onClick={() => setScale(scale + 0.1)}
+            >
+              +
+            </button>
+          </div>
+          <ColumnsMenu
+            table={table}
+            t={t}
+            onReset={() => {
+              table.reset()
+              setScale(1)
+              zoomTime(DAY_STEPS.day)
+            }}
+          />
           <Button
             size="sm"
             variant="outline"
@@ -489,35 +625,35 @@ export function GanttView({
         <p className="text-muted-foreground p-6 text-sm">{t('gantt.empty')}</p>
       ) : (
         <div ref={scroller} className="gantt-scroller" data-testid="gantt-scroller">
-          <div style={{ width: titles.width + width }}>
+          <div style={{ width: table.pane + width }}>
             <div className="gantt-head" style={{ height: HEAD }}>
-              <div className="gantt-titles gantt-titles-head" style={{ width: titles.width }}>
-                <span className="min-w-0 flex-1 truncate">{t('gantt.task')}</span>
-                <button
-                  type="button"
-                  className="workbench-link"
-                  title={t('gantt.sortHint')}
-                  data-testid="gantt-sort"
-                  onClick={() => setOrder({ draftId, ids: sorted.map((row) => row.task.id) })}
-                >
-                  {t('gantt.sort')}
-                </button>
-              </div>
-              <div className="relative shrink-0" style={{ width, height: HEAD }} aria-hidden>
+              <TableHead
+                table={table}
+                t={t}
+                onSort={() => setOrder({ draftId, ids: sorted.map((row) => row.task.id) })}
+              />
+              <div
+                className="gantt-pan relative shrink-0"
+                style={{ width, height: HEAD }}
+                aria-hidden
+                data-testid="gantt-axis"
+                onPointerDown={pan}
+                onMouseDown={(event) => event.button === 1 && event.preventDefault()}
+              >
                 {months.map((month) => (
                   <div
                     key={month.start}
                     className="gantt-month"
                     style={{ left: month.start * DAY, width: month.length * DAY }}
                   >
-                    <span style={{ left: titles.width + 6 }}>{month.label}</span>
+                    <span style={{ left: table.pane + 6 }}>{month.label}</span>
                   </div>
                 ))}
                 <svg width={width} height={HEAD}>
                   {Array.from({ length: range.days }, (_, i) => {
                     const date = addDays(range.from, i)
                     const monday = new Date(`${date}T00:00:00Z`).getUTCDay() === 1
-                    if (scale === 'month' || (scale === 'week' && !monday)) return null
+                    if (DAY < 3 || (DAY < 18 && !monday)) return null
                     return (
                       <text
                         key={date}
@@ -534,73 +670,30 @@ export function GanttView({
               </div>
             </div>
             <div className="flex">
-              <div className="gantt-titles" style={{ width: titles.width }}>
-                {rows.map((row) => (
-                  <div
-                    key={row.task.id}
-                    className="gantt-title-row"
-                    style={{ height: ROW }}
-                    data-testid="gantt-row"
-                    data-task={row.task.id}
-                  >
-                    <span
-                      className="size-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: statusColor.get(row.task.status) ?? '#8a94a0' }}
-                      aria-hidden
-                    />
-                    <button
-                      type="button"
-                      className={cn('gantt-title', !draft && 'cursor-grab')}
-                      title={row.task.title}
-                      data-testid="gantt-title"
-                      onClick={() => setSide({ task: row.task.id })}
-                      onPointerDown={(event) =>
-                        begin(event, 'drop', row.task, { start: row.start, due: row.due })
-                      }
-                    >
-                      {row.task.title}
-                    </button>
-                    {unplaced.has(row.task.id) ? (
-                      <span className="gantt-flag gantt-flag-warn" data-testid="gantt-row-reason">
-                        {t(`gantt.reason.${unplaced.get(row.task.id)}`)}
-                      </span>
-                    ) : !row.start ? (
-                      <span className="gantt-flag" data-testid="gantt-no-dates">
-                        {t('gantt.noDates')}
-                      </span>
-                    ) : !row.task.due && !draft ? (
-                      <span className="gantt-flag" data-testid="gantt-no-due">
-                        {t('gantt.noDue')}
-                      </span>
-                    ) : null}
-                    <AssigneeMenu
-                      task={row.task}
-                      draftPerson={row.draftPerson}
-                      people={snapshot.people}
-                      disabled={!!draft}
-                      t={t}
-                      onChange={(assignees) =>
-                        void window.aecpilot.tasksUpdate(row.task.id, { assignees }).then(report)
-                      }
-                      onAddPeople={() => setSide('people')}
-                    />
-                  </div>
-                ))}
-                <div
-                  role="separator"
-                  aria-orientation="vertical"
-                  aria-label={t('gantt.resize')}
-                  aria-valuenow={titles.width}
-                  title={t('gantt.resize')}
-                  tabIndex={0}
-                  className="gantt-resize"
-                  data-testid="gantt-resize"
-                  onPointerDown={titles.drag}
-                  onDoubleClick={titles.fit}
-                  onKeyDown={titles.keys}
-                />
-              </div>
-              <div className="relative shrink-0">
+              <TableRows
+                table={table}
+                rows={rows}
+                places={places}
+                snapshot={snapshot}
+                draft={draft}
+                list={list}
+                t={t}
+                actions={{
+                  save: (task, patch) =>
+                    void window.aecpilot.tasksUpdate(task.id, patch).then(report),
+                  dates: (task, dates) => void save(task, dates),
+                  people: () => setSide('people')
+                }}
+                onOpen={(id) => setSide({ task: id })}
+                onCarry={(event, row) =>
+                  begin(event, 'drop', row.task, { start: row.start, due: row.due })
+                }
+              />
+              <div
+                className="gantt-pan relative shrink-0"
+                onPointerDown={pan}
+                onMouseDown={(event) => event.button === 1 && event.preventDefault()}
+              >
                 <svg
                   ref={chart}
                   width={width}
@@ -641,16 +734,16 @@ export function GanttView({
                       <line
                         x1={0}
                         x2={width}
-                        y1={(i + 1) * ROW - 0.5}
-                        y2={(i + 1) * ROW - 0.5}
+                        y1={places.tops[i] + places.heights[i] - 0.5}
+                        y2={places.tops[i] + places.heights[i] - 0.5}
                         className="gantt-line"
                       />
                       {row.start || draft ? null : (
                         <rect
                           x={0}
-                          y={i * ROW}
+                          y={places.tops[i]}
                           width={width}
-                          height={ROW}
+                          height={places.heights[i]}
                           fill="transparent"
                           className="cursor-copy"
                           data-testid="gantt-free-row"
@@ -659,7 +752,7 @@ export function GanttView({
                             if (gesture || !chart.current) return
                             const offset =
                               event.clientX - chart.current.getBoundingClientRect().left
-                            const date = addDays(range.from, Math.floor(offset / DAY))
+                            const date = addDays(range.from, Math.floor(offset / scale / DAY))
                             if (hover?.id !== row.task.id || hover.date !== date) {
                               setHover({ id: row.task.id, date })
                             }
@@ -702,7 +795,7 @@ export function GanttView({
                       <GanttBar
                         key={task.id}
                         row={row}
-                        index={i}
+                        middle={middle(i)}
                         start={start}
                         due={due}
                         day={DAY}
@@ -723,12 +816,14 @@ export function GanttView({
                   {arrowInHand()}
                 </svg>
                 <OffscreenHints
-                  rows={rows.map((row) => {
+                  rows={rows.map((row, i) => {
                     const { start, due } = datesOf(row)
                     return start
                       ? {
                           id: row.task.id,
                           title: row.task.title,
+                          top: places.tops[i],
+                          height: places.heights[i],
                           left: x(start),
                           right: x(due) + DAY,
                           from: shown(start),
@@ -736,9 +831,8 @@ export function GanttView({
                         }
                       : null
                   })}
-                  rowHeight={ROW}
                   scroller={scroller}
-                  titlesWidth={titles.width}
+                  titlesWidth={table.pane}
                   label={(title) => t('gantt.showBar', title)}
                   onReveal={reveal}
                 />
