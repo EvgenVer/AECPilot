@@ -66,6 +66,10 @@ function link(label: string, target: string, image: boolean): MdNode {
   }
 }
 
+/** The agent's own words of a link, when it has any. */
+const labelOf = (node: MdNode): Pick<MdNode, 'children'> =>
+  node.children?.length ? { children: node.children } : {}
+
 /** Links a text still holds because their address has spaces. */
 function splitText(value: string): MdNode[] | null {
   const parts: MdNode[] = []
@@ -171,6 +175,63 @@ function mendFromSource(children: MdNode[], source: string): void {
   }
 }
 
+/** Owner's remark 2026-12-29: `[Примечание](MEDIA:D:/…/a.txt)`. The donor turns the tag inside the
+ *  brackets into a link of its own, and what stood around it stays in the answer as `[Примечание](`
+ *  and `)`. The two become one link with the agent's words; it takes the brackets away. */
+function unwrapMediaLinks(children: MdNode[]): void {
+  for (let at = 1; at < children.length - 1; at += 1) {
+    const node = children[at]
+    const before = children[at - 1]
+    const after = children[at + 1]
+    if (node.type !== 'link' || before.type !== 'text' || after.type !== 'text') continue
+    const path = mediaPathFromMarkdownHref(node.url)
+    const open = /\]\(<?$/.exec(before.value ?? '')
+    const close = /^>?\)/.exec(after.value ?? '')
+    if (!path || !open || !close) continue
+
+    // The bracket that opens the words of the link, maybe several nodes back («файл **КР**»).
+    const words = [...children.slice(0, at - 1), text(before.value!.slice(0, open.index))]
+    let depth = 1
+    let first = words.length
+    let bracket = -1
+    while (first > 0 && bracket < 0) {
+      first -= 1
+      const value = words[first].type === 'text' ? (words[first].value ?? '') : ''
+      for (let i = value.length - 1; i >= 0 && bracket < 0; i -= 1) {
+        if (value[i] === ']') depth += 1
+        else if (value[i] === '[' && (depth -= 1) === 0) bracket = i
+      }
+    }
+    if (bracket < 0) continue
+
+    const opening = words[first].value!
+    const lead = opening.slice(0, bracket).replace(/!$/, '')
+    const label = [text(opening.slice(bracket + 1)), ...words.slice(first + 1)].filter(
+      (one) => one.type !== 'text' || one.value !== ''
+    )
+    node.url = mediaMarkdownHref(path.replace(/>$/, ''))
+    if (label.length > 0) node.children = label
+    after.value = after.value!.slice(close[0].length)
+    const around = [...(lead ? [text(lead)] : []), node]
+    children.splice(first, at - first + (after.value === '' ? 2 : 1), ...around)
+    at = first + around.length - 1
+  }
+}
+
+/** The same remark for `[Записка](<MEDIA:D:/…>)`: inside `<…>` the donor's link became a part of
+ *  the address itself. */
+const WRAPPED_MEDIA = /^\[(?:[^\]\\]|\\.)*\]\((#media:.*?)\)((?:[^\S\n].*)?)$/
+function wrappedMediaPath(url: string): string | null {
+  for (const one of [url, decoded(url)]) {
+    const match = WRAPPED_MEDIA.exec(one)
+    const path = match && mediaPathFromMarkdownHref(match[1])
+    if (path) return (path + match[2]).trim()
+  }
+  return null
+}
+
+const text = (value: string): MdNode => ({ type: 'text', value })
+
 export function remarkProjectFiles() {
   return (tree: MdNode, file?: { value?: unknown }): void => {
     const source = typeof file?.value === 'string' ? file.value : ''
@@ -178,9 +239,21 @@ export function remarkProjectFiles() {
       if (!node.children) return
       if (source) mendFromSource(node.children, source)
       mendCutMedia(node.children)
+      unwrapMediaLinks(node.children)
       node.children = node.children.flatMap((child): MdNode[] => {
         if (child.type === 'text' && child.value?.includes('](')) {
           return splitText(child.value) ?? [child]
+        }
+        if ((child.type === 'link' || child.type === 'image') && child.url) {
+          const path = wrappedMediaPath(child.url)
+          if (path)
+            return [
+              {
+                ...link(child.alt ?? '', path, false),
+                ...labelOf(child),
+                url: mediaMarkdownHref(path)
+              }
+            ]
         }
         if (child.type === 'image' && child.url) {
           const target = fileTarget(child.url)

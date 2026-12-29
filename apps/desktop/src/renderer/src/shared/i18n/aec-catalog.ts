@@ -297,6 +297,8 @@ export const aecLocales: PluginLocaleBundles = {
     },
     explorer: {
       title: 'Project files',
+      showColumn: 'Show project files',
+      hideColumn: 'Hide project files',
       empty: 'The project folder is empty — the agent and you will fill it.',
       newFile: 'New file',
       newDir: 'New folder',
@@ -1522,6 +1524,8 @@ export const aecLocales: PluginLocaleBundles = {
     },
     explorer: {
       title: 'Файлы проекта',
+      showColumn: 'Показать файлы проекта',
+      hideColumn: 'Скрыть файлы проекта',
       empty: 'Папка проекта пуста — её наполните вы и агент.',
       newFile: 'Новый файл',
       newDir: 'Новая папка',

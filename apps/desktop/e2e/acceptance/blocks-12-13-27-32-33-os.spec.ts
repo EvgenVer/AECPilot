@@ -981,7 +981,10 @@ test('32.4.1 панель переезжает за заголовок в дру
     .poll(() => groupOfTab(tab), { timeout: 10000, message: 'вкладка переехала' })
     .not.toBe(home)
 
-  await drag(tab, { x: homeBox.x + homeBox.width / 2, y: homeBox.y + homeBox.height / 2 })
+  // Опустевшее место занимает соседняя колонка (T162: полоса проекта сжимается и растягивается),
+  // поэтому вкладку бросают к её правому краю — туда, где группа стояла.
+  const now = (await page.locator(`[data-tree-group="${target.id}"]`).first().boundingBox())!
+  await drag(tab, { x: now.x + now.width - 12, y: now.y + now.height / 2 })
   await expect
     .poll(() => groupOfTab(tab), { timeout: 10000, message: 'вкладка ушла из чужой группы' })
     .not.toBe(target.id)

@@ -5,7 +5,6 @@
 //
 // Importing this module registers the pane; `main.tsx` does that once.
 
-import { revealTreePane } from '../../donor/components/pane-shell/tree/store'
 import { ContribBoundary } from '../../donor/contrib/react/boundary'
 import { registry } from '../../donor/contrib/registry'
 import { STATUSBAR_AREAS } from '../../donor/sdk'
@@ -18,6 +17,8 @@ import { DocumentViewer } from '../viewers/DocumentViewer'
 import { setAfterOpenDocument } from '../viewers/viewer-store'
 import { ProjectMenu } from '../project/ProjectMenu'
 
+import { bindProjectColumn, projectOpened, showProjectColumn } from './project-column'
+import { installProjectColumnButtons } from './ProjectColumnToggle'
 import { VaultExplorer } from './VaultExplorer'
 
 // The pane title is read by their chrome outside React, so it cannot use the
@@ -135,7 +136,8 @@ function register_aec_viewer(): void {
       placement: 'right',
       collapsible: true,
       width: '460px',
-      minWidth: '320px',
+      // The smallest supported window still shows the whole column beside Overview (UR89).
+      minWidth: '200px',
       maxWidth: '900px'
     },
     render: () => <DocumentViewer />
@@ -150,10 +152,13 @@ subscribeRuntimeI18nLocale(register_aec_viewer)
 // document into a pane nobody could see. Their `revealTreePane` is the same
 // door their own preview tiles and ⌘G use: un-collapse the side, unhide the
 // tab, bring it to the front.
-setAfterOpenDocument(() => revealTreePane('aec-viewer'))
+setAfterOpenDocument(() => showProjectColumn('aec-viewer'))
 
 // Task T124: in 0.2 the vault tree stood in the left column and was on screen as soon as a
 // project opened. The new view moves it to the right rail, which starts collapsed, so a
 // project opened onto an empty-looking window. Opening a project is intent to work on its
-// files: show the tree, as before. Hiding it again lasts until the next project opens.
-window.aecpilot.onProjectOpened(() => revealTreePane('aec-explorer'))
+// files: show the tree, as before — unless the person keeps the column closed (T162, UR89).
+window.aecpilot.onProjectOpened(projectOpened)
+
+bindProjectColumn()
+installProjectColumnButtons()

@@ -567,7 +567,7 @@ function OverviewPaneContent() {
           <p aria-live="polite" className="portal-overview-status">
             <span aria-hidden className="portal-overview-status-dot" data-status={status} />
             <span className="portal-overview-status-word" data-status={status}>
-              {OVERVIEW_STATUS_LABELS[status]}
+              {aecLit(OVERVIEW_STATUS_LABELS[status])}
             </span>
           </p>
         </header>

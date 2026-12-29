@@ -171,6 +171,23 @@ for (const [index, folder] of FOLDERS.entries()) {
   })
 }
 
+test('T162 a link around a MEDIA tag is one link, and opens the column that was closed', async () => {
+  const path = join(stand.projectDir, 'Отчёт КР', 'Записка КР.docx').replace(/\\/g, '/')
+  model.answers.push(`Готово: [Пояснительная записка](MEDIA:${path}) — проверьте.`)
+  await turn(page, 'Дай ссылку на записку')
+  const answer = page.locator('.aui-md').last()
+  await expect(answer).toContainText('— проверьте.')
+  await expect(answer).not.toContainText('](')
+  await expect(answer).not.toContainText('MEDIA:')
+  await page.locator('[data-slot="aec-hide-project-column"]').click()
+  await expect(viewer()).toBeHidden()
+  await shot('t162-link')
+  await answer.getByText('Пояснительная записка').click()
+  await expect(viewer().getByText('Нагрузка на плиту — 4 кПа.').first()).toBeVisible({
+    timeout: 20_000
+  })
+})
+
 test('T159.2 a file that is gone and a file outside the project are refused in words', async () => {
   unlinkSync(join(stand.projectDir, 'Отчёт КР', 'смета.xlsx'))
   for (const folder of FOLDERS) {

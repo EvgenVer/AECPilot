@@ -36,6 +36,19 @@ describe('«Библиотека» lists the files of our chats (T139)', () => {
     expect(filesInAnswer('Запись не удалась: `workspace/a.xlsx`.', CWD)).toHaveLength(0)
   })
 
+  it('an extension alone is not a file (owner remark 2026-12-29)', () => {
+    expect(filesInAnswer('Схема сохранена: `.lir` и `.dxf`, шаблон `шаблон.dxf`.', CWD)).toEqual([
+      'D:\\Мой проект\\шаблон.dxf'
+    ])
+  })
+
+  it('a link to a MEDIA tag names its file whole', () => {
+    expect(filesInAnswer('[Схема](MEDIA:D:/Мой проект/схема 1.lir)', CWD)).toEqual([
+      'D:/Мой проект/схема 1.lir'
+    ])
+    expect(filesInAnswer('[Схема](MEDIA:D:/a/схема.s2l)', CWD)).toEqual(['D:/a/схема.s2l'])
+  })
+
   it('a place in the file and a title of the link are not part of its name', () => {
     expect(filesInAnswer('[а](план.pdf#page=3), [б](<Лист 2.pdf> "Лист")', CWD)).toEqual([
       'D:\\Мой проект\\план.pdf',

@@ -37,7 +37,7 @@ export function pathContinuation(rest: string): string | null {
   if (!/^[.,;:!?]*[^\S\n]/.test(line)) return null
   let dotted: string | null = null
   for (const match of line.matchAll(
-    /\.[\p{L}][\p{L}\p{N}]{0,9}(?=$|[\s`"'*_,;:!?)\]}]|\.(?:\s|$))/gu
+    /\.[\p{L}][\p{L}\p{N}]{0,9}(?=$|[\s`"'*_,;:!?)\]}>]|\.(?:\s|$))/gu
   )) {
     const end = (match.index ?? 0) + match[0].length
     const part = line.slice(0, end)
@@ -67,9 +67,17 @@ export function mendedPath(cut: string, rest: string): string | null {
   return /[\\/]/.test(cut + more) ? cut + more : null
 }
 
+/** `[Записка](MEDIA:…)`, `[Записка](<MEDIA:…>)`: the brackets of the link end the path. */
+const LINKED_TAG = /\]\((?:<MEDIA:\s*([^<>\n]+)>|MEDIA:\s*((?:[^()\n]|\([^()\n]*\))+))\)/g
+
 /** Full paths the `MEDIA:` tags of a text name, mended where the donor cuts them. */
-export function mediaTagPaths(text: string): string[] {
+export function mediaTagPaths(source: string): string[] {
   const found: string[] = []
+  const text = source.replace(LINKED_TAG, (_, wrapped?: string, plain?: string) => {
+    const path = (wrapped ?? plain ?? '').trim().replace(/^([`"'])(.*)\1$/, '$2')
+    if (endsWithFileName(path) && !found.includes(path)) found.push(path)
+    return ']'
+  })
   for (const match of text.matchAll(
     /MEDIA:\s*(?:`([^`\n]+)`|"([^"\n]+)"|'([^'\n]+)'|([^\s`"']+))/g
   )) {

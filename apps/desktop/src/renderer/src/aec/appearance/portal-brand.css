@@ -176,3 +176,37 @@
     display: none;
   }
 }
+
+/* T162: the button of the project column beside the donor's right-panel button. The outer band is
+   the row now (drag area, room for the window buttons); the donor's own one fills it. */
+.aec-chat-tools {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.aec-chat-tools:not(:has([data-slot^='portal-'])),
+.aec-chat-band:not(:has(> .portal-simple-panel-toggle-wrap)) {
+  display: none !important;
+}
+
+:root[data-shell='portal'] .aec-chat-band > .portal-simple-panel-toggle-wrap {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+
+:root[data-shell='portal'] .aec-chat-band > .aec-project-column-toggle {
+  flex-shrink: 0;
+  margin-inline-start: 0;
+}
+
+/* T162: in a narrow Overview the button lay over «Регулярных задач пока нет»; it takes the next
+   line there. */
+:root[data-shell='portal'] .portal-overview-routines-empty {
+  flex-wrap: wrap;
+}
+
+:root[data-shell='portal'] .portal-overview-routines-empty > .portal-overview-empty {
+  flex: 1 1 11rem;
+}

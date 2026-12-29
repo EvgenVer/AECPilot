@@ -71,6 +71,19 @@ const FORMS: Record<string, (rel: string) => { text: string; path: string }> = {
     const path = `${ROOT}/${rel}`.replace(/\//g, '\\')
     return { text: `[файл](${path})`, path }
   },
+  // Owner's remark 2026-12-29: both ways at once.
+  'link to a MEDIA tag, full': (rel) => ({
+    text: `- [файл](MEDIA:${ROOT}/${rel})`,
+    path: `${ROOT}/${rel}`
+  }),
+  'link to a MEDIA tag, relative': (rel) => ({
+    text: `[файл **КР**](MEDIA:workspace/${rel}), проверьте.`,
+    path: `workspace/${rel}`
+  }),
+  'link to a <MEDIA tag>': (rel) => ({
+    text: `[файл](<MEDIA:${ROOT}/${rel}>)`,
+    path: `${ROOT}/${rel}`
+  }),
   'link file://': (rel) => ({
     text: `[файл](file:///${encoded(`${ROOT}/${rel}`)})`,
     path: `${ROOT}/${rel}`
@@ -113,7 +126,10 @@ describe.each(Object.keys(FORMS))('%s', (form) => {
       const got = offered(container)
       // An encoded address may reach the main process as written: it reads both spellings
       // from the disk (`main/named-file.ts`).
-      const same = got.length === 1 && [slashes(path), encoded(slashes(path))].includes(got[0])
+      const same =
+        got.length === 1 &&
+        [slashes(path), encoded(slashes(path))].includes(got[0]) &&
+        !/\]\(|MEDIA:/.test(container.textContent ?? '')
       if (!same) {
         wrong.push(`${text} -> ${JSON.stringify(got)} | ${container.textContent}`)
       }

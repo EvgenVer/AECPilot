@@ -258,6 +258,11 @@ export const DONOR_LITERALS_RU: Record<string, string> = {
   'Lets cua-driver capture screenshots of app windows.':
     'Позволяет cua-driver делать снимки окон программ.',
   Ready: 'Готово',
+  'Running in background': 'Работает в фоне',
+  Offline: 'Нет связи',
+  'Still working': 'Ещё работает',
+  Thinking: 'Думает',
+  Working: 'Работает',
   'Not ready': 'Не готово',
   'Computer Use is ready. Ask the agent to capture an app and click around.':
     'Управление компьютером готово. Попросите агента сделать снимок программы и поработать в ней.',
