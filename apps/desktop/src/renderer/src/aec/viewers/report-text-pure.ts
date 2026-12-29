@@ -48,8 +48,11 @@ function numberedSources(lines: string[]): Set<string> {
   return found
 }
 
-function prose(text: string, sources: Set<string>, pageAbbr: string): string {
-  let out = text
+/** `\- 5 °C`, `1\. Бетон`, `\# 12`: text the editor escaped so that it opens no list or heading. */
+const ESCAPED_OPENER = /^(\s*(?:>\s*)*)(?=\\[-+#>~]|\d{1,9}\\[.)]|\\_)/
+
+function prose(text: string, sources: Set<string>, pageAbbr: string, first: boolean): string {
+  let out = (first ? text.replace(ESCAPED_OPENER, `$1${JOINER}`) : text)
     .replace(/<br\s*\/?>/gi, ' ')
     // The editor escapes punctuation; the converter would print the backslash. `*`, `|` and the
     // backtick keep theirs: without it they would start formatting.
@@ -92,7 +95,7 @@ export function reportText(markdown: string, pageAbbr: string): string {
       return line
         .split(/((`+).+?\2)/)
         .filter((_, index) => index % 3 !== 2)
-        .map((part, index) => (index % 2 ? part : prose(part, sources, pageAbbr)))
+        .map((part, index) => (index % 2 ? part : prose(part, sources, pageAbbr, index === 0)))
         .join('')
     })
     .join('\n')

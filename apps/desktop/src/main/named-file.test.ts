@@ -60,6 +60,13 @@ describe('findNamedFile (T159)', () => {
     expect(await find('Записка.docx')).toMatchObject({ kind: 'missing' })
   })
 
+  it('a path up from the folder does not become a file of that name elsewhere', async () => {
+    put('Старое/Записка.docx')
+    expect(await find('../Записка.docx', join(root, 'Отчёт КР'))).toMatchObject({
+      kind: 'missing'
+    })
+  })
+
   it('service folders are not searched and part of a name is not a match', async () => {
     put('.aecpilot/Записка.docx')
     put('Отчёт КР/Моя Записка.docx')

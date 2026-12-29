@@ -105,8 +105,9 @@ export async function findNamedFile(
     }
   }
 
-  // Only a relative name is searched for: a full path that is not there names nothing else.
-  if (projectRoot && !/^(?:[a-z][a-z0-9+.-]*:|[\\/~])/i.test(names[0])) {
+  // Only a relative name is searched for: a full path that is not there names nothing else, and
+  // `../Записка.docx` names a certain folder, so a file of that name elsewhere is another one.
+  if (projectRoot && !/^(?:[a-z][a-z0-9+.-]*:|[\\/~]|\.\.(?:[\\/]|$))/i.test(names[0])) {
     for (const name of names) {
       const path = await findByTail(projectRoot, name)
       if (path) return { ok: true, absPath: path, kind: 'file' }

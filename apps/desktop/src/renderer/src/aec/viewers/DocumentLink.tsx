@@ -64,7 +64,8 @@ export function DocumentLink({
       onClick={() => {
         if (typeof place === 'object') openDocument({ locator: {}, ...place })
       }}
-      title={target}
+      // The file really opened: a bare name may have been found in another folder.
+      title={typeof place === 'object' ? place.relPath : target}
       type="button"
     >
       {children ?? nameOf(target)}
