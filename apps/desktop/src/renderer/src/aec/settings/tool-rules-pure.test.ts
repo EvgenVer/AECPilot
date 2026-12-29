@@ -25,6 +25,18 @@ describe('per-tool rules', () => {
     expect(tools[0].overruledBy).toEqual({ rule: '*', verb: 'deny' })
   })
 
+  it('says that a mistake in the rules blocks every tool', () => {
+    const unusable = (approvals: unknown) => toolRulesView({ approvals }, ['terminal']).unusable
+
+    expect(unusable({ tools: 'deny' })).toBe('approvals.tools')
+    expect(unusable(['x'])).toBe('approvals')
+    expect(unusable({ tools: { terminal: 'maybe' } })).toBe('approvals.tools: terminal')
+    expect(unusable({ tools: { 'terminal(rm)': 'deny' } })).toBe('approvals.tools: terminal(rm)')
+    expect(unusable({ tools: { 'terminal(command=rm *)': ' Deny ' } })).toBeUndefined()
+    expect(unusable({ tools: null })).toBeUndefined()
+    expect(unusable(undefined)).toBeUndefined()
+  })
+
   it('covers a connected server by one rule, spelled as the core spells it', () => {
     expect(serverRule('aec-rag')).toBe('mcp__aec_rag__*')
 

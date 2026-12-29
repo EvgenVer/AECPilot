@@ -53,6 +53,21 @@ def test_a_file_write_is_shown_as_its_change_in_the_session_folder() -> None:
     assert calls == [("записка.md", "B30", "task-7")]
     assert seen[0]["drawn"][1] == {"path": "записка.md", "diff": "+B30"}
     assert "approvals.tools" not in seen[0]["description"]
+    assert "«write_file»" in seen[0]["description"]
+
+
+def test_a_relative_path_of_two_chats_or_of_none_is_not_compared() -> None:
+    seen: list[dict] = []
+    calls: list = []
+    module = core(seen)
+    tool_rule_card.install(module, files(calls), plain)
+    module._ask("write_file", {"path": "неизвестно.md", "content": "1"}, None, "write_file")
+    args = {"path": "две задачи.md", "content": "1"}
+    tool_rule_card.note_call("write_file", args, "task-a")
+    tool_rule_card.note_call("write_file", args, "task-b")
+    module._ask("write_file", args, None, "write_file")
+    assert calls == []
+    assert [one["drawn"] for one in seen] == [("write_file args", None)] * 2
 
 
 def test_a_v4a_patch_names_its_files() -> None:
@@ -62,6 +77,7 @@ def test_a_v4a_patch_names_its_files() -> None:
     text = (
         "*** Begin Patch\n*** Update File: a.md\n@@\n-1\n+2\n*** Add File: b.md\n+3\n*** End Patch"
     )
+    tool_rule_card.note_call("patch", {"patch": text}, "task-8")
     module._ask("patch", {"patch": text}, None, "patch")
     assert calls[0][3:5] == (text, ["a.md", "b.md"])
 
@@ -76,11 +92,32 @@ def test_a_command_is_shown_as_the_command_without_secrets() -> None:
     assert seen[1]["drawn"] == ("web_search args", None)
 
 
+def test_a_command_shows_its_folder_and_every_other_argument() -> None:
+    seen: list[dict] = []
+    module = core(seen)
+    tool_rule_card.install(module, files([]), plain)
+    args = {
+        "command": "del *.docx",
+        "workdir": "D:/Архив\n# x: y",
+        "background": True,
+        "pty": False,
+        "brand_new": ["a"],
+    }
+    module._ask("terminal", args, None, "terminal")
+    assert seen[0]["drawn"][0].splitlines() == [
+        "# folder: D:/Архив # x: y",
+        "# in the background: yes",
+        '# brand_new: ["a"]',
+        "del *.docx",
+    ]
+
+
 def test_a_broken_preview_still_asks() -> None:
     seen: list[dict] = []
     module = core(seen)
     broken = types.SimpleNamespace(_write_file_preview=lambda *_: lambda: 1 / 0)
     tool_rule_card.install(module, broken, plain)
+    tool_rule_card.note_call("write_file", {"path": "a", "content": "b"}, "task-9")
     module._ask("write_file", {"path": "a", "content": "b"}, None, "write_file")
     assert seen[0]["drawn"] == ("write_file args", None)
 

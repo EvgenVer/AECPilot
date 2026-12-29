@@ -86,7 +86,15 @@ export function ToolRulesSetting({
     <SettingsDisclosure
       className="aec-tool-rules"
       count={limited}
-      description={t('toolRules.description')}
+      description={
+        view.unusable ? (
+          <span className="text-destructive" role="alert">
+            {t('toolRules.unusable', view.unusable)}
+          </span>
+        ) : (
+          t('toolRules.description')
+        )
+      }
       title={t('toolRules.title')}
     >
       {view.tools.length > 0 && (

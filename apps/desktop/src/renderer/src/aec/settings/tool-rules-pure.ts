@@ -22,6 +22,9 @@ export interface ToolRulesView {
   servers: (ToolRuleRow & { server: string })[]
   /** Rules written by hand that no row stands for (a glob, an argument): shown as they are. */
   other: ToolRuleRow[]
+  /** The entry the core cannot read. One such entry blocks EVERY tool there, whatever the
+   *  other rules say (`ToolPolicyUnavailable`). */
+  unusable?: string
 }
 
 /** No row: asking whether it may ask makes no sense, and our plugin always refuses the browser's
@@ -33,6 +36,22 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const isVerb = (value: unknown): value is ToolRuleVerb =>
   TOOL_RULE_VERBS.some((verb) => verb === value)
+
+const TARGETED = /^[^()=]*[^()=\s][^()=]*\([A-Za-z_]\w*=.*\)$/
+
+/** The first entry the core would refuse to read (`_policy_rules`, `_parse_rule`). */
+function unusableEntry(config: Record<string, unknown>): string | undefined {
+  const approvals = config.approvals ?? {}
+  if (!isRecord(approvals)) return 'approvals'
+  const tools = approvals.tools ?? {}
+  if (!isRecord(tools)) return 'approvals.tools'
+  const bad = Object.entries(tools).find(([key, value]) => {
+    const rule = key.trim()
+    const named = rule !== '' && (!/[()]/.test(rule) || TARGETED.test(rule))
+    return !named || !isVerb(typeof value === 'string' ? value.trim().toLowerCase() : value)
+  })
+  return bad && `approvals.tools: ${bad[0]}`
+}
 
 /** `approvals.tools` as rules; a verb the core would refuse reads as «deny», which is what it does. */
 export function configuredRules(config: Record<string, unknown>): Record<string, ToolRuleVerb> {
@@ -87,6 +106,7 @@ export function toolRulesView(
   toolNames: readonly string[]
 ): ToolRulesView {
   const rules = configuredRules(config)
+  const unusable = unusableEntry(config)
   const tools = [...new Set(toolNames)]
     .filter((name) => !NO_ROW.has(name))
     .map((name) => rowOf(name, rules))
@@ -98,6 +118,7 @@ export function toolRulesView(
   const shown = new Set([...tools, ...servers].map((row) => row.rule))
 
   return {
+    ...(unusable ? { unusable } : {}),
     tools,
     servers,
     other: Object.keys(rules)
