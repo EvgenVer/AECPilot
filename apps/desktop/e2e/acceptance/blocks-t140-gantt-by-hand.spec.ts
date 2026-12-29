@@ -80,6 +80,20 @@ function monday(): string {
 }
 const START = monday()
 
+/** Shows the plan with room on both sides, whatever day of the week the test runs on. */
+async function showPlan(): Promise<void> {
+  await gantt.getByTestId('gantt-chart').evaluate(
+    (chart, [start, day]) => {
+      let box: HTMLElement | null = chart.parentElement
+      while (box && !/auto|scroll/.test(getComputedStyle(box).overflowX)) box = box.parentElement
+      const from = chart.getAttribute('data-from')!
+      box!.scrollLeft =
+        ((Date.parse(String(start)) - Date.parse(from)) / 86_400_000 - 4) * Number(day)
+    },
+    [START, DAY] as const
+  )
+}
+
 test('T140.1 every task is on the chart; one without dates says so and how to set them', async () => {
   const page = await mainWindow(stand.get())
   await hideFirstRunSurfaces(page)
@@ -124,6 +138,7 @@ test('T140.2 a click on a day starts the task there, without an assignee', async
 })
 
 test('T140.3 a bar drawn across the row, a name dragged onto the timeline', async () => {
+  await showPlan()
   await drag(await point(ids.slab, plus(START, 1)), await point(ids.slab, plus(START, 3)))
   await expect.poll(() => inFile(ids.slab, 'due')).toBe(plus(START, 3))
   expect(inFile(ids.slab, 'start')).toBe(plus(START, 1))
@@ -141,6 +156,7 @@ test('T140.3 a bar drawn across the row, a name dragged onto the timeline', asyn
 })
 
 test('T140.4 the bar is moved by the middle and stretched at both edges', async () => {
+  await showPlan()
   const days = (from: { x: number; y: number }, n: number): { x: number; y: number } => ({
     x: from.x + n * DAY,
     y: from.y
@@ -172,6 +188,7 @@ test('T140.4 the bar is moved by the middle and stretched at both edges', async 
 })
 
 test('T140.4b a task added by another window during a drag does not shift the date', async () => {
+  await showPlan()
   const main = await mainWindow(stand.get())
   const before = inFile(ids.loads, 'start')
   const axis = await gantt.getByTestId('gantt-chart').getAttribute('data-from')
@@ -210,8 +227,7 @@ test('T140.4c a click on a bar opens the card of its task', async () => {
 })
 
 test('T140.5 an arrow drawn from a bar to a task makes it wait; a circle is refused', async () => {
-  // The drags above left the end of the bar at the very edge of the window.
-  await part('gantt-link-handle', ids.loads).scrollIntoViewIfNeeded()
+  await showPlan()
   await part('gantt-bar', ids.loads).hover()
   await drag(await centre('gantt-link-handle', ids.loads), await centre('gantt-bar', ids.slab))
   await expect(gantt.getByTestId('gantt-link')).toHaveCount(1)
@@ -219,10 +235,40 @@ test('T140.5 an arrow drawn from a bar to a task makes it wait; a circle is refu
   await expect.poll(() => inFile(ids.slab, 'start')).toBe(plus(START, 4))
   expect(inFile(ids.slab, 'due')).toBe(plus(START, 6))
 
+  await showPlan()
   await part('gantt-bar', ids.slab).hover()
   await drag(await centre('gantt-link-handle', ids.slab), await centre('gantt-bar', ids.loads))
   await expect(gantt.getByRole('alert')).toContainText('уже ждёт её')
   await expect(gantt.getByTestId('gantt-link')).toHaveCount(1)
+})
+
+test('T140.5b a day beside the edge of the window can be aimed at; a rest there scrolls on', async () => {
+  const bar = part('gantt-bar', ids.drawings)
+  await bar.scrollIntoViewIfNeeded()
+  const start = inFile(ids.drawings, 'start')
+  const due = inFile(ids.drawings, 'due')
+  const from = await centre('gantt-bar', ids.drawings)
+  const room = (await gantt.evaluate(() => window.innerWidth)) - 12 - from.x
+  const days = Math.floor(room / DAY)
+  expect(days).toBeGreaterThan(0)
+  const to = { x: from.x + days * DAY, y: from.y }
+  await drag(from, to)
+  await expect.poll(() => inFile(ids.drawings, 'start')).toBe(plus(start, days))
+
+  await part('gantt-bar', ids.drawings).scrollIntoViewIfNeeded()
+  const again = await centre('gantt-bar', ids.drawings)
+  const edgeX = (await gantt.evaluate(() => window.innerWidth)) - 12
+  await drag(again, { x: edgeX, y: again.y }, () => gantt.waitForTimeout(1500))
+  await expect
+    .poll(() => inFile(ids.drawings, 'start') > plus(start, days + (edgeX - again.x) / DAY + 3))
+    .toBe(true)
+  // Back as it was for the checks that follow.
+  await gantt.evaluate(([id, from, to]) => window.aecpilot.tasksMove(id, from, to), [
+    ids.drawings,
+    start,
+    due
+  ] as const)
+  await expect.poll(() => inFile(ids.drawings, 'start')).toBe(start)
 })
 
 const head = (column: string) => gantt.locator(`[data-testid=gantt-column][data-column=${column}]`)

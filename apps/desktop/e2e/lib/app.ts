@@ -338,7 +338,16 @@ export async function launchStand(options: LaunchOptions): Promise<Stand> {
             env
           }
         : {
-            args: ['.', `--user-data-dir=${userDataDir}`, ...(options.args ?? []), ...extra],
+            // `AEC_E2E_SCALE=1.25` draws the window as Windows at 125 % does.
+            args: [
+              '.',
+              `--user-data-dir=${userDataDir}`,
+              ...(process.env.AEC_E2E_SCALE
+                ? [`--force-device-scale-factor=${process.env.AEC_E2E_SCALE}`]
+                : []),
+              ...(options.args ?? []),
+              ...extra
+            ],
             cwd: desktopDir,
             env
           }

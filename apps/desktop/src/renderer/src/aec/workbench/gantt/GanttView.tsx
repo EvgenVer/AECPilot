@@ -54,6 +54,9 @@ import { useGanttZoom, useWheel } from './use-zoom'
 const HEAD = 48
 /** The pointer this close to the chart's side scrolls it under a drag. */
 const SCROLL_EDGE = 36
+/** The pointer rests at the edge this long before the timeline moves: a day beside the edge can
+ *  still be aimed at. */
+const SCROLL_REST_MS = 450
 
 interface Dates {
   start: string
@@ -349,6 +352,7 @@ export function GanttView({
       setHover(null)
       update()
     }
+    let atEdge = 0
     const timer = setInterval(() => {
       if (!moved) return
       const edges = box.getBoundingClientRect()
@@ -356,7 +360,12 @@ export function GanttView({
       let by = 0
       if (pointer.x > edges.right - SCROLL_EDGE) by = 28
       else if (pointer.x < left + SCROLL_EDGE && (kind !== 'drop' || pointer.x > left)) by = -28
-      if (!by) return
+      if (!by) {
+        atEdge = 0
+        return
+      }
+      atEdge ||= Date.now()
+      if (Date.now() - atEdge < SCROLL_REST_MS) return
       box.scrollLeft += by
       update()
     }, 80)
