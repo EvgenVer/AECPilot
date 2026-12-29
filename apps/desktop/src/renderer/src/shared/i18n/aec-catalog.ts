@@ -128,6 +128,8 @@ export const aecLocales: PluginLocaleBundles = {
         stretchEnd: 'Drag to change the due date',
         linkHint: 'Drag to the task that waits for this one',
         linked: (after: string, before: string) => `“${after}” now waits for “${before}”.`,
+        linkedNotMoved: (after: string, error: string) =>
+          `The dates of “${after}” were not moved: ${error}`,
         linkCycle: (after: string, before: string) =>
           `“${after}” cannot wait for “${before}”: “${before}” already waits for it.`,
         assign: 'Assign…',
@@ -1156,6 +1158,8 @@ export const aecLocales: PluginLocaleBundles = {
       tools: 'Tools of the agent',
       servers: 'Connected servers',
       other: 'Rules written by hand',
+      unusable: (where: string) =>
+        `The rules in the settings file have a mistake (${where}). Until it is corrected the agent cannot use any tool at all.`,
       overruled: (rule: string, verb: string) =>
         `The stricter rule “${rule}” decides here: ${verb}.`,
       names: {
@@ -1363,6 +1367,8 @@ export const aecLocales: PluginLocaleBundles = {
         stretchEnd: 'Потяните, чтобы изменить срок',
         linkHint: 'Протяните к задаче, которая ждёт эту',
         linked: (after: string, before: string) => `«${after}» теперь ждёт «${before}».`,
+        linkedNotMoved: (after: string, error: string) =>
+          `Сроки задачи «${after}» не сдвинуты: ${error}`,
         linkCycle: (after: string, before: string) =>
           `«${after}» не может ждать «${before}»: «${before}» уже ждёт её.`,
         assign: 'Назначить…',
@@ -2366,6 +2372,8 @@ export const aecLocales: PluginLocaleBundles = {
       tools: 'Инструменты агента',
       servers: 'Подключённые серверы',
       other: 'Правила, записанные вручную',
+      unusable: (where: string) =>
+        `Правила в файле настроек записаны с ошибкой (${where}). Пока она не исправлена, агент не может пользоваться ни одним инструментом.`,
       overruled: (rule: string, verb: string) =>
         `Здесь действует более строгое правило «${rule}»: ${verb}.`,
       names: {

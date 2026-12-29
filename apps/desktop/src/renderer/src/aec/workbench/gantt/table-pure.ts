@@ -1,7 +1,7 @@
 // The table to the left of the timeline (task T160, UR88): which columns it shows, their
 // order and widths, and what a date or a duration typed into a cell means for the task.
 
-import { addDays, daysBetween, lastDay } from './gantt-pure'
+import { addDays, daysBetween, isDay, lastDay } from './gantt-pure'
 
 export const COLUMN_IDS = [
   'title',
@@ -124,8 +124,10 @@ export function editedDates(
   value: string,
   span: number
 ): { start: string; due: string } {
-  const { start, due } = now
-  if (!value) return { ...now, [field]: '' }
+  // A date written into the file by hand that is no day counts as none.
+  const start = isDay(now.start) ? now.start : ''
+  const due = isDay(now.due) ? now.due : ''
+  if (!value) return { start, due, [field]: '' }
   if (field === 'start') {
     if (!start && !due) return { start: value, due: lastDay(value, span) }
     if (!due || value <= due) return { start: value, due }

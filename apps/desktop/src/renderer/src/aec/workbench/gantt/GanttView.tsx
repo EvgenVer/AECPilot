@@ -247,20 +247,25 @@ export function GanttView({
     return reply.ok
   }
 
-  const save = async (task: ProjectTask, dates: Dates): Promise<void> => {
-    if (dates.start === task.start && dates.due === task.due) return
+  /** False when nothing was saved. */
+  const save = async (task: ProjectTask, dates: Dates): Promise<boolean> => {
+    if (dates.start === task.start && dates.due === task.due) return false
     setDropped({ ...dates, id: task.id, seen: live.current.snapshot.tasks })
     const reply = await window.aecpilot.tasksMove(task.id, dates.start, dates.due)
     if (!report(reply) || !reply.ok) {
       setDropped(null)
-      return
+      return false
     }
-    const saved = t('gantt.saved', task.title, shown(dates.start || dates.due), shown(dates.due))
+    const last = dates.due || dates.start
+    const saved = last
+      ? t('gantt.saved', task.title, shown(dates.start || last), shown(last))
+      : `${task.title}: ${t('gantt.noDates')}`
     setNotice(
       reply.value.moved.length
         ? `${saved}. ${t('gantt.movedDependents', reply.value.moved.length)}`
         : saved
     )
+    return true
   }
 
   const link = async (from: string, to: string): Promise<void> => {
@@ -279,7 +284,8 @@ export function GanttView({
     if (!report(reply)) return
     // The waiting task moves behind the one it waits on, as it does when that one is moved.
     const moved = await window.aecpilot.tasksMove(from, source.start, source.due)
-    if (report(moved)) setNotice(t('gantt.linked', target.title, source.title))
+    setNotice(t('gantt.linked', target.title, source.title))
+    setError(moved.ok ? null : t('gantt.linkedNotMoved', target.title, moved.error))
   }
 
   /** Follows the pointer from `event` until it is released; Escape drops the gesture. */
@@ -438,7 +444,7 @@ export function GanttView({
       return gesture.dates
     }
     if (dropped && dropped.id === id && dropped.seen === snapshot.tasks) {
-      return { start: dropped.start || dropped.due, due: dropped.due }
+      return { start: dropped.start || dropped.due, due: dropped.due || dropped.start }
     }
     return { start: row.start, due: row.due }
   }
@@ -688,9 +694,8 @@ export function GanttView({
                 list={list}
                 t={t}
                 actions={{
-                  save: (task, patch) =>
-                    void window.aecpilot.tasksUpdate(task.id, patch).then(report),
-                  dates: (task, dates) => void save(task, dates),
+                  save: (task, patch) => window.aecpilot.tasksUpdate(task.id, patch).then(report),
+                  dates: save,
                   people: () => setSide('people')
                 }}
                 onOpen={(id) => setSide({ task: id })}

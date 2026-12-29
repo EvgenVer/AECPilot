@@ -66,9 +66,10 @@ export function CardPanel({
     }
   }, [task.id, task.updatedAt])
 
-  const save = async (patch: TaskPatch): Promise<void> => {
+  const save = async (patch: TaskPatch): Promise<boolean> => {
     const reply = await window.aecpilot.tasksUpdate(task.id, patch)
     setError(reply.ok ? null : reply.error)
+    return reply.ok
   }
 
   const toggleAssignee = (id: string): void => {
@@ -182,13 +183,13 @@ export function CardPanel({
           </select>
         </Field>
         <Field label={t('start')}>
-          <DateField value={task.start} onSave={(start) => void save({ start })} />
+          <DateField value={task.start} onSave={(start) => save({ start })} />
         </Field>
         <Field label={t('due')}>
           <DateField
             data-testid="card-due-input"
             value={task.due}
-            onSave={(due) => void save({ due })}
+            onSave={(due) => save({ due })}
           />
         </Field>
         <Field label={`${t('progress')}, %`}>

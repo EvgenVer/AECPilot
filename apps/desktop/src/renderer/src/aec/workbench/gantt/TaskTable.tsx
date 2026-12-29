@@ -229,7 +229,7 @@ export function TableRows({
           testId="gantt-title-input"
           onDone={(title) => {
             setRenaming(null)
-            if (title) actions.save(task, { title })
+            if (title) void actions.save(task, { title })
           }}
         />
       )

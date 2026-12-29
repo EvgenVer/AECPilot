@@ -4,17 +4,23 @@
 
 import { useRef } from 'react'
 
+import { isDay } from './gantt/gantt-pure'
+
 export function DateField({
-  value,
+  value: written,
   onSave,
   ...rest
 }: {
   value: string
-  onSave: (value: string) => void
+  /** False when it was not saved: the field shows the card's date again. */
+  onSave: (value: string) => Promise<boolean>
 } & Omit<
   React.ComponentProps<'input'>,
   'value' | 'defaultValue' | 'type' | 'onChange' | 'onBlur' | 'onKeyDown'
 >): React.JSX.Element {
+  // A date written into the file by hand may be no day: the field is empty then, and leaving it
+  // untouched does not erase what is written.
+  const value = isDay(written) ? written : ''
   const typing = useRef(false)
   const saved = useRef(value)
   const save = (input: HTMLInputElement): void => {
@@ -26,7 +32,11 @@ export function DateField({
     }
     if (next === saved.current) return
     saved.current = next
-    onSave(next)
+    void onSave(next).then((kept) => {
+      if (kept) return
+      input.value = input.defaultValue
+      saved.current = input.defaultValue
+    })
   }
   return (
     <input

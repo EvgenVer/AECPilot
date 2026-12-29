@@ -16,9 +16,10 @@ const PRIORITIES = ['critical', 'high', 'medium', 'low'] as const
 const TYPES = ['task', 'milestone', 'subtask'] as const
 
 export interface CellActions {
-  save: (task: ProjectTask, patch: TaskPatch) => void
+  /** False when nothing was saved: the cell shows the card's value again. */
+  save: (task: ProjectTask, patch: TaskPatch) => Promise<boolean>
   /** Through the chart's own move: the tasks waiting on this one follow. */
-  dates: (task: ProjectTask, dates: { start: string; due: string }) => void
+  dates: (task: ProjectTask, dates: { start: string; due: string }) => Promise<boolean>
   people: () => void
 }
 
@@ -37,6 +38,9 @@ export function TextEditor({
 }): React.JSX.Element {
   const field = useRef<HTMLInputElement>(null)
   const dropped = useRef(false)
+  // The card may be changed by the agent while the field is open: a text the person did not
+  // touch must not put the old one back.
+  const opened = useRef(value)
   useEffect(() => field.current?.select(), [])
   return (
     <input
@@ -51,7 +55,7 @@ export function TextEditor({
       }}
       onBlur={(event) => {
         const next = event.currentTarget.value.trim()
-        onDone(dropped.current || next === value ? null : next)
+        onDone(dropped.current || next === opened.current.trim() ? null : next)
       }}
     />
   )
@@ -64,6 +68,7 @@ function NumberCell({
   min,
   max,
   step,
+  empty,
   disabled,
   onSave
 }: {
@@ -73,8 +78,10 @@ function NumberCell({
   min: number
   max?: number
   step?: number
+  /** What a cleared field means: a number, or the value it had. Without it, no value. */
+  empty?: number | 'keep'
   disabled: boolean
-  onSave: (value: number | undefined) => void
+  onSave: (value: number | undefined) => Promise<boolean>
 }): React.JSX.Element {
   return (
     <input
@@ -93,13 +100,16 @@ function NumberCell({
         if (event.key === 'Escape' || event.key === 'Enter') event.currentTarget.blur()
       }}
       onBlur={(event) => {
-        const raw = event.currentTarget.value
-        const next = raw === '' ? undefined : Number(raw)
-        if (event.currentTarget.validity.badInput || (next !== undefined && next < min)) {
-          event.currentTarget.value = String(value ?? '')
-        } else if (next !== value) {
-          onSave(next === undefined || max === undefined ? next : Math.min(next, max))
+        const field = event.currentTarget
+        const typed = field.value !== '' ? Number(field.value) : empty === 'keep' ? value : empty
+        const next = typed === undefined || max === undefined ? typed : Math.min(typed, max)
+        if (field.validity.badInput || next === value || (next !== undefined && next < min)) {
+          field.value = String(value ?? '')
+          return
         }
+        void onSave(next).then((saved) => {
+          if (!saved) field.value = field.defaultValue
+        })
       }}
     />
   )
@@ -206,9 +216,10 @@ export function Cell({
           label={t('gantt.duration')}
           testId="gantt-cell-duration"
           min={1}
+          empty="keep"
           disabled={locked}
-          onSave={(days) =>
-            days && actions.dates(task, { start: row.start, due: dueAfter(row.start, days) })
+          onSave={(days = 1) =>
+            actions.dates(task, { start: row.start, due: dueAfter(row.start, days) })
           }
         />
       )
@@ -274,6 +285,7 @@ export function Cell({
           testId="gantt-cell-progress"
           min={0}
           max={100}
+          empty={0}
           disabled={locked}
           onSave={(progress) => actions.save(task, { progress: progress ?? 0 })}
         />
