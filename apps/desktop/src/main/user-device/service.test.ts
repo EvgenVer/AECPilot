@@ -11,7 +11,7 @@ import { UserDeviceService, type DeviceRequest } from './service'
 
 const HOST: DeviceHost = {
   appRoot: 'C:\\AECPilot',
-  appVersion: '0.3.0',
+  appVersion: '0.4.0',
   arch: 'x64',
   env: {},
   findOnPath: () => null,

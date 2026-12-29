@@ -40,7 +40,8 @@ export interface StubModel {
 const text = (content: unknown): string =>
   typeof content === 'string' ? content : content == null ? '' : JSON.stringify(content)
 
-export async function startStubModel(): Promise<StubModel> {
+/** `at` — a fixed port, when the profile outlives the run (the update check). */
+export async function startStubModel(at = 0): Promise<StubModel> {
   let tools: Tool[] = []
   let calls = 0
   const stub: StubModel = {
@@ -138,7 +139,7 @@ export async function startStubModel(): Promise<StubModel> {
       response.end('data: [DONE]\n\n')
     })
   })
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  await new Promise<void>((resolve) => server.listen(at, '127.0.0.1', resolve))
   port = (server.address() as AddressInfo).port
   stub.configYaml = [
     'model:',
