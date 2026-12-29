@@ -2729,21 +2729,26 @@ ipcMain.handle('document:locate', async (_event, payload: unknown) => {
   return located ? { ok: true, ...located } : { ok: false, error: mainT('document.outside') }
 })
 
-/** A file of the open project itself, not of a connected source; judged by its real path. */
-async function isOwnProjectFile(value: string): Promise<boolean> {
+/** The full path of a file of the open project itself, not of a connected source; `null` —
+ *  any other. Both the path and what it leads to are judged: the core writes beside the path. */
+async function ownProjectFile(value: string): Promise<string | null> {
   const vaultPath = currentProject?.vaultPath
   const resolved = resolveArtifactPath(vaultPath, value)
   if (!vaultPath || !resolved.ok || isNetworkPath(resolved.absPath) !== isNetworkPath(vaultPath)) {
-    return false
+    return null
   }
   const real = await fs.promises.realpath(resolved.absPath).catch(() => null)
-  if (!real) return false
+  if (!real) return null
   const sources = listProjectSources(vaultPath).map((source) => ({
     roots: projectFenceRoots(source.root_path),
     sourceId: source.id
   }))
-  const place = locateDocument(real, projectFenceRoots(vaultPath), sources)
-  return place !== null && place.sourceId === undefined && !/^\.aecpilot\//i.test(place.relPath)
+  const roots = projectFenceRoots(vaultPath)
+  const own = [resolved.absPath, real].every((path) => {
+    const place = locateDocument(path, roots, sources)
+    return place !== null && place.sourceId === undefined && !/^\.aecpilot\//i.test(place.relPath)
+  })
+  return own ? resolved.absPath : null
 }
 
 // Задача 3E.25 (SPEC UR22, замечание D-75). Их панель перерисовывается сама,
@@ -4021,8 +4026,12 @@ ipcMain.handle(
     // UR80 (review T146): the core writes the exported files beside the report. Beside a file of
     // a source, which is read-only, or outside the project it writes nothing.
     const report = exportedReportPath(method, path, payload?.body)
-    if (report !== null && !filesAreRemote() && !(await isOwnProjectFile(report))) {
-      throw new Error(mainT('report.exportOutside'))
+    let sent = payload?.body
+    if (report !== null && !filesAreRemote()) {
+      const checked = await ownProjectFile(report)
+      if (!checked) throw new Error(mainT('report.exportOutside'))
+      // The core would count a relative path from its own folder, not from the project.
+      sent = { ...(sent as Record<string, unknown>), path: checked }
     }
 
     // Task T90: a backup goes only into the profile's own folder (UR57), is never read back
@@ -4044,12 +4053,8 @@ ipcMain.handle(
 
     // Task T54: a subagent route never carries a model key into config.yaml (C10).
     // Task T89 (review): a settings save never turns the real-profile browser on (HX36).
-    const body = guardRealProfileConsent(
-      method,
-      path,
-      guardDelegationRouteKeys(method, path, payload?.body)
-    )
-    if (body !== payload?.body) {
+    const body = guardRealProfileConsent(method, path, guardDelegationRouteKeys(method, path, sent))
+    if (body !== sent) {
       console.warn(
         'aecpilot: model keys under `delegation` were left out of a settings save (C10); ' +
           'a subagent route that had one now uses its provider’s key'

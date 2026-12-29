@@ -91,7 +91,9 @@ from one nobody noticed — and the next reviewer will raise them again otherwis
 - **A compromised window can still use the core features the donor's window offers
   (review of the H1 fix, 2026-12-03).** The pass-through to the gateway refuses a list of
   methods and routes (`DENIED_RPC_METHODS`, `DENIED_REST_ROUTES` in
-  `main/gateway-passthrough-pure.ts`); everything else a window can name, it can call. Two
+  `main/gateway-passthrough-pure.ts`) and lets `cli.exec`, which runs the core's own
+  program, carry only the three commands of the specialist dialogs (delete, describe,
+  clear the model); everything else a window can name, it can call. Two
   of those are features the person uses and are therefore not on the list: `config.set`
   with `yolo` or `approval_mode` (the approvals switch, UR11 — `off` is one of its modes)
   and `POST /api/profiles/import` (the profile menu's «Import profile…», which takes an

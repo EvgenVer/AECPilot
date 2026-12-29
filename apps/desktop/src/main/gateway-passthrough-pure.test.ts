@@ -20,6 +20,30 @@ import {
   withStoredKeys
 } from './gateway-passthrough-pure'
 
+describe('cli.exec', () => {
+  const run = (argv: unknown) => () => checkRpcAction('cli.exec', { argv })
+
+  it('passes what the specialist dialogs send', () => {
+    expect(run(['profile', 'delete', 'smeta', '--yes'])).not.toThrow()
+    expect(run(['profile', 'describe', 'smeta', '--text', '- сметы'])).not.toThrow()
+    expect(run(['--profile', 'smeta', 'config', 'unset', 'model'])).not.toThrow()
+  })
+
+  it.each([
+    [['machines', 'add', 'x', '--agent-exec']],
+    [['config', 'set', 'browser.use_real_profile', 'true']],
+    [['--profile', 'smeta', 'config', 'set', 'model']],
+    [['--profile', 'smeta', 'config', 'unset', 'approvals']],
+    [['profile', 'delete', '--all', '--yes']],
+    [['profile', 'delete', 'smeta', '--yes', 'x', 'y']],
+    [[]],
+    ['profile delete smeta --yes'],
+    [undefined]
+  ])('refuses %j', (argv) => {
+    expect(run(argv)).toThrow(/not available to the renderer/)
+  })
+})
+
 describe('checkRpcCall', () => {
   it('passes a gateway method through unchanged', () => {
     expect(checkRpcCall('session.list')).toBe('session.list')

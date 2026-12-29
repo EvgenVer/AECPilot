@@ -483,7 +483,23 @@ function isPluginUpdateCommand(base: string, arg: string): boolean {
   return plugins && (sub === 'update' || sub.startsWith('auto'))
 }
 
+/** `cli.exec` runs any command of the core's own program, `machines add` and `config set`
+ *  included, past every check here (review of 0.4). Only the three forms the window's
+ *  specialist dialogs send go through. */
+function isWindowCliCall(argv: unknown): boolean {
+  if (!Array.isArray(argv) || !argv.every((one) => typeof one === 'string')) return false
+  const name = (value: string): boolean => value !== '' && !value.startsWith('-')
+  const [a, b, c, d, e] = argv as string[]
+  if (argv.length === 4) return a === 'profile' && b === 'delete' && name(c) && d === '--yes'
+  if (argv.length !== 5) return false
+  if (a === 'profile') return b === 'describe' && name(c) && d === '--text'
+  return a === '--profile' && name(b) && c === 'config' && d === 'unset' && e === 'model'
+}
+
 export function checkRpcAction(method: string, params: Record<string, unknown>): void {
+  if (method === 'cli.exec' && !isWindowCliCall(params.argv)) {
+    throw new Error('gateway RPC: this "cli.exec" command is not available to the renderer')
+  }
   const denied = DENIED_RPC_ACTIONS[method]
   const slash =
     method === 'slash.exec' && typeof params.command === 'string'

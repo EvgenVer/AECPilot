@@ -55,6 +55,11 @@ runtime/contracts/hermes-1.1.2.json`: сломалось 7, появилось 4
 только для файла самого проекта: ядро пишет рядом с ним и о папках источников не знает): `/api/fs/export-report`,
 `/api/memory/pending/*`, `/api/cron/jobs/paused/*`, учётные записи провайдера, `approval.save_rule`.
 
+Ещё пять новых методов окно может вызвать, отдельного запрета на них нет: `groups.peer.seat` и
+`groups.peer.reachable` (участники общих комнат на других машинах), `media.attach` и
+`media.attach_bytes` (вложения чата), `projects.set_agents` (список агентов проекта ядра).
+Из вызовов `cli.exec` с проверки 0.4 проходят только три команды диалогов специалиста.
+
 ## 5. Модули ядра
 
 Все места, за которые держится наш код (`sources_guard.py`, `execution-boundary.mjs`, пробы),
