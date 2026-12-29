@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { testsFor } from './check-quick.mjs'
+import { testsFor, touchesTypes } from './check-quick.mjs'
 
 const APP = 'apps/desktop/src'
 const present = (...files) => (file) => files.includes(file)
@@ -26,5 +26,18 @@ describe('testsFor', () => {
         () => true
       )
     ).toEqual([])
+  })
+})
+
+describe('touchesTypes', () => {
+  it.each([`${APP}/main/a.ts`, `${APP}/renderer/src/donor/x.tsx`, 'apps/desktop/tsconfig.json', 'pnpm-lock.yaml'])(
+    'checks types after a change in %s',
+    (file) => expect(touchesTypes(['docs/TASKS.md', file])).toBe(true)
+  )
+
+  it('skips them for documents, styles, scripts and Python', () => {
+    expect(
+      touchesTypes(['docs/TASKS.md', `${APP}/renderer/src/a.css`, 'runtime/c.mjs', 'mcp/x/y.py'])
+    ).toBe(false)
   })
 })
