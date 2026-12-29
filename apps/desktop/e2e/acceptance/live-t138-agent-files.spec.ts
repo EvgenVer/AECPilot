@@ -85,6 +85,17 @@ const link = (name: string) =>
     .or(page.locator('.aui-md').getByRole('link', { name, exact: true }))
     .last()
 
+/** The question stays pinned at the top and the composer at the bottom: the line is brought between
+ *  them with the wheel, as a person does. A scroll by script the chat takes back to its end. */
+async function openLink(name: string): Promise<void> {
+  const chat = (await page.locator('[data-slot="aui_thread-viewport"]').last().boundingBox())!
+  const middle = chat.y + chat.height / 2
+  await page.mouse.move(chat.x + chat.width / 2, middle)
+  await page.mouse.wheel(0, (await link(name).boundingBox())!.y - middle)
+  await page.waitForTimeout(300)
+  await link(name).click()
+}
+
 test('T138.1 every way to name a file becomes a link, every image is shown', async () => {
   model.answers.push(
     [
@@ -137,11 +148,11 @@ test('T137/T138.2 a click opens the file', async () => {
     ['Итоги', 'Замечаний нет.'],
     ['График проценты', 'Разрезы']
   ]) {
-    await link(name).click()
+    await openLink(name)
     await expect(viewer().getByText(inside).first(), name).toBeVisible({ timeout: 20_000 })
     if (name === 'График с пробелами') await shot('t137-book')
   }
-  await link('Лист').click()
+  await openLink('Лист')
   await expect(viewer().locator('canvas').first()).toBeVisible({ timeout: 20_000 })
   await record(test.info(), page)
 })
