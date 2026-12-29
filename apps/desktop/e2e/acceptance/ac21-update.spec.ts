@@ -367,6 +367,11 @@ test('AC21 after: everything is still there in the new version', async () => {
   model.plan.push({ name: 'mem0_search', arguments: { query: 'кто ГИП проекта' } })
   model.answers.push('Нашёл в памяти.')
   expect((await turn(page, 'Кто ГИП?')).status).toBe('complete')
-  expect(model.results.at(-1), 'память отвечает').toContain('Петров')
+  // The tool answers in JSON with escaped Cyrillic.
+  const recalled = JSON.parse(model.results.at(-1) ?? '{}') as { results?: { memory: string }[] }
+  expect(
+    recalled.results?.map((one) => one.memory),
+    'память отвечает'
+  ).toContain(FACT)
   await page.screenshot({ path: join(beside, 'after-turns.png') })
 })
