@@ -1,6 +1,7 @@
 // Tasks T150 and T153 (UR79, UR84) on the REAL core with the free stub model: a command takes the
 // attached picture along; the border of the pinned chats is moved with the mouse and stays; the
 // consent card shows the command and the reason. A picture of each screen in the light and the dark theme.
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { expect, test } from '@playwright/test'
@@ -124,4 +125,49 @@ test('T153.6 the same screens in the dark theme', async () => {
   await go('#/settings?tab=notifications&page=sounds', 't153-dark-sounds')
   await go('#/aec-tasks', 't153-dark-tasks')
   await go('#/', 't153-dark-chat')
+})
+
+test('T150.6 an action cut off by a crash of the core is not run a second time', async () => {
+  test.setTimeout(400_000)
+  const { model, page, stand } = at
+  const count = join(stand.projectDir, 'счёт.txt')
+  const runs = () =>
+    existsSync(count) ? readFileSync(count, 'utf-8').trim().split(/\s+/).length : 0
+  model.plan.push({ name: 'terminal', arguments: { command: 'echo раз >> счёт.txt; sleep 60' } })
+  model.answers.push('Продолжаю после обрыва.')
+  await send(page, 'Запиши в счёт')
+  const card = approvalStrip(page)
+  await expect
+    .poll(
+      async () => {
+        if (await card.isVisible()) {
+          await card
+            .getByRole('button', { name: /^Выполнить/ })
+            .first()
+            .click()
+        }
+        return runs()
+      },
+      { timeout: 60_000 }
+    )
+    .toBe(1)
+  // The core dies in the middle of the command, as in a power cut.
+  const { pid } = JSON.parse(readFileSync(join(stand.profileDir!, 'gateway.pid'), 'utf-8')) as {
+    pid: number
+  }
+  process.kill(pid, 'SIGKILL')
+  // The chat stops and says so; the new message waits until the person decides about the lost one.
+  await expect(page.getByText('Ход потерян при перезапуске')).toBeVisible({ timeout: 120_000 })
+  await shot('t150-cut-off')
+  const before = model.prompts.length
+  await send(page, 'Что с командой?')
+  await page.waitForTimeout(10_000)
+  expect(model.prompts.length).toBe(before)
+  expect(runs()).toBe(1)
+  await page.getByRole('button', { name: 'Отбросить' }).first().click()
+  await expect.poll(() => model.prompts.length, { timeout: 90_000 }).toBeGreaterThan(before)
+  expect(model.prompts.at(-1)).toContain('Что с командой?')
+  await expect(page.getByText('Продолжаю после обрыва.').last()).toBeVisible({ timeout: 60_000 })
+  await shot('t150-cut-off-next')
+  expect(runs()).toBe(1)
 })
