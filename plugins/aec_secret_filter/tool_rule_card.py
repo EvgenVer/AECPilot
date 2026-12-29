@@ -81,6 +81,9 @@ def _text(value: Any) -> str:
     return value if isinstance(value, str) else ""
 
 
+_ARGUMENT_LIMIT = 400
+
+
 def _command(tool_name: str, args: dict[str, Any]) -> str:
     """Команда целиком и всё, что задано вместе с ней: папка запуска, фон, предел времени."""
     name = "command" if tool_name == "terminal" else "code"
@@ -97,6 +100,9 @@ def _command(tool_name: str, args: dict[str, Any]) -> str:
             shown = json.dumps(shown, ensure_ascii=False, default=str)
         # Одна строка на аргумент: перенос в значении не выдаст себя за соседний.
         shown = " ".join(shown.split())
+        # Длинное значение не сдвигает саму команду за край карточки; сколько скрыто — сказано.
+        if len(shown) > _ARGUMENT_LIMIT:
+            shown = f"{shown[:_ARGUMENT_LIMIT]}… (+{len(shown) - _ARGUMENT_LIMIT})"
         extra.append(f"# {_ARGUMENTS[language].get(key, key)}: {shown}")
     return "\n".join([*extra, body])
 

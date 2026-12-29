@@ -96,6 +96,24 @@ function isWeekend(date: string): boolean {
   return day === 0 || day === 6
 }
 
+/** What moving a task to `next` writes, or null when the dates cannot be taken. A date written
+ *  into the file by hand that is no day is left as it stands while the person changes the other;
+ *  `readable` is false then, and no dependent task can be counted from it. */
+export function movePatch(
+  now: { start: string; due: string },
+  next: { start: string; due: string }
+): { patch: { start?: string; due?: string }; readable: boolean } | null {
+  const patch: { start?: string; due?: string } = {}
+  let readable = true
+  for (const key of ['start', 'due'] as const) {
+    if (!next[key] || isPlanDate(next[key])) patch[key] = next[key]
+    else if (next[key] === now[key]) readable = false
+    else return null
+  }
+  if (patch.start && patch.due && patch.due < patch.start) return null
+  return { patch, readable }
+}
+
 export function isPlanDate(value: unknown): value is string {
   return (
     typeof value === 'string' &&

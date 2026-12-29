@@ -35,6 +35,7 @@ import {
   dragDates,
   ganttRange,
   ganttRows,
+  isDay,
   isWeekend,
   keepOrder,
   monthSpans,
@@ -250,15 +251,18 @@ export function GanttView({
   /** False when nothing was saved. */
   const save = async (task: ProjectTask, dates: Dates): Promise<boolean> => {
     if (dates.start === task.start && dates.due === task.due) return false
-    setDropped({ ...dates, id: task.id, seen: live.current.snapshot.tasks })
+    // A date the chart cannot read stays in the file and is not drawn.
+    const start = isDay(dates.start) ? dates.start : ''
+    const due = isDay(dates.due) ? dates.due : ''
+    setDropped({ start, due, id: task.id, seen: live.current.snapshot.tasks })
     const reply = await window.aecpilot.tasksMove(task.id, dates.start, dates.due)
     if (!report(reply) || !reply.ok) {
       setDropped(null)
       return false
     }
-    const last = dates.due || dates.start
+    const last = due || start
     const saved = last
-      ? t('gantt.saved', task.title, shown(dates.start || last), shown(last))
+      ? t('gantt.saved', task.title, shown(start || last), shown(last))
       : `${task.title}: ${t('gantt.noDates')}`
     setNotice(
       reply.value.moved.length

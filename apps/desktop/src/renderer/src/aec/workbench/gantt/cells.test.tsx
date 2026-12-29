@@ -89,7 +89,7 @@ describe('Gantt cells', () => {
     expect(onSave).not.toHaveBeenCalled()
     expect(
       editedDates({ start: '2026-12-01', due: '10.12.2026' }, 'start', '2026-12-03', 1)
-    ).toEqual({ start: '2026-12-03', due: '' })
+    ).toEqual({ start: '2026-12-03', due: '10.12.2026' })
   })
 
   it('an untouched name does not undo a rename made meanwhile', () => {

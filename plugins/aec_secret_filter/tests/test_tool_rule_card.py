@@ -112,6 +112,17 @@ def test_a_command_shows_its_folder_and_every_other_argument() -> None:
     ]
 
 
+def test_a_long_argument_does_not_push_the_command_away() -> None:
+    seen: list[dict] = []
+    module = core(seen)
+    tool_rule_card.install(module, files([]), plain)
+    args = {"command": "del *.docx", "watch_patterns": "x" * 5000}
+    module._ask("terminal", args, None, "terminal")
+    shown = seen[0]["drawn"][0].splitlines()
+    assert shown[0].endswith("… (+4600)") and len(shown[0]) < 500
+    assert shown[1] == "del *.docx"
+
+
 def test_a_broken_preview_still_asks() -> None:
     seen: list[dict] = []
     module = core(seen)

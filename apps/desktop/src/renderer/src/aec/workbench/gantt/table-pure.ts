@@ -124,7 +124,10 @@ export function editedDates(
   value: string,
   span: number
 ): { start: string; due: string } {
-  // A date written into the file by hand that is no day counts as none.
+  // A date written into the file by hand that is no day is kept as it stands: nothing can be
+  // counted from it, and the person did not touch it.
+  const other = field === 'start' ? now.due : now.start
+  if (other && !isDay(other)) return { ...now, [field]: value }
   const start = isDay(now.start) ? now.start : ''
   const due = isDay(now.due) ? now.due : ''
   if (!value) return { start, due, [field]: '' }

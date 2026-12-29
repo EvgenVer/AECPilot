@@ -40,7 +40,7 @@ import {
   PlanRequestError,
   type PlanRequest
 } from './plan-draft'
-import { isPlanDate } from './plan-pure'
+import { movePatch } from './plan-pure'
 import type { Board, Person } from './people-board'
 import type { ProjectTask, TaskAttachment } from './task-file'
 import { TaskService, type Actor, type TaskPatch, type WorkbenchChange } from './task-service'
@@ -459,10 +459,11 @@ async function moveTask(
   start: string,
   due: string
 ): Promise<{ moved: string[] }> {
-  if ((start && !isPlanDate(start)) || (due && !isPlanDate(due)) || (start && due && due < start)) {
-    throw new Error(mainT('tasks.plan.badDates'))
-  }
-  await svc.update(id, { start, due }, HUMAN)
+  const now = svc.list().find((one) => one.id === id) ?? { start: '', due: '' }
+  const move = movePatch(now, { start, due })
+  if (!move) throw new Error(mainT('tasks.plan.badDates'))
+  await svc.update(id, move.patch, HUMAN)
+  if (!move.readable) return { moved: [] }
   // A task nobody has put on the chart yet is not placed behind the person's back (T140).
   const dated = svc.list().filter((one) => one.start || one.due)
   const { patches } = computeSchedule(dated, id, svc.getBoard().columns)

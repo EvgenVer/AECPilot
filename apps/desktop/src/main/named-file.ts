@@ -7,7 +7,7 @@
 // which reading is right, so it is asked here, before anything says «нет файла».
 
 import { promises as fs } from 'node:fs'
-import { join, normalize, relative, sep } from 'node:path'
+import { join, normalize, posix, relative, sep } from 'node:path'
 
 import { resolveArtifactPath } from './artifact-files-pure'
 import { isNetworkPath } from './document-locate-pure'
@@ -107,7 +107,10 @@ export async function findNamedFile(
 
   // Only a relative name is searched for: a full path that is not there names nothing else, and
   // `../Записка.docx` names a certain folder, so a file of that name elsewhere is another one.
-  if (projectRoot && !/^(?:[a-z][a-z0-9+.-]*:|[\\/~]|\.\.(?:[\\/]|$))/i.test(names[0])) {
+  const elsewhere = (name: string): boolean =>
+    /^(?:[a-z][a-z0-9+.-]*:|[\\/~]|\.\.(?:[\\/]|$))/i.test(name) ||
+    /^\.\.(?:\/|$)/.test(posix.normalize(name.replaceAll('\\', '/')))
+  if (projectRoot && !names.some(elsewhere)) {
     for (const name of names) {
       const path = await findByTail(projectRoot, name)
       if (path) return { ok: true, absPath: path, kind: 'file' }

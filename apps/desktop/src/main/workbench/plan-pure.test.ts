@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   isPlanDate,
+  movePatch,
   planOrder,
   planSchedule,
   taskDays,
@@ -206,5 +207,21 @@ describe('the plan of a project across its people', () => {
     const began = performance.now()
     planSchedule({ start: '2026-12-07', people, tasks })
     expect(performance.now() - began).toBeLessThan(2000)
+  })
+})
+
+describe('movePatch', () => {
+  it('leaves a date nobody can read as it is written while the other one changes', () => {
+    const now = { start: '10.12.2026', due: '2026-12-15' }
+    expect(movePatch(now, { start: '10.12.2026', due: '2026-12-16' })).toEqual({
+      patch: { due: '2026-12-16' },
+      readable: false
+    })
+    expect(movePatch(now, { start: '11.12.2026', due: '2026-12-16' })).toBeNull()
+    expect(movePatch(now, { start: '2026-12-20', due: '2026-12-16' })).toBeNull()
+    expect(movePatch(now, { start: '', due: '' })).toEqual({
+      patch: { start: '', due: '' },
+      readable: true
+    })
   })
 })
