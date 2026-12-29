@@ -36,7 +36,7 @@ import { getNested } from './helpers'
 import { ModelSelect } from './model-select'
 import { ListRow } from './primitives'
 import { SettingsCard, SettingsGroup, SettingsLinkRow } from './settings-card'
-import { aecLit } from '../../../shared/i18n/donor-literals'
+import { aecLit, aecProviderName } from '../../../shared/i18n/donor-literals'
 export type ModelSettingsSubpage = 'auxiliary' | 'delegation' | 'moa'
 
 /** Count complete `{ provider, model }` fallback pairs in `fallback_providers`. */
@@ -424,7 +424,7 @@ export function MainModelSection(props: MainModelSectionProps) {
             <SelectContent>
               {mainProviderOptions.map(provider => (
                 <SelectItem key={provider.slug || 'none'} value={provider.slug || 'none'}>
-                  {provider.name}
+                  {aecProviderName(provider.name)}
                 </SelectItem>
               ))}
             </SelectContent>

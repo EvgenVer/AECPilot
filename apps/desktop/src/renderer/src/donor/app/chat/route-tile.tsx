@@ -5,8 +5,11 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T154)
  * (no other edits)
  */
+import { aecLit } from '../../../shared/i18n/donor-literals'
+
 /**
  * ROUTE (PAGE) TILES — a full-page view rendered as a layout-tree pane BESIDE
  * the main thread, the page analog of session tiles. Built-in pages
@@ -82,7 +85,7 @@ const BUILTIN_PAGES: Record<string, BuiltinPage> = {
     render: () => <CapabilitiesView surface="capabilities" />,
     title: 'Capabilities',
     // The redesign names this destination "Hermes Market"; classic keeps "Capabilities".
-    label: () => 'AECPilot Market'
+    label: () => aecLit('AECPilot Market')
   },
   [INBOX_ROUTE]: { render: () => <InboxView />, title: 'Inbox', label: t => t.sidebar.nav.inbox },
   [CRON_ROUTE]: {

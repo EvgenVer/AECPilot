@@ -3,8 +3,12 @@
  * Source:  apps/desktop/src/app/settings/system/index.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T154)
+ * (no other edits)
  */
+import { aecLit } from '../../../../shared/i18n/donor-literals'
+
 import { useStore } from '@nanostores/react'
 import { useCallback, useContext, useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
@@ -211,7 +215,7 @@ function SystemStatusSection() {
           </div>
           {statusSnapshot && (
             <div className="text-[length:var(--portal-type-caption-size)] text-(--ui-text-tertiary)">
-              {cc.versionLabel} {statusSnapshot.version} · {cc.activeChats} {statusSnapshot.active_sessions}
+              {cc.versionLabel} {aecLit(statusSnapshot.version)} · {cc.activeChats} {statusSnapshot.active_sessions}
             </div>
           )}
 
@@ -306,7 +310,7 @@ function SystemLogs({ open }: { open: boolean }) {
         <ResponsiveTabs
           align="start"
           onChange={id => setLogFile(id as (typeof LOG_FILES)[number])}
-          tabs={LOG_FILES.map(value => ({ id: value, label: value }))}
+          tabs={LOG_FILES.map(value => ({ id: value, label: aecLit(value) }))}
           value={logFile}
         />
         <ResponsiveTabs
@@ -314,7 +318,7 @@ function SystemLogs({ open }: { open: boolean }) {
           onChange={id => setLogLevel(id as (typeof LOG_LEVELS)[number])}
           tabs={LOG_LEVELS.map(value => ({
             id: value,
-            label: value === 'ALL' ? 'all' : value.toLowerCase()
+            label: aecLit(value === 'ALL' ? 'all' : value.toLowerCase())
           }))}
           value={logLevel}
         />

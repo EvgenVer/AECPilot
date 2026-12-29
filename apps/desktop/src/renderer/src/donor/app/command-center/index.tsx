@@ -3,8 +3,12 @@
  * Source:  apps/desktop/src/app/command-center/index.tsx
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T154)
+ * (no other edits)
  */
+import { aecLit } from '../../../shared/i18n/donor-literals'
+
 import { compactNumber } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -499,7 +503,7 @@ export function CommandCenterView({
                             </span>
                           </div>
                           <div className="mt-1 text-[length:var(--conversation-caption-font-size)] text-(--ui-text-tertiary)">
-                            {cc.hermesActiveSessions(status.version, status.active_sessions)}
+                            {cc.hermesActiveSessions(aecLit(status.version), status.active_sessions)}
                           </div>
                         </div>
                         <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap max-[47.5rem]:whitespace-normal">
@@ -534,7 +538,7 @@ export function CommandCenterView({
                       <ResponsiveTabs
                         align="end"
                         onChange={id => setLogFile(id as (typeof LOG_FILES)[number])}
-                        tabs={LOG_FILES.map(value => ({ id: value, label: value }))}
+                        tabs={LOG_FILES.map(value => ({ id: value, label: aecLit(value) }))}
                         value={logFile}
                       />
                       <ResponsiveTabs
@@ -542,7 +546,7 @@ export function CommandCenterView({
                         onChange={id => setLogLevel(id as (typeof LOG_LEVELS)[number])}
                         tabs={LOG_LEVELS.map(value => ({
                           id: value,
-                          label: value === 'ALL' ? 'all' : value.toLowerCase()
+                          label: aecLit(value === 'ALL' ? 'all' : value.toLowerCase())
                         }))}
                         value={logLevel}
                       />

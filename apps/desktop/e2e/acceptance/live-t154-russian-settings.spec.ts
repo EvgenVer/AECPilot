@@ -1,6 +1,6 @@
 // Task T154 (UR85) on the REAL core: every settings page, row by row, has no English label left.
 // The core's own schema draws most of these pages, so only a real core shows what a person sees.
-// The lines found are written to test-results/t154-english.json next to a picture of each page.
+// The lines found are written to test-results/t154/english.json next to a picture of each page.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -41,6 +41,24 @@ const PAGES: Record<string, string[]> = {
   backup: [''],
   about: ['updates']
 }
+
+/** Names, keys and paths: the same in every language, or written by the person. */
+const NAMES = [
+  /^AECPilot( Portal)?$/,
+  // The chats and the files of the test profile.
+  /^(Short hello greeting|Call (MCP )?sources_list)/,
+  /^(templates|wiki|workspace|AGENTS\.md|Makefile)$/,
+  // Colour themes and the sample of a terminal prompt.
+  /^(Nous( Alt)?|GitHub|Catppuccin|Everforest|Solarized|Classic AECPilot|Midnight|Ember|Mono|Noir|Slate|Cyberpunk)$/,
+  /^~\/project git:main/,
+  // Keys of the keyboard.
+  /^(Ctrl|Alt|Shift|Esc|PgUp|PgDn)( |$)/,
+  // Models, services and their keys; tools the core has no words for.
+  /^(stub-model|default|openai-codex|openrouter|gpt-[\w.-]+|[a-z]+\/[\w.-]+)$/,
+  /^(MCP|ChatGPT|[Mm]em0|https:\/\/…|[A-Z0-9 ]+)$/,
+  /^kanban_\w+$/,
+  /^Aec (Rag|Roster|Sources|Workbench)$/
+]
 
 test('T154 no settings page has an English label', async () => {
   test.setTimeout(600_000)
@@ -85,5 +103,10 @@ test('T154 no settings page has an English label', async () => {
     }
   }
   writeFileSync(join(OUT, 'english.json'), JSON.stringify(report, null, 2), 'utf8')
-  expect(report).toEqual({})
+  const labels = Object.entries(report).flatMap(([name, lines]) =>
+    lines
+      .filter((line) => !NAMES.some((pattern) => pattern.test(line)))
+      .map((line) => `${name}: ${line}`)
+  )
+  expect(labels).toEqual([])
 })

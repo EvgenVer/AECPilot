@@ -3,8 +3,12 @@
  * Source:  apps/desktop/src/components/assistant-ui/thread/turn-work-fold.tsx
  * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T154)
+ * (no other edits)
  */
+import { aecLit } from '../../../../shared/i18n/donor-literals'
+
 import { useAuiState } from '@assistant-ui/react'
 import { useStore } from '@nanostores/react'
 import { createContext, memo, type ReactNode, use, useMemo } from 'react'
@@ -637,13 +641,13 @@ export function formatWorkDuration(seconds: number): string {
   const total = Math.max(0, Math.round(seconds))
 
   if (total < 60) {
-    return `${total}s`
+    return aecLit('{0}s', total)
   }
 
   if (total < 3600) {
     const s = total % 60
 
-    return s ? `${Math.floor(total / 60)}m ${s}s` : `${Math.floor(total / 60)}m`
+    return s ? aecLit('{0}m {1}s', Math.floor(total / 60), s) : aecLit('{0}m', Math.floor(total / 60))
   }
 
   const m = Math.floor((total % 3600) / 60)

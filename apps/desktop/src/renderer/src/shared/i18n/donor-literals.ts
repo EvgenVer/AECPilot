@@ -43,3 +43,8 @@ export function aecCatalogLabel(key: string, label: string): string {
     ? CATALOG_KEYS_RU[key]
     : label
 }
+
+/** The core names the person's own server «Custom endpoint»; every other provider name is a brand. */
+export function aecProviderName(name: string): string {
+  return activeAecLocale() === 'ru' && name === 'Custom endpoint' ? 'Свой адрес модели' : name
+}

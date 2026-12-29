@@ -56,6 +56,14 @@ test('T150.1 a reply quotes a part of the answer, reaches the model and leads ba
   await expect(bar).toHaveCount(0)
   expect(model.prompts.at(-1)).toContain('Почему именно так?')
   expect(model.prompts.at(-1)).toContain(part)
+  // Between two open panels the chat is narrow: the time under the answer stays whole.
+  const time = page.locator('[data-slot=aui_turn-duration]').last()
+  await expect(time).toBeVisible()
+  const [timeLeft, rowLeft] = await time.evaluate((element) => [
+    element.getBoundingClientRect().left,
+    element.parentElement!.getBoundingClientRect().left
+  ])
+  expect(timeLeft).toBeGreaterThanOrEqual(rowLeft)
   const header = page.locator('[data-slot=aui_user-reply-header]').last()
   await expect(header).toBeVisible()
   await header.click()

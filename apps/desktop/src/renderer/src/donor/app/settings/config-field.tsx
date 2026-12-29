@@ -5,11 +5,13 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [2] the core's ready-made personalities are named in the window's language
+ *   [2] the choices of a setting are named in the window's language (task T154)
  * (no other edits)
  */
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { aecPersonalityLabel } from '../../../aec/personalities/labels'
+import { aecOptionLabel } from '../../../aec/settings/option-labels'
 
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -367,7 +369,7 @@ function EnumControl({
 
   const label = (option: string) =>
     option
-      ? (optionLabels?.[option] ?? (BUILTIN_CHOICE[schemaKey] === option ? c.builtinEngine : personalityOr(option)))
+      ? aecOptionLabel(schemaKey, option, optionLabels?.[option] ?? (BUILTIN_CHOICE[schemaKey] === option ? c.builtinEngine : personalityOr(option)))
       : emptyLabel()
 
   return (

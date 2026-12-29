@@ -5,8 +5,11 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T154)
  * (no other edits)
  */
+import { aecLit } from '../../../shared/i18n/donor-literals'
+
 import './ui/page.css'
 
 import { useStore } from '@nanostores/react'
@@ -632,7 +635,7 @@ function capabilitiesShellMeta({
     // category page; the shell hides its header and tabs while it is open.
     hideHeader: catalogDrilldown,
     pageDescription: presentation.pageTitle && !catalogDrilldown ? description : undefined,
-    pageTitle: presentation.pageTitle && !catalogDrilldown ? 'AECPilot Market' : undefined,
+    pageTitle: presentation.pageTitle && !catalogDrilldown ? aecLit('AECPilot Market') : undefined,
     tabs
   }
 }

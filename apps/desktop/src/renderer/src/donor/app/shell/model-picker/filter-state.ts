@@ -3,8 +3,12 @@
  * Source:  apps/desktop/src/app/shell/model-picker/filter-state.ts
  * Commit:  0d1146454c1f98757ec420f14ab480c29dc8367e (v1.0.3)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] the core's name of the person's own server → our catalog (task T154)
+ * (no other edits)
  */
+import { aecProviderName } from '../../../../shared/i18n/donor-literals'
+
 import type { ModelOptionProvider } from '@hermes/shared'
 import { atom } from 'nanostores'
 
@@ -45,7 +49,7 @@ export function modelPickerKey(provider: string, model: string): string {
 /** Display bare lowercase `custom` provider names as `Custom` in the picker UI
  *  without touching backend payloads or deliberate provider casing. */
 export function providerDisplayName(name: string): string {
-  return name.trim() === 'custom' ? 'Custom' : name
+  return name.trim() === 'custom' ? 'Custom' : aecProviderName(name)
 }
 
 const RECENT_STORAGE_KEY = 'hermes.desktop.modelPicker.recents.v1'

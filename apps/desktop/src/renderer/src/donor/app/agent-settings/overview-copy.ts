@@ -5,6 +5,7 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
+ *   [2] the market is named in Russian in the `ru` table, as in the sidebar (task T154)
  * (no other edits)
  */
 import { useI18n } from '@/i18n'
@@ -730,7 +731,7 @@ const copy = {
     actionsDescription: 'Что он умеет, например искать в интернете или запускать код',
     actionsValue: (on: number, total: number) => `${on} из ${total} включено`,
     plugins: 'Плагины',
-    pluginsDescription: 'Дополнительные функции из AECPilot Market',
+    pluginsDescription: 'Дополнительные функции из магазина AECPilot',
     pluginsNone: 'Нет',
     runsInApp: 'Работают в приложении',
     runsInAppHint: 'Переключение или удаление здесь применяется ко всем агентам.',

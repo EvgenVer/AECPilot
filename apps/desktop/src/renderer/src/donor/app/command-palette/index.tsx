@@ -9,8 +9,11 @@
  *   [5] their product name in user-visible strings → ours (SPEC C12)
  *   [1] a project row opens OUR project and starts a chat in it (task T125, UR68)
  *   [3] only our projects are listed: no Home row and no repositories found on disk (T125)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T154)
  * (no other edits)
  */
+import { aecLit } from '../../../shared/i18n/donor-literals'
+
 import { useStore } from '@nanostores/react'
 import { useQuery } from '@tanstack/react-query'
 import { Dialog as DialogPrimitive } from 'radix-ui'
@@ -687,7 +690,7 @@ export function CommandPalette() {
 function useConnectionsPaletteTerms(portal: boolean) {
   const { t } = useI18n()
   const connCopy = useConnectionsCopy()
-  const capLabel = portal ? REDESIGN_CAPABILITIES_LABEL : t.commandCenter.nav.capabilities.title
+  const capLabel = portal ? aecLit(REDESIGN_CAPABILITIES_LABEL) : t.commandCenter.nav.capabilities.title
   const classicTitle = t.connectorsPage.title
   const redesignTitle = connCopy.page.title
 
@@ -1035,7 +1038,7 @@ function CommandPaletteBody({ onExited }: { onExited: () => void }) {
                   icon: Wrench,
                   id: 'nav-capabilities',
                   keywords: ['skills', 'plugins', 'tools', 'capabilities', 'hermes market', 'market'],
-                  label: REDESIGN_CAPABILITIES_LABEL,
+                  label: aecLit(REDESIGN_CAPABILITIES_LABEL),
                   run: go(CAPABILITIES_ROUTE)
                 }
               ]
@@ -1292,7 +1295,7 @@ function CommandPaletteBody({ onExited }: { onExited: () => void }) {
     // Deep-link straight to a Capabilities sub-tab. The root "Go to" entry only
     // lands on the top-level Skills view; typing "mcp"/"tools"/"skills" should
     // jump to the exact tab (matches the "not just the top lvl" ask).
-    const capLabel = portal ? REDESIGN_CAPABILITIES_LABEL : t.commandCenter.nav.capabilities.title
+    const capLabel = portal ? aecLit(REDESIGN_CAPABILITIES_LABEL) : t.commandCenter.nav.capabilities.title
 
     result.push({
       heading: capLabel,

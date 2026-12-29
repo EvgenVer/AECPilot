@@ -158,7 +158,12 @@
   white-space: normal;
 }
 
-/* In a narrow column the buttons of an answer squeezed the time of the turn to a half of a sign. */
+/* In a narrow column the buttons of an answer squeezed the time of the turn to a half of a sign,
+   and the row, aligned to the right, pushed it past the left edge: the buttons take the next line. */
+:has(> [data-slot='aui_turn-duration']) {
+  flex-wrap: wrap;
+}
+
 [data-slot='aui_turn-duration'] {
   flex-shrink: 0;
   white-space: nowrap;

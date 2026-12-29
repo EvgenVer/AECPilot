@@ -3,8 +3,12 @@
  * Source:  apps/desktop/src/app/settings/keybind-settings.tsx
  * Commit:  d8778557d325ba4ad5c7da02ec9717c7e7b72e66 (v1.1.2)
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
- * Edits: none
+ * Edits:
+ *   [2] their inline English strings → our catalog (`aecLit`, task T154)
+ * (no other edits)
  */
+import { aecLit } from '../../../shared/i18n/donor-literals'
+
 import { useStore } from '@nanostores/react'
 import { Fragment, useContext, useMemo, useState } from 'react'
 
@@ -219,10 +223,10 @@ function matchShortcuts(
     needle.length === 0 || label.toLowerCase().includes(needle) || id.toLowerCase().includes(needle)
   const actions = actionList.filter(
     action =>
-      action.id !== KEYBIND_PANEL_ACTION && matches(labels[action.id] ?? action.label ?? action.id, action.id)
+      action.id !== KEYBIND_PANEL_ACTION && matches(labels[action.id] ?? aecLit(action.label ?? action.id), action.id)
   )
   const primary = primaryActions.filter((action) =>
-    matches(labels[action.id] ?? action.label ?? action.id, action.id)
+    matches(labels[action.id] ?? aecLit(action.label ?? action.id), action.id)
   )
   const readonly = KEYBIND_READONLY.filter(shortcut => matches(labels[shortcut.id] ?? shortcut.id, shortcut.id))
 
@@ -424,7 +428,7 @@ function KeybindRow({ action }: { action: KeybindActionMeta }) {
   // the default instead of the user's rebinding for a plugin/contrib action.
   const combos = bindingsFor(action.id, bindings)
   const capturing = capture === action.id
-  const label = k.actions[action.id] ?? action.label ?? action.id
+  const label = k.actions[action.id] ?? aecLit(action.label ?? action.id)
   const isDefault = arraysEqual(combos, [...action.defaults])
 
   const conflict = combos

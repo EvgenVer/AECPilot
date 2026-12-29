@@ -8,7 +8,7 @@
  *   [2] their inline English strings → our catalog (`aecLit`, task T124)
  * (no other edits)
  */
-import { aecLit } from '../../../shared/i18n/donor-literals'
+import { aecLit, aecProviderName } from '../../../shared/i18n/donor-literals'
 
 import type { ModelOptionProvider } from '@hermes/shared'
 import { DEFAULT_REASONING_EFFORT, REASONING_EFFORT_VALUES } from '@hermes/shared'
@@ -742,7 +742,7 @@ function AuxiliaryModelsSection({
                             <SelectContent>
                               {providerOptions.map(provider => (
                                 <SelectItem key={provider.slug || 'none'} value={provider.slug || 'none'}>
-                                  {provider.name}
+                                  {aecProviderName(provider.name)}
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -1779,7 +1779,7 @@ export function ModelSettings({
 
                             return (
                               <SelectItem key={slug} value={slug}>
-                                {provider?.name || slug}
+                                {aecProviderName(provider?.name || slug)}
                               </SelectItem>
                             )
                           })}
@@ -1857,7 +1857,7 @@ export function ModelSettings({
 
                           return (
                             <SelectItem key={slug} value={slug}>
-                              {provider?.name || slug}
+                              {aecProviderName(provider?.name || slug)}
                             </SelectItem>
                           )
                         })}

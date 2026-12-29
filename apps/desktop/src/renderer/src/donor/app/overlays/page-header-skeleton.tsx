@@ -5,8 +5,11 @@
  * License: MIT — Copyright (c) 2025 Nous Research (LICENSE.donor)
  * Edits:
  *   [5] their product name in user-visible strings → ours (SPEC C12)
+ *   [2] their inline English strings → our catalog (`aecLit`, task T154)
  * (no other edits)
  */
+import { aecLit } from '../../../shared/i18n/donor-literals'
+
 import '../page-search-shell.css'
 
 import { CountSkeleton } from '@/components/ui/skeleton'
@@ -50,7 +53,7 @@ export function usePageFrame(kind: PageFrameKind): PageFrame {
   const frames: Record<PageFrameKind, PageFrame> = {
     agent: { panel: t.simplifiedAgents.agents, breadcrumb: true, leading: true, tabs: 'segmented', hero: 'tide' },
     agents: { title: t.profiles.title, description: copy.agentsDescription },
-    capabilities: { title: 'AECPilot Market', tabs: true },
+    capabilities: { title: aecLit('AECPilot Market'), tabs: true },
     library: { title: t.simplifiedAgents.library, description: copy.libraryDescription, tabs: true },
     messaging: { title: t.sidebar.nav.messaging, description: copy.messagingDescription },
     page: {},

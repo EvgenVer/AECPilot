@@ -881,7 +881,7 @@ export function SimplifiedGlobalNav({ onNavigate, footer }: SimplifiedGlobalNavP
     },
     {
       id: 'capabilities',
-      label: 'AECPilot Market',
+      label: aecLit('AECPilot Market'),
       icon: 'plug',
       area: 'capabilities',
       route: CAPABILITIES_ROUTE,

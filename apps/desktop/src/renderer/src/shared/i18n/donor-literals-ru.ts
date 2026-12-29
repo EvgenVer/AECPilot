@@ -527,5 +527,14 @@ export const DONOR_LITERALS_RU: Record<string, string> = {
   Video: 'Видео',
   Refresh: 'Обновить',
   '{0} verification unavailable': '{0}: проверить вход не удалось',
-  '{0} sign-in expired': '{0}: вход истёк'
+  '{0} sign-in expired': '{0}: вход истёк',
+  'AECPilot Market': 'Магазин AECPilot',
+  unknown: 'неизвестна',
+  errors: 'ошибки',
+  gateway: 'шлюз',
+  desktop: 'приложение',
+  all: 'все',
+  info: 'сведения',
+  warning: 'предупреждения',
+  error: 'ошибки'
 }

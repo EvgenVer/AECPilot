@@ -319,6 +319,7 @@ export const RU_FILL_PAGES: TranslationOverride<Translations> = {
     }
   },
   settings: {
+    sections: { browser: 'Браузер' },
     plugins: {
       kinds: { runtime: 'рантайм' }
     },
@@ -329,6 +330,12 @@ export const RU_FILL_PAGES: TranslationOverride<Translations> = {
       'goals.maxTurns': 'Предел шагов цели'
     },
     fieldDescriptions: {
+      // T154 (UR85): у этих полей перевода нет ни у них, ни в схеме ядра.
+      'agent.serviceTier':
+        'Быстрый режим сервиса модели: всегда, только первые секунды каждого хода или только первый ход чата. Обычно он дороже.',
+      'delegation.reasoningEffort': 'Насколько глубоко думают субагенты.',
+      'memory.provider': 'Где хранится расширенная память.',
+      'terminal.backend': 'Где агент выполняет команды.',
       // T128 (UR71): очищенное поле тоже сохраняет 0 — ядро читает его как «без предела».
       'delegation.maxIterations':
         'Сколько ходов с инструментами делает субагент, прежде чем остановиться. По умолчанию 250; 0 — без ограничения.',

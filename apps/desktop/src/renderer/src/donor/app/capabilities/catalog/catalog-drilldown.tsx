@@ -211,8 +211,8 @@ export function CatalogDrilldownHead({
   return (
     <header className="catalog-drilldown-head">
       <PageBreadcrumb
-        items={[{ label: MARKET_TITLE, onClick: onBack }, { label }]}
-        label={MARKET_TITLE}
+        items={[{ label: aecLit(MARKET_TITLE), onClick: onBack }, { label }]}
+        label={aecLit(MARKET_TITLE)}
       />
       <h1 className="catalog-drilldown-title">{label}</h1>
       <p className="catalog-drilldown-subtitle">
