@@ -7,13 +7,13 @@
 //
 // Free: the model is the stub, the vectors come from the local bge-m3. `AEC_E2E_GGUF_CACHE` —
 // the folder with the model file, so that it is not downloaded each time.
+import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
 
 import { hideFirstRunSurfaces, killProcessTree, settleRenameSplash } from '../lib/app'
-import { stopProfileGateway } from '../lib/core'
 import { startStubModel, type StubModel } from '../lib/stub-model'
 import { recordChatEvents, turn } from '../lib/turn'
 
@@ -84,6 +84,36 @@ async function start(): Promise<void> {
     .toContain('ready')
 }
 
+/** The project of the last run opens by itself; its window brings the bridge to the core. */
+async function projectWindow(): Promise<void> {
+  await page.waitForFunction(() => 'hermesDesktop' in window, undefined, { timeout: 120_000 })
+}
+
+/** The welcome of the first run comes up some seconds later over the open chat; it is marked as
+ *  seen, as `settleRenameSplash` does with its neighbour. */
+async function openChats(): Promise<void> {
+  await page.evaluate(() => {
+    const key = 'hermes.desktop.guidance.v1'
+    const ledger = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>
+    localStorage.setItem(key, JSON.stringify({ ...ledger, firstTimeSplash: 'seen' }))
+    location.hash = '#/'
+  })
+  await page.reload()
+  await projectWindow()
+  await hideFirstRunSurfaces(page)
+  await expect(page.getByRole('textbox', { name: /Message|Сообщение/ })).toBeVisible({
+    timeout: 60_000
+  })
+}
+
+/** The processes started from the installed folder, by name. */
+function running(): string {
+  const script = `(Get-Process | Where-Object { $_.Path -like '${root}\\*' } | ForEach-Object Name) -join ','`
+  return execFileSync('powershell.exe', ['-NoProfile', '-Command', script], {
+    encoding: 'utf8'
+  }).trim()
+}
+
 async function stop(): Promise<void> {
   const pid = app?.process().pid
   await Promise.race([
@@ -91,7 +121,10 @@ async function stop(): Promise<void> {
     new Promise((resolve) => setTimeout(resolve, 60_000))
   ])
   killProcessTree(pid)
-  stopProfileGateway(profile)
+  // The program ends its own core; what is left of this folder would hold its files.
+  await expect
+    .poll(running, { timeout: 60_000, intervals: [2000], message: 'процессы установки вышли' })
+    .toBe('')
 }
 
 /** The stub instead of a paid model — in the installed program's own settings file. */
@@ -184,6 +217,17 @@ test('AC21 before: a project with a chat, a schedule, an index and memory in the
     mkdirSync(cache, { recursive: true })
     copyFileSync(join(models, GGUF), join(cache, GGUF))
   }
+  // Text models of the graph and the memory: the stub's own address.
+  const address = `http://127.0.0.1:${PORT}/v1`
+  await dialog.locator('#data-extraction').selectOption('custom')
+  await dialog.locator('#data-extraction-base-url').fill(address)
+  await dialog.locator('#data-rag-extraction').fill('stub-model')
+  await dialog.getByRole('checkbox', { name: /памят/i }).first().check()
+  await dialog.locator('#data-memory').selectOption('custom')
+  await dialog.locator('#data-memory-base-url').fill(address)
+  await dialog.getByRole('checkbox', { name: /локальн/i }).check()
+  await dialog.locator('#data-memory-llm').fill('stub-model')
+  await page.screenshot({ path: join(beside, 'providers.png') })
   await dialog.getByRole('button', { name: /^Сохранить/ }).click()
   const confirm = dialog.getByRole('button', { name: 'Сохранить всё равно' })
   if (await confirm.isVisible().catch(() => false)) await confirm.click()
@@ -232,6 +276,7 @@ test('AC21 before: a project with a chat, a schedule, an index and memory in the
     .toContain('ready')
   await stop()
   await start()
+  await projectWindow()
 
   const job = await api<CronJob>('/api/cron/jobs', 'POST', {
     name: JOB,
@@ -242,9 +287,7 @@ test('AC21 before: a project with a chat, a schedule, an index and memory in the
   expect(job.id).toBeTruthy()
 
   // A chat of two turns: a document in a folder with a space and brackets, and a project fact.
-  await page.evaluate(() => {
-    location.hash = '#/'
-  })
+  await openChats()
   await recordChatEvents(page)
   model.plan.push({
     name: 'write_file',
@@ -273,6 +316,7 @@ test('AC21 after: everything is still there in the new version', async () => {
     index: { chunks_total: number }
   }
   await start()
+  await projectWindow()
   const seen = await page.evaluate(async () => ({
     version: (await window.aecpilot.getVersion()).appVersion,
     project: await window.aecpilot.getCurrentProject(),
