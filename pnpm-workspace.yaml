@@ -101,6 +101,14 @@ overrides:
   '@assistant-ui/react-markdown': '0.14.26'
   # One copy only: the package keeps its scheduler in module state.
   '@assistant-ui/tap': '0.9.8'
+  # Audit of stage 8 (2026-12-28), all inside the major each parent asks for: vite (a dev server
+  # open to the network runs foreign code; ours listens on localhost only), hono under
+  # @modelcontextprotocol/sdk (its AWS adapter, which we never call), semver 5 under
+  # electron-builder and postcss-selector-parser under @tailwindcss/typography (build-time only).
+  vite@7: '^7.3.8'
+  hono@4: '^4.13.27'
+  semver@5: '^5.7.3'
+  postcss-selector-parser@6: '^6.1.6'
   # The editor checks its extensions by class identity: a second copy of the view refuses them.
   '@codemirror/view': '6.44.2'
 
