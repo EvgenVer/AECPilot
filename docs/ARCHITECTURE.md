@@ -12,8 +12,9 @@ Status: approved 2026-10-26
 
 ## Big picture
 
-!!! note "Версия 0.3 — решения [0029](decisions/0029-core-1-0-3.md) и [0030](decisions/0030-v0-3-runtime.md)"
-    Схемы ниже описывают версию 0.3: ядро Hermes v1.0.3 и новый вид окна Hermes. Главное отличие
+!!! note "Версии 0.3 и 0.4 — решения [0029](decisions/0029-core-1-0-3.md), [0030](decisions/0030-v0-3-runtime.md) и [0031](decisions/0031-core-1-1-2.md)"
+    Версия 0.4 меняет ядро на Hermes v1.1.2; части программы и связи между ними те же, что в 0.3,
+    поэтому схемы ниже верны для обеих. Главное отличие
     от 0.2 — шлюз живёт с программой, а не с окном: при «Запуске вместе с Windows» программа
     работает из трея. Клиент сервера входит по SSH с одноразовыми билетами; постоянного токена и
     `hermes serve` нет. Агент сервера может работать на ноутбуке — командами, которые проверяет
@@ -137,7 +138,7 @@ Desktop). Мок-шлюз e2e
 | Локальная модель эмбеддингов | по выбору: сервер llama.cpp `--embeddings` на 127.0.0.1 — запуск, остановка, остаток после сбоя; «Скачать» (движок — заданием ядра, модель — с Hugging Face с проверкой SHA256), поиск модели и выбор файла | сборка llama.cpp ядра (UR39), bge-m3 GGUF Q8_0 | `apps/desktop/src/main/local-embeddings*.ts`, `apps/desktop/src/renderer/src/aec/data-providers/` | [0022](decisions/0022-local-embeddings-process.md) |
 | Служба задач и холстов (0.2) | файлы задач, исполнителей, колонок и холстов проекта; журнал правок агента и отмена; раскладка плана по исполнителям в рабочем потоке; MCP `aec-workbench` для агента (HTTP 127.0.0.1, токен запуска) | TypeScript, копия dotpm (MIT), `@modelcontextprotocol/sdk` | `apps/desktop/src/main/workbench/`, `apps/desktop/src/shared/vendor/dotpm/` | [0025](decisions/0025-tasks-canvases-module.md) |
 | Окна доски, Ганта, холстов (0.2) | отдельные окна вида: доска, Гант, холст; на компонентах приложения | тот же стек рендерера, Excalidraw 0.18.1 | `apps/desktop/src/renderer/src/aec/workbench/` | [0025](decisions/0025-tasks-canvases-module.md) |
-| Ядро | агент: модель, инструменты, сессии, память, навыки, расписания, групповые чаты, каналы | hermes-agent 1.0.3 по SHA, Python 3.14 | `runtime/` (установка и запуск) | [Ядро и его запуск](components/core-runtime.md) |
+| Ядро | агент: модель, инструменты, сессии, память, навыки, расписания, групповые чаты, каналы | hermes-agent 1.1.2 по SHA, Python 3.14 | `runtime/` (установка и запуск) | [Ядро и его запуск](components/core-runtime.md) |
 | `aec-sources` | чтение папок источников; операций записи не существует | Python 3.12, MCP SDK 2 | `mcp/aec_sources/` | [aec-sources](components/aec-sources.md) |
 | `aec-rag` | индексация, гибридный поиск с цитатами, граф знаний, проверка выдержек, вики | Python 3.12, Docling, pdfium, RapidOCR, LightRAG, SQLite FTS5, sqlite-vec | `mcp/aec_rag/` | [aec-rag](components/aec-rag.md) |
 | `aec-roster` | «спросить специалиста» по имени из любого чата | Python 3.12, MCP SDK 2 | `mcp/aec_roster/` | [Специалисты и плагин фильтра](components/core-extensions.md) |
@@ -149,7 +150,7 @@ Desktop). Мок-шлюз e2e
 
 | Layer | Choice | Why, in one line | Decision |
 |---|---|---|---|
-| Агентное ядро | hermes-agent 1.0.3, пин по коммиту `0d114645` (в 0.2.0 — 0.23.3, `caafe538`) | готовые агент, инструменты, MCP, память, навыки; без форка | [0001](decisions/0001-core-without-fork.md), [0012](decisions/0012-core-0-22-2.md), [0016](decisions/0016-core-0-23-0.md), [0023](decisions/0023-core-0-23-3.md), [0029](decisions/0029-core-1-0-3.md) |
+| Агентное ядро | hermes-agent 1.1.2, пин по коммиту `d8778557` (в 0.3.0 — 1.0.3, `0d114645`) | готовые агент, инструменты, MCP, память, навыки; без форка | [0001](decisions/0001-core-without-fork.md), [0012](decisions/0012-core-0-22-2.md), [0016](decisions/0016-core-0-23-0.md), [0023](decisions/0023-core-0-23-3.md), [0029](decisions/0029-core-1-0-3.md), [0031](decisions/0031-core-1-1-2.md) |
 | Интерфейс | код Hermes Desktop в нашей оболочке, 6 разрешённых правок | их скорость и тесты вместо своих аналогов; право не брать лишнее | [0002](decisions/0002-donor-ui-in-our-shell.md) |
 | Шрифты (0.3) | Inter (OFL, `@fontsource-variable/inter` 5.3.2) — основной, Oswald — заголовки, JetBrains Mono — код; заменяют Mona Sans без кириллицы в нашем слое стилей (`aec/appearance/portal-brand.css`) | кириллица во всех трёх | [0030](decisions/0030-v0-3-runtime.md) |
 | Настольная платформа | Electron 44 + React 19 + TypeScript | единственный UI, тот же стек, что у донора | [0003](decisions/0003-desktop-stack.md) |
@@ -264,6 +265,7 @@ pytest, e2e на Playwright по живому окну (smoke и приёмка 
 | [0028](decisions/0028-delivery-0-2-mit.md) | 2026-12-01 | Поставка 0.2: выпуск, проверки, обновление zip; лицензия MIT; свой значок | owner | accepted |
 | [0029](decisions/0029-core-1-0-3.md) | 2026-12-11, 2026-12-13 | Версия 0.3: ядро v1.0.3, новый вид окна — единственный | owner | accepted |
 | [0030](decisions/0030-v0-3-runtime.md) | 2026-12-13 | Версия 0.3: трей, вход на сервер по SSH-билетам, проверка пути к источникам на ноутбуке, шрифт Inter, порядок работ | owner | accepted |
+| [0031](decisions/0031-core-1-1-2.md) | 2026-12-28 | Версия 0.4: ядро v1.1.2 | owner | accepted |
 
 Решения, принятые агентом в рамках утверждённой архитектуры (замена мелкой библиотеки,
 вспомогательные зависимости, внутреннее устройство модуля), записаны в задачах
